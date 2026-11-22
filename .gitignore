@@ -1,0 +1,20 @@
+# Dependencies / build
+node_modules/
+dist/
+build/
+target/
+.vite/
+
+# Secrets — never commit (B1: secrets stay out of repos)
+.env
+.env.*
+!.env.example
+*.token
+secrets/
+.dev.vars
+.wrangler/
+
+# OS / editor
+.DS_Store
+.idea/
+*.log

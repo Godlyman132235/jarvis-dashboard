@@ -1,0 +1,23 @@
+# Phase 4 — Finance
+
+Research only. Not financial advice. Bloomberg-style dense layout, monospace figures.
+
+- Settings → Holdings (add/edit lots).
+- Per-lot and total growth in $ and %, AUD and native currency side by side (FX from
+  Frankfurter).
+- Home chart: rolling 24h % change, one line per holding + `^NDX`, `^GSPC`, `^AXJO`,
+  labelled line ends. Until holdings exist, use top watchlist names.
+- Ranges 1D / 5D / 1M / 6M / 1Y / 5Y / since first buy.
+- Watchlist by industry: defence, energy, banking/fintech, AI & tech, healthcare,
+  entertainment, other. Private companies as news-only rows with an IPO flag.
+- One-time research run fills `watchlist.json`: **5 major + 3 emerging per industry,
+  refreshed every 3 months (B7)**, each with a source.
+- Stock page: price chart, key stats with source + time, lots.
+- Cloudflare Worker gives live prices while the app is open.
+- MCP: `get_quote`, `get_stats`, `watch_ticker`, `add_lot`. Snapshot adds holdings + day
+  moves.
+
+**Checks (Sahaj):**
+- [ ] US and ASX price match Yahoo (ASX ~20 min delay)
+- [ ] two lots at different prices give correct $ and % (show the maths)
+- [ ] Worker off → shows "stale"
