@@ -1,0 +1,4 @@
+# Phase 0: plain static Pages deploy of app/index.html.
+# Phase 1 switches this to the Vite build output (app/dist).
+name = "jarvis-dashboard"
+pages_build_output_dir = "app"
