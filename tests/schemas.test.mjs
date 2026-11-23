@@ -1,0 +1,121 @@
+// Phase 0, check 5: a malformed data file must fail loudly.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { buildAjv, schemaIds, validateDataDir, MAP, DATA_DIR } from './validate.mjs'
+
+const T = '2026-11-23T01:00:00Z'
+
+// good = must validate; bad = must be rejected.
+const CASES = {
+  'todos.items': {
+    good: [{ id: 't1', title: 'Essay', desc: null, due: '2026-11-27', dueTime: '09:00', priority: 1, categories: ['School'], subtasks: [{ id: 's1', title: 'Outline', done: false }], done: false, doneAt: null, created: T, updated: T }],
+    bad:  [{ id: 't1', title: 'Essay', priority: 5, categories: ['School'], done: false, created: T, updated: T }],
+  },
+  'habits.habits': {
+    good: [{ id: 'h1', name: 'Read', days: [1, 3, 5], remindAt: '18:00', created: T }],
+    bad:  [{ id: 'h1', name: 'Read', days: [1], remindAt: '6pm', created: T }],
+  },
+  'habits.log': {
+    good: { '2026-11-23': ['h1'] },
+    bad:  { '23-11-2026': ['h1'] },
+  },
+  'schedule.blocks': {
+    good: [{ id: 'b1', title: 'Muay Thai', category: 'Training', start: T, end: T, source: 'app', templateId: null, updated: T }],
+    bad:  [{ id: 'b1', title: 'Muay Thai', category: 'Training', start: T, end: T, source: 'guessed', updated: T }],
+  },
+  'schedule.template': {
+    good: [{ id: 'w1', title: 'School', category: 'School', day: 1, start: '08:20', end: '15:05' }],
+    bad:  [{ id: 'w1', title: 'School', category: 'School', day: 7, start: '08:20', end: '15:05' }],
+  },
+  'schedule.categories': {
+    good: [{ name: 'School', color: '#4C7DF0' }],
+    bad:  [{ name: 'School', color: 'blue' }],
+  },
+  'holdings.lots': {
+    good: [{ id: 'l1', ticker: 'VAS', exchange: 'ASX', date: '2026-10-01', units: 10, price: 98.5, fees: 5, currency: 'AUD', source: 'manual' }],
+    bad:  [{ id: 'l1', ticker: 'VAS', exchange: 'ASX', date: '2026-10-01', units: 10, price: 98.5, fees: 5, currency: 'AUD', source: 'typed-it-in' }],
+  },
+  'watchlist': {
+    good: [{ ticker: null, name: 'OpenAI', industry: 'AI', listed: false, tier: 'emerging', note: null }],
+    bad:  [{ ticker: null, name: 'OpenAI', industry: 'AI', listed: false, tier: 'huge' }],
+  },
+  'market.quotes': {
+    good: { 'VAS.AX': { price: 98.5, currency: 'AUD', change: 0.2, changePct: 0.2, asOf: T, source: 'Yahoo Finance', stale: false } },
+    bad:  { 'VAS.AX': { price: 98.5, currency: 'AUD', asOf: T } },
+  },
+  'market.history': {
+    good: [{ time: '2026-11-20', open: 1, high: 2, low: 0.5, close: 1.5, volume: 100 }],
+    bad:  [{ time: '20/11/2026', open: 1, high: 2, low: 0.5, close: 1.5 }],
+  },
+  'market.fx': {
+    good: { AUDUSD: { rate: 0.65, asOf: T, source: 'Yahoo Finance' } },
+    bad:  { AUD: { rate: 0.65, asOf: T, source: 'Yahoo Finance' } },
+  },
+  'news.outlets': {
+    good: [{ name: 'ABC News', url: 'https://www.abc.net.au', feed: 'https://www.abc.net.au/news/feed/51120/rss.xml', country: 'AU', bias: 0, rater: 'AllSides', checked: '2026-11-23' }],
+    bad:  [{ name: 'ABC News', url: 'https://www.abc.net.au', feed: 'https://www.abc.net.au/feed', country: 'AU', bias: 5, rater: 'AllSides', checked: '2026-11-23' }],
+  },
+  'news.stories': {
+    good: [{ id: 'n1', title: 'RBA holds rates', section: 'finance', articles: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a', time: T, headline: 'RBA holds' }], biasSpread: 1, badges: ['Confirmed'], tickers: ['VAS.AX'], geo: null }],
+    bad:  [{ id: 'n1', title: 'RBA holds rates', section: 'sport', articles: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a', time: T, headline: 'RBA holds' }], biasSpread: 1, badges: ['Confirmed'] }],
+  },
+  'news.summary': {
+    good: { short: 'The RBA left the cash rate unchanged.', long: null, sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T },
+    bad:  { short: 'The RBA left the cash rate unchanged.', sources: [], written: T },
+  },
+  'widget': {
+    good: { portfolio: { aud: 1000, usd: 650, pctToday: 0.4 }, now: { block: 'Study', until: '19:00' }, todos: [{ title: 'Essay', due: 'due Fri' }], headline: 'RBA holds', written: T },
+    bad:  { portfolio: { aud: 1000 } },
+  },
+}
+
+test('every schema compiles', () => {
+  const ajv = buildAjv()
+  for (const id of schemaIds()) {
+    assert.ok(ajv.getSchema(id), `schema ${id} did not compile`)
+  }
+})
+
+test('there is a schema for every B3 file, and a test case for every schema', () => {
+  const ids = schemaIds().sort()
+  assert.deepEqual(ids, Object.keys(CASES).sort(), 'schemas and test cases are out of step')
+  for (const entry of MAP) {
+    assert.ok(ids.includes(entry.schema), `${entry.file ?? entry.dir} has no schema`)
+  }
+})
+
+test('good samples validate', () => {
+  const ajv = buildAjv()
+  for (const [id, c] of Object.entries(CASES)) {
+    const validate = ajv.getSchema(id)
+    assert.ok(validate(c.good), `${id} rejected a good sample:\n${ajv.errorsText(validate.errors)}`)
+  }
+})
+
+test('malformed samples are rejected', () => {
+  const ajv = buildAjv()
+  for (const [id, c] of Object.entries(CASES)) {
+    const validate = ajv.getSchema(id)
+    assert.equal(validate(c.bad), false, `${id} accepted a malformed sample — it must fail loudly`)
+  }
+})
+
+test('empty objects and arrays are valid (the Phase 0 skeleton)', () => {
+  const ajv = buildAjv()
+  for (const id of schemaIds()) {
+    const validate = ajv.getSchema(id)
+    const empty = Array.isArray(CASES[id].good) ? [] : {}
+    if (id === 'news.summary') continue // a summary file is never empty
+    assert.ok(validate(empty), `${id} rejected the empty skeleton:\n${ajv.errorsText(validate.errors)}`)
+  }
+})
+
+test(`the real jarvis-data repo validates (${DATA_DIR})`, () => {
+  const results = validateDataDir()
+  const bad = results.filter((r) => !r.ok)
+  assert.equal(
+    bad.length, 0,
+    'invalid data files:\n' + bad.map((r) => `  ${r.file} (${r.schema}): ${r.errors}`).join('\n'),
+  )
+  assert.ok(results.length >= 13, `only ${results.length} data files checked`)
+})

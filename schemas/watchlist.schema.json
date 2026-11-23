@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "watchlist",
+  "title": "watchlist.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["ticker","name","industry","listed","tier"],
+    "properties": {
+      "ticker": { "type": ["string","null"] },
+      "name": { "type": "string", "minLength": 1 },
+      "industry": { "type": "string", "minLength": 1 },
+      "listed": { "type": "boolean" },
+      "tier": { "enum": ["major","emerging"] },
+      "note": { "type": ["string","null"] }
+    }
+  }
+}

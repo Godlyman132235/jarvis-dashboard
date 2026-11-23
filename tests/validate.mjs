@@ -1,0 +1,105 @@
+// Validates every file in the jarvis-data repo against its JSON Schema.
+// Used by tests/schemas.test.mjs and runnable on its own: npm run validate-data
+import Ajv from 'ajv'
+import addFormats from 'ajv-formats'
+import { readFileSync, readdirSync, existsSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+export const SCHEMA_DIR = join(here, '..', 'schemas')
+export const DATA_DIR =
+  process.env.JARVIS_DATA ?? join(here, '..', '..', 'jarvis-data')
+
+// One entry per file in 00-core.md B3. `dir` entries cover every .json in a folder.
+export const MAP = [
+  { file: 'todos/items.json',         schema: 'todos.items' },
+  { file: 'habits/habits.json',       schema: 'habits.habits' },
+  { file: 'habits/log.json',          schema: 'habits.log' },
+  { file: 'schedule/blocks.json',     schema: 'schedule.blocks' },
+  { file: 'schedule/template.json',   schema: 'schedule.template' },
+  { file: 'schedule/categories.json', schema: 'schedule.categories' },
+  { file: 'holdings/lots.json',       schema: 'holdings.lots' },
+  { file: 'watchlist.json',           schema: 'watchlist' },
+  { file: 'market/quotes.json',       schema: 'market.quotes' },
+  { file: 'market/fx.json',           schema: 'market.fx' },
+  { file: 'news/outlets.json',        schema: 'news.outlets' },
+  { file: 'news/stories.json',        schema: 'news.stories' },
+  { file: 'widget.json',              schema: 'widget' },
+  { dir:  'market/history',           schema: 'market.history' },
+  { dir:  'news/summaries',           schema: 'news.summary' },
+]
+
+export function buildAjv() {
+  const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true })
+  addFormats(ajv)
+  for (const f of readdirSync(SCHEMA_DIR).filter((n) => n.endsWith('.schema.json'))) {
+    ajv.addSchema(JSON.parse(readFileSync(join(SCHEMA_DIR, f), 'utf8')))
+  }
+  return ajv
+}
+
+export function schemaIds() {
+  return readdirSync(SCHEMA_DIR)
+    .filter((n) => n.endsWith('.schema.json'))
+    .map((n) => JSON.parse(readFileSync(join(SCHEMA_DIR, n), 'utf8')).$id)
+}
+
+/** @returns {{file:string, schema:string, ok:boolean, errors:string|null}[]} */
+export function validateDataDir(dataDir = DATA_DIR) {
+  const ajv = buildAjv()
+  const results = []
+
+  const check = (rel, schemaId) => {
+    const abs = join(dataDir, rel)
+    if (!existsSync(abs)) {
+      results.push({ file: rel, schema: schemaId, ok: false, errors: 'missing file' })
+      return
+    }
+    let data
+    try {
+      data = JSON.parse(readFileSync(abs, 'utf8'))
+    } catch (e) {
+      results.push({ file: rel, schema: schemaId, ok: false, errors: `not valid JSON: ${e.message}` })
+      return
+    }
+    const validate = ajv.getSchema(schemaId)
+    const ok = validate(data)
+    results.push({
+      file: rel,
+      schema: schemaId,
+      ok,
+      errors: ok ? null : ajv.errorsText(validate.errors, { separator: '\n  ' }),
+    })
+  }
+
+  for (const entry of MAP) {
+    if (entry.file) check(entry.file, entry.schema)
+    else {
+      const abs = join(dataDir, entry.dir)
+      if (!existsSync(abs)) {
+        results.push({ file: entry.dir, schema: entry.schema, ok: false, errors: 'missing folder' })
+        continue
+      }
+      for (const n of readdirSync(abs).filter((n) => n.endsWith('.json'))) {
+        check(join(entry.dir, n), entry.schema)
+      }
+    }
+  }
+  return results
+}
+
+// CLI
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const results = validateDataDir()
+  let bad = 0
+  for (const r of results) {
+    if (r.ok) console.log(`ok    ${r.file}  (${r.schema})`)
+    else {
+      bad++
+      console.error(`FAIL  ${r.file}  (${r.schema})\n  ${r.errors}`)
+    }
+  }
+  console.log(`\n${results.length - bad}/${results.length} files valid in ${DATA_DIR}`)
+  process.exit(bad ? 1 : 0)
+}

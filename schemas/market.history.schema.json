@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "market.history",
+  "title": "market/history/{ticker}.json — daily candles, oldest first",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["time","open","high","low","close"],
+    "properties": {
+      "time": { "type": "string", "format": "date" },
+      "open": { "type": "number" },
+      "high": { "type": "number" },
+      "low": { "type": "number" },
+      "close": { "type": "number" },
+      "volume": { "type": ["number","null"] }
+    }
+  }
+}

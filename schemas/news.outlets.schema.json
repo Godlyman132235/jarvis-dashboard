@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "news.outlets",
+  "title": "news/outlets.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["name","url","feed","country","bias","rater","checked"],
+    "properties": {
+      "name": { "type": "string", "minLength": 1 },
+      "url": { "type": "string", "format": "uri" },
+      "feed": { "type": "string", "format": "uri" },
+      "country": { "type": "string", "minLength": 2 },
+      "bias": { "type": "number", "minimum": -2, "maximum": 2 },
+      "rater": { "type": "string", "minLength": 1 },
+      "checked": { "type": "string", "format": "date" }
+    }
+  }
+}

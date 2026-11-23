@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "widget",
+  "title": "widget.json — Scriptable widget feed. Keys absent until a job writes them.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "portfolio": {
+      "type": ["object","null"],
+      "additionalProperties": false,
+      "required": ["aud","usd","pctToday"],
+      "properties": {
+        "aud": { "type": ["number","null"] },
+        "usd": { "type": ["number","null"] },
+        "pctToday": { "type": ["number","null"] }
+      }
+    },
+    "now": {
+      "type": ["object","null"],
+      "additionalProperties": false,
+      "required": ["block","until"],
+      "properties": {
+        "block": { "type": ["string","null"] },
+        "until": { "type": ["string","null"] }
+      }
+    },
+    "todos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "due": { "type": ["string","null"] }
+        }
+      }
+    },
+    "headline": { "type": ["string","null"] },
+    "written": { "type": "string", "format": "date-time" }
+  }
+}

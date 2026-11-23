@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "market.quotes",
+  "title": "market/quotes.json — ticker -> last quote",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^[A-Za-z0-9.^=-]{1,20}$": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["price","currency","asOf","source"],
+      "properties": {
+        "price": { "type": ["number","null"] },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "change": { "type": ["number","null"] },
+        "changePct": { "type": ["number","null"] },
+        "asOf": { "type": "string", "format": "date-time" },
+        "source": { "type": "string", "minLength": 1 },
+        "stale": { "type": "boolean" }
+      }
+    }
+  }
+}
