@@ -10,12 +10,13 @@
    `{}`, real folder names, nothing invented.
 5. JSON Schemas for every B3 file + validator tests, so a malformed data file fails
    loudly. Runs with `npm test`.
-6. Cloudflare Pages deploy of a plain "hello" page, behind Cloudflare Access limited to
-   Sahaj's email only.
+6. Cloudflare Pages deploy of a plain "hello" page, behind a free password lock
+   (Pages Function middleware; secrets `SITE_PASSWORD` + `SESSION_KEY`; long-lived secure
+   cookie). Cloudflare Access was dropped on 24 Nov 2026: Zero Trust needs a card.
 
 **Secrets:** the `jarvis-data` fine-grained token goes in the macOS Keychain, never in a
 repo, never in the vault.
 
 **Checks (Sahaj):**
-- [ ] hello page opens on Mac and iPhone after the email code
-- [ ] blocked in a private window without the code
+- [ ] hello page opens on Mac and iPhone after typing the password once per device
+- [ ] blocked in a private window without the password

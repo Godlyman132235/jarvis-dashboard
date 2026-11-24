@@ -14,3 +14,8 @@ One line per session: date, phase, what changed, anything learnt.
   deployed to https://jarvis-dashboard-bew.pages.dev (200, verified). Stayed on legacy
   Pages rather than Workers static assets so Access can lock a `.pages.dev` host for free.
   Access policy is Sahaj's own dashboard step — the page is public until he does it.
+- 2026-11-24 — Phase 0, sub-step 5: Cloudflare Access dropped (Zero Trust needs a card). Added a free
+  password lock: `functions/_middleware.js` (HMAC-signed 400-day `__Host-` cookie, fails shut without
+  secrets) + 10 tests. `SESSION_KEY` set; `SITE_PASSWORD` set by Sahaj. Learnt: Pages Functions need
+  `compatibility_date` in wrangler.toml or the upload fails ("node:stream"). **Phase 0 marked done**
+  at Sahaj's request; his two lock checks in docs/spec/phase-0.md still to tick.

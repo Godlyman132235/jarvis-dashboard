@@ -47,7 +47,7 @@ round 3 answers (22 Nov 2026, B7) folded in. This file plus the current
 | Schedule UI | FullCalendar (MIT core: timeGrid week/day, drag, resize, now-indicator) |
 | Map | MapLibre GL, free tiles (OpenFreeMap or Protomaps), GeoJSON layers |
 | Data | private repo `jarvis-data` via GitHub REST, fine-grained token per device; app re-reads before write, item-level merge, newest wins |
-| Hosting | Cloudflare Pages + Access (Sahaj's email only) |
+| Hosting | Cloudflare Pages + free password lock (`functions/_middleware.js`, password in a Cloudflare secret, device remembered 400 days). **No Cloudflare Access / Zero Trust** (needs a card) |
 | Live prices | Cloudflare Worker proxying Yahoo Finance, 60 s cache |
 | Jobs | GitHub Actions: prices every 30 min in ASX/US hours; news hourly 06:00–23:00 Perth; map layers daily; snapshot + `widget.json` after each job; habit check 18:00 Perth; **block/to-do pings every 5 min** |
 | Summaries | scheduled Claude Code cloud task, reads `news/stories.json`, writes `news/summaries/*.json`. **Once a day, 07:00 Perth**, one batched run: ~25–30 long summaries (top stories across sections + anything about holdings/watchlist), short summaries for the rest from feed descriptions. Compact JSON out, no repetition (Pro usage) |
