@@ -17,6 +17,22 @@ Phase order: 0 set-up, 1 look+home+todo+habits, 2 Jarvis connection, 3 schedule,
 4 finance, 5 news, 6 map, 7 alerts, 8 Mac app+widget, 9 Roamies fork.
 When this file and a phase file disagree, the phase file wins for that phase's detail.
 
+## Vault notes (planning only; read one only when Sahaj asks or the spec points to it)
+Folder `~/Obsidian Vault/Personalised AI assistant project/`. docs/spec already holds
+everything needed to build, so don't open these by default (token budget).
+| Note | What it is | Use it for |
+|---|---|---|
+| CLAUDE.md | Map of the vault notes and planning rules | Planning sessions only |
+| 08 Build plan for Claude Code | Master plan; B7 = final decisions | Source of docs/spec; check if spec seems wrong |
+| 10 / 09 / 06 Round questions | Sahaj's answers that shaped the plan | Why a decision was made |
+| Context for my personal assistance app… | Sahaj's own wish list | Spotting new ideas (no [used] tag = new) |
+| 07 What's possible | What is/isn't possible free | Requests near those limits |
+| 01 Features and layout | Card format for Claude's work | Phase 2 cards (copy into repo then) |
+| 02 Architecture | Data repo, Actions, jarvis-mcp, Roamies hookup | Phases 2, 9 |
+| 03 Data sources | Free market/news sources, bias raters, Indian outlets | Phases 4, 5 (outlets.json) |
+| 00, 04, 05 | Old overview, image gen (paused), old phase list | Ignore unless asked |
+| 11 Add-ons / 12 Skills library / 13 Learn Claude Code | Tool setup, skill list, Sahaj's course | Tool questions only |
+
 ## Tools (use without being asked)
 Skills in .claude/skills load by themselves when the task matches. Use them:
 | Task | Skill / tool |
