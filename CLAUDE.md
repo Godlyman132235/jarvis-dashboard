@@ -34,14 +34,19 @@ everything needed to build, so don't open these by default (token budget).
 | 11 Add-ons / 12 Skills library / 13 Learn Claude Code | Tool setup, skill list, Sahaj's course | Tool questions only |
 
 ## Tools (use without being asked)
-Skills in .claude/skills load by themselves when the task matches. Use them:
+**Before starting any section, read `.claude/skills/SKILLS-INDEX.md`** (which skills,
+MCPs and free data sources to use for each part of the app). Skills load by themselves
+when the task matches. Quick map:
 | Task | Skill / tool |
 |---|---|
 | Any UI | frontend-design + tokens in phase-1.md |
 | Finance screens, charts, tables, numbers | trading-terminal-ui |
 | Prices, FX, holdings maths, alerts, market hours | market-data-integrity |
-| News feeds, grouping, bias bar, badges, summaries prompt | unbiased-news |
-| To-do, habits, schedule, Today strip | schedule-todo-ui |
+| World news, far-left/far-right bar, badges, summaries | unbiased-news |
+| Finance news, bearish/bullish bar | finance-news-sentiment |
+| Statements, estimates, ownership, supply chain, private cos | company-research (+ openbb, sec-edgar, alphavantage MCPs) |
+| Written research for Sahaj | earnings-preview, earnings-analysis, thesis-tracker, catalyst-calendar, competitive-analysis, sector-overview |
+| To-do, habits, schedule (pins, colours), Today strip | schedule-todo-ui |
 | jarvis-mcp (phase 2+) | mcp-builder |
 | Testing the app in a browser | webapp-testing |
 | Start a session / end a sub-step | /start-phase, /finish-step |

@@ -12,7 +12,10 @@ Research only. Not financial advice. Bloomberg-style dense layout, monospace fig
   entertainment, other. Private companies as news-only rows with an IPO flag.
 - One-time research run fills `watchlist.json`: **5 major + 3 emerging per industry,
   refreshed every 3 months (B7)**, each with a source.
-- Stock page: price chart, key stats with source + time, lots.
+- Stock page: price chart, key stats with source + time, lots, and (B8) financial
+  statements, earnings vs estimates, analyst estimates, ownership + insider trades,
+  supply chain (labelled partial), filings. Private companies: funding, valuation (who
+  reported it), IPO flag. Free sources only; skill company-research.
 - Cloudflare Worker gives live prices while the app is open.
 - MCP: `get_quote`, `get_stats`, `watch_ticker`, `add_lot`. Snapshot adds holdings + day
   moves.
@@ -21,3 +24,5 @@ Research only. Not financial advice. Bloomberg-style dense layout, monospace fig
 - [ ] US and ASX price match Yahoo (ASX ~20 min delay)
 - [ ] two lots at different prices give correct $ and % (show the maths)
 - [ ] Worker off → shows "stale"
+- [ ] a US holding shows 5 years of statements with SEC as source; an ASX one shows
+  what's free or [NO DATA]

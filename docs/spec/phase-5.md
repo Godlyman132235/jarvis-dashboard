@@ -3,10 +3,17 @@
 Feeds from vault note "03 Data sources" + Indian outlets (rated by hand) → copy the
 outlet list into `news/outlets.json` once. Grouping by title similarity + time.
 
-Sections: Australia, India, USA, World, Geopolitics, Economy & markets, My stocks.
+Sections: India, Australia, USA (shown first), World, Geopolitics, Economy & markets,
+My stocks. Topics (B8): politics, policy, elections, conflict, natural disasters,
+economic shocks, public health, big court rulings.
+
+**Bars (B8):** every world-news card ends with a **far-left ↔ far-right** bar (a dot per
+outlet at its `lean`; unrated = "Not rated" chip). Every finance-news card ends with a
+**bearish ↔ bullish** bar (Alpha Vantage sentiment, fallback "Claude's read"). Skills:
+unbiased-news, finance-news-sentiment.
 
 Apple News-style cards: title, short summary, time, outlet count. Story page: long
-summary, five-step bias bar from `bias` −2..2 with rater names, outlet headlines linking
+summary, far-left ↔ far-right bar from `lean` with rater names, outlet headlines linking
 to the originals, badges (Confirmed, Single-source, Blind spot, Opinion).
 
 **Summary task:** write the cloud task prompt in `jobs/summaries-prompt.md` (<=40 lines;
@@ -21,7 +28,8 @@ clicking a chart line filters it to that ticker; news about a ticker shows a mar
 its line.
 
 **Checks (Sahaj):**
-- [ ] a big story shows >=3 of the 5 bias steps
+- [ ] a big story shows dots on both sides of centre on the left/right bar
+- [ ] a finance story shows a bearish/bullish dot with who scored it
 - [ ] every label names its rater
 - [ ] summaries appear in the app after a scheduled run
 - [ ] clicking a chart line filters the news

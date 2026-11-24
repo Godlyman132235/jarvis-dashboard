@@ -1,0 +1,48 @@
+---
+name: finance-news-sentiment
+description: Build the finance news feed of the Jarvis dashboard - which market shocks and company events to include each day, how they link to holdings, watchlist and private companies, and the bearish-to-bullish bar on every finance story. Use for finance news fetchers, the finance news column, ticker news, or the sentiment bar.
+---
+
+# Finance news and the bearish/bullish bar
+
+Goal: every finance story that matters today for trading decisions, with the data up
+front and tone shown on a scale, not mixed into the words. Research only, not advice.
+
+## What to include (daily)
+- **Market-wide shocks:** central bank decisions (RBA, Fed, RBI), CPI/inflation, jobs,
+  GDP, big index moves, bond yield and currency spikes (AUD, USD, INR), oil/gold/iron ore
+  moves, trade/tariff and sanctions news, bank failures, geopolitical supply shocks.
+- **Company events:** earnings and guidance, M&A, capital raises, buybacks, dividends,
+  management changes, regulatory actions, lawsuits, product launches, downgrades.
+- **Private companies on the watchlist:** funding rounds, valuations, IPO filings,
+  leadership news (news-only rows with an IPO flag).
+- Priority: holdings > watchlist > private watchlist > top-20 market caps > macro.
+  Tag each story with tickers and the reason it's relevant ("you hold NVDA").
+
+## Data over opinion
+- Lead each card with the numbers: what moved, by how much, versus what was expected
+  (e.g. "CPI 3.1% y/y vs 2.9% expected, source ABS, 11:30 AWST").
+- Opinion pieces get the Opinion badge and never lead the column.
+
+## The bearish-to-bullish bar (every finance card)
+- Horizontal bar at the bottom: left "Bearish", centre "Neutral", right "Bullish".
+- Score −1.0..+1.0 per article. **Primary source: Alpha Vantage NEWS_SENTIMENT** (free
+  key) which returns `overall_sentiment_score` and per-ticker `ticker_sentiment_score`.
+  Their bands: <=−0.35 Bearish, −0.35..−0.15 Somewhat bearish, −0.15..0.15 Neutral,
+  0.15..0.35 Somewhat bullish, >=0.35 Bullish. Prefer the per-ticker score when the
+  card is about one ticker.
+- **Fallback** when no score exists: the 07:00 summary task may assign one with a
+  one-line reason, labelled "Claude's read" in the UI. Never mix the two silently.
+- Each outlet covering the story is a dot (same pattern as the news source bar). Show
+  the label and who scored it on hover/tap. No green/red team colours for outlets;
+  bar end labels only.
+- Store on the article: `sentiment`, `sentimentLabel`, `sentimentBy`
+  ("alphavantage" | "claude"), `tickers[]`.
+
+## Limits
+- Alpha Vantage free tier is small (about 25 calls a day): batch tickers per call,
+  fetch once or twice a day, cache. If out of calls, show "No score yet".
+
+## Tests
+Fixtures: score → label mapping at each band edge; per-ticker preferred over overall;
+fallback labelled "Claude's read"; holdings stories rank above macro of equal size.
