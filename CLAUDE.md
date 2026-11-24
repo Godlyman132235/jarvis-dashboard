@@ -24,7 +24,7 @@ everything needed to build, so don't open these by default (token budget).
 |---|---|---|
 | CLAUDE.md | Map of the vault notes and planning rules | Planning sessions only |
 | 08 Build plan for Claude Code | Master plan; B7 = final decisions | Source of docs/spec; check if spec seems wrong |
-| 10 / 09 / 06 Round questions | Sahaj's answers that shaped the plan | Why a decision was made |
+| Archive/ (06, 09, 10 Round questions) | Old question rounds, all folded into 08 B7/B8 | Don't read; only if Sahaj asks why a decision was made |
 | Context for my personal assistance app… | Sahaj's own wish list | Spotting new ideas (no [used] tag = new) |
 | 07 What's possible | What is/isn't possible free | Requests near those limits |
 | 01 Features and layout | Card format for Claude's work | Phase 2 cards (copy into repo then) |
