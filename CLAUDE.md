@@ -18,16 +18,24 @@ Phase order: 0 set-up, 1 look+home+todo+habits, 2 Jarvis connection, 3 schedule,
 When this file and a phase file disagree, the phase file wins for that phase's detail.
 
 ## Tools (use without being asked)
+Skills in .claude/skills load by themselves when the task matches. Use them:
+| Task | Skill / tool |
+|---|---|
+| Any UI | frontend-design + tokens in phase-1.md |
+| Finance screens, charts, tables, numbers | trading-terminal-ui |
+| Prices, FX, holdings maths, alerts, market hours | market-data-integrity |
+| News feeds, grouping, bias bar, badges, summaries prompt | unbiased-news |
+| To-do, habits, schedule, Today strip | schedule-todo-ui |
+| jarvis-mcp (phase 2+) | mcp-builder |
+| Testing the app in a browser | webapp-testing |
+| Start a session / end a sub-step | /start-phase, /finish-step |
 - Library code (React, Vite, Tailwind, Tauri 2, Lightweight Charts, FullCalendar,
   MapLibre, Framer Motion): check current docs with the Context7 MCP first.
 - Cloudflare (Pages Functions, Workers, cron, secrets, wrangler): cloudflare-docs MCP.
-- UI work: follow the frontend-design skill + design tokens in 00-core.
-- After UI changes: ONE Playwright screenshot at 390px wide and one at desktop width,
-  compare with the spec, fix, done. No screenshot loops.
-- Phase 2 jarvis-mcp: use the mcp-builder skill.
-- Phase end, in order: webapp-testing skill on the phase's main flows -> /code-review
-  -> /security-review -> /commit-push-pr.
+- After UI changes: ONE Playwright screenshot at 390px and one at 1440px, compare with
+  the spec, fix, done. No screenshot loops.
+- Plugins on: security-guidance, typescript-lsp, commit-commands (/commit), skill-creator.
+- Phase end: /finish-step (webapp-testing -> /code-review -> /security-review -> commit).
 - Never add MCPs, plugins or packages from GitHub without asking Sahaj.
 - Big tasks: plan mode first. Suggest /clear when switching to unrelated work.
 - Once app/ has a typecheck or lint script, run it after edits (only changed code).
-
