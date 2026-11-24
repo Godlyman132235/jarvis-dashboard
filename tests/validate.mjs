@@ -14,6 +14,7 @@ export const DATA_DIR =
 // One entry per file in 00-core.md B3. `dir` entries cover every .json in a folder.
 export const MAP = [
   { file: 'todos/items.json',         schema: 'todos.items' },
+  { file: 'todos/settings.json',      schema: 'todos.settings', optional: true }, // app creates it on first sync
   { file: 'habits/habits.json',       schema: 'habits.habits' },
   { file: 'habits/log.json',          schema: 'habits.log' },
   { file: 'schedule/blocks.json',     schema: 'schedule.blocks' },
@@ -50,9 +51,10 @@ export function validateDataDir(dataDir = DATA_DIR) {
   const ajv = buildAjv()
   const results = []
 
-  const check = (rel, schemaId) => {
+  const check = (rel, schemaId, optional = false) => {
     const abs = join(dataDir, rel)
     if (!existsSync(abs)) {
+      if (optional) return
       results.push({ file: rel, schema: schemaId, ok: false, errors: 'missing file' })
       return
     }
@@ -74,7 +76,7 @@ export function validateDataDir(dataDir = DATA_DIR) {
   }
 
   for (const entry of MAP) {
-    if (entry.file) check(entry.file, entry.schema)
+    if (entry.file) check(entry.file, entry.schema, entry.optional)
     else {
       const abs = join(dataDir, entry.dir)
       if (!existsSync(abs)) {

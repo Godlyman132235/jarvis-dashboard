@@ -1,0 +1,255 @@
+import { AnimatePresence, LayoutGroup, motion, MotionConfig, type PanInfo } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
+import { Habits } from './habits/Habits'
+import { clockPerth, longDatePerth } from './lib/dates'
+import { useStore } from './lib/store'
+import { startSync, useSyncStatus } from './lib/sync'
+import {
+  FinanceNewsGhost,
+  LinkThread,
+  MapGhost,
+  NowStrip,
+  PortfolioGhost,
+  ScheduleRuler,
+  WorldNewsGhost,
+} from './sections/Placeholders'
+import { SettingsPage } from './settings/SettingsPage'
+import { TodoPage } from './todo/TodoPage'
+import { TodoSection } from './todo/TodoSection'
+import { Close, Gear } from './ui/icons'
+import { usePage, type PageId } from './ui/nav'
+import { Panel, rise } from './ui/Panel'
+import { ToastHost } from './ui/Toast'
+
+const TITLES: Record<PageId, string> = {
+  todo: 'To-do',
+  portfolio: 'Portfolio today',
+  finance: 'Finance & economy news',
+  map: 'World map',
+  world: 'Politics, war & world news',
+  schedule: 'Schedule',
+  settings: 'Settings',
+}
+
+const firstVisit = typeof sessionStorage !== 'undefined' && !sessionStorage.getItem('jarvis.seen')
+const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
+
+function useClock() {
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const t = window.setInterval(() => tick((n) => n + 1), 15000)
+    return () => window.clearInterval(t)
+  }, [])
+  return clockPerth()
+}
+
+function SyncDot() {
+  const s = useSyncStatus()
+  const pending = useStore((x) => x.rev !== x.syncedRev)
+  const [color, text] =
+    s.kind === 'synced' && !pending ? ['#2BB673', 'Synced']
+    : s.kind === 'syncing' ? ['#FF8A3D', 'Syncing']
+    : s.kind === 'offline' ? ['#9A9AA8', 'Saved offline']
+    : s.kind === 'error' ? ['#E5484D', 'Sync problem']
+    : s.kind === 'off' ? ['#5D5E6E', 'This device only']
+    : ['#FF8A3D', 'Saving']
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[12px] text-mute" title={s.kind === 'error' ? s.message : text}>
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: color, boxShadow: `0 0 8px ${color}` }} />
+      <span className="hidden sm:inline">{text}</span>
+    </span>
+  )
+}
+
+function TopBar() {
+  const time = useClock()
+  return (
+    <header className="relative z-10 flex items-end gap-4 px-4 pt-[max(14px,env(safe-area-inset-top))] pb-3 lg:px-6">
+      <motion.span
+        aria-hidden
+        className="absolute inset-x-0 top-0 h-px origin-left bg-gradient-to-r from-transparent via-ember to-transparent"
+        initial={firstVisit ? { scaleX: 0, opacity: 0 } : false}
+        animate={{ scaleX: 1, opacity: 0.55 }}
+        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+      />
+      <div className="min-w-0">
+        <h1 className="m-0 text-[22px] leading-none font-semibold tracking-[-0.03em]">Jarvis</h1>
+        <p className="subtitle m-0 mt-1 truncate text-[14px]">{longDatePerth()}</p>
+      </div>
+      <div className="ml-auto flex items-center gap-4">
+        <SyncDot />
+        <span className="num text-[13px] text-ink" aria-label={`Perth time ${time}`}>
+          {time} <span className="text-faint">AWST</span>
+        </span>
+      </div>
+    </header>
+  )
+}
+
+function FullPage({ id, onClose, initialTask }: { id: PageId; onClose: () => void; initialTask: string | null }) {
+  const onDragEnd = (_: unknown, info: PanInfo) => info.offset.x > 120 && onClose()
+  return (
+    <motion.div className="fixed inset-0 z-40" initial={{ opacity: 1 }} exit={{ opacity: 1 }}>
+      <motion.div
+        className="absolute inset-0 bg-night/75"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={onClose}
+      />
+      <motion.section
+        layoutId={`panel-${id}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="page-title"
+        className="absolute inset-0 flex flex-col overflow-hidden border border-rule bg-[#11121a] shadow-[0_30px_80px_rgb(0_0_0/0.6)] sm:inset-3 lg:inset-5"
+        style={{ borderRadius: 16 }}
+        transition={{ type: 'spring', stiffness: 260, damping: 32 }}
+      >
+        <header className="flex items-center gap-3 border-b border-rule px-5 pt-[max(14px,env(safe-area-inset-top))] pb-3.5 lg:px-8">
+          <h2 id="page-title" className="m-0 text-[20px] font-medium tracking-[-0.02em]">
+            <motion.span layoutId={`title-${id}`} className="inline-block">
+              {TITLES[id]}
+            </motion.span>
+          </h2>
+          <span className="ml-auto hidden text-[12px] text-faint sm:inline">Esc to close</span>
+          <button className="btn btn-quiet px-2.5! sm:ml-2" onClick={onClose} aria-label="Close" autoFocus>
+            <Close />
+          </button>
+        </header>
+        <motion.div
+          drag={coarse ? 'x' : false}
+          dragConstraints={{ left: 0, right: 0 }}
+          dragElastic={{ left: 0, right: 0.5 }}
+          onDragEnd={onDragEnd}
+          className="scroll-quiet min-h-0 flex-1 overflow-y-auto px-5 py-6 lg:px-8"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0, transition: { delay: 0.12, duration: 0.3 } }}
+          exit={{ opacity: 0, transition: { duration: 0.1 } }}
+        >
+          {id === 'todo' && <TodoPage initialTask={initialTask} />}
+          {id === 'settings' && <SettingsPage />}
+          {id === 'portfolio' && <div className="flex min-h-[60vh] flex-col"><PortfolioGhost big /></div>}
+          {id === 'finance' && <div className="flex flex-col"><FinanceNewsGhost big /></div>}
+          {id === 'map' && <div className="flex min-h-[60vh] flex-col"><MapGhost big /></div>}
+          {id === 'world' && <div className="flex flex-col"><WorldNewsGhost big /></div>}
+          {id === 'schedule' && <div className="flex h-[70vh] max-w-xl flex-col"><ScheduleRuler big /></div>}
+        </motion.div>
+      </motion.section>
+    </motion.div>
+  )
+}
+
+export default function App() {
+  const [page, go] = usePage()
+  const [task, setTask] = useState<string | null>(null)
+  const glow = useStore((s) => s.glow)
+  const quick = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    document.documentElement.dataset.glow = glow
+  }, [glow])
+  useEffect(() => startSync(), [])
+  useEffect(() => {
+    sessionStorage.setItem('jarvis.seen', '1')
+  }, [])
+
+  // q = quick add, Esc = close the open page
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null
+      const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+      if (e.key === 'Escape') {
+        if (typing) el!.blur()
+        else if (page) go(null)
+      } else if (e.key === 'q' && !typing && !page && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault()
+        quick.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [page, go])
+
+  const open = (p: PageId) => {
+    setTask(null)
+    go(p)
+  }
+  const openTask = (id: string) => {
+    setTask(id)
+    go('todo')
+  }
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className={`sky relative isolate flex min-h-dvh flex-col xl:h-dvh ${firstVisit ? '' : 'seen'}`}>
+        <TopBar />
+        <LayoutGroup>
+          <motion.main
+            initial={firstVisit ? 'hidden' : false}
+            animate="show"
+            variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07, delayChildren: 0.12 } } }}
+            className="relative z-10 grid min-h-0 flex-1 grid-cols-1 gap-4 px-4 pb-[max(16px,env(safe-area-inset-bottom))] md:grid-cols-2 lg:px-6 xl:grid-cols-[18fr_32fr_32fr_18fr] xl:gap-5"
+            inert={page ? true : undefined}
+            aria-hidden={page ? true : undefined}
+          >
+            {/* Left rail: to-do, habits, settings (bottom-left, as sketched) */}
+            <motion.div variants={rise} className="order-1 flex min-h-0 flex-col gap-5 md:col-span-2 xl:col-span-1 xl:border-r xl:border-rule xl:pr-5">
+              <TodoSection ref={quick} onOpen={open} openTask={openTask} />
+              <div className="border-t border-rule pt-4">
+                <Habits />
+              </div>
+              <motion.button
+                layoutId="panel-settings"
+                onClick={() => open('settings')}
+                className="group -mx-1.5 mt-auto flex items-center gap-2 self-start rounded-md px-1.5 py-1.5 text-[13.5px] text-mute hover:text-ink"
+              >
+                <Gear className="transition-transform duration-500 group-hover:rotate-90" />
+                <motion.span layoutId="title-settings" className="inline-block">Settings</motion.span>
+              </motion.button>
+            </motion.div>
+
+            {/* Middle-left: portfolio over finance news (linked) */}
+            <div className="order-2 flex min-h-0 flex-col gap-3">
+              <Panel id="portfolio" title="Portfolio today" onOpen={open} className="min-h-[260px] xl:min-h-0 xl:flex-[0_0_42%]">
+                <PortfolioGhost />
+              </Panel>
+              <LinkThread label="linked to the chart" />
+              <Panel id="finance" title="Finance & economy news" onOpen={open} className="min-h-[300px] xl:min-h-0 xl:flex-1">
+                <FinanceNewsGhost />
+              </Panel>
+            </div>
+
+            {/* Middle-right: map over world news (linked) */}
+            <div className="order-3 flex min-h-0 flex-col gap-3">
+              <Panel id="map" title="World map" onOpen={open} className="min-h-[260px] xl:min-h-0 xl:flex-[0_0_42%]">
+                <MapGhost />
+              </Panel>
+              <LinkThread label="linked to the map" />
+              <Panel id="world" title="Politics, war & world news" onOpen={open} className="min-h-[300px] xl:min-h-0 xl:flex-1">
+                <WorldNewsGhost />
+              </Panel>
+            </div>
+
+            {/* Right rail: schedule. On phone/tablet it leads the page as the Now strip. */}
+            <motion.div variants={rise} className="order-0 flex min-h-0 flex-col md:col-span-2 xl:order-4 xl:col-span-1 xl:border-l xl:border-rule xl:pl-5">
+              <Panel id="schedule" title="Schedule" onOpen={open} variant="rail" className="min-h-0 flex-1" aside={<span className="text-[12px] text-faint">Today</span>}>
+                <div className="hidden min-h-0 flex-1 flex-col xl:flex">
+                  <ScheduleRuler />
+                </div>
+                <div className="xl:hidden">
+                  <NowStrip />
+                </div>
+              </Panel>
+            </motion.div>
+          </motion.main>
+
+          <AnimatePresence>
+            {page && <FullPage key={page} id={page} onClose={() => go(null)} initialTask={page === 'todo' ? task : null} />}
+          </AnimatePresence>
+        </LayoutGroup>
+        <ToastHost />
+      </div>
+    </MotionConfig>
+  )
+}

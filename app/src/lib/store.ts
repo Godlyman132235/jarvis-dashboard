@@ -1,0 +1,256 @@
+import { useSyncExternalStore } from 'react'
+import { todayPerth } from './dates'
+import { toggleLog, type Habit, type HabitLog } from './habits'
+import {
+  DEFAULT_SETTINGS,
+  firstDue,
+  newId,
+  nextDue,
+  parseQuickAdd,
+  parseRepeat,
+  type Todo,
+  type TodoSettings,
+} from './todo'
+
+export type Glow = 'calm' | 'default' | 'bold'
+
+export interface State {
+  todos: Todo[]
+  settings: TodoSettings
+  habits: Habit[]
+  log: HabitLog
+  glow: Glow
+  /** ids present at the last successful sync (for the three-way merge) */
+  base: { todos: string[]; habits: string[]; log: string[] }
+  lastSync: string | null
+  /** true once the one-off Todoist import has been accepted or declined */
+  importDone: boolean
+  /** bumped on every local data change; sync pushes when it differs from syncedRev */
+  rev: number
+  syncedRev: number
+}
+
+const KEY = 'jarvis.v1'
+
+function initial(): State {
+  return {
+    todos: [],
+    settings: { ...DEFAULT_SETTINGS, updated: new Date(0).toISOString() },
+    habits: [],
+    log: {},
+    glow: 'default',
+    base: { todos: [], habits: [], log: [] },
+    lastSync: null,
+    importDone: false,
+    rev: 0,
+    syncedRev: 0,
+  }
+}
+
+function load(): State {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) return { ...initial(), ...JSON.parse(raw) }
+  } catch {
+    /* corrupt storage: start fresh rather than crash */
+  }
+  return initial()
+}
+
+let state: State = typeof localStorage === 'undefined' ? initial() : load()
+const listeners = new Set<() => void>()
+
+export function getState(): State {
+  return state
+}
+
+/** Replace state. `data: true` marks a user data change (queued for sync). */
+export function setState(fn: (s: State) => Partial<State>, data = true): void {
+  const patch = fn(state)
+  state = { ...state, ...patch, ...(data ? { rev: state.rev + 1 } : {}) }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state))
+  } catch {
+    /* storage full: keep running in memory */
+  }
+  listeners.forEach((l) => l())
+}
+
+export function subscribe(l: () => void): () => void {
+  listeners.add(l)
+  return () => listeners.delete(l)
+}
+
+export function useStore<T>(select: (s: State) => T): T {
+  return useSyncExternalStore(subscribe, () => select(state))
+}
+
+const now = () => new Date().toISOString()
+
+// ---------- to-do actions ----------
+
+export function addTodo(input: string, defaults: Partial<Todo> = {}): Todo | null {
+  const today = todayPerth()
+  const q = parseQuickAdd(input, today, state.settings.categories.map((c) => c.name))
+  if (!q.title) return null
+  const t: Todo = {
+    id: newId('t'),
+    title: q.title,
+    desc: null,
+    due: q.due,
+    dueTime: q.dueTime,
+    priority: q.priority,
+    categories: q.categories.length ? q.categories : (defaults.categories ?? []),
+    labels: q.labels,
+    section: defaults.section ?? null,
+    repeat: q.repeat,
+    subtasks: [],
+    done: false,
+    doneAt: null,
+    created: now(),
+    updated: now(),
+  }
+  if (defaults.priority && q.priority === 4) t.priority = defaults.priority
+  if (defaults.due !== undefined && !q.due) t.due = defaults.due
+  const newLabels = q.labels.filter((l) => !state.settings.labels.includes(l))
+  setState((s) => ({
+    todos: [...s.todos, t],
+    ...(newLabels.length ? { settings: { ...s.settings, labels: [...s.settings.labels, ...newLabels], updated: now() } } : {}),
+  }))
+  return t
+}
+
+export function updateTodo(id: string, patch: Partial<Todo>): void {
+  setState((s) => ({
+    todos: s.todos.map((t) => {
+      if (t.id !== id) return t
+      const next = { ...t, ...patch, updated: now() }
+      // a repeat rule set on a dateless task gets its first date
+      if (patch.repeat && !next.due) {
+        const r = parseRepeat(patch.repeat)
+        if (r) next.due = firstDue(r, todayPerth())
+      }
+      return next
+    }),
+  }))
+}
+
+/** Tick or untick. Repeating tasks move to their next date instead of closing. Returns the old copy for Undo. */
+export function toggleTodo(id: string): Todo | undefined {
+  const prev = state.todos.find((t) => t.id === id)
+  if (!prev) return
+  const rule = !prev.done ? parseRepeat(prev.repeat) : null
+  if (rule) {
+    updateTodo(id, {
+      due: nextDue(rule, prev.due, todayPerth()),
+      subtasks: prev.subtasks.map((st) => ({ ...st, done: false })),
+    })
+  } else {
+    updateTodo(id, { done: !prev.done, doneAt: prev.done ? null : now() })
+  }
+  return prev
+}
+
+export function restoreTodo(prev: Todo): void {
+  setState((s) => {
+    const exists = s.todos.some((t) => t.id === prev.id)
+    const copy = { ...prev, updated: now() }
+    return { todos: exists ? s.todos.map((t) => (t.id === prev.id ? copy : t)) : [...s.todos, copy] }
+  })
+}
+
+export function deleteTodo(id: string): Todo | undefined {
+  const prev = state.todos.find((t) => t.id === id)
+  setState((s) => ({ todos: s.todos.filter((t) => t.id !== id) }))
+  return prev
+}
+
+export function clearDone(): void {
+  setState((s) => ({ todos: s.todos.filter((t) => !t.done) }))
+}
+
+// ---------- settings ----------
+
+export function updateSettings(patch: Partial<TodoSettings>): void {
+  setState((s) => ({ settings: { ...s.settings, ...patch, updated: now() } }))
+}
+
+/** Rename a category everywhere it is used. */
+export function renameCategory(from: string, to: string): void {
+  const name = to.trim()
+  if (!name || state.settings.categories.some((c) => c.name === name)) return
+  setState((s) => ({
+    settings: {
+      ...s.settings,
+      categories: s.settings.categories.map((c) => (c.name === from ? { ...c, name } : c)),
+      filters: s.settings.filters.map((f) => ({ ...f, categories: f.categories?.map((c) => (c === from ? name : c)) })),
+      updated: now(),
+    },
+    todos: s.todos.map((t) =>
+      t.categories.includes(from) ? { ...t, categories: t.categories.map((c) => (c === from ? name : c)), updated: now() } : t,
+    ),
+  }))
+}
+
+export function deleteCategory(name: string): void {
+  setState((s) => ({
+    settings: { ...s.settings, categories: s.settings.categories.filter((c) => c.name !== name), updated: now() },
+    todos: s.todos.map((t) =>
+      t.categories.includes(name) ? { ...t, categories: t.categories.filter((c) => c !== name), updated: now() } : t,
+    ),
+  }))
+}
+
+export function deleteLabel(name: string): void {
+  setState((s) => ({
+    settings: { ...s.settings, labels: s.settings.labels.filter((l) => l !== name), updated: now() },
+    todos: s.todos.map((t) => (t.labels.includes(name) ? { ...t, labels: t.labels.filter((l) => l !== name), updated: now() } : t)),
+  }))
+}
+
+// ---------- habits ----------
+
+export function addHabit(name: string, days: number[]): void {
+  const n = name.trim()
+  if (!n) return
+  const h: Habit = { id: newId('h'), name: n, days: [...days].sort(), remindAt: '18:00', created: now(), updated: now() }
+  setState((s) => ({ habits: [...s.habits, h] }))
+}
+
+export function updateHabit(id: string, patch: Partial<Habit>): void {
+  setState((s) => ({ habits: s.habits.map((h) => (h.id === id ? { ...h, ...patch, updated: now() } : h)) }))
+}
+
+export function deleteHabit(id: string): void {
+  setState((s) => ({
+    habits: s.habits.filter((h) => h.id !== id),
+    log: Object.fromEntries(
+      Object.entries(s.log)
+        .map(([d, ids]) => [d, ids.filter((x) => x !== id)] as const)
+        .filter(([, ids]) => ids.length),
+    ),
+  }))
+}
+
+export function toggleHabit(id: string, date = todayPerth()): void {
+  setState((s) => ({ log: toggleLog(s.log, date, id) }))
+}
+
+// ---------- look ----------
+
+export function setGlow(glow: Glow): void {
+  setState(() => ({ glow }), false)
+}
+
+// ---------- Todoist one-off import ----------
+
+export function importTodos(items: Todo[]): number {
+  const have = new Set(state.todos.map((t) => t.id))
+  const fresh = items.filter((t) => !have.has(t.id)).map((t) => ({ ...t, updated: now() }))
+  setState((s) => ({ todos: [...s.todos, ...fresh], importDone: true }))
+  return fresh.length
+}
+
+export function skipImport(): void {
+  setState(() => ({ importDone: true }), false)
+}

@@ -19,3 +19,9 @@ One line per session: date, phase, what changed, anything learnt.
   secrets) + 10 tests. `SESSION_KEY` set; `SITE_PASSWORD` set by Sahaj. Learnt: Pages Functions need
   `compatibility_date` in wrangler.toml or the upload fails ("node:stream"). **Phase 0 marked done**
   at Sahaj's request; his two lock checks in docs/spec/phase-0.md still to tick.
+- 2026-11-24 — Phase 1, all sub-steps in one session at Sahaj's request: Vite/React/TS/Tailwind/Motion app in
+  `app/` (home grid 18/32/32/18, phone order Now→To-do→Portfolio→Finance→Map→World, honest placeholders,
+  shared-element full pages, To-do tabs/quick add/repeat/subtasks/sections/labels/saved filters, habits with
+  streaks, Settings, GitHub sync to jarvis-data with 3-way merge, PWA + offline). Schemas widened
+  (todos.items custom fields, new todos.settings). 20 Todoist tasks staged in gitignored `app/public/seed/`,
+  imported only when Sahaj taps "Import all". 22 app tests + 16 schema tests pass. Not yet deployed.

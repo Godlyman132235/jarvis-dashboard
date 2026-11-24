@@ -1,0 +1,158 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/schibsted-grotesk';
+@import '@fontsource/newsreader/400-italic.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+
+/* Tokens: docs/spec/phase-1.md (approved). */
+@theme {
+  --color-night: #0b0b10;
+  --color-slate: #1a1b26;
+  --color-slate-2: #14151e;
+  --color-rule: #262838;
+  --color-rule-2: #333548;
+  --color-ember: #f26b2b;
+  --color-ember-hot: #ff8a3d;
+  --color-navy: #1a2240;
+  --color-dim-ember: #3a1a0e;
+  --color-ink: #f2f2f2;
+  --color-mute: #9a9aa8;
+  --color-faint: #5d5e6e;
+  --color-up: #2bb673;
+  --color-down: #e5484d;
+
+  --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Newsreader', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root {
+  /* glow strength, set from Settings → Look */
+  --glow: 0.85;
+  color-scheme: dark;
+}
+:root[data-glow='calm'] { --glow: 0.5; }
+:root[data-glow='bold'] { --glow: 1.25; }
+
+html { background: var(--color-night); }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--color-night);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The two corner glows from the mood screenshot: navy bottom-left (calm), ember top-right. */
+.sky::before,
+.sky::after {
+  content: '';
+  position: fixed;
+  pointer-events: none;
+  z-index: 0;
+  border-radius: 50%;
+}
+.sky::before {
+  width: 80vmax; height: 80vmax; left: -32vmax; bottom: -40vmax;
+  background: radial-gradient(closest-side, rgb(26 34 64 / calc(0.95 * var(--glow))), transparent);
+}
+.sky::after {
+  width: 70vmax; height: 70vmax; right: -30vmax; top: -36vmax;
+  background: radial-gradient(closest-side, rgb(58 26 14 / calc(1 * var(--glow))), rgb(58 26 14 / calc(0.25 * var(--glow))) 55%, transparent);
+  animation: ignite 1.1s var(--ease-out-soft) both;
+}
+.sky.seen::after { animation: none; }
+@keyframes ignite {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@layer components {
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.subtitle { font-family: var(--font-serif); font-style: italic; color: var(--color-mute); }
+
+/* Cards (middle columns). Edge glow follows the cursor on desktop. */
+.card {
+  position: relative;
+  background: linear-gradient(180deg, rgb(26 27 38 / 0.92), rgb(20 21 30 / 0.92));
+  border: 1px solid var(--color-rule);
+  border-radius: 12px;
+}
+.card::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0%), rgb(242 107 43 / calc(0.6 * var(--glow))), transparent 65%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 768px) {
+  .card:hover::after { opacity: 1; }
+}
+
+/* "Needs you": overdue / due today / unticked habit. The only place ember glows at rest. */
+.needs {
+  box-shadow: inset 2px 0 0 var(--color-ember);
+  background-image: linear-gradient(90deg, rgb(242 107 43 / calc(0.10 * var(--glow))), transparent 55%);
+}
+.needs.overdue { box-shadow: inset 2px 0 0 var(--color-down); background-image: linear-gradient(90deg, rgb(229 72 77 / calc(0.10 * var(--glow))), transparent 55%); }
+
+/* Ghost shapes for sections that arrive in later phases. */
+.ghost { background: rgb(255 255 255 / 0.045); border-radius: 6px; }
+
+/* Focus: always visible for keyboard users. */
+:focus-visible { outline: 2px solid var(--color-ember-hot); outline-offset: 2px; border-radius: 6px; }
+button { cursor: pointer; }
+input, textarea, select { font: inherit; color: inherit; }
+::placeholder { color: var(--color-faint); }
+::selection { background: rgb(242 107 43 / 0.35); }
+
+.scroll-quiet { scrollbar-width: thin; scrollbar-color: var(--color-rule) transparent; }
+.scroll-quiet::-webkit-scrollbar { width: 6px; }
+.scroll-quiet::-webkit-scrollbar-thumb { background: var(--color-rule); border-radius: 3px; }
+
+.field {
+  width: 100%;
+  background: rgb(11 11 16 / 0.6);
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+  padding: 8px 10px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.field:focus { border-color: rgb(242 107 43 / 0.6); box-shadow: 0 0 0 3px rgb(242 107 43 / 0.12); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 36px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--color-rule-2); color: var(--color-ink); background: transparent;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+.btn:hover { border-color: var(--color-mute); }
+.btn-ember { background: var(--color-ember); border-color: var(--color-ember); color: #160a04; font-weight: 600; }
+.btn-ember:hover { background: var(--color-ember-hot); border-color: var(--color-ember-hot); }
+.btn-quiet { border-color: transparent; color: var(--color-mute); }
+.btn-quiet:hover { color: var(--color-ink); border-color: var(--color-rule); }
+
+@media (pointer: coarse) {
+  .btn { min-height: 44px; }
+}
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sky::after { animation: none; }
+  .card::after { transition: none; }
+}

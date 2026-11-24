@@ -11,6 +11,15 @@ const CASES = {
     good: [{ id: 't1', title: 'Essay', desc: null, due: '2026-11-27', dueTime: '09:00', priority: 1, categories: ['School'], subtasks: [{ id: 's1', title: 'Outline', done: false }], done: false, doneAt: null, created: T, updated: T }],
     bad:  [{ id: 't1', title: 'Essay', priority: 5, categories: ['School'], done: false, created: T, updated: T }],
   },
+  'todos.items (custom fields)': {
+    schema: 'todos.items',
+    good: [{ id: 't2', title: 'Gloves', priority: 4, categories: ['Gear'], labels: ['shop'], section: 'Kit', repeat: 'every 2 weeks', done: false, created: T, updated: T }],
+    bad:  [{ id: 't2', title: 'Gloves', priority: 4, categories: ['Gear'], repeat: 'sometimes', done: false, created: T, updated: T }],
+  },
+  'todos.settings': {
+    good: { categories: [{ name: 'School', color: '#4C7DFF' }], labels: ['exam'], priorityNames: { 1: 'Urgent', 2: 'High', 3: 'Medium', 4: 'Low' }, filters: [{ id: 'f1', name: 'School this week', categories: ['School'], due: 'week' }], updated: T },
+    bad:  { categories: [{ name: 'School', color: 'blue' }], labels: [], priorityNames: { 1: 'a', 2: 'b', 3: 'c', 4: 'd' }, filters: [], updated: T },
+  },
   'habits.habits': {
     good: [{ id: 'h1', name: 'Read', days: [1, 3, 5], remindAt: '18:00', created: T }],
     bad:  [{ id: 'h1', name: 'Read', days: [1], remindAt: '6pm', created: T }],
@@ -78,7 +87,8 @@ test('every schema compiles', () => {
 
 test('there is a schema for every B3 file, and a test case for every schema', () => {
   const ids = schemaIds().sort()
-  assert.deepEqual(ids, Object.keys(CASES).sort(), 'schemas and test cases are out of step')
+  const covered = [...new Set(Object.entries(CASES).map(([k, c]) => c.schema ?? k))].sort()
+  assert.deepEqual(ids, covered, 'schemas and test cases are out of step')
   for (const entry of MAP) {
     assert.ok(ids.includes(entry.schema), `${entry.file ?? entry.dir} has no schema`)
   }
@@ -87,7 +97,7 @@ test('there is a schema for every B3 file, and a test case for every schema', ()
 test('good samples validate', () => {
   const ajv = buildAjv()
   for (const [id, c] of Object.entries(CASES)) {
-    const validate = ajv.getSchema(id)
+    const validate = ajv.getSchema(c.schema ?? id)
     assert.ok(validate(c.good), `${id} rejected a good sample:\n${ajv.errorsText(validate.errors)}`)
   }
 })
@@ -95,7 +105,7 @@ test('good samples validate', () => {
 test('malformed samples are rejected', () => {
   const ajv = buildAjv()
   for (const [id, c] of Object.entries(CASES)) {
-    const validate = ajv.getSchema(id)
+    const validate = ajv.getSchema(c.schema ?? id)
     assert.equal(validate(c.bad), false, `${id} accepted a malformed sample — it must fail loudly`)
   }
 })

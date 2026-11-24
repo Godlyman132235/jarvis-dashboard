@@ -1,5 +1,5 @@
-# Cloudflare Pages project. Phase 1 switches pages_build_output_dir to the Vite build (app/dist).
+# Cloudflare Pages project. Serves the Vite build: run `npm --prefix app run build` before deploying.
 # functions/ (the password lock) sits at the repo root and is picked up automatically.
 name = "jarvis-dashboard"
-pages_build_output_dir = "app"
+pages_build_output_dir = "app/dist"
 compatibility_date = "2025-09-01"

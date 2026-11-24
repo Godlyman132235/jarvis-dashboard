@@ -18,3 +18,7 @@ secrets/
 .DS_Store
 .idea/
 *.log
+
+# Personal data imported from Todoist (local only; real copy lives in jarvis-data)
+app/public/seed/
+.playwright-mcp/

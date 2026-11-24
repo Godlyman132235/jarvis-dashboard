@@ -1,0 +1,199 @@
+// Sync with the private jarvis-data repo through the GitHub REST API.
+// Re-read before write, three-way item merge, newest wins (00-core B2).
+// The token is typed once per device and kept only in this browser's storage
+// (macOS Keychain arrives with the Mac app in Phase 8). It never goes in the repo.
+import { useSyncExternalStore } from 'react'
+import type { Habit, HabitLog } from './habits'
+import { logKeys, mergeItems, mergeLog, newest } from './merge'
+import { getState, setState, subscribe } from './store'
+import type { Todo, TodoSettings } from './todo'
+
+const TOKEN_KEY = 'jarvis.githubToken'
+const REPO_KEY = 'jarvis.dataRepo'
+export const DEFAULT_REPO = 'Godlyman132235/jarvis-data'
+
+export type SyncStatus =
+  | { kind: 'off' }
+  | { kind: 'syncing' }
+  | { kind: 'synced'; at: string }
+  | { kind: 'offline' }
+  | { kind: 'error'; message: string }
+
+let status: SyncStatus = { kind: 'off' }
+const statusListeners = new Set<() => void>()
+function setStatus(s: SyncStatus) {
+  status = s
+  statusListeners.forEach((l) => l())
+}
+export function useSyncStatus(): SyncStatus {
+  return useSyncExternalStore(
+    (l) => {
+      statusListeners.add(l)
+      return () => statusListeners.delete(l)
+    },
+    () => status,
+  )
+}
+
+export function getToken(): string {
+  return localStorage.getItem(TOKEN_KEY) ?? ''
+}
+export function getRepo(): string {
+  return localStorage.getItem(REPO_KEY) || DEFAULT_REPO
+}
+export function saveConnection(token: string, repo: string): void {
+  if (token) localStorage.setItem(TOKEN_KEY, token.trim())
+  else localStorage.removeItem(TOKEN_KEY)
+  localStorage.setItem(REPO_KEY, repo.trim() || DEFAULT_REPO)
+  setStatus(token ? { kind: 'syncing' } : { kind: 'off' })
+  if (token) void syncNow()
+}
+
+// ---------- GitHub contents API ----------
+
+class Conflict extends Error {}
+
+function b64encode(text: string): string {
+  const bytes = new TextEncoder().encode(text)
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(bin)
+}
+function b64decode(b64: string): string {
+  const bin = atob(b64.replace(/\n/g, ''))
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))
+}
+
+async function gh(path: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(`https://api.github.com/repos/${getRepo()}/contents/${path}`, {
+    ...init,
+    cache: 'no-store',
+    headers: {
+      Authorization: `Bearer ${getToken()}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(init.headers ?? {}),
+    },
+  })
+}
+
+async function readFile<T>(path: string): Promise<{ data: T | null; sha: string | null }> {
+  const res = await gh(path)
+  if (res.status === 404) return { data: null, sha: null }
+  if (res.status === 401) throw new Error('GitHub token was refused. Paste a new one in Settings → Sync.')
+  if (!res.ok) throw new Error(`Couldn't read ${path} (GitHub ${res.status}).`)
+  const body = await res.json()
+  return { data: JSON.parse(b64decode(body.content)) as T, sha: body.sha }
+}
+
+async function writeFile(path: string, data: unknown, sha: string | null): Promise<void> {
+  const res = await gh(path, {
+    method: 'PUT',
+    body: JSON.stringify({
+      message: `app: update ${path}`,
+      content: b64encode(JSON.stringify(data, null, 2) + '\n'),
+      ...(sha ? { sha } : {}),
+    }),
+  })
+  if (res.status === 409 || res.status === 422) throw new Conflict(path)
+  if (!res.ok) throw new Error(`Couldn't save ${path} (GitHub ${res.status}).`)
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+/** Read, merge, write back if changed. Retries once on a write race. */
+async function syncFile<T>(path: string, merge: (remote: T | null) => T): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    const { data, sha } = await readFile<T>(path)
+    const merged = merge(data)
+    if (same(merged, data)) return merged
+    try {
+      await writeFile(path, merged, sha)
+      return merged
+    } catch (e) {
+      if (e instanceof Conflict && attempt < 2) continue
+      throw e
+    }
+  }
+}
+
+// ---------- the sync loop ----------
+
+let running: Promise<void> | null = null
+
+export function syncNow(): Promise<void> {
+  if (!getToken()) {
+    setStatus({ kind: 'off' })
+    return Promise.resolve()
+  }
+  if (!navigator.onLine) {
+    setStatus({ kind: 'offline' })
+    return Promise.resolve()
+  }
+  if (running) return running
+  running = (async () => {
+    setStatus({ kind: 'syncing' })
+    const startRev = getState().rev
+    const s = getState()
+    try {
+      const todos = await syncFile<Todo[]>('todos/items.json', (r) => mergeItems(s.todos, r ?? [], s.base.todos))
+      const settings = await syncFile<TodoSettings>('todos/settings.json', (r) => newest(s.settings, r))
+      const habits = await syncFile<Habit[]>('habits/habits.json', (r) => mergeItems(s.habits, r ?? [], s.base.habits))
+      const log = await syncFile<HabitLog>('habits/log.json', (r) => mergeLog(s.log, r ?? {}, s.base.log))
+      const at = new Date().toISOString()
+      setState((cur) => {
+        // edits made while we were syncing stay queued for the next round
+        // (and the base stays as it was, so nothing fetched this round looks "deleted here")
+        if (cur.rev !== startRev) return { lastSync: at }
+        return {
+          todos,
+          settings,
+          habits,
+          log,
+          base: { todos: todos.map((t) => t.id), habits: habits.map((h) => h.id), log: logKeys(log) },
+          lastSync: at,
+          syncedRev: cur.rev,
+        }
+      }, false)
+      setStatus({ kind: 'synced', at })
+    } catch (e) {
+      setStatus(navigator.onLine ? { kind: 'error', message: (e as Error).message } : { kind: 'offline' })
+    } finally {
+      running = null
+    }
+  })()
+  return running
+}
+
+/** Start background sync: on load, after edits (2 s debounce), every 45 s while visible, and when back online. */
+export function startSync(): () => void {
+  let timer: number | undefined
+  const kick = () => {
+    window.clearTimeout(timer)
+    timer = window.setTimeout(() => void syncNow(), 2000)
+  }
+  const unsub = subscribe(() => {
+    const s = getState()
+    if (s.rev !== s.syncedRev) {
+      if (!navigator.onLine && getToken()) setStatus({ kind: 'offline' })
+      kick()
+    }
+  })
+  const every = window.setInterval(() => {
+    if (document.visibilityState === 'visible') void syncNow()
+  }, 45000)
+  const online = () => void syncNow()
+  const offline = () => getToken() && setStatus({ kind: 'offline' })
+  window.addEventListener('online', online)
+  window.addEventListener('offline', offline)
+  document.addEventListener('visibilitychange', online)
+  void syncNow()
+  return () => {
+    unsub()
+    window.clearInterval(every)
+    window.clearTimeout(timer)
+    window.removeEventListener('online', online)
+    window.removeEventListener('offline', offline)
+    document.removeEventListener('visibilitychange', online)
+  }
+}

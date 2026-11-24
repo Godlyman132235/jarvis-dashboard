@@ -1,0 +1,359 @@
+import { motion } from 'motion/react'
+import { useState } from 'react'
+import {
+  deleteCategory,
+  deleteLabel,
+  getState,
+  renameCategory,
+  setGlow,
+  setState,
+  updateSettings,
+  useStore,
+  type Glow,
+} from '../lib/store'
+import { DEFAULT_REPO, getRepo, getToken, saveConnection, syncNow, useSyncStatus } from '../lib/sync'
+import { newId, PRIORITY_COLOR, type SavedFilter } from '../lib/todo'
+import { Close, Flag, Plus, Trash } from '../ui/icons'
+import { toast } from '../ui/Toast'
+
+type Tab = 'todo' | 'look' | 'sync' | 'data'
+
+function Group({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+  return (
+    <section className="border-b border-rule py-6 first:pt-2">
+      <h3 className="m-0 text-[15px] font-medium">{title}</h3>
+      {note && <p className="mt-1 mb-0 text-[13px] text-mute">{note}</p>}
+      <div className="mt-4">{children}</div>
+    </section>
+  )
+}
+
+function Categories() {
+  const cats = useStore((s) => s.settings.categories)
+  const [name, setName] = useState('')
+  const [color, setColor] = useState('#F26B2B')
+  const move = (i: number, d: number) => {
+    const next = [...cats]
+    const [x] = next.splice(i, 1)
+    next.splice(i + d, 0, x)
+    updateSettings({ categories: next })
+  }
+  return (
+    <>
+      <ul className="m-0 space-y-1.5 p-0">
+        {cats.map((c, i) => (
+          <li key={c.name} className="flex list-none items-center gap-2">
+            <input
+              type="color"
+              value={c.color}
+              aria-label={`Colour for ${c.name}`}
+              onChange={(e) => updateSettings({ categories: cats.map((x) => (x.name === c.name ? { ...x, color: e.target.value.toUpperCase() } : x)) })}
+              className="h-8 w-8 shrink-0 cursor-pointer rounded-full border border-rule bg-transparent p-0.5"
+            />
+            <input
+              defaultValue={c.name}
+              aria-label={`Rename ${c.name}`}
+              className="field max-w-60 text-[13.5px]"
+              onBlur={(e) => e.target.value.trim() !== c.name && renameCategory(c.name, e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            />
+            <button className="btn btn-quiet px-2!" disabled={i === 0} aria-label={`Move ${c.name} up`} onClick={() => move(i, -1)}>
+              ↑
+            </button>
+            <button className="btn btn-quiet px-2!" disabled={i === cats.length - 1} aria-label={`Move ${c.name} down`} onClick={() => move(i, 1)}>
+              ↓
+            </button>
+            <button
+              className="btn btn-quiet px-2! hover:text-down!"
+              aria-label={`Delete ${c.name}`}
+              onClick={() => {
+                deleteCategory(c.name)
+                toast(`Deleted category ${c.name}. Tasks keep their other categories.`)
+              }}
+            >
+              <Trash className="h-3.5 w-3.5" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="mt-3 flex items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const n = name.trim()
+          if (!n || cats.some((c) => c.name.toLowerCase() === n.toLowerCase())) return
+          updateSettings({ categories: [...cats, { name: n, color: color.toUpperCase() }] })
+          setName('')
+          toast(`Added category ${n}`)
+        }}
+      >
+        <input type="color" value={color} onChange={(e) => setColor(e.target.value)} aria-label="New category colour" className="h-8 w-8 shrink-0 cursor-pointer rounded-full border border-rule bg-transparent p-0.5" />
+        <input className="field max-w-60 text-[13.5px]" placeholder="New category" value={name} onChange={(e) => setName(e.target.value)} aria-label="New category name" />
+        <button className="btn"><Plus /> Add</button>
+      </form>
+    </>
+  )
+}
+
+function Labels() {
+  const labels = useStore((s) => s.settings.labels)
+  const [name, setName] = useState('')
+  return (
+    <>
+      <div className="flex flex-wrap gap-1.5">
+        {labels.map((l) => (
+          <span key={l} className="inline-flex items-center gap-1 rounded-full border border-rule py-1 pr-1.5 pl-3 text-[12.5px] text-mute">
+            @{l}
+            <button aria-label={`Delete label ${l}`} className="rounded-full p-0.5 hover:text-down" onClick={() => deleteLabel(l)}>
+              <Close className="h-3 w-3" />
+            </button>
+          </span>
+        ))}
+        {!labels.length && <span className="text-[13px] text-faint">No labels yet. Type @label in quick add, or add one here.</span>}
+      </div>
+      <form
+        className="mt-3 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const n = name.trim().replace(/^@/, '')
+          if (!n || labels.includes(n)) return
+          updateSettings({ labels: [...labels, n] })
+          setName('')
+        }}
+      >
+        <input className="field max-w-60 text-[13.5px]" placeholder="New label" value={name} onChange={(e) => setName(e.target.value)} aria-label="New label" />
+        <button className="btn"><Plus /> Add</button>
+      </form>
+    </>
+  )
+}
+
+function Priorities() {
+  const names = useStore((s) => s.settings.priorityNames)
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      {(['1', '2', '3', '4'] as const).map((p) => (
+        <label key={p} className="flex items-center gap-2">
+          <Flag className="h-4 w-4 shrink-0" style={{ color: PRIORITY_COLOR[Number(p) as 1] }} />
+          <span className="num w-6 text-[12px] text-faint">P{p}</span>
+          <input
+            className="field text-[13.5px]"
+            defaultValue={names[p]}
+            onBlur={(e) => e.target.value.trim() && e.target.value !== names[p] && updateSettings({ priorityNames: { ...names, [p]: e.target.value.trim() } })}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          />
+        </label>
+      ))}
+    </div>
+  )
+}
+
+function Filters() {
+  const { filters, categories, labels } = useStore((s) => s.settings)
+  const blank: SavedFilter = { id: '', name: '', categories: [], labels: [], priority: null, due: 'any' }
+  const [f, setF] = useState<SavedFilter>(blank)
+  return (
+    <>
+      <ul className="m-0 space-y-1.5 p-0">
+        {filters.map((x) => (
+          <li key={x.id} className="flex list-none items-center gap-3 text-[13.5px]">
+            <span className="font-medium">{x.name}</span>
+            <span className="num text-[11.5px] text-faint">
+              {[...(x.categories ?? []).map((c) => `#${c}`), ...(x.labels ?? []).map((l) => `@${l}`), x.priority ? `P${x.priority}` : '', x.due && x.due !== 'any' ? `due:${x.due}` : '']
+                .filter(Boolean)
+                .join('  ')}
+            </span>
+            <button className="btn btn-quiet ml-auto px-2! hover:text-down!" aria-label={`Delete filter ${x.name}`} onClick={() => updateSettings({ filters: filters.filter((y) => y.id !== x.id) })}>
+              <Trash className="h-3.5 w-3.5" />
+            </button>
+          </li>
+        ))}
+        {!filters.length && <li className="list-none text-[13px] text-faint">No saved filters. Each one becomes a tab next to All.</li>}
+      </ul>
+      <form
+        className="mt-4 space-y-3 rounded-xl border border-rule p-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!f.name.trim()) return
+          updateSettings({ filters: [...filters, { ...f, id: newId('f'), name: f.name.trim() }] })
+          setF(blank)
+          toast(`Saved filter ${f.name.trim()}. It's now a tab.`)
+        }}
+      >
+        <input className="field max-w-72 text-[13.5px]" placeholder="Filter name, e.g. School this week" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-label="Filter name" />
+        <div className="flex flex-wrap gap-1.5">
+          {categories.map((c) => {
+            const on = f.categories?.includes(c.name)
+            return (
+              <button type="button" key={c.name} aria-pressed={on} onClick={() => setF({ ...f, categories: on ? f.categories!.filter((x) => x !== c.name) : [...(f.categories ?? []), c.name] })}
+                className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] ${on ? 'text-ink' : 'border-rule text-mute'}`}
+                style={on ? { borderColor: c.color, background: `${c.color}22` } : undefined}>
+                <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />
+                {c.name}
+              </button>
+            )
+          })}
+          {labels.map((l) => {
+            const on = f.labels?.includes(l)
+            return (
+              <button type="button" key={l} aria-pressed={on} onClick={() => setF({ ...f, labels: on ? f.labels!.filter((x) => x !== l) : [...(f.labels ?? []), l] })}
+                className={`min-h-8 rounded-full border px-3 text-[12px] ${on ? 'border-ember text-ink' : 'border-rule text-mute'}`}>
+                @{l}
+              </button>
+            )
+          })}
+        </div>
+        <div className="flex flex-wrap gap-3 text-[13px]">
+          <label className="flex items-center gap-2 text-mute">
+            Priority
+            <select className="field w-auto! py-1" value={f.priority ?? ''} onChange={(e) => setF({ ...f, priority: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">Any</option>
+              {[1, 2, 3, 4].map((p) => <option key={p} value={p}>P{p}</option>)}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-mute">
+            Due
+            <select className="field w-auto! py-1" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value as SavedFilter['due'] })}>
+              <option value="any">Any time</option>
+              <option value="overdue">Overdue</option>
+              <option value="today">Today or overdue</option>
+              <option value="week">Within 7 days</option>
+              <option value="none">No date</option>
+            </select>
+          </label>
+          <button className="btn btn-ember ml-auto" disabled={!f.name.trim()}>Save filter</button>
+        </div>
+      </form>
+    </>
+  )
+}
+
+function Look() {
+  const glow = useStore((s) => s.glow)
+  const opts: { id: Glow; label: string; note: string }[] = [
+    { id: 'calm', label: 'Calm', note: 'Barely there. Best late at night.' },
+    { id: 'default', label: 'Default', note: 'Faint corners, ember only where something needs you.' },
+    { id: 'bold', label: 'Bold', note: 'Stronger corner glow and edges.' },
+  ]
+  return (
+    <Group title="Glow" note="How strongly the corners and edges light up.">
+      <div className="grid gap-2 sm:grid-cols-3">
+        {opts.map((o) => (
+          <button key={o.id} aria-pressed={glow === o.id} onClick={() => setGlow(o.id)}
+            className={`rounded-xl border p-4 text-left transition-colors ${glow === o.id ? 'border-ember/70 bg-ember/[0.07]' : 'border-rule hover:border-rule-2'}`}>
+            <span className="block font-medium">{o.label}</span>
+            <span className="mt-1 block text-[12.5px] text-mute">{o.note}</span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-4 mb-0 text-[12.5px] text-faint">Motion follows your device's "Reduce motion" setting.</p>
+    </Group>
+  )
+}
+
+function Sync() {
+  const status = useSyncStatus()
+  const lastSync = useStore((s) => s.lastSync)
+  const [token, setToken] = useState(getToken())
+  const [repo, setRepo] = useState(getRepo())
+  const text =
+    status.kind === 'off' ? 'Not connected. Everything is saved on this device only.'
+    : status.kind === 'syncing' ? 'Syncing…'
+    : status.kind === 'synced' ? `Synced at ${new Date(status.at).toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' })}`
+    : status.kind === 'offline' ? 'Offline. Changes are saved here and sync when you reconnect.'
+    : status.message
+  return (
+    <>
+      <Group title="Connect to jarvis-data" note="Your tasks and habits sync through your private GitHub repo, so a tick on the iPhone shows on the Mac within a minute.">
+        <form className="max-w-lg space-y-3" onSubmit={(e) => { e.preventDefault(); saveConnection(token, repo); toast(token ? 'Connected. Syncing now.' : 'Disconnected.') }}>
+          <label className="grid gap-1.5">
+            <span className="text-[12px] text-mute">GitHub token (fine-grained, Contents read and write on jarvis-data only)</span>
+            <input className="field num text-[13px]" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="github_pat_…" />
+          </label>
+          <label className="grid gap-1.5">
+            <span className="text-[12px] text-mute">Repo</span>
+            <input className="field num text-[13px]" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder={DEFAULT_REPO} />
+          </label>
+          <div className="flex gap-2">
+            <button className="btn btn-ember">Save and sync</button>
+            <button type="button" className="btn" onClick={() => void syncNow()} disabled={!getToken()}>Sync now</button>
+          </div>
+        </form>
+        <p className={`mt-4 mb-0 text-[13px] ${status.kind === 'error' ? 'text-down' : 'text-mute'}`}>{text}</p>
+        {lastSync && <p className="num mt-1 mb-0 text-[11.5px] text-faint">Last full sync {lastSync.replace('T', ' ').slice(0, 16)} UTC</p>}
+      </Group>
+      <Group title="Where the token lives">
+        <p className="m-0 max-w-lg text-[13px] text-mute">
+          Only in this browser on this device. It's never sent anywhere except GitHub and never saved in the code. Type it once on each device. To remove it, clear the box and press Save.
+        </p>
+      </Group>
+    </>
+  )
+}
+
+function Data() {
+  const todos = useStore((s) => s.todos)
+  const habits = useStore((s) => s.habits)
+  const importDone = useStore((s) => s.importDone)
+  return (
+    <>
+      <Group title="Todoist import" note="Your Todoist tasks were copied once. You can bring the import banner back if you skipped it.">
+        <button className="btn" disabled={!importDone} onClick={() => { setState(() => ({ importDone: false }), false); toast('Import banner is back on the To-do list.') }}>
+          Show import again
+        </button>
+      </Group>
+      <Group title="Export" note={`${todos.length} tasks and ${habits.length} habits on this device.`}>
+        <button
+          className="btn"
+          onClick={() => {
+            const s = getState()
+            const blob = new Blob([JSON.stringify({ todos: s.todos, settings: s.settings, habits: s.habits, log: s.log }, null, 2)], { type: 'application/json' })
+            const a = document.createElement('a')
+            a.href = URL.createObjectURL(blob)
+            a.download = `jarvis-backup-${new Date().toISOString().slice(0, 10)}.json`
+            a.click()
+            URL.revokeObjectURL(a.href)
+          }}
+        >
+          Download a backup
+        </button>
+      </Group>
+    </>
+  )
+}
+
+export function SettingsPage() {
+  const [tab, setTab] = useState<Tab>('todo')
+  const tabs: { id: Tab; label: string }[] = [
+    { id: 'todo', label: 'To-do' },
+    { id: 'look', label: 'Look' },
+    { id: 'sync', label: 'Sync' },
+    { id: 'data', label: 'Data' },
+  ]
+  return (
+    <div className="grid gap-8 md:grid-cols-[180px_minmax(0,1fr)]">
+      <nav className="flex gap-1 md:flex-col" aria-label="Settings sections">
+        {tabs.map((t) => (
+          <button key={t.id} onClick={() => setTab(t.id)} aria-current={tab === t.id}
+            className={`relative rounded-lg px-3 py-2 text-left text-[14px] transition-colors ${tab === t.id ? 'text-ink' : 'text-mute hover:text-ink'}`}>
+            {tab === t.id && <motion.span layoutId="settings-tab" className="absolute inset-0 rounded-lg border border-rule bg-white/[0.04]" />}
+            <span className="relative">{t.label}</span>
+          </button>
+        ))}
+      </nav>
+      <div className="max-w-3xl min-w-0">
+        {tab === 'todo' && (
+          <>
+            <Group title="Categories" note="A task can have several. Colours show as dots on every task."><Categories /></Group>
+            <Group title="Labels" note="Free tags, like @exam or @shop."><Labels /></Group>
+            <Group title="Priority names" note="Rename P1–P4. The flag icon stays, so priority never relies on colour alone."><Priorities /></Group>
+            <Group title="Saved filters"><Filters /></Group>
+          </>
+        )}
+        {tab === 'look' && <Look />}
+        {tab === 'sync' && <Sync />}
+        {tab === 'data' && <Data />}
+      </div>
+    </div>
+  )
+}
