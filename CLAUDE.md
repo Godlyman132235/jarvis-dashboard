@@ -16,3 +16,18 @@ Data lives in the separate private repo jarvis-data (shapes in 00-core B3).
 Phase order: 0 set-up, 1 look+home+todo+habits, 2 Jarvis connection, 3 schedule,
 4 finance, 5 news, 6 map, 7 alerts, 8 Mac app+widget, 9 Roamies fork.
 When this file and a phase file disagree, the phase file wins for that phase's detail.
+
+## Tools (use without being asked)
+- Library code (React, Vite, Tailwind, Tauri 2, Lightweight Charts, FullCalendar,
+  MapLibre, Framer Motion): check current docs with the Context7 MCP first.
+- Cloudflare (Pages Functions, Workers, cron, secrets, wrangler): cloudflare-docs MCP.
+- UI work: follow the frontend-design skill + design tokens in 00-core.
+- After UI changes: ONE Playwright screenshot at 390px wide and one at desktop width,
+  compare with the spec, fix, done. No screenshot loops.
+- Phase 2 jarvis-mcp: use the mcp-builder skill.
+- Phase end, in order: webapp-testing skill on the phase's main flows -> /code-review
+  -> /security-review -> /commit-push-pr.
+- Never add MCPs, plugins or packages from GitHub without asking Sahaj.
+- Big tasks: plan mode first. Suggest /clear when switching to unrelated work.
+- Once app/ has a typecheck or lint script, run it after edits (only changed code).
+
