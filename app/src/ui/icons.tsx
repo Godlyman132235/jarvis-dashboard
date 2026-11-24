@@ -43,3 +43,6 @@ export const Link = (p: SVGProps<SVGSVGElement>) => (
 export const Chevron = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="m6 3.5 4.5 4.5L6 12.5" /></svg>
 )
+export const Pencil = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M10.5 2.5 13.5 5.5 5.5 13.5H2.5V10.5ZM9 4l3 3" /></svg>
+)

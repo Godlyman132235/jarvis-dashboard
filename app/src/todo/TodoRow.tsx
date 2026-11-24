@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { addDays, todayPerth, weekday } from '../lib/dates'
 import { getState, restoreTodo, toggleTodo, updateTodo, useStore } from '../lib/store'
 import { dueInfo, needsYou, PRIORITY_COLOR, type Todo } from '../lib/todo'
-import { Flag, Repeat } from '../ui/icons'
+import { Flag, Pencil, Repeat } from '../ui/icons'
 import { toast } from '../ui/Toast'
 
 const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
@@ -104,11 +104,11 @@ interface RowProps {
   today: string
   big?: boolean
   selected?: boolean
-  onOpen?: () => void
+  onEdit?: () => void
 }
 
 /** One task. Phones: swipe right to complete, swipe left to reschedule. */
-export function TodoRow({ todo, today, big = false, selected = false, onOpen }: RowProps) {
+export function TodoRow({ todo, today, big = false, selected = false, onEdit }: RowProps) {
   const [resched, setResched] = useState(false)
   const due = dueInfo(todo, today)
   const pnames = useStore((s) => s.settings.priorityNames)
@@ -142,9 +142,8 @@ export function TodoRow({ todo, today, big = false, selected = false, onOpen }: 
           <Check todo={todo} onTick={() => tick(todo)} />
         </div>
         <button
-          onClick={onOpen}
+          onClick={onEdit}
           className="min-w-0 flex-1 text-left"
-          aria-label={`Open ${todo.title}`}
         >
           <span
             className={`${big ? 'block text-[16px] font-medium' : 'line-clamp-2 text-[13.5px]'} ${
@@ -193,6 +192,20 @@ export function TodoRow({ todo, today, big = false, selected = false, onOpen }: 
             ))}
           </span>
         </button>
+        {onEdit && (
+          <button
+            onClick={onEdit}
+            aria-label={`Edit ${todo.title}`}
+            className={`absolute top-2 right-2 inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-medium shadow-[0_0_0_4px_#0f1017] transition-[opacity,color,border-color,background-color] duration-150 pointer-coarse:static pointer-coarse:self-center pointer-coarse:shadow-none ${
+              selected
+                ? 'border-ember/70 bg-[#2a170f] text-ember-hot opacity-100'
+                : 'border-rule-2 bg-[#14151e] text-mute opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:border-ember/70 hover:text-ember-hot focus-visible:opacity-100 pointer-coarse:opacity-100'
+            }`}
+          >
+            <Pencil className="h-3 w-3" />
+            {selected ? 'Editing' : 'Edit'}
+          </button>
+        )}
       </motion.div>
       {resched && (
         <div className="flex flex-wrap gap-1.5 px-2 pb-2 pl-10">

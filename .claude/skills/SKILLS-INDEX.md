@@ -72,3 +72,6 @@ security-guidance, typescript-lsp, commit-commands, skill-creator (Anthropic's o
 Copy the research skills (company-research, finance-news-sentiment, unbiased-news,
 earnings-preview, thesis-tracker, catalyst-calendar) into `jarvis-brain/skills/`, and add
 the same three finance MCPs plus jarvis-mcp to `~/Roamies/Data/mcp.json`.
+
+## UI review
+`web-design-guidelines` (Vercel, installed 24 Nov 2026): checklist for forms, focus, hover, touch and copy. Use with frontend-design; our sentence-case copy rule wins over its Title Case rule.

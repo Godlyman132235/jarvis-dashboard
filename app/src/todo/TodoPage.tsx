@@ -4,7 +4,8 @@ import { todayPerth } from '../lib/dates'
 import { clearDone, useStore } from '../lib/store'
 import { tabItems, type TabId, type Todo } from '../lib/todo'
 import { Habits } from '../habits/Habits'
-import { QuickAdd, Tabs, ImportBanner } from './parts'
+import { Tabs, ImportBanner } from './parts'
+import { Plus } from '../ui/icons'
 import { TodoEditor } from './TodoEditor'
 import { TodoRow } from './TodoRow'
 
@@ -21,7 +22,7 @@ function useWide() {
 }
 
 /** Full To-do page: big descriptions, inline edit of everything, filter by category, habits. */
-export function TodoPage({ initialTask }: { initialTask: string | null }) {
+export function TodoPage({ initialTask, onNewTask }: { initialTask: string | null; onNewTask: () => void }) {
   const [tab, setTab] = useState<TabId>('all')
   const [cat, setCat] = useState<string | null>(null)
   const [showDone, setShowDone] = useState(false)
@@ -69,8 +70,11 @@ export function TodoPage({ initialTask }: { initialTask: string | null }) {
             )
           })}
         </div>
-        <div className="pt-4 pb-2">
-          <QuickAdd big defaults={cat ? { categories: [cat] } : undefined} />
+        <div className="flex items-center gap-3 pt-4 pb-2">
+          <button className="btn" onClick={onNewTask}>
+            <Plus className="text-ember" /> New task
+          </button>
+          <span className="text-[12px] text-faint">Hover a task and press Edit to change anything about it.</span>
         </div>
         <ul className="m-0 p-0">
           {groups.map(([section, list]) => (
@@ -81,7 +85,7 @@ export function TodoPage({ initialTask }: { initialTask: string | null }) {
               <AnimatePresence initial={false}>
                 {list.map((t) => (
                   <Fragment key={t.id}>
-                    <TodoRow todo={t} today={today} big selected={t.id === sel} onOpen={() => setSel(t.id === sel ? null : t.id)} />
+                    <TodoRow todo={t} today={today} big selected={t.id === sel} onEdit={() => setSel(t.id === sel ? null : t.id)} />
                     {!wide && t.id === sel && (
                       <li className="mx-1 my-2 list-none rounded-xl border border-rule bg-slate-2 p-4">{editor(t)}</li>
                     )}
@@ -90,7 +94,7 @@ export function TodoPage({ initialTask }: { initialTask: string | null }) {
               </AnimatePresence>
             </Fragment>
           ))}
-          {!items.length && <li className="list-none px-3 py-6 text-mute">Nothing here. Add a task above.</li>}
+          {!items.length && <li className="list-none px-3 py-6 text-mute">Nothing here. Press New task to add one.</li>}
         </ul>
 
         {done.length > 0 && (
@@ -108,7 +112,7 @@ export function TodoPage({ initialTask }: { initialTask: string | null }) {
             {showDone && (
               <ul className="m-0 p-0 opacity-70">
                 {done.map((t) => (
-                  <TodoRow key={t.id} todo={t} today={today} onOpen={() => setSel(t.id)} />
+                  <TodoRow key={t.id} todo={t} today={today} selected={t.id === sel} onEdit={() => setSel(t.id)} />
                 ))}
               </ul>
             )}
@@ -127,9 +131,9 @@ export function TodoPage({ initialTask }: { initialTask: string | null }) {
               editor(selected)
             ) : (
               <div className="py-10 text-center">
-                <p className="subtitle m-0 text-[18px]">Pick a task to see all of it.</p>
+                <p className="subtitle m-0 text-[18px]">Press Edit on a task to change it here.</p>
                 <p className="mt-2 text-[13px] text-faint">
-                  Everything is editable here: description, dates, repeat, priority, categories, sections and subtasks.
+                  Name, description, dates, repeat, priority, categories, labels, section and subtasks.
                 </p>
               </div>
             )}

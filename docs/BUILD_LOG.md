@@ -25,3 +25,8 @@ One line per session: date, phase, what changed, anything learnt.
   streaks, Settings, GitHub sync to jarvis-data with 3-way merge, PWA + offline). Schemas widened
   (todos.items custom fields, new todos.settings). 20 Todoist tasks staged in gitignored `app/public/seed/`,
   imported only when Sahaj taps "Import all". 22 app tests + 16 schema tests pass. Not yet deployed.
+- 2026-11-24 — Phase 1 fix: tasks are now created only in one "New task" section (top of the home To-do
+  rail; full form: name, description, date, time, priority, categories, repeat, labels; Q opens it). Quick-add
+  boxes removed. Every task row shows an "Edit" button on hover (always shown on touch) that opens the editor.
+  Creating and editing share the same pickers (`app/src/todo/fields.tsx`). Installed skill
+  vercel-labs web-design-guidelines (reviewed: text rules only). 25 app tests pass.

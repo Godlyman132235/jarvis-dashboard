@@ -2,9 +2,10 @@ import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { todayPerth } from '../lib/dates'
 import { deleteTodo, restoreTodo, updateTodo, useStore } from '../lib/store'
-import { newId, parseRepeat, PRIORITY_COLOR, type Priority, type Todo } from '../lib/todo'
-import { Close, Flag, Plus, Trash } from '../ui/icons'
+import { newId, type Todo } from '../lib/todo'
+import { Close, Plus, Trash } from '../ui/icons'
 import { toast } from '../ui/Toast'
+import { CategoryPicker, Field, PriorityPicker, RepeatPicker } from './fields'
 import { Check, tick } from './TodoRow'
 
 /** Text field that saves on blur / Enter, so typing doesn't spam sync. */
@@ -46,22 +47,11 @@ function Draft({
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-1.5">
-      <span className="text-[12px] text-mute">{label}</span>
-      {children}
-    </div>
-  )
-}
-
 export function TodoEditor({ todo, onClose }: { todo: Todo; onClose: () => void }) {
-  const settings = useStore((s) => s.settings)
   const all = useStore((s) => s.todos)
   const sections = [...new Set(all.map((t) => t.section).filter(Boolean))] as string[]
   const [sub, setSub] = useState('')
   const set = (patch: Partial<Todo>) => updateTodo(todo.id, patch)
-  const repeatOk = !todo.repeat || !!parseRepeat(todo.repeat)
 
   return (
     <motion.div
@@ -90,7 +80,7 @@ export function TodoEditor({ todo, onClose }: { todo: Todo; onClose: () => void 
         <Draft
           multiline
           aria-label="Description"
-          placeholder="Notes, links, what done looks like"
+          placeholder="Notes, links, what done looks like…"
           value={todo.desc ?? ''}
           onSave={(v) => set({ desc: v.trim() ? v : null })}
           className="min-h-36 text-[16px] leading-relaxed"
@@ -117,63 +107,15 @@ export function TodoEditor({ todo, onClose }: { todo: Todo; onClose: () => void 
       </div>
 
       <Field label="Repeat">
-        <Draft
-          aria-label="Repeat"
-          placeholder="every mon, every day, every 2 weeks"
-          value={todo.repeat ?? ''}
-          onSave={(v) => {
-            const r = v.trim().toLowerCase()
-            if (!r) return set({ repeat: null })
-            if (parseRepeat(r)) set({ repeat: r })
-            else toast('Repeat not understood. Try "every mon" or "every 2 weeks".')
-          }}
-          className="num text-[13px]"
-        />
-        {!repeatOk && <span className="text-[12px] text-down">This repeat rule isn't understood.</span>}
+        <RepeatPicker id={`rp-${todo.id}`} value={todo.repeat} onChange={(repeat) => set({ repeat })} />
       </Field>
 
       <Field label="Priority">
-        <div className="flex flex-wrap gap-1.5">
-          {([1, 2, 3, 4] as Priority[]).map((p) => {
-            const on = todo.priority === p
-            return (
-              <button
-                key={p}
-                aria-pressed={on}
-                onClick={() => set({ priority: p })}
-                className={`btn min-h-8! px-3 text-[12.5px] ${on ? 'bg-white/[0.06]' : ''}`}
-                style={on ? { borderColor: PRIORITY_COLOR[p], color: PRIORITY_COLOR[p] } : undefined}
-              >
-                <Flag className="h-3.5 w-3.5" style={{ color: PRIORITY_COLOR[p] }} />
-                {settings.priorityNames[String(p) as '1']}
-              </button>
-            )
-          })}
-        </div>
+        <PriorityPicker value={todo.priority} onChange={(priority) => set({ priority })} />
       </Field>
 
       <Field label="Categories">
-        <div className="flex flex-wrap gap-1.5">
-          {settings.categories.map((c) => {
-            const on = todo.categories.includes(c.name)
-            return (
-              <button
-                key={c.name}
-                aria-pressed={on}
-                onClick={() =>
-                  set({ categories: on ? todo.categories.filter((x) => x !== c.name) : [...todo.categories, c.name] })
-                }
-                className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px] transition-colors ${
-                  on ? 'text-ink' : 'border-rule text-mute hover:text-ink'
-                }`}
-                style={on ? { borderColor: c.color, background: `${c.color}22` } : undefined}
-              >
-                <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />
-                {c.name}
-              </button>
-            )
-          })}
-        </div>
+        <CategoryPicker value={todo.categories} onChange={(categories) => set({ categories })} />
       </Field>
 
       <div className="grid grid-cols-2 gap-3">

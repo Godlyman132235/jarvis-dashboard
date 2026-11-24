@@ -8,6 +8,7 @@ import {
   nextDue,
   parseQuickAdd,
   parseRepeat,
+  type Priority,
   type Todo,
   type TodoSettings,
 } from './todo'
@@ -89,30 +90,51 @@ const now = () => new Date().toISOString()
 
 // ---------- to-do actions ----------
 
-export function addTodo(input: string, defaults: Partial<Todo> = {}): Todo | null {
+export interface NewTask {
+  title: string
+  desc: string
+  due: string | null
+  dueTime: string | null
+  priority: Priority
+  categories: string[]
+  labels: string[]
+  repeat: string | null
+}
+
+/**
+ * Create a task from the New task section (the only place tasks are created).
+ * Shortcuts typed in the title ("fri 5pm", "p1", "#School") fill any field left empty.
+ */
+export function createTodo(input: NewTask): Todo | null {
   const today = todayPerth()
-  const q = parseQuickAdd(input, today, state.settings.categories.map((c) => c.name))
+  const q = parseQuickAdd(input.title, today, state.settings.categories.map((c) => c.name))
   if (!q.title) return null
+  const repeat = input.repeat ?? q.repeat
+  let due = input.due ?? q.due
+  if (repeat && !due) {
+    const r = parseRepeat(repeat)
+    if (r) due = firstDue(r, today)
+  }
+  const dueTime = input.dueTime ?? q.dueTime
+  const labels = [...new Set([...input.labels, ...q.labels])]
   const t: Todo = {
     id: newId('t'),
     title: q.title,
-    desc: null,
-    due: q.due,
-    dueTime: q.dueTime,
-    priority: q.priority,
-    categories: q.categories.length ? q.categories : (defaults.categories ?? []),
-    labels: q.labels,
-    section: defaults.section ?? null,
-    repeat: q.repeat,
+    desc: input.desc.trim() ? input.desc : null,
+    due: dueTime && !due ? today : due,
+    dueTime,
+    priority: input.priority !== 4 ? input.priority : q.priority,
+    categories: [...new Set([...input.categories, ...q.categories])],
+    labels,
+    section: null,
+    repeat,
     subtasks: [],
     done: false,
     doneAt: null,
     created: now(),
     updated: now(),
   }
-  if (defaults.priority && q.priority === 4) t.priority = defaults.priority
-  if (defaults.due !== undefined && !q.due) t.due = defaults.due
-  const newLabels = q.labels.filter((l) => !state.settings.labels.includes(l))
+  const newLabels = labels.filter((l) => !state.settings.labels.includes(l))
   setState((s) => ({
     todos: [...s.todos, t],
     ...(newLabels.length ? { settings: { ...s.settings, labels: [...s.settings.labels, ...newLabels], updated: now() } } : {}),

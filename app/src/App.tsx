@@ -1,5 +1,5 @@
 import { AnimatePresence, LayoutGroup, motion, MotionConfig, type PanInfo } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Habits } from './habits/Habits'
 import { clockPerth, longDatePerth } from './lib/dates'
 import { useStore } from './lib/store'
@@ -15,6 +15,7 @@ import {
 } from './sections/Placeholders'
 import { SettingsPage } from './settings/SettingsPage'
 import { TodoPage } from './todo/TodoPage'
+import { openNewTask } from './todo/NewTask'
 import { TodoSection } from './todo/TodoSection'
 import { Close, Gear } from './ui/icons'
 import { usePage, type PageId } from './ui/nav'
@@ -86,7 +87,7 @@ function TopBar() {
   )
 }
 
-function FullPage({ id, onClose, initialTask }: { id: PageId; onClose: () => void; initialTask: string | null }) {
+function FullPage({ id, onClose, initialTask, onNewTask }: { id: PageId; onClose: () => void; initialTask: string | null; onNewTask: () => void }) {
   const onDragEnd = (_: unknown, info: PanInfo) => info.offset.x > 120 && onClose()
   return (
     <motion.div className="fixed inset-0 z-40" initial={{ opacity: 1 }} exit={{ opacity: 1 }}>
@@ -127,7 +128,7 @@ function FullPage({ id, onClose, initialTask }: { id: PageId; onClose: () => voi
           animate={{ opacity: 1, y: 0, transition: { delay: 0.12, duration: 0.3 } }}
           exit={{ opacity: 0, transition: { duration: 0.1 } }}
         >
-          {id === 'todo' && <TodoPage initialTask={initialTask} />}
+          {id === 'todo' && <TodoPage initialTask={initialTask} onNewTask={onNewTask} />}
           {id === 'settings' && <SettingsPage />}
           {id === 'portfolio' && <div className="flex min-h-[60vh] flex-col"><PortfolioGhost big /></div>}
           {id === 'finance' && <div className="flex flex-col"><FinanceNewsGhost big /></div>}
@@ -144,7 +145,6 @@ export default function App() {
   const [page, go] = usePage()
   const [task, setTask] = useState<string | null>(null)
   const glow = useStore((s) => s.glow)
-  const quick = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     document.documentElement.dataset.glow = glow
@@ -162,9 +162,9 @@ export default function App() {
       if (e.key === 'Escape') {
         if (typing) el!.blur()
         else if (page) go(null)
-      } else if (e.key === 'q' && !typing && !page && !e.metaKey && !e.ctrlKey) {
+      } else if (e.key === 'q' && !typing && !e.metaKey && !e.ctrlKey) {
         e.preventDefault()
-        quick.current?.focus()
+        newTask()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -174,6 +174,13 @@ export default function App() {
   const open = (p: PageId) => {
     setTask(null)
     go(p)
+  }
+  // New task lives only on the home To-do rail: close any open page, then open it
+  function newTask() {
+    if (page) {
+      go(null)
+      window.setTimeout(openNewTask, 420)
+    } else openNewTask()
   }
   const openTask = (id: string) => {
     setTask(id)
@@ -195,7 +202,7 @@ export default function App() {
           >
             {/* Left rail: to-do, habits, settings (bottom-left, as sketched) */}
             <motion.div variants={rise} className="order-1 flex min-h-0 flex-col gap-5 md:col-span-2 xl:col-span-1 xl:border-r xl:border-rule xl:pr-5">
-              <TodoSection ref={quick} onOpen={open} openTask={openTask} />
+              <TodoSection onOpen={open} openTask={openTask} />
               <div className="border-t border-rule pt-4">
                 <Habits />
               </div>
@@ -245,7 +252,7 @@ export default function App() {
           </motion.main>
 
           <AnimatePresence>
-            {page && <FullPage key={page} id={page} onClose={() => go(null)} initialTask={page === 'todo' ? task : null} />}
+            {page && <FullPage key={page} id={page} onClose={() => go(null)} onNewTask={newTask} initialTask={page === 'todo' ? task : null} />}
           </AnimatePresence>
         </LayoutGroup>
         <ToastHost />

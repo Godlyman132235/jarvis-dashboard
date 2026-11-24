@@ -1,8 +1,8 @@
 import { motion } from 'motion/react'
-import { forwardRef, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { todayPerth } from '../lib/dates'
-import { addTodo, importTodos, skipImport, useStore } from '../lib/store'
-import { dueInfo, parseQuickAdd, tabItems, type TabId, type Todo } from '../lib/todo'
+import { importTodos, skipImport, useStore } from '../lib/store'
+import { tabItems, type TabId, type Todo } from '../lib/todo'
 import { toast } from '../ui/Toast'
 
 export function Tabs({ tab, setTab, layoutKey }: { tab: TabId; setTab: (t: TabId) => void; layoutKey: string }) {
@@ -43,66 +43,6 @@ export function Tabs({ tab, setTab, layoutKey }: { tab: TabId; setTab: (t: TabId
     </div>
   )
 }
-
-/** Todoist-style quick add. Enter saves. Shows what it understood before you press Enter. */
-export const QuickAdd = forwardRef<HTMLInputElement, { defaults?: Partial<Todo>; big?: boolean }>(function QuickAdd(
-  { defaults, big },
-  ref,
-) {
-  const [text, setText] = useState('')
-  const [focus, setFocus] = useState(false)
-  const cats = useStore((s) => s.settings.categories)
-  const today = todayPerth()
-  const parsed = text.trim() ? parseQuickAdd(text, today, cats.map((c) => c.name)) : null
-  const bits: string[] = []
-  if (parsed) {
-    if (parsed.due) bits.push(dueInfo(parsed, today).label)
-    if (parsed.repeat) bits.push(parsed.repeat)
-    if (parsed.priority < 4) bits.push(`P${parsed.priority}`)
-    bits.push(...parsed.categories.map((c) => `#${c}`), ...parsed.labels.map((l) => `@${l}`))
-  }
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        const t = addTodo(text, defaults)
-        if (t) {
-          setText('')
-          toast(`Added: ${t.title}`)
-        }
-      }}
-    >
-      <label className="sr-only" htmlFor={big ? 'qa-big' : 'qa'}>
-        Add a task
-      </label>
-      <input
-        id={big ? 'qa-big' : 'qa'}
-        ref={ref}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onFocus={() => setFocus(true)}
-        onBlur={() => setFocus(false)}
-        onKeyDown={(e) => e.key === 'Escape' && (e.currentTarget.blur(), e.stopPropagation())}
-        placeholder="Add a task"
-        autoComplete="off"
-        enterKeyHint="done"
-        className={`field ${big ? 'py-3 text-[15px]' : 'text-[13.5px]'}`}
-      />
-      {(focus || text) && (
-        <p className="mt-1.5 px-1 text-[11.5px] text-faint">
-          {bits.length ? (
-            <span className="num text-ember-hot">{bits.join('  ')}</span>
-          ) : (
-            <>
-              Try <span className="num text-mute">essay p1 #School fri 5pm</span> or{' '}
-              <span className="num text-mute">stretch every day</span>
-            </>
-          )}
-        </p>
-      )}
-    </form>
-  )
-})
 
 interface Seed {
   items: Todo[]
