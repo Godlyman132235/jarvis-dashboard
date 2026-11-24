@@ -1,46 +1,64 @@
 ---
 name: unbiased-news
-description: Build and write the news side of the Jarvis dashboard so it stays balanced and sourced: feeds, story grouping, bias bar, badges, blind spots, and the daily neutral summaries prompt. Use for anything in news/, jobs/ news fetchers, jobs/summaries-prompt.md, or news UI.
+description: Build and write the world/politics news side of the Jarvis dashboard so it stays balanced and sourced, with India, Australia and the USA first. Covers feeds, story grouping, the far-left to far-right source bar, badges, blind spots and the daily neutral summaries prompt. Use for anything in news/, jobs/ news fetchers, jobs/summaries-prompt.md, or the news UI. (Finance news tone uses finance-news-sentiment.)
 ---
 
 # Unbiased news
 
-Goal: Sahaj sees each story from several sides, knows who said what, and can tell
-fact from claim. Ground News-style, Apple News look.
+Goal: Sahaj sees every major story from several sides, knows who said what, and can
+tell fact from claim. Ground News-style, Apple News look.
 
-## Outlets and ratings
-- Outlet list lives in `news/outlets.json` (copied once from the spec). Each outlet has
-  `bias` −2..2 and the `rater` that gave it (AllSides, Ad Fontes, Media Bias/Fact
-  Check). Indian outlets are hand-rated: show "Not rated" if no rater exists.
-- Never invent a rating. Every bias label in the UI names its rater.
+## Coverage
+- **Priority regions:** India, Australia, USA (own sections, shown first). Then World.
+- **Topics that count as major:** politics, policy and law changes, elections,
+  geopolitics and conflict, natural disasters and emergencies, economic shocks
+  (rates, inflation, jobs, currency, commodity, market crashes), public health,
+  big court rulings. Skip celebrity and sport unless it moves markets or policy.
+- Rank stories by number of outlets covering them, then recency, then priority region.
+
+## Outlets and the far-left to far-right scale
+- `news/outlets.json` holds each outlet with `lean` from **−1.0 (far left)** to
+  **+1.0 (far right)**, 0 = centre, plus `rater`, `raterLabel` and `checked` date.
+- Map raters to `lean`: AllSides Left −0.67, Lean Left −0.33, Center 0, Lean Right
+  +0.33, Right +0.67. Ad Fontes bias score ÷ 42. MBFC: Extreme Left −1.0, Left −0.67,
+  Left-Center −0.33, Least Biased 0, Right-Center +0.33, Right +0.67, Extreme Right +1.0.
+  Use the rater that exists for that outlet and name it. Indian outlets are hand-rated
+  from MBFC where listed, otherwise `lean: null` and the UI says "Not rated".
+- **Include both ends on purpose** so Sahaj sees the full range: at least one far-left
+  and one far-right outlet per priority region where a rated one exists. Exclude outlets
+  a rater marks as conspiracy/very low factual reporting; show their absence, not them.
+- Never invent a rating.
+
+## The source bar (every news card)
+- A thin horizontal bar at the bottom of each story card: left end "Far left", right
+  end "Far right", centre tick. Each outlet covering the story is a dot at its `lean`;
+  hovering/tapping a dot shows outlet name, rater and label. Unrated outlets sit
+  in a separate grey "Not rated" chip, never on the bar.
+- Single-article items show one dot. Colour stays neutral (no red/blue team colours);
+  use the accent for the selected dot only.
 
 ## Grouping stories
 - Group articles by title similarity (normalise case, strip outlet names and
-  punctuation, compare word overlap) within a 36-hour window, plus shared named
-  entities if available. Prefer under-grouping to merging different stories.
-- `biasSpread` = which of the 5 steps have at least one article.
+  punctuation, word overlap) within 36 hours, plus shared named entities if available.
+  Prefer under-grouping to merging different stories.
 
 ## Badges (exact meanings)
-- **Confirmed**: 3+ outlets from at least 2 different bias steps.
-- **Single-source**: only one outlet so far. Show it, never headline it as fact.
-- **Blind spot**: covered mostly (>=80% of articles) by one side. Say which side.
-- **Opinion**: from an opinion/editorial feed or the headline is clearly opinion.
+- **Confirmed**: 3+ outlets including both sides of centre.
+- **Single-source**: one outlet so far. Never headline it as fact.
+- **Blind spot**: >=80% of coverage from one side. Say which side.
+- **Opinion**: from an opinion/editorial feed or clearly opinion.
 
-## Story page
-Five-step bias bar (left to right), outlet count per step, each outlet's own
-headline linking to the original, rater names, published times in Perth time.
-
-## Neutral summary rules (for jobs/summaries-prompt.md)
-- Facts first: who, what, where, when, with numbers and their source.
-- Attribute every claim: "according to", "X said", "claimed". Keep these words when
-  sources use them. Disputed figures show both, with sources.
-- No loaded adjectives, no motive-guessing, no predictions, no advice.
-- Where sides disagree, one sentence per side, in proportion to coverage, not
-  false balance.
-- Mention a ticker only if the story names the company.
-- Output compact JSON `{short, long, sources[], written}`; skip stories already
-  summarised. Once a day, 07:00 Perth, ~25–30 long summaries max (Pro usage).
+## Neutral summary rules (jobs/summaries-prompt.md)
+- Facts first: who, what, where, when, numbers with their source.
+- Attribute every claim ("according to", "X said", "claimed"). Disputed figures show
+  both, with sources.
+- When sides frame it differently, add "How the left covers it / How the right covers
+  it": one sentence each, quoting their framing, in proportion to coverage.
+- No loaded adjectives, motive-guessing, predictions or advice.
+- Output compact JSON `{short, long, framing:{left,right}, sources[], written}`;
+  skip stories already summarised. Daily 07:00 Perth, ~25–30 long summaries.
 
 ## Tests
-Fixtures: three headlines about one story from different sides group together; two
-different stories with similar words stay apart; badge rules for each case.
+Fixtures: three headlines on one story from different sides group together; two
+different stories with similar words stay apart; badge rules; an unrated outlet never
+lands on the bar.

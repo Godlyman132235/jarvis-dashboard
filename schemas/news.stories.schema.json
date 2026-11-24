@@ -6,42 +6,135 @@
   "items": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["id","title","section","articles","biasSpread","badges"],
+    "required": [
+      "id",
+      "title",
+      "section",
+      "articles",
+      "badges"
+    ],
     "properties": {
-      "id": { "type": "string", "minLength": 1 },
-      "title": { "type": "string", "minLength": 1 },
-      "section": { "enum": ["finance","world"] },
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1
+      },
+      "section": {
+        "enum": [
+          "finance",
+          "world"
+        ]
+      },
       "articles": {
         "type": "array",
         "minItems": 1,
         "items": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["outlet","url","time","headline"],
+          "required": [
+            "outlet",
+            "url",
+            "time",
+            "headline"
+          ],
           "properties": {
-            "outlet": { "type": "string", "minLength": 1 },
-            "url": { "type": "string", "format": "uri" },
-            "time": { "type": "string", "format": "date-time" },
-            "headline": { "type": "string", "minLength": 1 }
+            "outlet": {
+              "type": "string",
+              "minLength": 1
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "time": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "headline": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sentiment": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": -1,
+              "maximum": 1,
+              "description": "bearish -1 to bullish +1 (finance)"
+            },
+            "sentimentLabel": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sentimentBy": {
+              "enum": [
+                "alphavantage",
+                "claude",
+                null
+              ]
+            }
           }
         }
       },
-      "biasSpread": { "type": "number", "minimum": 0, "maximum": 4 },
+      "biasSpread": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 4
+      },
       "badges": {
         "type": "array",
-        "items": { "enum": ["Confirmed","Single-source","Blind-spot"] },
+        "items": {
+          "enum": [
+            "Confirmed",
+            "Single-source",
+            "Blind-spot",
+            "Opinion"
+          ]
+        },
         "uniqueItems": true
       },
-      "tickers": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+      "tickers": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uniqueItems": true
+      },
       "geo": {
-        "type": ["object","null"],
+        "type": [
+          "object",
+          "null"
+        ],
         "additionalProperties": false,
-        "required": ["lat","lon"],
+        "required": [
+          "lat",
+          "lon"
+        ],
         "properties": {
-          "lat": { "type": "number", "minimum": -90, "maximum": 90 },
-          "lon": { "type": "number", "minimum": -180, "maximum": 180 },
-          "name": { "type": "string" }
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lon": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "name": {
+            "type": "string"
+          }
         }
+      },
+      "topic": {
+        "type": "string"
       }
     }
   }

@@ -1,0 +1,74 @@
+# Skills index: what to use for each part of the app
+
+Claude: read this when starting work on a section, pick the skills and tools listed
+for it, and follow them. Skills in this folder load by themselves when a task matches.
+The MCPs listed here must be added once on Sahaj's Mac (setup at the bottom).
+House rules in CLAUDE.md always win, especially research-not-advice, never invent a
+number, and free only.
+
+## By app section
+
+| Section | Skills (this folder) | MCPs | Free data |
+|---|---|---|---|
+| **Whole app look** | frontend-design, trading-terminal-ui | playwright (screenshots), context7 (library docs) | n/a |
+| **World news** (India, Australia, USA first, then world) | unbiased-news | (none needed; fetchers are plain code) | Outlet RSS feeds, GDELT DOC API, Guardian Open Platform (free key) |
+| **Far-left ↔ far-right bar** | unbiased-news | n/a | Ratings from AllSides / Ad Fontes / MBFC, entered by hand with rater named |
+| **Finance news** + **bearish ↔ bullish bar** | finance-news-sentiment, unbiased-news (grouping, badges) | alphavantage | Alpha Vantage NEWS_SENTIMENT (free key), outlet RSS |
+| **Finance terminal: prices and charts** | trading-terminal-ui, market-data-integrity | context7 (Lightweight Charts docs) | Yahoo via our Worker, Frankfurter FX |
+| **Company data: statements, estimates, ownership, supply chain, private cos** | company-research, market-data-integrity | openbb, sec-edgar, alphavantage | SEC EDGAR, Yahoo, Alpha Vantage, FRED, Form D |
+| **Written research** (when Sahaj asks Claude/Jarvis) | earnings-preview, earnings-analysis, thesis-tracker, catalyst-calendar, competitive-analysis, sector-overview | openbb, sec-edgar, alphavantage | same as above |
+| **Alerts (5% / 15%)** | market-data-integrity | n/a | our fetched prices |
+| **Schedule** (Google-Calendar-like, colours, pins) | schedule-todo-ui | context7 (FullCalendar docs) | own data in jarvis-data |
+| **To-do** (Todoist-like, fully customisable) and **habits** | schedule-todo-ui | Todoist connector only for the one-off import | own data in jarvis-data |
+| **jarvis-mcp** (link to Roamies) | mcp-builder | n/a | n/a |
+| **Testing and wrap-up** | webapp-testing, finish-step | playwright | n/a |
+| **Session start** | start-phase | n/a | n/a |
+
+## Every skill in this folder
+
+| Skill | Made by | Purpose |
+|---|---|---|
+| start-phase | Custom | `/start-phase`: pull, read plan, 8-line plan, wait for go |
+| finish-step | Custom | `/finish-step`: tests, screenshots, reviews, commit, build log, Sahaj's checks |
+| frontend-design | Anthropic (Apache-2.0) | Distinctive, non-generic UI |
+| trading-terminal-ui | Custom | Bloomberg-style dense finance screens and charts |
+| market-data-integrity | Custom | No invented numbers; time zones; holdings maths; alert rules |
+| unbiased-news | Custom | Coverage priorities, far-left↔far-right source bar, grouping, badges, neutral summaries |
+| finance-news-sentiment | Custom | Which finance events matter daily; bearish↔bullish bar |
+| company-research | Custom | Free statements, estimates, ownership, supply chain, private companies |
+| earnings-preview | Anthropic financial-services (Apache-2.0) | Before-earnings setup: what to watch, bull/bear scenarios |
+| earnings-analysis | Anthropic financial-services (Apache-2.0) | After-earnings beat/miss report |
+| thesis-tracker | Anthropic financial-services (Apache-2.0) | Keep a thesis per holding/watchlist name up to date |
+| catalyst-calendar | Anthropic financial-services (Apache-2.0) | Upcoming earnings, macro and regulatory dates |
+| competitive-analysis | Anthropic financial-services (Apache-2.0) | Competitor and market-map research |
+| sector-overview | Anthropic financial-services (Apache-2.0) | Industry overviews (defence, energy, AI…) |
+| schedule-todo-ui | Custom | Customisable to-do, habits, week schedule with pins |
+| mcp-builder | Anthropic (Apache-2.0) | Building jarvis-mcp well |
+| webapp-testing | Anthropic (Apache-2.0) | Click-through tests in a real browser |
+
+The Anthropic financial-services skills were written for banks with paid data. Here
+they must use only the free sources above, and output research, not buy/sell advice.
+
+## MCPs: what they are and how to add them (Sahaj does this once)
+
+Already in this repo's `.mcp.json` (turn on automatically): **context7**, **cloudflare-docs**, **playwright**.
+
+Add these yourself (they need a key or your email, which must not go in the repo):
+
+0. Install `uv` once (runs Python tools): `curl -LsSf https://astral.sh/uv/install.sh | sh`, then restart the terminal.
+1. **alphavantage** (official Alpha Vantage server, Apache-2.0): get a free key at alphavantage.co/support/#api-key, then
+   `claude mcp add alphavantage -s user -e ALPHAVANTAGE_API_KEY=YOUR_KEY -- uvx alphavantage-mcp`
+2. **sec-edgar** (open source, AGPL-3.0; US filings, statements, insider trades). The SEC asks every app for a name + email:
+   `claude mcp add sec-edgar -s user -e SEC_EDGAR_USER_AGENT="Your Name (you@example.com)" -- uvx sec-edgar-mcp`
+3. **openbb** (OpenBB, Apache-2.0; the biggest free finance toolkit). Optional, bigger install:
+   `claude mcp add openbb -s user -- uvx --from openbb-mcp-server openbb-mcp`
+
+Check with `/mcp` in Claude Code. If one fails, remove it with `claude mcp remove NAME`.
+
+## Plugins (already on)
+security-guidance, typescript-lsp, commit-commands, skill-creator (Anthropic's official marketplace).
+
+## For Jarvis (Roamies) later, Phase 9
+Copy the research skills (company-research, finance-news-sentiment, unbiased-news,
+earnings-preview, thesis-tracker, catalyst-calendar) into `jarvis-brain/skills/`, and add
+the same three finance MCPs plus jarvis-mcp to `~/Roamies/Data/mcp.json`.

@@ -35,6 +35,9 @@ windows):
 Sort within a list: overdue, due today by time, then upcoming by due date, then priority.
 Multi-category chips (School, AI, Finance, Muay Thai, Personal, Other). Full page: big
 descriptions, inline edit everything, filter by category.
+**Fully customisable (B8):** Settings → To-do lets Sahaj add/rename/recolour/delete
+categories and labels, rename priorities, set repeat rules ("every Mon"), sections,
+subtasks and saved filters. Skill: schedule-todo-ui.
 
 ## Habits (under To-do)
 Add/edit, days of the week, tick today, streak, weekly grid.
@@ -49,3 +52,4 @@ Add/edit, days of the week, tick today, streak, weekly grid.
 - [ ] tick on iPhone → Mac within a minute
 - [ ] habit streak goes up
 - [ ] Todoist tasks all present
+- [ ] make a new category with my own colour; a repeating task comes back after ticking

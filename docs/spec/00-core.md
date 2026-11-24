@@ -62,12 +62,15 @@ habits/habits.json    [{id,name,days[0-6],remindAt:"18:00",created}]
 habits/log.json       {"YYYY-MM-DD":[habitId]}
 schedule/blocks.json  [{id,title,category,start,end,source:"app|jarvis|reconnect|routine",templateId?,updated}]
 schedule/template.json    standard week blocks
-schedule/categories.json  [{name,color}]  default: School, Study, Training, Work, Gym, Projects, Social, Rest
+schedule/categories.json  [{name,color}]  default: School, Study, Training, Work, Gym, Projects, Social, Rest (all editable)
+schedule/pins.json    [{id,name,icon,color,note}]  custom pins; blocks carry pins[] (B8)
 holdings/lots.json    [{id,ticker,exchange,date,units,price,fees,currency,source:"manual|cmc-email"}]
 watchlist.json        [{ticker|null,name,industry,listed:bool,tier:"major|emerging",note}]
 market/quotes.json, market/history/{ticker}.json, market/fx.json
-news/outlets.json     [{name,url,feed,country,bias:-2..2,rater,checked}]
-news/stories.json     [{id,title,section,articles[{outlet,url,time,headline}],biasSpread,badges[],tickers[],geo?}]
+market/companies/{ticker}.json  {statements,earnings,estimates,ownership,insiders,supplyChain,filings,asOf,sources} (B8)
+news/outlets.json     [{name,url,feed,country,lean:-1.0..1.0|null,rater,raterLabel,checked}]  -1 far left, +1 far right (B8)
+news/stories.json     [{id,title,section,topic,articles[{outlet,url,time,headline,sentiment?,sentimentLabel?,sentimentBy?}],badges[],tickers[],geo?}]
+                      finance articles: sentiment -1..1 bearish→bullish, sentimentBy alphavantage|claude (B8)
 news/summaries/{id}.json  {short,long,sources[],written}
 map/layers/{layer}.geojson
 requests/*.json       queued asks from the app (school time / Claude unreachable)
@@ -80,3 +83,23 @@ several).
 
 Jarvis's brain folder (`jarvis-brain/` with `skills/`, `context/`, `memory/`) lives next
 to the Roamies clone, not in this repo and not in `jarvis-data`. Phase 9.
+
+## B8. Round 4 additions (Sahaj, 24 Nov 2026) — win over earlier text
+- **News regions:** India, Australia, USA first (own sections), then World. Topics:
+  politics, policy, elections, geopolitics/conflict, natural disasters, economic shocks,
+  public health, big court rulings.
+- **Far-left ↔ far-right bar** at the bottom of every news card: each covering outlet is
+  a dot at its `lean`; unrated outlets shown as "Not rated", never on the bar. Include
+  far-left and far-right outlets on purpose (excluding conspiracy/very-low-factual ones).
+- **Bearish ↔ bullish bar** on every finance news card (Alpha Vantage sentiment;
+  fallback "Claude's read"). Finance news covers all of the day's market shocks and
+  company events relevant to holdings, watchlist and private watchlist. Data first.
+- **Company data:** statements, earnings vs estimates, analyst estimates, ownership,
+  insider trades, supply chain (partial, from filings), private-company funding/IPO.
+  Free sources only (see skill company-research).
+- **Schedule:** Google-Calendar-like day columns, fully customisable colours, repeating
+  blocks, and **custom pins** (name, icon, colour, note) on blocks, times or days.
+- **To-do:** Todoist-like and fully customisable: categories/labels/priorities editable,
+  repeat rules, sections, subtasks, saved filters.
+- Skills and MCPs for each section: `.claude/skills/SKILLS-INDEX.md`.
+

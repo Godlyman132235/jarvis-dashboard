@@ -52,11 +52,11 @@ const CASES = {
     bad:  { AUD: { rate: 0.65, asOf: T, source: 'Yahoo Finance' } },
   },
   'news.outlets': {
-    good: [{ name: 'ABC News', url: 'https://www.abc.net.au', feed: 'https://www.abc.net.au/news/feed/51120/rss.xml', country: 'AU', bias: 0, rater: 'AllSides', checked: '2026-11-23' }],
-    bad:  [{ name: 'ABC News', url: 'https://www.abc.net.au', feed: 'https://www.abc.net.au/feed', country: 'AU', bias: 5, rater: 'AllSides', checked: '2026-11-23' }],
+    good: [{ name: 'ABC News', url: 'https://www.abc.net.au', feed: 'https://www.abc.net.au/news/feed/51120/rss.xml', country: 'AU', lean: 0, rater: 'AllSides', checked: '2026-11-23' }],
+    bad:  [{ name: 'ABC News', url: 'https://www.abc.net.au', feed: 'https://www.abc.net.au/feed', country: 'AU', lean: 5, rater: 'AllSides', checked: '2026-11-23' }],
   },
   'news.stories': {
-    good: [{ id: 'n1', title: 'RBA holds rates', section: 'finance', articles: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a', time: T, headline: 'RBA holds' }], biasSpread: 1, badges: ['Confirmed'], tickers: ['VAS.AX'], geo: null }],
+    good: [{ id: 'n1', title: 'RBA holds rates', section: 'finance', articles: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a', time: T, headline: 'RBA holds', sentiment: -0.2, sentimentLabel: 'Somewhat bearish', sentimentBy: 'alphavantage' }], badges: ['Confirmed'], tickers: ['VAS.AX'], geo: null }],
     bad:  [{ id: 'n1', title: 'RBA holds rates', section: 'sport', articles: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a', time: T, headline: 'RBA holds' }], biasSpread: 1, badges: ['Confirmed'] }],
   },
   'news.summary': {
