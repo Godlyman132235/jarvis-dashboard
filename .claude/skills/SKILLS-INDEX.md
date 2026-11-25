@@ -17,10 +17,13 @@ number, and free only.
 | **Finance terminal: prices and charts** | trading-terminal-ui, market-data-integrity | context7 (Lightweight Charts docs) | Yahoo via our Worker, Frankfurter FX |
 | **Company data: statements, estimates, ownership, supply chain, private cos** | company-research, market-data-integrity | openbb, sec-edgar, alphavantage | SEC EDGAR, Yahoo, Alpha Vantage, FRED, Form D |
 | **Written research** (when Sahaj asks Claude/Jarvis) | earnings-preview, earnings-analysis, thesis-tracker, catalyst-calendar, competitive-analysis, sector-overview | openbb, sec-edgar, alphavantage | same as above |
-| **Alerts (5% / 15%)** | market-data-integrity | n/a | our fetched prices |
+| **Alerts** (stocks, world, company news, reminders) + Discord setup | alerts-discord, market-data-integrity | n/a | our fetched prices |
 | **Schedule** (Google-Calendar-like, colours, pins) | schedule-todo-ui | context7 (FullCalendar docs) | own data in jarvis-data |
 | **To-do** (Todoist-like, fully customisable) and **habits** | schedule-todo-ui | Todoist connector only for the one-off import | own data in jarvis-data |
 | **jarvis-mcp** (link to Roamies) | jarvis-mcp, mcp-builder, jarvis-data | n/a | n/a |
+| **World map** (layers, news + stock links) | world-map | n/a | GDELT, GDACS, EONET, USGS, IODA, OSM, IAEA |
+| **Mac app + widget** (Scriptable) | mac-app-widget | n/a | widget.json |
+| **Jarvis / Roamies changes** (Phase 9) | roamies-upgrade, jarvis-mcp | n/a | n/a |
 | **Testing and wrap-up** | webapp-testing, finish-step | playwright | n/a |
 | **Session start** | start-phase | n/a | n/a |
 | **Any read/write of jarvis-data** (app, Jarvis, jobs) | jarvis-data | n/a | n/a |
@@ -31,6 +34,10 @@ number, and free only.
 |---|---|---|
 | jarvis-data | Custom | Data store rules: merge by id, schemas first, Perth time, offline queue, snapshot.md |
 | jarvis-mcp | Custom | Jarvis tools for to-dos/habits/requests; how Jarvis asks follow-up questions |
+| world-map | Custom | worldmonitor-style map layers, exposure links to holdings |
+| alerts-discord | Custom | What pings, 2–3 line format, quiet hours, Discord setup guide |
+| mac-app-widget | Custom | Tauri Dock app, widget with current task, Scriptable setup guide |
+| roamies-upgrade | Custom | Jarvis memory, fewer Allow prompts, fewer tokens, casual voice |
 | start-phase | Custom | `/start-phase`: pull, read plan, 8-line plan, wait for go |
 | finish-step | Custom | `/finish-step`: tests, screenshots, reviews, commit, build log, Sahaj's checks |
 | frontend-design | Anthropic (Apache-2.0) | Distinctive, non-generic UI |

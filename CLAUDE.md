@@ -47,7 +47,12 @@ when the task matches. Quick map:
 | Statements, estimates, ownership, supply chain, private cos | company-research (+ openbb, sec-edgar, alphavantage MCPs) |
 | Written research for Sahaj | earnings-preview, earnings-analysis, thesis-tracker, catalyst-calendar, competitive-analysis, sector-overview |
 | To-do, habits, schedule (pins, colours), Today strip | schedule-todo-ui |
-| jarvis-mcp (phase 2+) | mcp-builder |
+| jarvis-mcp (phase 2+) | jarvis-mcp, mcp-builder |
+| Any jarvis-data read/write | jarvis-data |
+| Map (phase 6) | world-map |
+| Alerts + Discord (phase 7) | alerts-discord |
+| Mac app + widget (phase 8) | mac-app-widget |
+| Roamies / Jarvis (phase 9) | roamies-upgrade |
 | Testing the app in a browser | webapp-testing |
 | Start a session / end a sub-step | /start-phase, /finish-step |
 - Library code (React, Vite, Tailwind, Tauri 2, Lightweight Charts, FullCalendar,

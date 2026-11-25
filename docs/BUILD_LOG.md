@@ -20,3 +20,4 @@ One line per session: date, phase, what changed, anything learnt.
   `compatibility_date` in wrangler.toml or the upload fails ("node:stream"). **Phase 0 marked done**
   at Sahaj's request; his two lock checks in docs/spec/phase-0.md still to tick.
 - 2026-11-25 — Skills batch 1: new jarvis-data + jarvis-mcp skills; house rules on 6 research skills; daily summary style in unbiased-news; repeating school timetable in schedule-todo-ui.
+- 2026-11-25 — Skills batch 2: world-map, alerts-discord (with Discord setup guide), mac-app-widget (current task on widget, Scriptable guide), roamies-upgrade (memory, fewer Allow prompts, fewer tokens, casual voice).
