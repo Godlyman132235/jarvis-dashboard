@@ -69,6 +69,7 @@ export function checkCard(c: Card): string[] {
     if (!ISO.test(c.end ?? '')) p.push('an event card needs end as a date-time')
     if (!c.layer?.trim()) p.push('an event card needs a map layer')
   }
+  if (c.kind !== 'event' && (c.start || c.end || c.layer)) p.push('only event cards carry start, end and layer')
   if (c.kind === 'image' && !c.image?.trim()) p.push('an image card needs the image path')
 
   if (c.panel === 'finance' && (c.kind === 'analysis' || c.kind === 'brief') && !/not financial advice/i.test(c.body ?? ''))
@@ -104,8 +105,8 @@ export function renderCard(c: Card, id: string, created: string): string {
     for (const s of c.chart.series) lines.push(`    - name: ${q(s.name)}`, `      values: ${JSON.stringify(s.values)}`)
   }
   if (c.image) lines.push(`image: ${q(c.image)}`)
-  if (c.start) lines.push(`start: ${c.start}`)
-  if (c.end) lines.push(`end: ${c.end}`)
+  if (c.start) lines.push(`start: ${q(c.start)}`)
+  if (c.end) lines.push(`end: ${q(c.end)}`)
   if (c.layer) lines.push(`layer: ${q(c.layer)}`)
   lines.push('---', c.body.trim(), '')
   return lines.join('\n')

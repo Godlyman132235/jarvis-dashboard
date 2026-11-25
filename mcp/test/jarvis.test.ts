@@ -120,6 +120,10 @@ describe('cards', () => {
     expect(md).toMatch(/sources:\n {2}- name: "Microsoft IR"/)
     expect(md).toMatch(/created: 2026-11-25T10:00:00\+08:00/)
   })
+  it('start/end cannot smuggle extra header lines into a non-event card', async () => {
+    await expect(j.addCard({ kind: 'note', panel: 'todo', title: 'x', author: 'roamies', body: 'y', start: '2026\nkind: analysis' })).rejects.toThrow(/only event cards/)
+    expect(gh.writes).toBe(0)
+  })
   it('chart data must line up; scripts are refused', async () => {
     await expect(
       j.addCard({ kind: 'chart', panel: 'finance', title: 'Rev', author: 'roamies', body: 'x <script>', sources: [{ name: 'a', url: 'https://a.b', accessed: '2026-11-25' }], chart: { type: 'line', x: [1, 2], series: [{ name: 'r', values: [1] }] } }),
