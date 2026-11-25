@@ -14,9 +14,10 @@ import {
 import { DEFAULT_REPO, getRepo, getToken, saveConnection, syncNow, useSyncStatus } from '../lib/sync'
 import { newId, PRIORITY_COLOR, type SavedFilter } from '../lib/todo'
 import { Close, Flag, Plus, Trash } from '../ui/icons'
+import { deletePin, deleteSchedCategory, upsertPin, upsertSchedCategory } from '../lib/store'
 import { toast } from '../ui/Toast'
 
-type Tab = 'todo' | 'look' | 'sync' | 'data'
+type Tab = 'todo' | 'schedule' | 'look' | 'sync' | 'data'
 
 function Group({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
@@ -326,6 +327,7 @@ export function SettingsPage() {
   const [tab, setTab] = useState<Tab>('todo')
   const tabs: { id: Tab; label: string }[] = [
     { id: 'todo', label: 'To-do' },
+    { id: 'schedule', label: 'Schedule' },
     { id: 'look', label: 'Look' },
     { id: 'sync', label: 'Sync' },
     { id: 'data', label: 'Data' },
@@ -350,10 +352,98 @@ export function SettingsPage() {
             <Group title="Saved filters"><Filters /></Group>
           </>
         )}
+        {tab === 'schedule' && (
+          <>
+            <Group title="Schedule categories" note="Each block has one. The colour fills its edge on the week grid and its bar in Hours this week."><SchedCategories /></Group>
+            <Group title="Pins" note="A pin marks a block, a time or a whole day: an exam, a fight night, a deadline. Place them from the Schedule page."><Pins /></Group>
+          </>
+        )}
         {tab === 'look' && <Look />}
         {tab === 'sync' && <Sync />}
         {tab === 'data' && <Data />}
       </div>
     </div>
+  )
+}
+
+function SchedCategories() {
+  const cats = useStore((s) => s.schedCats)
+  const blocks = useStore((s) => s.blocks)
+  const [name, setName] = useState('')
+  const [color, setColor] = useState('#00A7B5')
+  return (
+    <>
+      <ul className="m-0 space-y-1.5 p-0">
+        {cats.map((c) => {
+          const used = blocks.filter((b) => b.category === c.name).length
+          return (
+            <li key={c.id ?? c.name} className="flex list-none items-center gap-2">
+              <input type="color" value={c.color} aria-label={`Colour for ${c.name}`} className="h-8 w-8 shrink-0 cursor-pointer rounded-full border border-rule bg-transparent p-0.5"
+                onChange={(e) => upsertSchedCategory({ ...c, color: e.target.value.toUpperCase() })} />
+              <input defaultValue={c.name} aria-label={`Rename ${c.name}`} className="field max-w-60 text-[13.5px]"
+                onBlur={(e) => { const n = e.target.value.trim(); if (n && n !== c.name && !cats.some((x) => x.name === n)) upsertSchedCategory({ ...c, name: n }, c.name) }}
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+              <span className="num text-[11.5px] text-faint">{used} block{used === 1 ? '' : 's'}</span>
+              <button className="btn btn-quiet px-2! hover:text-down! disabled:opacity-30" aria-label={`Delete ${c.name}`} disabled={used > 0}
+                title={used ? 'Move or delete its blocks first' : undefined} onClick={() => c.id && deleteSchedCategory(c.id)}>
+                <Trash className="h-3.5 w-3.5" />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      <form className="mt-3 flex items-center gap-2" onSubmit={(e) => {
+        e.preventDefault()
+        const n = name.trim()
+        if (!n || cats.some((c) => c.name.toLowerCase() === n.toLowerCase())) return
+        upsertSchedCategory({ name: n, color: color.toUpperCase() })
+        setName('')
+        toast(`Added schedule category ${n}`)
+      }}>
+        <input type="color" value={color} onChange={(e) => setColor(e.target.value)} aria-label="New category colour" className="h-8 w-8 shrink-0 cursor-pointer rounded-full border border-rule bg-transparent p-0.5" />
+        <input className="field max-w-60 text-[13.5px]" placeholder="New category…" value={name} onChange={(e) => setName(e.target.value)} aria-label="New schedule category name" />
+        <button className="btn"><Plus /> Add</button>
+      </form>
+    </>
+  )
+}
+
+function Pins() {
+  const pins = useStore((s) => s.pins)
+  const [f, setF] = useState({ name: '', icon: '📌', color: '#F26B2B', note: '' })
+  return (
+    <>
+      <ul className="m-0 space-y-1.5 p-0">
+        {pins.map((p) => (
+          <li key={p.id} className="flex list-none flex-wrap items-center gap-2">
+            <input defaultValue={p.icon} aria-label={`Icon for ${p.name}`} maxLength={4} className="field w-12! text-center text-[16px]"
+              onBlur={(e) => e.target.value.trim() && upsertPin({ ...p, icon: e.target.value.trim() })} />
+            <input type="color" value={p.color} aria-label={`Colour for ${p.name}`} className="h-8 w-8 shrink-0 cursor-pointer rounded-full border border-rule bg-transparent p-0.5"
+              onChange={(e) => upsertPin({ ...p, color: e.target.value.toUpperCase() })} />
+            <input defaultValue={p.name} aria-label={`Rename ${p.name}`} className="field max-w-44 text-[13.5px]"
+              onBlur={(e) => e.target.value.trim() && upsertPin({ ...p, name: e.target.value.trim() })} />
+            <input defaultValue={p.note ?? ''} aria-label={`Note for ${p.name}`} placeholder="Note…" className="field max-w-60 flex-1 text-[13px]"
+              onBlur={(e) => upsertPin({ ...p, note: e.target.value.trim() || null })} />
+            <button className="btn btn-quiet px-2! hover:text-down!" aria-label={`Delete pin ${p.name}`} onClick={() => { deletePin(p.id); toast(`Deleted pin ${p.name} and its places`) }}>
+              <Trash className="h-3.5 w-3.5" />
+            </button>
+          </li>
+        ))}
+        {!pins.length && <li className="list-none text-[13px] text-faint">No pins yet.</li>}
+      </ul>
+      <form className="mt-3 flex flex-wrap items-center gap-2" onSubmit={(e) => {
+        e.preventDefault()
+        if (!f.name.trim()) return
+        upsertPin({ name: f.name.trim(), icon: f.icon.trim() || '📌', color: f.color.toUpperCase(), note: f.note.trim() || null })
+        toast(`Made pin ${f.icon} ${f.name.trim()}`)
+        setF({ ...f, name: '', note: '' })
+      }}>
+        <input value={f.icon} onChange={(e) => setF({ ...f, icon: e.target.value })} maxLength={4} aria-label="New pin icon" className="field w-12! text-center text-[16px]" />
+        <input type="color" value={f.color} onChange={(e) => setF({ ...f, color: e.target.value })} aria-label="New pin colour" className="h-8 w-8 shrink-0 cursor-pointer rounded-full border border-rule bg-transparent p-0.5" />
+        <input className="field max-w-44 text-[13.5px]" placeholder="Pin name, e.g. Exam…" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-label="New pin name" />
+        <input className="field max-w-60 flex-1 text-[13px]" placeholder="Note (optional)…" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} aria-label="New pin note" />
+        <button className="btn"><Plus /> Make pin</button>
+      </form>
+    </>
   )
 }

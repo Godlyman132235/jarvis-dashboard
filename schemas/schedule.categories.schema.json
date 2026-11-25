@@ -6,10 +6,27 @@
   "items": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["name","color"],
+    "required": [
+      "name",
+      "color"
+    ],
     "properties": {
-      "name": { "type": "string", "minLength": 1 },
-      "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "color": {
+        "type": "string",
+        "pattern": "^#[0-9A-Fa-f]{6}$"
+      },
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "updated": {
+        "type": "string",
+        "format": "date-time"
+      }
     }
   }
 }

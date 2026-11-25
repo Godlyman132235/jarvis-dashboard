@@ -157,3 +157,53 @@ describe('snapshot', () => {
     expect(gh.files.get('snapshot.md')).toContain('Back up photos')
   })
 })
+
+describe('schedule tools', () => {
+  type B = { id: string; title: string; start: string; end: string; source: string; category: string }
+  const blocks = () => gh.json<B[]>('schedule/blocks.json')
+
+  it('add_block saves a Jarvis block and says when it overlaps routine', async () => {
+    const out = await j.addBlock({ title: 'Economics', category: 'study', date: 'thu', start: '19:30', minutes: 90 })
+    expect(out).toMatch(/Added: b\w+ \| Thu 26 Nov 19:30–21:00 \| Economics \| Study \| jarvis/)
+    expect(out).toMatch(/overlaps Muay Thai 19:00–21:00/)
+    expect(blocks()[0]).toMatchObject({ start: '2026-11-26T19:30:00+08:00', end: '2026-11-26T21:00:00+08:00', source: 'jarvis' })
+  })
+
+  it('refuses an unknown category and a bad time', async () => {
+    await expect(j.addBlock({ title: 'x', category: 'Gaming', date: 'today', start: '10:00' })).rejects.toThrow(/no "Gaming" schedule category/)
+    await expect(j.addBlock({ title: 'x', category: 'Study', date: 'today', start: '25:00' })).rejects.toThrow(/24h time/)
+  })
+
+  it('"fit 3 hours of economics before Thursday" suggests only free time', async () => {
+    gh.set('schedule/blocks.json', [
+      { id: 'b1', title: 'Shift', category: 'Work', start: '2026-11-25T12:00:00+08:00', end: '2026-11-25T18:00:00+08:00', source: 'app', updated: T0 },
+    ])
+    const out = await j.findFree({ before: 'thu', minutes_needed: 180 })
+    expect(out).toMatch(/Free time before 2026-11-26/)
+    expect(out).toMatch(/Suggested 180 min/)
+    const plan = out.split('Suggested')[1].split('\n').slice(1).filter(Boolean)
+    expect(plan.length).toBeGreaterThan(0)
+    // now is Wed 10:00; busy: Shift 12-18, sleep from 22:00. Free: 10:00-12:00, 18:00-22:00
+    expect(plan.join(' ')).toMatch(/10:00–11:30 \(90 min\)/)
+    expect(plan.join(' ')).not.toMatch(/1[2-7]:\d\d–/)
+  })
+
+  it('move_block keeps the length; delete_block removes it', async () => {
+    await j.addBlock({ title: 'Gym', category: 'Gym', date: 'today', start: '17:00', end: '18:30' })
+    const id = blocks()[0].id
+    expect(await j.moveBlock({ block: id, date: 'fri', start: '07:00' })).toMatch(/Fri 27 Nov 07:00–08:30 \| Gym/)
+    expect(await j.moveBlock({ block: 'Gym', on: 'fri', end: '09:00' })).toMatch(/07:00–09:00/)
+    expect(await j.deleteBlock({ block: id })).toMatch(/Deleted/)
+    expect(blocks()).toEqual([])
+  })
+
+  it('list_blocks includes routine the app has not saved yet', async () => {
+    expect(await j.listBlocks({ date: 'thu', days: 1, include_routine: true })).toMatch(/routine-muaythai-2026-11-26 \| Thu 26 Nov 19:00–21:00 \| Muay Thai \| Training \| routine/)
+  })
+
+  it('snapshot shows today and now', async () => {
+    const s = await j.snapshot()
+    expect(s).toContain('## Schedule today')
+    expect(s).toContain('Now: free.')
+  })
+})

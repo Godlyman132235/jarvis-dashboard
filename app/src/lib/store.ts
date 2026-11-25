@@ -2,6 +2,22 @@ import { useSyncExternalStore } from 'react'
 import { todayPerth } from './dates'
 import { toggleLog, type Habit, type HabitLog } from './habits'
 import {
+  applyTemplate as stampTemplate,
+  DEFAULT_SCHED_CATEGORIES,
+  expandRepeat,
+  ms,
+  routineBlocks,
+  toPerthIso,
+  weekToTemplate,
+  type Block,
+  type Mark,
+  type Pin,
+  type RepeatKind,
+  type SchedCategory,
+  type TemplateItem,
+} from './schedule'
+import { addDays } from './dates'
+import {
   DEFAULT_SETTINGS,
   firstDue,
   newId,
@@ -35,7 +51,7 @@ export interface State {
   log: HabitLog
   glow: Glow
   /** ids present at the last successful sync (for the three-way merge) */
-  base: { todos: string[]; habits: string[]; log: string[] }
+  base: { todos: string[]; habits: string[]; log: string[]; blocks: string[]; schedCats: string[]; pins: string[]; marks: string[]; template: string[] }
   lastSync: string | null
   /** true once the one-off Todoist import has been accepted or declined */
   importDone: boolean
@@ -43,6 +59,13 @@ export interface State {
   rev: number
   syncedRev: number
   requests: Req[]
+  blocks: Block[]
+  schedCats: SchedCategory[]
+  pins: Pin[]
+  marks: Mark[]
+  template: TemplateItem[]
+  /** routine blocks have been generated up to (not including) this date on this device */
+  routineUntil: string | null
   /** ids of answered requests whose answer has been seen */
   seen: string[]
 }
@@ -56,20 +79,29 @@ function initial(): State {
     habits: [],
     log: {},
     glow: 'default',
-    base: { todos: [], habits: [], log: [] },
+    base: { todos: [], habits: [], log: [], blocks: [], schedCats: [], pins: [], marks: [], template: [] },
     lastSync: null,
     importDone: false,
     rev: 0,
     syncedRev: 0,
     requests: [],
     seen: [],
+    blocks: [],
+    schedCats: DEFAULT_SCHED_CATEGORIES.map((c) => ({ ...c, updated: new Date(0).toISOString() })),
+    pins: [],
+    marks: [],
+    template: [],
+    routineUntil: null,
   }
 }
 
 function load(): State {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { ...initial(), ...JSON.parse(raw) }
+    if (raw) {
+      const saved = JSON.parse(raw)
+      return { ...initial(), ...saved, base: { ...initial().base, ...(saved.base ?? {}) } }
+    }
   } catch {
     /* corrupt storage: start fresh rather than crash */
   }
@@ -318,4 +350,133 @@ export function markAnswersSeen(): void {
   const done = state.requests.filter((r) => r.status === 'done').map((r) => r.id)
   if (done.every((id) => state.seen.includes(id))) return
   setState(() => ({ seen: done }), false)
+}
+
+// ---------- schedule ----------
+
+const blockStamp = () => now()
+
+/** Make routine blocks (sleep, Muay Thai, work, school) up to 8 weeks ahead. Same ids on every device. */
+export function topUpRoutine(today: string): void {
+  const horizon = addDays(today, 56)
+  const weekStart = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7))
+  const from = state.routineUntil && state.routineUntil > weekStart ? state.routineUntil : addDays(weekStart, -1)
+  if (from >= horizon) return
+  const days = Math.round((Date.parse(horizon) - Date.parse(from)) / 86400000)
+  const have = new Set(state.blocks.map((b) => b.id))
+  const fresh = routineBlocks(from, days).filter((b) => !have.has(b.id) && !state.base.blocks.includes(b.id))
+  setState((s) => ({ blocks: [...s.blocks, ...fresh], routineUntil: horizon }))
+}
+
+export function addBlock(b: Omit<Block, 'id' | 'updated' | 'source'> & { source?: Block['source'] }): Block {
+  const blk: Block = { source: 'app', templateId: null, seriesId: null, color: null, note: null, pins: [], ...b, id: newId('b'), updated: blockStamp() }
+  setState((s) => ({ blocks: [...s.blocks, blk] }))
+  return blk
+}
+
+export type Scope = 'one' | 'following' | 'all'
+
+function inScope(b: Block, target: Block, scope: Scope): boolean {
+  if (b.id === target.id) return true
+  if (scope === 'one' || !target.seriesId || b.seriesId !== target.seriesId) return false
+  return scope === 'all' || ms(b.start) >= ms(target.start)
+}
+
+/**
+ * Change a block (or its series). Time changes move every block in scope by the same amount;
+ * other fields are copied. Returns the old copies for Undo.
+ */
+export function updateBlock(id: string, patch: Partial<Block>, scope: Scope = 'one'): Block[] {
+  const target = state.blocks.find((b) => b.id === id)
+  if (!target) return []
+  const dStart = patch.start ? ms(patch.start) - ms(target.start) : 0
+  const dEnd = patch.end ? ms(patch.end) - ms(target.end) : 0
+  const { start: _s, end: _e, ...rest } = patch
+  const prev: Block[] = []
+  setState((s) => ({
+    blocks: s.blocks.map((b) => {
+      if (!inScope(b, target, scope)) return b
+      prev.push(b)
+      const start = b.id === id && patch.start ? patch.start : dStart ? toPerthIso(ms(b.start) + dStart) : b.start
+      const end = b.id === id && patch.end ? patch.end : dEnd ? toPerthIso(ms(b.end) + dEnd) : b.end
+      // a routine block that is edited becomes Sahaj's own, so it no longer looks like the default
+      return { ...b, ...rest, start, end, updated: blockStamp() }
+    }),
+  }))
+  return prev
+}
+
+export function deleteBlock(id: string, scope: Scope = 'one'): Block[] {
+  const target = state.blocks.find((b) => b.id === id)
+  if (!target) return []
+  const gone = state.blocks.filter((b) => inScope(b, target, scope))
+  const ids = new Set(gone.map((b) => b.id))
+  setState((s) => ({ blocks: s.blocks.filter((b) => !ids.has(b.id)) }))
+  return gone
+}
+
+/** Undo: put back old copies (replacing any newer versions with the same id). */
+export function restoreBlocks(prev: Block[]): void {
+  const byId = new Map(prev.map((b) => [b.id, { ...b, updated: blockStamp() }]))
+  setState((s) => ({ blocks: [...s.blocks.filter((b) => !byId.has(b.id)), ...byId.values()] }))
+}
+
+/** Turn one block into a repeating series until a date. Returns how many were added. */
+export function repeatBlock(id: string, kind: RepeatKind, until: string): number {
+  const b = state.blocks.find((x) => x.id === id)
+  if (!b) return 0
+  const series = expandRepeat(b, kind, until, () => newId('b'), blockStamp())
+  setState((s) => ({ blocks: [...s.blocks.filter((x) => x.id !== id), ...series] }))
+  return series.length - 1
+}
+
+// categories (schedule)
+export function upsertSchedCategory(c: SchedCategory, oldName?: string): void {
+  const id = c.id ?? c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+  setState((s) => ({
+    schedCats: s.schedCats.some((x) => x.id === id)
+      ? s.schedCats.map((x) => (x.id === id ? { ...c, id, updated: now() } : x))
+      : [...s.schedCats, { ...c, id, updated: now() }],
+    blocks:
+      oldName && oldName !== c.name
+        ? s.blocks.map((b) => (b.category === oldName ? { ...b, category: c.name, updated: now() } : b))
+        : s.blocks,
+  }))
+}
+export function deleteSchedCategory(id: string): void {
+  setState((s) => ({ schedCats: s.schedCats.filter((x) => x.id !== id) }))
+}
+
+// pins
+export function upsertPin(p: Omit<Pin, 'id' | 'updated'> & { id?: string }): Pin {
+  const pin: Pin = { ...p, id: p.id ?? newId('p'), updated: now() }
+  setState((s) => ({ pins: s.pins.some((x) => x.id === pin.id) ? s.pins.map((x) => (x.id === pin.id ? pin : x)) : [...s.pins, pin] }))
+  return pin
+}
+export function deletePin(id: string): void {
+  setState((s) => ({
+    pins: s.pins.filter((p) => p.id !== id),
+    marks: s.marks.filter((m) => m.pinId !== id),
+    blocks: s.blocks.map((b) => (b.pins?.includes(id) ? { ...b, pins: b.pins.filter((x) => x !== id), updated: now() } : b)),
+  }))
+}
+export function addMark(pinId: string, date: string, time: string | null): Mark {
+  const m: Mark = { id: newId('m'), pinId, date, time, updated: now() }
+  setState((s) => ({ marks: [...s.marks, m] }))
+  return m
+}
+export function deleteMark(id: string): void {
+  setState((s) => ({ marks: s.marks.filter((m) => m.id !== id) }))
+}
+
+// standard week
+export function saveStandardWeek(weekStart: string): number {
+  const items = weekToTemplate(state.blocks, weekStart, () => newId('w'), now())
+  setState(() => ({ template: items }))
+  return items.length
+}
+export function applyStandardWeek(weekStart: string): Block[] {
+  const fresh = stampTemplate(state.template, weekStart, state.blocks, () => newId('b'), now())
+  setState((s) => ({ blocks: [...s.blocks, ...fresh] }))
+  return fresh
 }

@@ -1,7 +1,5 @@
 // Honest placeholders for sections built in later phases (product rule 2: no invented
 // numbers, headlines or pins). Ghost shapes plus one plain line saying what arrives when.
-import { useEffect, useRef, useState } from 'react'
-import { clockPerth, minutesNowPerth } from '../lib/dates'
 import { Link } from '../ui/icons'
 
 function Arrives({ children }: { children: React.ReactNode }) {
@@ -124,75 +122,6 @@ export function MapGhost({ big = false }: { big?: boolean }) {
         <span className="num absolute right-2 bottom-2 rounded bg-night/80 px-1.5 py-0.5 text-[10.5px] text-faint">[NO DATA: map layers in Phase 6]</span>
       </div>
       <Arrives>Pick the layers: conflicts, elections, disasters, markets.</Arrives>
-    </div>
-  )
-}
-
-const START = 6 * 60
-const END = 23 * 60
-
-function useMinute() {
-  const [m, setM] = useState(minutesNowPerth)
-  useEffect(() => {
-    const t = window.setInterval(() => setM(minutesNowPerth()), 30000)
-    return () => window.clearInterval(t)
-  }, [])
-  return m
-}
-
-/** Right rail: today's ruler 06:00–23:00 with a red now-line. Blocks arrive in Phase 3. */
-export function ScheduleRuler({ big = false }: { big?: boolean }) {
-  const now = useMinute()
-  const ref = useRef<HTMLDivElement>(null)
-  const hourPx = big ? 64 : 48
-  const inDay = now >= START && now <= END
-  const top = ((Math.min(Math.max(now, START), END) - START) / 60) * hourPx
-  useEffect(() => {
-    if (ref.current && inDay) ref.current.scrollTop = Math.max(0, top - ref.current.clientHeight / 3)
-  }, []) // once, on open
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div ref={ref} className="scroll-quiet relative min-h-0 flex-1 overflow-y-auto">
-        <div className="relative" style={{ height: (END - START) / 60 * hourPx + 12 }}>
-          {Array.from({ length: 18 }, (_, i) => 6 + i).map((h) => (
-            <div key={h} className="absolute inset-x-0 flex items-start gap-2" style={{ top: (h - 6) * hourPx }}>
-              <span className={`num w-9 shrink-0 -translate-y-[7px] text-right text-[10.5px] text-faint ${inDay && Math.abs(now - h * 60) < 14 ? 'invisible' : ''}`}>{String(h).padStart(2, '0')}:00</span>
-              <span className="h-px flex-1 bg-rule" />
-            </div>
-          ))}
-          {inDay && (
-            <div className="absolute inset-x-0 z-10 flex items-center" style={{ top, transition: 'top 1s linear' }} aria-label={`Now, ${clockPerth()}`}>
-              <span className="num w-9 shrink-0 -translate-y-px pr-0.5 text-right text-[10.5px] font-medium text-down">{clockPerth()}</span>
-              <span className="ml-2 h-2 w-2 -translate-x-1 rounded-full bg-down shadow-[0_0_10px_#E5484D]" />
-              <span className="h-[1.5px] flex-1 -translate-x-1 bg-down/90" />
-            </div>
-          )}
-        </div>
-      </div>
-      <Arrives>Your blocks, pins and the standard week arrive in Phase 3.</Arrives>
-    </div>
-  )
-}
-
-/** Phone/tablet: the compact "Now strip" that leads the page. */
-export function NowStrip() {
-  const now = useMinute()
-  const pct = Math.min(Math.max((now - START) / (END - START), 0), 1) * 100
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between">
-        <span className="num text-[13px] text-ink">{clockPerth()}</span>
-        <span className="text-[11.5px] text-faint">Schedule arrives in Phase 3</span>
-      </div>
-      <div className="relative h-6">
-        <div className="absolute inset-x-0 top-1/2 h-px bg-rule" />
-        {[6, 9, 12, 15, 18, 21].map((h) => (
-          <span key={h} className="num absolute top-0 -translate-x-1/2 text-[9.5px] text-faint" style={{ left: `${((h * 60 - START) / (END - START)) * 100}%` }}>
-            {h}
-          </span>
-        ))}
-        <span className="absolute top-1/2 h-3 w-[2px] -translate-y-1/2 rounded-full bg-down shadow-[0_0_8px_#E5484D]" style={{ left: `${pct}%` }} />
-      </div>
     </div>
   )
 }

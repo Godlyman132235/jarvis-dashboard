@@ -7,6 +7,13 @@ import type { Habit, HabitLog } from './habits'
 import { logKeys, mergeItems, mergeLog, newest } from './merge'
 import { getState, setState, subscribe, type Req } from './store'
 import type { Todo, TodoSettings } from './todo'
+import type { Block, Mark, Pin, SchedCategory, TemplateItem } from './schedule'
+
+const EPOCH = new Date(0).toISOString()
+/** Old files had categories without id/updated: give them stable ones so they merge item by item. */
+const normCats = (l: SchedCategory[] | null) =>
+  (l ?? []).map((c) => ({ ...c, id: c.id ?? c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), updated: c.updated ?? EPOCH }))
+const normTpl = (l: TemplateItem[] | null) => (l ?? []).map((t) => ({ ...t, updated: t.updated ?? EPOCH }))
 
 const TOKEN_KEY = 'jarvis.githubToken'
 const REPO_KEY = 'jarvis.dataRepo'
@@ -183,6 +190,13 @@ export function syncNow(): Promise<void> {
       const settings = await syncFile<TodoSettings>('todos/settings.json', (r) => newest(s.settings, r))
       const habits = await syncFile<Habit[]>('habits/habits.json', (r) => mergeItems(s.habits, r ?? [], s.base.habits))
       const log = await syncFile<HabitLog>('habits/log.json', (r) => mergeLog(s.log, r ?? {}, s.base.log))
+      const blocks = await syncFile<Block[]>('schedule/blocks.json', (r) => mergeItems(s.blocks, r ?? [], s.base.blocks))
+      const schedCats = await syncFile<SchedCategory[]>('schedule/categories.json', (r) =>
+        mergeItems(normCats(s.schedCats) as (SchedCategory & { id: string })[], normCats(r), s.base.schedCats),
+      )
+      const pins = await syncFile<Pin[]>('schedule/pins.json', (r) => mergeItems(s.pins, r ?? [], s.base.pins))
+      const marks = await syncFile<Mark[]>('schedule/marks.json', (r) => mergeItems(s.marks, r ?? [], s.base.marks))
+      const template = await syncFile<TemplateItem[]>('schedule/template.json', (r) => mergeItems(normTpl(s.template), normTpl(r), s.base.template))
       await syncRequests()
       const at = new Date().toISOString()
       setState((cur) => {
@@ -194,7 +208,21 @@ export function syncNow(): Promise<void> {
           settings,
           habits,
           log,
-          base: { todos: todos.map((t) => t.id), habits: habits.map((h) => h.id), log: logKeys(log) },
+          blocks,
+          schedCats,
+          pins,
+          marks,
+          template,
+          base: {
+            todos: todos.map((t) => t.id),
+            habits: habits.map((h) => h.id),
+            log: logKeys(log),
+            blocks: blocks.map((b) => b.id),
+            schedCats: schedCats.map((c) => c.id!),
+            pins: pins.map((p) => p.id),
+            marks: marks.map((m) => m.id),
+            template: template.map((t) => t.id),
+          },
           lastSync: at,
           syncedRev: cur.rev,
         }

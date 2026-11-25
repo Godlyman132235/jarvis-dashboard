@@ -6,17 +6,20 @@ import log from '../../schemas/habits.log.schema.json'
 import requests from '../../schemas/requests.request.schema.json'
 import items from '../../schemas/todos.items.schema.json'
 import settings from '../../schemas/todos.settings.schema.json'
+import blocks from '../../schemas/schedule.blocks.schema.json'
+import schedCats from '../../schemas/schedule.categories.schema.json'
 import type { Validator } from './github'
 
 const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true })
 addFormats(ajv)
-for (const s of [items, settings, habits, log, requests]) ajv.addSchema(s)
+for (const s of [items, settings, habits, log, requests, blocks, schedCats]) ajv.addSchema(s)
 
 const BY_PATH: Record<string, string> = {
   'todos/items.json': 'todos.items',
   'todos/settings.json': 'todos.settings',
   'habits/habits.json': 'habits.habits',
   'habits/log.json': 'habits.log',
+  'schedule/blocks.json': 'schedule.blocks',
 }
 
 export const validate: Validator = (path, data) => {

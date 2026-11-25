@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "schedule.marks",
+  "title": "schedule/marks.json (a pin on a whole day, or on a time of a day)",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "pinId",
+      "date",
+      "updated"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "pinId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "date": {
+        "type": "string",
+        "format": "date"
+      },
+      "time": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      },
+      "updated": {
+        "type": "string",
+        "format": "date-time"
+      }
+    }
+  }
+}

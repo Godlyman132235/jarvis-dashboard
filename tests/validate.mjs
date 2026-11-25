@@ -20,6 +20,8 @@ export const MAP = [
   { file: 'schedule/blocks.json',     schema: 'schedule.blocks' },
   { file: 'schedule/template.json',   schema: 'schedule.template' },
   { file: 'schedule/categories.json', schema: 'schedule.categories' },
+  { file: 'schedule/pins.json',       schema: 'schedule.pins', optional: true },  // app creates on first sync
+  { file: 'schedule/marks.json',      schema: 'schedule.marks', optional: true },
   { file: 'holdings/lots.json',       schema: 'holdings.lots' },
   { file: 'watchlist.json',           schema: 'watchlist' },
   { file: 'market/quotes.json',       schema: 'market.quotes' },

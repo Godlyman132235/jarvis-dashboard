@@ -38,3 +38,10 @@ One line per session: date, phase, what changed, anything learnt.
   text raised to #83849A for WCAG AA. Verified: 16 schema + 25 app + 17 server tests, stdio smoke
   test, live read/write round-trip on jarvis-data, browser E2E against a fake GitHub. Not done (need
   Sahaj): Keychain token, deploy (blocked by permission check), Roamies restart.
+- 2026-11-25 — Phase 3 (3a, 3b, 3c, 3e in one session): FullCalendar 7.1.5 week/3-day/day/month page
+  (drag create/move/resize, repeats with this/following/all, routine faded+hatched, Google keys
+  c/t/j/k/d/w/m/z), pins on blocks/times/days + filter, standard week, hours-per-category chart, Today
+  and Now strips with real blocks, Settings → Schedule, schemas widened (+pins, marks), sync of 5
+  schedule files, jarvis-mcp list_blocks/add_block/move_block/delete_block/find_free_time + snapshot.
+  Verified: 16 schema + 45 app + 24 server tests, build, smoke, live read, browser run. 3d (Reconnect)
+  blocked: no Compass calendar linked in Reconnect. Not deployed.

@@ -1,5 +1,9 @@
 import { AnimatePresence, LayoutGroup, motion, MotionConfig, type PanInfo } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { NowStrip, TodayStrip } from './schedule/TodayStrip'
+import { todayPerth } from './lib/dates'
+import { topUpRoutine } from './lib/store'
+const SchedulePage = lazy(() => import('./schedule/SchedulePage'))
 import { Habits } from './habits/Habits'
 import { clockPerth, longDatePerth } from './lib/dates'
 import { useStore } from './lib/store'
@@ -8,9 +12,7 @@ import {
   FinanceNewsGhost,
   LinkThread,
   MapGhost,
-  NowStrip,
   PortfolioGhost,
-  ScheduleRuler,
   WorldNewsGhost,
 } from './sections/Placeholders'
 import { SettingsPage } from './settings/SettingsPage'
@@ -115,7 +117,7 @@ function FullPage({ id, onClose, initialTask, onNewTask }: { id: PageId; onClose
             </motion.span>
           </h2>
           <span className="ml-auto hidden text-[12px] text-faint sm:inline">Esc to close</span>
-          <button className="btn btn-quiet px-2.5! sm:ml-2" onClick={onClose} aria-label="Close" autoFocus>
+          <button className="btn btn-quiet ml-auto px-2.5! sm:ml-2" onClick={onClose} aria-label="Close" autoFocus>
             <Close />
           </button>
         </header>
@@ -135,7 +137,11 @@ function FullPage({ id, onClose, initialTask, onNewTask }: { id: PageId; onClose
           {id === 'finance' && <div className="flex flex-col"><FinanceNewsGhost big /></div>}
           {id === 'map' && <div className="flex min-h-[60vh] flex-col"><MapGhost big /></div>}
           {id === 'world' && <div className="flex flex-col"><WorldNewsGhost big /></div>}
-          {id === 'schedule' && <div className="flex h-[70vh] max-w-xl flex-col"><ScheduleRuler big /></div>}
+          {id === 'schedule' && (
+            <Suspense fallback={<div className="h-[70vh] animate-pulse rounded-xl bg-white/[0.02]" aria-label="Loading your schedule" />}>
+              <SchedulePage />
+            </Suspense>
+          )}
         </motion.div>
       </motion.section>
     </motion.div>
@@ -151,6 +157,7 @@ export default function App() {
     document.documentElement.dataset.glow = glow
   }, [glow])
   useEffect(() => startSync(), [])
+  useEffect(() => topUpRoutine(todayPerth()), [])
   useEffect(() => {
     sessionStorage.setItem('jarvis.seen', '1')
   }, [])
@@ -243,7 +250,7 @@ export default function App() {
             <motion.div variants={rise} className="order-0 flex min-h-0 flex-col md:col-span-2 xl:order-4 xl:col-span-1 xl:border-l xl:border-rule xl:pl-5">
               <Panel id="schedule" title="Schedule" onOpen={open} variant="rail" className="min-h-0 flex-1" aside={<span className="text-[12px] text-faint">Today</span>}>
                 <div className="hidden min-h-0 flex-1 flex-col xl:flex">
-                  <ScheduleRuler />
+                  <TodayStrip />
                 </div>
                 <div className="xl:hidden">
                   <NowStrip />

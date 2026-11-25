@@ -18,6 +18,23 @@ import {
   type Todo,
   type TodoSettings,
 } from '../../app/src/lib/todo'
+import {
+  blocksOn,
+
+  DEFAULT_SCHED_CATEGORIES,
+  expandRepeat,
+  findFreeTime,
+  iso as isoAt,
+  ms,
+  planInFreeTime,
+  routineBlocks,
+  toPerthIso,
+  wall,
+  type Block,
+  type RepeatKind,
+  type SchedCategory,
+} from '../../app/src/lib/schedule'
+import { addDays, shortDate, weekday as wd } from '../../app/src/lib/dates'
 import { cardId, checkCard, renderCard, type Card } from './cards'
 import { DataClient, DataError } from './github'
 import { validate } from './validate'
@@ -26,6 +43,8 @@ const ITEMS = 'todos/items.json'
 const SETTINGS = 'todos/settings.json'
 const HABITS = 'habits/habits.json'
 const LOG = 'habits/log.json'
+const BLOCKS = 'schedule/blocks.json'
+const HM = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export interface Request {
   id: string
@@ -359,11 +378,157 @@ export class Jarvis {
     return `Saved card cards/${id}.md (${c.kind} for the ${c.panel} panel). It shows in the app when that panel is built.`
   }
 
+  // ---------- schedule ----------
+
+  /** Saved blocks plus routine blocks (which the app generates) for the days asked, without duplicates. */
+  async blocksAround(from: string, days: number): Promise<Block[]> {
+    const saved = (await this.data.readJson<Block[]>(BLOCKS)).data ?? []
+    const ids = new Set(saved.map((b) => b.id))
+    // routine the app hasn't saved yet; once saved (or deleted after saving), the saved copy wins
+    const routine = routineBlocks(addDays(from, -1), days + 1).filter((b) => !ids.has(b.id))
+    return [...saved, ...routine]
+  }
+
+  private async schedCategoryNames(): Promise<string[]> {
+    const r = (await this.data.readJson<SchedCategory[]>('schedule/categories.json')).data
+    return (r?.length ? r : DEFAULT_SCHED_CATEGORIES).map((c) => c.name)
+  }
+
+  private blockRow(b: Block): string {
+    const s = wall(b.start)
+    const e = wall(b.end)
+    const day = `${DAY_SHORT[wd(s.date)]} ${shortDate(s.date)}`
+    return `${b.id} | ${day} ${s.hm}–${e.hm}${e.date !== s.date ? ' (next day)' : ''} | ${b.title} | ${b.category}${b.source !== 'app' ? ` | ${b.source}` : ''}${b.seriesId ? ' | repeats' : ''}`
+  }
+
+  private parseDay(text: string | undefined): string {
+    return text ? this.parseDue(text) : this.today()
+  }
+
+  async listBlocks(i: { date?: string; days: number; include_routine: boolean }): Promise<string> {
+    const from = this.parseDay(i.date)
+    const all = await this.blocksAround(from, i.days)
+    const out: string[] = []
+    for (let d = 0; d < i.days; d++) {
+      const date = addDays(from, d)
+      const day = blocksOn(all, date).filter((b) => i.include_routine || b.source !== 'routine')
+      out.push(...day.filter((b) => wall(b.start).date === date || d === 0).map((b) => this.blockRow(b)))
+    }
+    const uniq = [...new Set(out)]
+    const range = i.days === 1 ? from : `${from} to ${addDays(from, i.days - 1)}`
+    if (!uniq.length) return `Nothing planned ${range}${i.include_routine ? '' : ' apart from routine (sleep, school, Muay Thai, work)'}.`
+    return `Blocks ${range} (id | when | title | category):
+${uniq.join('\n')}`
+  }
+
+  private overlaps(all: Block[], s: string, e: string, skip?: string): Block[] {
+    return all.filter((b) => b.id !== skip && ms(b.start) < ms(e) && ms(b.end) > ms(s))
+  }
+
+  async addBlock(i: { title: string; category: string; date: string; start: string; end?: string; minutes?: number; note?: string; repeat?: RepeatKind; until?: string }): Promise<string> {
+    const valid = await this.schedCategoryNames()
+    const category = valid.find((c) => c.toLowerCase() === i.category.trim().toLowerCase())
+    if (!category) throw new DataError(`There's no "${i.category}" schedule category. Pick from: ${valid.join(', ')}.`)
+    if (!HM.test(i.start)) throw new DataError('start must be a 24h time like 16:30.')
+    const date = this.parseDay(i.date)
+    const start = isoAt(date, i.start)
+    let end: string
+    if (i.end) {
+      if (!HM.test(i.end)) throw new DataError('end must be a 24h time like 18:00.')
+      end = isoAt(i.end > i.start ? date : addDays(date, 1), i.end)
+    } else end = toPerthIso(ms(start) + (i.minutes ?? 60) * 60000)
+    if (ms(end) - ms(start) > 16 * 3600_000) throw new DataError('A block can be at most 16 hours long.')
+    const stamp = iso()
+    const base: Block = { id: newId('b'), title: i.title.trim(), category, start, end, source: 'jarvis', templateId: null, seriesId: null, color: null, note: i.note?.trim() || null, pins: [], updated: stamp }
+    const series = i.repeat ? expandRepeat(base, i.repeat, i.until ? this.parseDue(i.until) : addDays(date, 56), () => newId('b'), stamp) : [base]
+    const around = await this.blocksAround(date, 2)
+    const clash = this.overlaps(around, start, end)
+    await this.data.update<Block[]>(BLOCKS, [], (cur) => [...cur, ...series], validate, `jarvis: add block "${base.title}"`)
+    return [
+      `Added: ${this.blockRow(series[0])}${series.length > 1 ? ` and ${series.length - 1} repeats` : ''}`,
+      clash.length ? `Note: it overlaps ${clash.map((b) => `${b.title} ${wall(b.start).hm}–${wall(b.end).hm}`).join(', ')}.` : '',
+    ].filter(Boolean).join('\n')
+  }
+
+  /** Find one block by id, or by title on a day. */
+  private findBlock(all: Block[], ref: string, date?: string): Block {
+    const byId = all.find((b) => b.id === ref)
+    if (byId) return byId
+    const r = ref.trim().toLowerCase()
+    let m = all.filter((b) => b.title.toLowerCase().includes(r))
+    if (date) m = m.filter((b) => wall(b.start).date === date)
+    else m = m.filter((b) => ms(b.end) > this.now().getTime()).sort((a, b) => ms(a.start) - ms(b.start)).slice(0, 1)
+    if (m.length === 1) return m[0]
+    if (!m.length) throw new DataError(`No block matches "${ref}"${date ? ` on ${date}` : ''}. Use list_blocks to see ids.`)
+    throw new DataError(`"${ref}" matches ${m.length} blocks. Use the id:\n${m.slice(0, 8).map((b) => this.blockRow(b)).join('\n')}`)
+  }
+
+  async moveBlock(i: { block: string; on?: string; date?: string; start?: string; end?: string; minutes?: number }): Promise<string> {
+    if (i.start && !HM.test(i.start)) throw new DataError('start must be a 24h time like 16:30.')
+    if (i.end && !HM.test(i.end)) throw new DataError('end must be a 24h time like 18:00.')
+    const on = i.on ? this.parseDay(i.on) : undefined
+    const around = await this.blocksAround(on ?? this.today(), on ? 2 : 14)
+    const b = this.findBlock(around, i.block, on)
+    const s0 = wall(b.start)
+    const len = ms(b.end) - ms(b.start)
+    const date = i.date ? this.parseDay(i.date) : s0.date
+    const start = isoAt(date, i.start ?? s0.hm)
+    const end = i.end ? isoAt(i.end > (i.start ?? s0.hm) ? date : addDays(date, 1), i.end) : toPerthIso(ms(start) + (i.minutes ? i.minutes * 60000 : len))
+    const moved: Block = { ...b, start, end, updated: iso() }
+    await this.data.update<Block[]>(
+      BLOCKS,
+      [],
+      (cur) => (cur.some((x) => x.id === b.id) ? cur.map((x) => (x.id === b.id ? moved : x)) : [...cur, moved]),
+      validate,
+      `jarvis: move block "${b.title}"`,
+    )
+    const clash = this.overlaps(await this.blocksAround(date, 2), start, end, b.id)
+    return [`Moved: ${this.blockRow(moved)}`, clash.length ? `Note: it now overlaps ${clash.map((x) => x.title).join(', ')}.` : ''].filter(Boolean).join('\n')
+  }
+
+  async deleteBlock(i: { block: string; on?: string }): Promise<string> {
+    const on = i.on ? this.parseDay(i.on) : undefined
+    const around = await this.blocksAround(on ?? this.today(), on ? 2 : 14)
+    const b = this.findBlock(around, i.block, on)
+    await this.data.update<Block[]>(BLOCKS, [], (cur) => cur.filter((x) => x.id !== b.id), validate, `jarvis: delete block "${b.title}"`)
+    if (b.source === 'routine') return `Removed ${b.title} on ${wall(b.start).date} from the saved schedule. Note: routine comes back on devices that haven't synced it yet; delete it in the app to be sure.`
+    return `Deleted: ${this.blockRow(b)}. (Undo in the app's Schedule, or ask me to add it back.)`
+  }
+
+  async findFree(i: { before: string; minutes_needed?: number; from?: string; min_chunk?: number; max_chunk?: number; day_start?: string; day_end?: string }): Promise<string> {
+    const now = this.now().getTime()
+    const fromT = i.from ? ms(isoAt(this.parseDay(i.from), '00:00')) : Math.ceil(now / (15 * 60000)) * 15 * 60000
+    const beforeDate = this.parseDay(i.before)
+    const to = isoAt(beforeDate, '00:00')
+    if (ms(to) <= fromT) throw new DataError(`${beforeDate} is not after now. Give a later day.`)
+    const days = Math.ceil((ms(to) - fromT) / 86400_000) + 1
+    const all = await this.blocksAround(wall(fromT).date, days)
+    const free = findFreeTime(all, toPerthIso(fromT), to, { minMinutes: i.min_chunk ?? 30, dayStart: i.day_start, dayEnd: i.day_end })
+    const total = free.reduce((t, f) => t + f.minutes, 0)
+    const fmt = (s: { start: string; end: string; minutes: number }) => {
+      const a = wall(s.start)
+      const day = `${DAY_SHORT[wd(a.date)]} ${Number(a.date.slice(8))}`
+      return `${day} ${a.hm}–${wall(s.end).hm} (${s.minutes} min)`
+    }
+    const out = [`Free time before ${beforeDate} (waking hours ${i.day_start ?? '07:00'}–${i.day_end ?? '22:00'}, every block counts as busy): ${Math.round(total / 6) / 10} h in ${free.length} gap${free.length === 1 ? '' : 's'}.`, ...free.slice(0, 20).map((f) => `- ${fmt(f)}`)]
+    if (i.minutes_needed) {
+      const plan = planInFreeTime(free, i.minutes_needed, i.max_chunk ?? 90, i.min_chunk ?? 30)
+      const got = plan.reduce((t, p) => t + p.minutes, 0)
+      out.push(
+        got >= i.minutes_needed
+          ? `Suggested ${i.minutes_needed} min, earliest first with 15 min breaks (add each with add_block if Sahaj agrees):`
+          : `Only ${got} of ${i.minutes_needed} min fits before ${beforeDate}. Suggested:`,
+        ...plan.map((p) => `- ${fmt(p)}`),
+      )
+    }
+    return out.join('\n')
+  }
+
   // ---------- snapshot ----------
 
   async snapshot(): Promise<string> {
-    const [todos, habits, log, requests] = await Promise.all([this.todos(), this.habits(), this.log(), this.requests()])
-    return buildSnapshot({ todos, habits, log, requests: requests as RequestLite[] }, this.now())
+    const [todos, habits, log, requests, blocks] = await Promise.all([this.todos(), this.habits(), this.log(), this.requests(), this.blocksAround(this.today(), 2)])
+    return buildSnapshot({ todos, habits, log, requests: requests as RequestLite[], blocks }, this.now())
   }
 
   /** Keep snapshot.md fresh after a change (best effort: a failure here never fails the change). */

@@ -40,6 +40,19 @@ const CASES = {
     good: [{ id: 'w1', title: 'School', category: 'School', day: 1, start: '08:20', end: '15:05' }],
     bad:  [{ id: 'w1', title: 'School', category: 'School', day: 7, start: '08:20', end: '15:05' }],
   },
+  'schedule.blocks (phase 3 fields)': {
+    schema: 'schedule.blocks',
+    good: [{ id: 'b2', title: 'Gym', category: 'Gym', start: T, end: T, source: 'app', templateId: null, seriesId: 's1', color: '#2BB673', note: 'legs', pins: ['p1'], updated: T }],
+    bad:  [{ id: 'b2', title: 'Gym', category: 'Gym', start: T, end: T, source: 'app', color: 'green', updated: T }],
+  },
+  'schedule.pins': {
+    good: [{ id: 'p1', name: 'Exam', icon: '📝', color: '#F26B2B', note: null, updated: T }],
+    bad:  [{ id: 'p1', name: 'Exam', icon: '📝', color: 'orange', updated: T }],
+  },
+  'schedule.marks': {
+    good: [{ id: 'm1', pinId: 'p1', date: '2026-11-27', time: null, updated: T }, { id: 'm2', pinId: 'p1', date: '2026-11-27', time: '09:00', updated: T }],
+    bad:  [{ id: 'm1', pinId: 'p1', date: '27/11/2026', time: null, updated: T }],
+  },
   'schedule.categories': {
     good: [{ name: 'School', color: '#4C7DF0' }],
     bad:  [{ name: 'School', color: 'blue' }],

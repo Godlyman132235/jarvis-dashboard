@@ -208,6 +208,97 @@ export function createServer(jarvis: Jarvis): McpServer {
     wrap((a) => jarvis.addCard(a)),
   )
 
+  // ---------- schedule (Phase 3) ----------
+  const hm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe('24h time, e.g. 16:30 (Perth)')
+
+  server.registerTool(
+    'list_blocks',
+    {
+      title: 'List schedule blocks',
+      description:
+        "Sahaj's schedule blocks with ids, for one day or a few. date: YYYY-MM-DD or words (today, tomorrow, fri). Routine (sleep, school, Muay Thai, Saturday work) is left out unless include_routine is true. Read-only.",
+      inputSchema: z.object({
+        date: dayOrDate.optional(),
+        days: z.number().int().min(1).max(14).default(1),
+        include_routine: z.boolean().default(true),
+      }),
+      annotations: RO,
+    },
+    wrap((a) => jarvis.listBlocks(a)),
+  )
+
+  server.registerTool(
+    'add_block',
+    {
+      title: 'Add a schedule block',
+      description:
+        'Put a block of time on the schedule. Give end or minutes (default 60). Categories: School, Study, Training, Work, Gym, Projects, Social, Rest (Sahaj can add more). repeat: daily | weekdays | weekly | fortnightly, until a date (default 8 weeks). Says if it overlaps something.',
+      inputSchema: z.object({
+        title: z.string().min(1).max(120),
+        category: z.string().min(1).max(40),
+        date: dayOrDate,
+        start: hm,
+        end: hm.optional(),
+        minutes: z.number().int().min(15).max(960).optional(),
+        note: z.string().max(2000).optional(),
+        repeat: z.enum(['daily', 'weekdays', 'weekly', 'fortnightly']).optional(),
+        until: dayOrDate.optional(),
+      }),
+      annotations: WRITE,
+    },
+    wrap((a) => jarvis.addBlock(a), refresh),
+  )
+
+  server.registerTool(
+    'move_block',
+    {
+      title: 'Move a schedule block',
+      description:
+        'Move or resize one block. block = its id (best) or title; "on" = the day it is on now when using a title. Give a new date and/or start; the length stays the same unless you give end or minutes.',
+      inputSchema: z.object({
+        block: z.string().min(1).max(120),
+        on: dayOrDate.optional(),
+        date: dayOrDate.optional(),
+        start: hm.optional(),
+        end: hm.optional(),
+        minutes: z.number().int().min(15).max(960).optional(),
+      }),
+      annotations: WRITE,
+    },
+    wrap((a) => jarvis.moveBlock(a), refresh),
+  )
+
+  server.registerTool(
+    'delete_block',
+    {
+      title: 'Delete a schedule block',
+      description: 'Remove one block. block = id (best) or title; "on" = its day when using a title. Sahaj can undo in the app.',
+      inputSchema: z.object({ block: z.string().min(1).max(120), on: dayOrDate.optional() }),
+      annotations: { ...WRITE, destructiveHint: true },
+    },
+    wrap((a) => jarvis.deleteBlock(a), refresh),
+  )
+
+  server.registerTool(
+    'find_free_time',
+    {
+      title: 'Find free time',
+      description:
+        'Free gaps in Sahaj\'s schedule from now until a day (before = e.g. "thu" means before Thursday starts), inside waking hours (default 07:00-22:00). Every block, including routine, counts as busy. Give minutes_needed to get a suggested plan in chunks (max_chunk default 90) with 15 min breaks, e.g. "fit 3 hours of economics before Thursday" -> before:"thu", minutes_needed:180. It only suggests: add each block with add_block. Read-only.',
+      inputSchema: z.object({
+        before: dayOrDate,
+        minutes_needed: z.number().int().min(15).max(3000).optional(),
+        from: dayOrDate.optional(),
+        min_chunk: z.number().int().min(15).max(240).optional(),
+        max_chunk: z.number().int().min(15).max(480).optional(),
+        day_start: hm.optional(),
+        day_end: hm.optional(),
+      }),
+      annotations: RO,
+    },
+    wrap((a) => jarvis.findFree(a)),
+  )
+
   return server
 }
 

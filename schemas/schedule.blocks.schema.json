@@ -61,6 +61,26 @@
           "minLength": 1
         },
         "uniqueItems": true
+      },
+      "color": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^#[0-9A-Fa-f]{6}$"
+      },
+      "seriesId": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "maxLength": 2000
       }
     }
   }
