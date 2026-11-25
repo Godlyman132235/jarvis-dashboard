@@ -1,0 +1,32 @@
+{
+  "name": "jarvis-mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server that lets Jarvis (Roamies), Claude Code and Claude Desktop read and change Sahaj's to-dos, habits, requests and cards in jarvis-data",
+  "type": "module",
+  "bin": {
+    "jarvis-mcp-server": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc --noEmit && esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/index.js --banner:js=\"#!/usr/bin/env node\"",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "smoke": "node test/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=20.3"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@types/node": "^26.6.10",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  }
+}

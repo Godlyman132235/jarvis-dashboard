@@ -16,6 +16,10 @@ const CASES = {
     good: [{ id: 't2', title: 'Gloves', priority: 4, categories: ['Gear'], labels: ['shop'], section: 'Kit', repeat: 'every 2 weeks', done: false, created: T, updated: T }],
     bad:  [{ id: 't2', title: 'Gloves', priority: 4, categories: ['Gear'], repeat: 'sometimes', done: false, created: T, updated: T }],
   },
+  'requests.request': {
+    good: { id: 'rmabc123', text: 'Move gym to 6pm tomorrow', created: T, device: 'iPhone', status: 'pending', doneAt: null, result: null },
+    bad:  { id: 'rmabc123', text: 'x', created: T, device: 'iPhone', status: 'maybe' },
+  },
   'todos.settings': {
     good: { categories: [{ name: 'School', color: '#4C7DFF' }], labels: ['exam'], priorityNames: { 1: 'Urgent', 2: 'High', 3: 'Medium', 4: 'Low' }, filters: [{ id: 'f1', name: 'School this week', categories: ['School'], due: 'week' }], updated: T },
     bad:  { categories: [{ name: 'School', color: 'blue' }], labels: [], priorityNames: { 1: 'a', 2: 'b', 3: 'c', 4: 'd' }, filters: [], updated: T },
@@ -115,7 +119,7 @@ test('empty objects and arrays are valid (the Phase 0 skeleton)', () => {
   for (const id of schemaIds()) {
     const validate = ajv.getSchema(id)
     const empty = Array.isArray(CASES[id].good) ? [] : {}
-    if (id === 'news.summary') continue // a summary file is never empty
+    if (id === 'news.summary' || id === 'requests.request') continue // one-item files are never empty
     assert.ok(validate(empty), `${id} rejected the empty skeleton:\n${ajv.errorsText(validate.errors)}`)
   }
 })

@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Habit, HabitLog } from './habits'
 import { logKeys, mergeItems, mergeLog, newest } from './merge'
-import { getState, setState, subscribe } from './store'
+import { getState, setState, subscribe, type Req } from './store'
 import type { Todo, TodoSettings } from './todo'
 
 const TOKEN_KEY = 'jarvis.githubToken'
@@ -86,6 +86,14 @@ async function readFile<T>(path: string): Promise<{ data: T | null; sha: string 
   return { data: JSON.parse(b64decode(body.content)) as T, sha: body.sha }
 }
 
+async function listDir(path: string): Promise<string[]> {
+  const res = await gh(path)
+  if (res.status === 404) return []
+  if (!res.ok) throw new Error(`Couldn't list ${path} (GitHub ${res.status}).`)
+  const body = (await res.json()) as { name: string; type: string }[]
+  return Array.isArray(body) ? body.filter((x) => x.type === 'file').map((x) => x.name) : []
+}
+
 async function writeFile(path: string, data: unknown, sha: string | null): Promise<void> {
   const res = await gh(path, {
     method: 'PUT',
@@ -117,6 +125,41 @@ async function syncFile<T>(path: string, merge: (remote: T | null) => T): Promis
   }
 }
 
+// ---------- requests: one file each, so phone and Mac never clash ----------
+
+type ReqFile = Omit<Req, 'synced'>
+const toFile = ({ synced: _s, ...r }: Req): ReqFile => r
+
+async function syncRequests(): Promise<void> {
+  // 1. send asks typed on this device (offline ones included)
+  for (const r of getState().requests.filter((x) => !x.synced)) {
+    try {
+      await writeFile(`requests/${r.id}.json`, toFile(r), null)
+    } catch (e) {
+      if (!(e instanceof Conflict)) throw e // Conflict = already there from an earlier try
+    }
+    setState((s) => ({ requests: s.requests.map((x) => (x.id === r.id ? { ...x, synced: true } : x)) }), false)
+  }
+  // 2. pick up answers, and asks made on other devices
+  const names = (await listDir('requests')).filter((n) => /^r[0-9a-z]+\.json$/.test(n))
+  const remoteIds = new Set(names.map((n) => n.slice(0, -5)))
+  const local = new Map(getState().requests.map((r) => [r.id, r]))
+  const fetched: Req[] = []
+  for (const id of remoteIds) {
+    const mine = local.get(id)
+    if (mine && mine.status === 'done') continue
+    const { data } = await readFile<ReqFile>(`requests/${id}.json`)
+    if (data) fetched.push({ ...data, doneAt: data.doneAt ?? null, result: data.result ?? null, synced: true })
+  }
+  setState((s) => {
+    const byId = new Map(s.requests.map((r) => [r.id, r]))
+    for (const r of fetched) byId.set(r.id, r)
+    // a synced ask that is gone from jarvis-data was cleared there; drop it here too
+    const kept = [...byId.values()].filter((r) => !r.synced || remoteIds.has(r.id))
+    return { requests: kept.sort((a, b) => (a.created < b.created ? -1 : 1)) }
+  }, false)
+}
+
 // ---------- the sync loop ----------
 
 let running: Promise<void> | null = null
@@ -140,6 +183,7 @@ export function syncNow(): Promise<void> {
       const settings = await syncFile<TodoSettings>('todos/settings.json', (r) => newest(s.settings, r))
       const habits = await syncFile<Habit[]>('habits/habits.json', (r) => mergeItems(s.habits, r ?? [], s.base.habits))
       const log = await syncFile<HabitLog>('habits/log.json', (r) => mergeLog(s.log, r ?? {}, s.base.log))
+      await syncRequests()
       const at = new Date().toISOString()
       setState((cur) => {
         // edits made while we were syncing stay queued for the next round

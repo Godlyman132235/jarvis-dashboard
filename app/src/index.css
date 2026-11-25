@@ -17,7 +17,7 @@
   --color-dim-ember: #3a1a0e;
   --color-ink: #f2f2f2;
   --color-mute: #9a9aa8;
-  --color-faint: #5d5e6e;
+  --color-faint: #83849a; /* 4.96:1 on the bubble, 4.67:1 on cards (WCAG AA) */
   --color-up: #2bb673;
   --color-down: #e5484d;
 
@@ -155,4 +155,32 @@ input, textarea, select { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .sky::after { animation: none; }
   .card::after { transition: none; }
+}
+
+/* Ask Jarvis bubble. Sits above the home indicator; lifts above the iPhone keyboard (--kb, set in AskJarvis). */
+.ask {
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  transform: translateY(calc(-1 * var(--kb, 0px)));
+  transition: transform 0.12s ease-out;
+}
+:root[data-kb] .ask { bottom: 8px; } /* iOS keeps the inset while the keyboard is up */
+@media (prefers-reduced-motion: reduce) { .ask { transition: none; } }
+
+/* Room under the content so the bubble never covers the last item. */
+:root { --ask-space: calc(76px + env(safe-area-inset-bottom, 0px)); }
+html { scroll-padding-bottom: var(--ask-space); }
+
+/* Jarvis orb: a small sphere of light. Navy = calm, warms while you type. */
+.orb {
+  background:
+    radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.55), transparent 22%),
+    radial-gradient(circle at 50% 55%, #3a4a86 0%, #1a2240 55%, #0b0b10 100%);
+  box-shadow: 0 0 0 1px rgb(91 120 220 / 0.35), 0 0 14px rgb(60 90 200 / 0.35);
+  transition: box-shadow 0.3s, background 0.3s;
+}
+.orb[data-warm] {
+  background:
+    radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.6), transparent 22%),
+    radial-gradient(circle at 50% 55%, #ff8a3d 0%, #b2481a 50%, #3a1a0e 100%);
+  box-shadow: 0 0 0 1px rgb(242 107 43 / 0.5), 0 0 16px rgb(242 107 43 / 0.45);
 }

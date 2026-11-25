@@ -29,6 +29,7 @@ export const MAP = [
   { file: 'widget.json',              schema: 'widget' },
   { dir:  'market/history',           schema: 'market.history' },
   { dir:  'news/summaries',           schema: 'news.summary' },
+  { dir:  'requests',                 schema: 'requests.request' },
 ]
 
 export function buildAjv() {

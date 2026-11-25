@@ -1,0 +1,219 @@
+// jarvis-mcp: lets Jarvis (Roamies), Claude Code and Claude Desktop read and change Sahaj's
+// to-dos, habits, requests and cards in the private jarvis-data repo. stdio only (local).
+// Tool names are fixed by docs/spec/phase-2.md. None contain a "risky" word, so Roamies runs
+// the read-only ones without asking and asks once for the rest (unless Skip Allow is on).
+import { McpServer } from '@modelcontextprotocol/server'
+import { serveStdio } from '@modelcontextprotocol/server/stdio'
+import * as z from 'zod/v4'
+import { DataClient, DataError, readToken } from './github'
+import { Jarvis } from './jarvis'
+
+const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+
+const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] })
+
+/** Run a tool; known problems come back as a readable error the model can act on. */
+function wrap<A>(fn: (a: A) => Promise<string>, after?: () => Promise<void>) {
+  return async (a: A) => {
+    try {
+      const out = await fn(a)
+      if (after) await after()
+      return text(out)
+    } catch (e) {
+      const msg = e instanceof DataError ? e.message : `Something went wrong: ${(e as Error).message}`
+      return { ...text(msg), isError: true }
+    }
+  }
+}
+
+const dayOrDate = z
+  .string()
+  .max(30)
+  .describe('YYYY-MM-DD, or words: today, tomorrow, fri, next week, 12 dec (Perth time)')
+
+export function createServer(jarvis: Jarvis): McpServer {
+  const server = new McpServer({ name: 'jarvis-mcp-server', version: '0.1.0' })
+  const refresh = () => jarvis.refreshSnapshot()
+
+  server.registerTool(
+    'get_snapshot',
+    {
+      title: 'Snapshot of my day',
+      description:
+        "One short page of Sahaj's day: overdue, due-today and P1 tasks with ids, today's habits with ticks and streaks, and requests waiting from the app. Read this first before answering questions about his day. Read-only.",
+      annotations: RO,
+    },
+    wrap(async () => jarvis.snapshot()),
+  )
+
+  server.registerTool(
+    'list_todos',
+    {
+      title: 'List to-dos',
+      description:
+        'List tasks with their ids. view: today (due today + overdue), important (all P1), all (every open task), done (recently completed). Optional category filter, e.g. "AI". Read-only. Use the id with update_todo / complete_todo.',
+      inputSchema: z.object({
+        view: z.enum(['today', 'important', 'all', 'done']).default('all'),
+        category: z.string().max(40).optional().describe('e.g. School, AI, Finance, Muay Thai, Personal, Other'),
+        limit: z.number().int().min(1).max(100).default(30),
+      }),
+      annotations: RO,
+    },
+    wrap((a) => jarvis.listTodos(a)),
+  )
+
+  server.registerTool(
+    'add_todo',
+    {
+      title: 'Add a to-do',
+      description:
+        'Add a task to the app. Example: "add back up photos to AI" -> {title:"Back up photos", categories:["AI"]}. Categories must already exist (default: School, AI, Finance, Muay Thai, Personal, Other). Priority 1 is most important, 4 is normal.',
+      inputSchema: z.object({
+        title: z.string().min(1).max(200),
+        description: z.string().max(4000).optional(),
+        due: dayOrDate.optional(),
+        due_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().describe('24h time, e.g. 17:00'),
+        priority: z.number().int().min(1).max(4).optional(),
+        categories: z.array(z.string().max(40)).max(6).optional(),
+        labels: z.array(z.string().max(40)).max(10).optional(),
+        repeat: z.string().max(40).optional().describe('every day | every weekday | every week | every 2 weeks | every month | every mon, thu'),
+      }),
+      annotations: WRITE,
+    },
+    wrap((a) => jarvis.addTodo(a), refresh),
+  )
+
+  server.registerTool(
+    'update_todo',
+    {
+      title: 'Change a to-do',
+      description:
+        'Change any field of one task. task = its id (best) or its title. Only the fields you pass change; pass null to clear due, due_time, description, repeat or section. add_subtasks appends subtasks.',
+      inputSchema: z.object({
+        task: z.string().min(1).max(200).describe('Task id from list_todos, or the exact title'),
+        title: z.string().min(1).max(200).optional(),
+        description: z.string().max(4000).nullable().optional(),
+        due: dayOrDate.nullable().optional(),
+        due_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
+        priority: z.number().int().min(1).max(4).optional(),
+        categories: z.array(z.string().max(40)).max(6).optional().describe('Replaces the list'),
+        labels: z.array(z.string().max(40)).max(10).optional().describe('Replaces the list'),
+        repeat: z.string().max(40).nullable().optional(),
+        section: z.string().max(60).nullable().optional(),
+        add_subtasks: z.array(z.string().min(1).max(200)).max(20).optional(),
+      }),
+      annotations: WRITE,
+    },
+    wrap((a) => jarvis.updateTodo(a), refresh),
+  )
+
+  server.registerTool(
+    'complete_todo',
+    {
+      title: 'Tick a to-do',
+      description:
+        'Tick a task off, exactly like ticking it in the app. A repeating task moves to its next date instead of closing. task = id (best) or title.',
+      inputSchema: z.object({ task: z.string().min(1).max(200) }),
+      annotations: WRITE,
+    },
+    wrap((a) => jarvis.completeTodo(a), refresh),
+  )
+
+  server.registerTool(
+    'add_habit',
+    {
+      title: 'Add a habit',
+      description: 'Add a habit to track. days: which days it counts (mon…sun); leave out for every day. remind_at: 24h time, default 18:00.',
+      inputSchema: z.object({
+        name: z.string().min(1).max(80),
+        days: z.array(z.string().max(10)).max(7).optional(),
+        remind_at: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+      }),
+      annotations: WRITE,
+    },
+    wrap((a) => jarvis.addHabit(a), refresh),
+  )
+
+  server.registerTool(
+    'tick_habit',
+    {
+      title: 'Tick a habit',
+      description: 'Mark a habit done for today (or an earlier date). habit = id or name. untick:true takes the tick back. Returns the new streak.',
+      inputSchema: z.object({
+        habit: z.string().min(1).max(80),
+        date: dayOrDate.optional(),
+        untick: z.boolean().optional(),
+      }),
+      annotations: WRITE,
+    },
+    wrap((a) => jarvis.tickHabit(a), refresh),
+  )
+
+  server.registerTool(
+    'list_requests',
+    {
+      title: 'List requests from the app',
+      description:
+        'Things Sahaj typed into the Ask Jarvis bubble in the app (for when Claude was not reachable). status: pending (default), done or all. When asked to "check my requests": do each pending one, then call complete_request. Read-only.',
+      inputSchema: z.object({ status: z.enum(['pending', 'done', 'all']).default('pending') }),
+      annotations: RO,
+    },
+    wrap((a) => jarvis.listRequests(a)),
+  )
+
+  server.registerTool(
+    'complete_request',
+    {
+      title: 'Mark a request done',
+      description: 'After doing a request from list_requests, mark it done with a one-line result Sahaj will see in the app.',
+      inputSchema: z.object({
+        id: z.string().min(1).max(50),
+        result: z.string().min(1).max(500).describe('One line, e.g. "Added \'back up photos\' to AI, due Fri"'),
+      }),
+      annotations: WRITE,
+    },
+    wrap((a) => jarvis.completeRequest(a), refresh),
+  )
+
+  server.registerTool(
+    'add_card',
+    {
+      title: 'Save a card for the app',
+      description:
+        'Save a piece of work (analysis, chart data, list, event, note, brief) as a card in the app (format: docs/spec/cards.md). analysis, chart and brief cards need sources {name,url,accessed YYYY-MM-DD}. Finance analysis/brief must end with "Not financial advice." Charts are data only. A card that breaks a rule is refused with the reason.',
+      inputSchema: z.object({
+        kind: z.enum(['analysis', 'chart', 'list', 'event', 'image', 'note', 'request', 'brief']),
+        panel: z.enum(['todo', 'schedule', 'finance', 'news', 'map']),
+        title: z.string().min(1).max(160),
+        author: z.enum(['claude-chat', 'claude-code', 'roamies', 'sahaj']).default('roamies'),
+        body: z.string().min(1).max(20000).describe('Markdown'),
+        ticker: z.string().max(12).optional(),
+        sources: z.array(z.object({ name: z.string(), url: z.string(), accessed: z.string() })).max(30).optional(),
+        confidence: z.enum(['high', 'medium', 'low']).optional(),
+        chart: z
+          .object({
+            type: z.string(),
+            x: z.array(z.union([z.string(), z.number()])),
+            series: z.array(z.object({ name: z.string(), values: z.array(z.number()) })),
+          })
+          .optional(),
+        image: z.string().max(200).optional(),
+        start: z.string().optional(),
+        end: z.string().optional(),
+        layer: z.string().max(40).optional(),
+      }),
+      annotations: WRITE,
+    },
+    wrap((a) => jarvis.addCard(a)),
+  )
+
+  return server
+}
+
+// Start only when run directly (tests import createServer).
+if (process.argv[1] && /index\.(js|ts)$/.test(process.argv[1])) {
+  const jarvis = new Jarvis(new DataClient({ token: readToken(), repo: process.env.JARVIS_DATA_REPO }))
+  serveStdio(() => createServer(jarvis))
+  console.error('jarvis-mcp-server running on stdio')
+}

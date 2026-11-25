@@ -1,0 +1,27 @@
+// Every write is checked against the same JSON Schemas the repo tests use (schemas/).
+import Ajv from 'ajv'
+import addFormats from 'ajv-formats'
+import habits from '../../schemas/habits.habits.schema.json'
+import log from '../../schemas/habits.log.schema.json'
+import requests from '../../schemas/requests.request.schema.json'
+import items from '../../schemas/todos.items.schema.json'
+import settings from '../../schemas/todos.settings.schema.json'
+import type { Validator } from './github'
+
+const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true })
+addFormats(ajv)
+for (const s of [items, settings, habits, log, requests]) ajv.addSchema(s)
+
+const BY_PATH: Record<string, string> = {
+  'todos/items.json': 'todos.items',
+  'todos/settings.json': 'todos.settings',
+  'habits/habits.json': 'habits.habits',
+  'habits/log.json': 'habits.log',
+}
+
+export const validate: Validator = (path, data) => {
+  const id = BY_PATH[path] ?? (path.startsWith('requests/') ? 'requests.request' : null)
+  if (!id) return null
+  const v = ajv.getSchema(id)!
+  return v(data) ? null : `${path} would break its format (${ajv.errorsText(v.errors, { separator: '; ' })}).`
+}

@@ -39,19 +39,18 @@ export function ToastHost() {
   }, [t])
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center p-4 pb-[calc(var(--ask-space)+var(--kb,0px))]">
       <AnimatePresence>
         {t && (
           <motion.div
             key={t.id}
-            role="status"
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8, transition: { duration: 0.15 } }}
             transition={{ type: 'spring', stiffness: 420, damping: 34 }}
             className="pointer-events-auto relative flex max-w-[min(92vw,440px)] items-center gap-4 overflow-hidden rounded-xl border border-rule-2 bg-slate px-4 py-3 shadow-[0_12px_40px_rgb(0_0_0/0.5)]"
           >
-            <span className="min-w-0 truncate">{t.text}</span>
+            <span className="min-w-0 line-clamp-2">{t.text}</span>
             {t.action && (
               <button
                 className="shrink-0 font-semibold text-ember hover:text-ember-hot"

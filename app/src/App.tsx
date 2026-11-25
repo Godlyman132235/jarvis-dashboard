@@ -21,6 +21,7 @@ import { Close, Gear } from './ui/icons'
 import { usePage, type PageId } from './ui/nav'
 import { Panel, rise } from './ui/Panel'
 import { ToastHost } from './ui/Toast'
+import { AskJarvis } from './ask/AskJarvis'
 
 const TITLES: Record<PageId, string> = {
   todo: 'To-do',
@@ -123,7 +124,7 @@ function FullPage({ id, onClose, initialTask, onNewTask }: { id: PageId; onClose
           dragConstraints={{ left: 0, right: 0 }}
           dragElastic={{ left: 0, right: 0.5 }}
           onDragEnd={onDragEnd}
-          className="scroll-quiet min-h-0 flex-1 overflow-y-auto px-5 py-6 lg:px-8"
+          className="scroll-quiet min-h-0 flex-1 overflow-y-auto px-5 pt-6 pb-[var(--ask-space)] lg:px-8"
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0, transition: { delay: 0.12, duration: 0.3 } }}
           exit={{ opacity: 0, transition: { duration: 0.1 } }}
@@ -196,7 +197,7 @@ export default function App() {
             initial={firstVisit ? 'hidden' : false}
             animate="show"
             variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07, delayChildren: 0.12 } } }}
-            className="relative z-10 grid min-h-0 flex-1 grid-cols-1 gap-4 px-4 pb-[max(16px,env(safe-area-inset-bottom))] md:grid-cols-2 lg:px-6 xl:grid-cols-[18fr_32fr_32fr_18fr] xl:gap-5"
+            className="relative z-10 grid min-h-0 flex-1 grid-cols-1 gap-4 px-4 pb-[var(--ask-space)] md:grid-cols-2 lg:px-6 xl:grid-cols-[18fr_32fr_32fr_18fr] xl:gap-5"
             inert={page ? true : undefined}
             aria-hidden={page ? true : undefined}
           >
@@ -255,6 +256,7 @@ export default function App() {
             {page && <FullPage key={page} id={page} onClose={() => go(null)} onNewTask={newTask} initialTask={page === 'todo' ? task : null} />}
           </AnimatePresence>
         </LayoutGroup>
+        <AskJarvis />
         <ToastHost />
       </div>
     </MotionConfig>

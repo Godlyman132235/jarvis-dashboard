@@ -30,3 +30,11 @@ One line per session: date, phase, what changed, anything learnt.
   boxes removed. Every task row shows an "Edit" button on hover (always shown on touch) that opens the editor.
   Creating and editing share the same pickers (`app/src/todo/fields.tsx`). Installed skill
   vercel-labs web-design-guidelines (reviewed: text rules only). 25 app tests pass.
+- 2026-11-25 — Phase 2 (2a–2d in one session at Sahaj's request): `mcp/` jarvis-mcp server with the 10
+  spec tools (SDK v2, Keychain token, schema-checked safe writes with clash retry, reuses app/src/lib
+  logic), `jobs/snapshot.ts`, card validator + `docs/spec/cards.md`, requests schema, Ask Jarvis
+  bubble (iPhone keyboard lift from research, offline queue, request list with answers), registered
+  in Claude Code (connected) and `~/Roamies/Data/mcp.json`, Roamies skill `jarvis-requests`. Faint
+  text raised to #83849A for WCAG AA. Verified: 16 schema + 25 app + 17 server tests, stdio smoke
+  test, live read/write round-trip on jarvis-data, browser E2E against a fake GitHub. Not done (need
+  Sahaj): Keychain token, deploy (blocked by permission check), Roamies restart.

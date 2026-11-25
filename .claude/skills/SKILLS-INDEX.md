@@ -75,3 +75,6 @@ the same three finance MCPs plus jarvis-mcp to `~/Roamies/Data/mcp.json`.
 
 ## UI review
 `web-design-guidelines` (Vercel, installed 24 Nov 2026): checklist for forms, focus, hover, touch and copy. Use with frontend-design; our sentence-case copy rule wins over its Title Case rule.
+
+## Verification
+`verification-before-completion` (obra/superpowers, installed 25 Nov 2026): no "done" claim without fresh test/build output; check the phase plan line by line before finishing.

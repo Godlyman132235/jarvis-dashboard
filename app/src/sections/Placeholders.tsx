@@ -156,7 +156,7 @@ export function ScheduleRuler({ big = false }: { big?: boolean }) {
         <div className="relative" style={{ height: (END - START) / 60 * hourPx + 12 }}>
           {Array.from({ length: 18 }, (_, i) => 6 + i).map((h) => (
             <div key={h} className="absolute inset-x-0 flex items-start gap-2" style={{ top: (h - 6) * hourPx }}>
-              <span className="num w-9 shrink-0 -translate-y-[7px] text-right text-[10.5px] text-faint">{String(h).padStart(2, '0')}:00</span>
+              <span className={`num w-9 shrink-0 -translate-y-[7px] text-right text-[10.5px] text-faint ${inDay && Math.abs(now - h * 60) < 14 ? 'invisible' : ''}`}>{String(h).padStart(2, '0')}:00</span>
               <span className="h-px flex-1 bg-rule" />
             </div>
           ))}

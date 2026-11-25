@@ -15,6 +15,19 @@ import {
 
 export type Glow = 'calm' | 'default' | 'bold'
 
+/** One ask typed into the Ask Jarvis bubble. Stored in jarvis-data as requests/<id>.json. */
+export interface Req {
+  id: string
+  text: string
+  created: string
+  device: string
+  status: 'pending' | 'done'
+  doneAt: string | null
+  result: string | null
+  /** true once the file exists in jarvis-data */
+  synced: boolean
+}
+
 export interface State {
   todos: Todo[]
   settings: TodoSettings
@@ -29,6 +42,9 @@ export interface State {
   /** bumped on every local data change; sync pushes when it differs from syncedRev */
   rev: number
   syncedRev: number
+  requests: Req[]
+  /** ids of answered requests whose answer has been seen */
+  seen: string[]
 }
 
 const KEY = 'jarvis.v1'
@@ -45,6 +61,8 @@ function initial(): State {
     importDone: false,
     rev: 0,
     syncedRev: 0,
+    requests: [],
+    seen: [],
   }
 }
 
@@ -275,4 +293,29 @@ export function importTodos(items: Todo[]): number {
 
 export function skipImport(): void {
   setState(() => ({ importDone: true }), false)
+}
+
+// ---------- Ask Jarvis requests ----------
+
+function deviceName(): string {
+  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent
+  if (/iPhone/.test(ua)) return 'iPhone'
+  if (/iPad/.test(ua)) return 'iPad'
+  if (/Macintosh|Mac OS X/.test(ua)) return 'Mac'
+  if (/Android/.test(ua)) return 'Android'
+  return 'Browser'
+}
+
+export function addRequest(text: string): Req | null {
+  const t = text.trim().slice(0, 2000)
+  if (!t) return null
+  const r: Req = { id: newId('r'), text: t, created: now(), device: deviceName(), status: 'pending', doneAt: null, result: null, synced: false }
+  setState((s) => ({ requests: [...s.requests, r] }))
+  return r
+}
+
+export function markAnswersSeen(): void {
+  const done = state.requests.filter((r) => r.status === 'done').map((r) => r.id)
+  if (done.every((id) => state.seen.includes(id))) return
+  setState(() => ({ seen: done }), false)
 }
