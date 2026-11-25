@@ -58,6 +58,20 @@ tell fact from claim. Ground News-style, Apple News look.
 - Output compact JSON `{short, long, framing:{left,right}, sources[], written}`;
   skip stories already summarised. Daily 07:00 Perth, ~25–30 long summaries.
 
+## The daily summary run (07:00 Perth, one batched cloud Claude Code task)
+- Input: `news/stories.json` for the last 24 h. Pick ~25–30 stories for long summaries:
+  top stories by outlet count with India, Australia, USA first, plus anything about
+  holdings/watchlist. Every other story gets a short summary from its feed description.
+- **Short summary style** (Sahaj's example, keep this shape): a topic label, then the facts
+  in one or two lines, numbers first. E.g. "Inflation & Health Policy: Annual inflation rose
+  to 4.9% in the year to October, while Labor struck a deal with the Greens to carve out
+  pensioners from private health insurance rebate changes for over-65s."
+- **Long summary:** 4–6 sentences: what happened, key numbers with source, who said what,
+  then the left and right framing (one sentence each). Never a single side's view.
+- Finance/economy terms explained in brackets the first time ("CPI (consumer price index)").
+- Token budget: one run, JSON only, no prose outside JSON, no repeating the article text;
+  skip any story id already in `news/summaries/`. Keep `jobs/summaries-prompt.md` ≤40 lines.
+
 ## Tests
 Fixtures: three headlines on one story from different sides group together; two
 different stories with similar words stay apart; badge rules; an unrated outlet never

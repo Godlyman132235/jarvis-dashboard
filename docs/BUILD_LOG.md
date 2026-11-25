@@ -19,3 +19,4 @@ One line per session: date, phase, what changed, anything learnt.
   secrets) + 10 tests. `SESSION_KEY` set; `SITE_PASSWORD` set by Sahaj. Learnt: Pages Functions need
   `compatibility_date` in wrangler.toml or the upload fails ("node:stream"). **Phase 0 marked done**
   at Sahaj's request; his two lock checks in docs/spec/phase-0.md still to tick.
+- 2026-11-25 — Skills batch 1: new jarvis-data + jarvis-mcp skills; house rules on 6 research skills; daily summary style in unbiased-news; repeating school timetable in schedule-todo-ui.
