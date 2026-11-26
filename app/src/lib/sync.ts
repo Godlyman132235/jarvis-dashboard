@@ -86,13 +86,36 @@ async function gh(path: string, init: RequestInit = {}): Promise<Response> {
   })
 }
 
+// Conditional reads: an unchanged file answers 304, which GitHub does not count against the
+// hourly limit (the sync loop reads ~14 files every 45 s).
+const etags = new Map<string, { etag: string; data: unknown; sha: string | null }>()
+
 export async function readFile<T>(path: string): Promise<{ data: T | null; sha: string | null }> {
-  const res = await gh(path)
-  if (res.status === 404) return { data: null, sha: null }
+  const prev = etags.get(path)
+  const res = await gh(path, prev ? { headers: { 'If-None-Match': prev.etag } } : {})
+  if (res.status === 304 && prev) return { data: prev.data as T, sha: prev.sha }
+  if (res.status === 404) {
+    etags.delete(path)
+    return { data: null, sha: null }
+  }
   if (res.status === 401) throw new Error('GitHub token was refused. Paste a new one in Settings → Sync.')
+  if (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0') {
+    const reset = Number(res.headers.get('x-ratelimit-reset')) * 1000
+    throw new Error(`GitHub's hourly limit was reached; syncing resumes at ${new Date(reset).toLocaleTimeString('en-AU', { timeZone: 'Australia/Perth', hour: 'numeric', minute: '2-digit' })} Perth time.`)
+  }
   if (!res.ok) throw new Error(`Couldn't read ${path} (GitHub ${res.status}).`)
   const body = await res.json()
-  return { data: JSON.parse(b64decode(body.content)) as T, sha: body.sha }
+  let text: string
+  if (!body.content && body.size > 0) {
+    // files over 1 MB come back without content: fetch the raw file (the sha above stays valid)
+    const raw = await gh(path, { headers: { Accept: 'application/vnd.github.raw' } })
+    if (!raw.ok) throw new Error(`Couldn't read ${path} (GitHub ${raw.status}).`)
+    text = await raw.text()
+  } else text = b64decode(body.content)
+  const data = JSON.parse(text) as T
+  const etag = res.headers.get('etag')
+  if (etag) etags.set(path, { etag, data, sha: body.sha })
+  return { data, sha: body.sha }
 }
 
 export async function listDir(path: string): Promise<string[]> {
@@ -114,6 +137,7 @@ async function writeFile(path: string, data: unknown, sha: string | null): Promi
   })
   if (res.status === 409 || res.status === 422) throw new Conflict(path)
   if (!res.ok) throw new Error(`Couldn't save ${path} (GitHub ${res.status}).`)
+  etags.delete(path)
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -188,19 +212,22 @@ export function syncNow(): Promise<void> {
     const startRev = getState().rev
     const s = getState()
     try {
-      const todos = await syncFile<Todo[]>('todos/items.json', (r) => mergeItems(s.todos, r ?? [], s.base.todos))
-      const settings = await syncFile<TodoSettings>('todos/settings.json', (r) => newest(s.settings, r))
-      const habits = await syncFile<Habit[]>('habits/habits.json', (r) => mergeItems(s.habits, r ?? [], s.base.habits))
-      const log = await syncFile<HabitLog>('habits/log.json', (r) => mergeLog(s.log, r ?? {}, s.base.log))
-      const blocks = await syncFile<Block[]>('schedule/blocks.json', (r) => mergeItems(s.blocks, r ?? [], s.base.blocks))
-      const schedCats = await syncFile<SchedCategory[]>('schedule/categories.json', (r) =>
-        mergeItems(normCats(s.schedCats) as (SchedCategory & { id: string })[], normCats(r), s.base.schedCats),
-      )
-      const pins = await syncFile<Pin[]>('schedule/pins.json', (r) => mergeItems(s.pins, r ?? [], s.base.pins))
-      const marks = await syncFile<Mark[]>('schedule/marks.json', (r) => mergeItems(s.marks, r ?? [], s.base.marks))
-      const template = await syncFile<TemplateItem[]>('schedule/template.json', (r) => mergeItems(normTpl(s.template), normTpl(r), s.base.template))
-      const lots = await syncFile<Lot[]>('holdings/lots.json', (r) => mergeItems(s.lots, r ?? [], s.base.lots))
-      const watch = await syncFile<WatchItem[]>('watchlist.json', (r) => mergeItems(s.watch, normWatch(r), s.base.watch))
+      // independent files: read/merge/write them side by side, not one after another
+      const [todos, settings, habits, log, blocks, schedCats, pins, marks, template, lots, watch] = await Promise.all([
+        syncFile<Todo[]>('todos/items.json', (r) => mergeItems(s.todos, r ?? [], s.base.todos)),
+        syncFile<TodoSettings>('todos/settings.json', (r) => newest(s.settings, r)),
+        syncFile<Habit[]>('habits/habits.json', (r) => mergeItems(s.habits, r ?? [], s.base.habits)),
+        syncFile<HabitLog>('habits/log.json', (r) => mergeLog(s.log, r ?? {}, s.base.log)),
+        syncFile<Block[]>('schedule/blocks.json', (r) => mergeItems(s.blocks, r ?? [], s.base.blocks)),
+        syncFile<SchedCategory[]>('schedule/categories.json', (r) =>
+          mergeItems(normCats(s.schedCats) as (SchedCategory & { id: string })[], normCats(r), s.base.schedCats),
+        ),
+        syncFile<Pin[]>('schedule/pins.json', (r) => mergeItems(s.pins, r ?? [], s.base.pins)),
+        syncFile<Mark[]>('schedule/marks.json', (r) => mergeItems(s.marks, r ?? [], s.base.marks)),
+        syncFile<TemplateItem[]>('schedule/template.json', (r) => mergeItems(normTpl(s.template), normTpl(r), s.base.template)),
+        syncFile<Lot[]>('holdings/lots.json', (r) => mergeItems(s.lots, r ?? [], s.base.lots)),
+        syncFile<WatchItem[]>('watchlist.json', (r) => mergeItems(s.watch, normWatch(r), s.base.watch)),
+      ])
       await syncRequests()
       const at = new Date().toISOString()
       setState((cur) => {

@@ -36,6 +36,7 @@ export class Finance {
 
   private quoteLine(t: string, q: (Quote & { error?: string }) | undefined): string {
     if (!q || q.error) return `${t}: [NO DATA: ${q?.error ?? 'no answer'}]`
+    if (q.suspect) return `${t}: [NO DATA: price held back: it moved over 60% in a day, which usually means a data error or an unflagged split] · ${q.source}`
     const move = q.changePct === null ? '' : ` ${pct(q.changePct)} today (previous close ${q.prevClose})`
     return `${t} ${q.price} ${q.currency}${move} · ${q.source}, last trade ${asOfLabel(q.asOf, this.now())}${q.delayed ? ' (ASX, ~20 min delayed)' : ''}${q.suspect ? ' [held back: moved over 60%]' : ''}`
   }
@@ -57,7 +58,7 @@ export class Finance {
     if (!TICKER.test(t)) throw new DataError(`Not a ticker: ${i.ticker}.`)
     const q = (await this.quotes([t]))[t]
     const out = [this.quoteLine(t, q)]
-    if (q && !q.error) out.push(`52-week range ${q.low52}–${q.high52} · volume today ${q.volume === null ? '—' : compact(q.volume)} (Yahoo Finance)`)
+    if (q && !q.error && !q.suspect) out.push(`52-week range ${q.low52}–${q.high52} · volume today ${q.volume === null ? '—' : compact(q.volume)} (Yahoo Finance)`)
     const us = !/\.[A-Z]{1,3}$/.test(t) && !t.startsWith('^') && !t.includes('=')
     if (!us) {
       out.push(t.endsWith('.AX') ? '[NO DATA: P/E, statements and ratios are not available free for ASX]' : '[NO DATA: not an SEC filer]')
@@ -70,7 +71,7 @@ export class Finance {
       out.push(`[NO DATA: ${(e as Error).message}]`)
       return [...out, FOOT].join('\n')
     }
-    const s = stats(co.facts, q && !q.error && q.currency === 'USD' ? q.price : null, todayPerth(this.now()))
+    const s = stats(co.facts, q && !q.error && !q.suspect && q.currency === 'USD' ? q.price : null, todayPerth(this.now()))
     const src = `SEC EDGAR, fetched ${asOfLabel(co.asOf, this.now())}`
     out.push(
       `Company: ${co.name} (SEC industry: ${co.sic ?? 'n/a'})`,

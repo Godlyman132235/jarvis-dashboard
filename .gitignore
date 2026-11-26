@@ -21,6 +21,7 @@ secrets/
 
 # Personal data imported from Todoist (local only; real copy lives in jarvis-data)
 app/public/seed/
+app/seed/
 .playwright-mcp/
 research_notes/
 reports/

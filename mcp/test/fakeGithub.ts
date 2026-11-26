@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto'
 export class FakeGithub {
   files = new Map<string, string>()
   writes = 0
+  /** paths that behave like files over 1 MB (no content in the JSON answer) */
+  big = new Set<string>()
   /** run once just before the next PUT lands, to simulate another device writing first */
   beforeNextPut: (() => void) | null = null
 
@@ -22,6 +24,9 @@ export class FakeGithub {
     const method = init.method ?? 'GET'
     const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
     if (method === 'GET') {
+      const accept = new Headers(init.headers).get('Accept') ?? ''
+      if (this.files.has(path) && accept.includes('raw')) return new Response(this.files.get(path)!, { status: 200 })
+      if (this.files.has(path) && this.big.has(path)) return reply(200, { content: '', encoding: 'none', size: this.files.get(path)!.length, sha: this.sha(path) })
       if (this.files.has(path)) {
         return reply(200, { content: Buffer.from(this.files.get(path)!).toString('base64'), sha: this.sha(path) })
       }

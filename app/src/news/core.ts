@@ -263,7 +263,8 @@ export function tickersIn(text: string, watch: WatchName[]): string[] {
     const t = w.ticker.replace(/\.AX$/i, '').replace(/^\^/, '')
     const short = w.name.replace(/,?\s+(inc|corp|corporation|ltd|limited|group|holdings|plc|co|company|technologies|platforms|pbc)\.?$/i, '').trim()
     const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    if (short.length >= 3 && new RegExp(`\\b${esc(short)}\\b`, 'i').test(text)) out.add(w.ticker)
+    // company names match with their capital letter ("Visa", "Block", "Meta"), so everyday words don't
+    if (short.length >= 3 && new RegExp(`\\b${esc(short)}\\b`).test(text)) out.add(w.ticker)
     else if (t.length >= 2 && new RegExp(`(\\$${esc(t)}\\b|\\(${esc(t)}\\)|\\b${esc(t)}\\b(?=[^a-z]))`).test(text + ' ') && (t.length >= 3 || text.includes(`(${t})`))) out.add(w.ticker)
   }
   return [...out]
@@ -371,12 +372,20 @@ export function buildStories(i: BuildInput): Story[] {
     const last = arts[arts.length - 1].time
     const ageH = (i.now.getTime() - Date.parse(last)) / 3600_000
     const tickerBoost = tickers.some((t) => i.held.includes(t)) ? 4 : tickers.length ? 2 : 0
-    const score = nOutlets * 3 + Math.max(...regions.map((r) => REGION_WEIGHT[r])) + tickerBoost - ageH * 0.25 - (badges.includes('Opinion') ? 3 : 0)
+    // stored score has no age in it (so an unchanged story keeps the same file); rank() adds recency
+    const score = nOutlets * 3 + Math.max(...regions.map((r) => REGION_WEIGHT[r])) + tickerBoost - (badges.includes('Opinion') ? 3 : 0)
+    void ageH
     // headline from the most central, non-opinion, non-questionable outlet
     const lead = neutralPick(arts, outlets) ?? arts[0]
     stories.push({ id, title: lead.headline, section, regions, topic, articles: arts.slice(-30), badges, blindSide, tickers, first: arts[0].time, last, score: Math.round(score * 100) / 100 })
   }
-  return stories.sort((a, b) => b.score - a.score)
+  return rank(stories, i.now)
+}
+
+/** Best first: coverage and relevance, minus 0.25 a point per hour since the latest article. */
+export function rank<T extends Pick<Story, 'score' | 'last'>>(stories: T[], now: Date = new Date()): T[] {
+  const v = (s: T) => s.score - (now.getTime() - Date.parse(s.last)) / 3600_000 * 0.25
+  return [...stories].sort((a, b) => v(b) - v(a))
 }
 
 // ---------- bars ----------
@@ -401,7 +410,7 @@ export function leanDots(story: Pick<Story, 'articles'>, outlets: Map<string, Ou
 /** Alpha Vantage bands (skill finance-news-sentiment). */
 export function sentimentLabel(x: number): string {
   if (x <= -0.35) return 'Bearish'
-  if (x < -0.15) return 'Somewhat bearish'
+  if (x <= -0.15) return 'Somewhat bearish'
   if (x < 0.15) return 'Neutral'
   if (x < 0.35) return 'Somewhat bullish'
   return 'Bullish'

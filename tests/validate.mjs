@@ -31,7 +31,7 @@ export const MAP = [
   { file: 'news/meta.json',           schema: 'news.meta', optional: true },
   { file: 'widget.json',              schema: 'widget' },
   { dir:  'market/history',           schema: 'market.history' },
-  { dir:  'news/summaries',           schema: 'news.summary' },
+  { dir:  'news/summaries',           schema: 'news.summaries.day' },
   { dir:  'requests',                 schema: 'requests.request' },
 ]
 

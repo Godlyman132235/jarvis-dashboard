@@ -2,7 +2,8 @@
 // summary task). On the Mac before the first job run, `npm run dev` builds the same stories live
 // at /api/news. Last good copy is kept in this browser; a failed refresh marks it stale.
 import { useEffect, useSyncExternalStore } from 'react'
-import { getToken, listDir, readFile } from '../lib/sync'
+import { getToken, readFile } from '../lib/sync'
+import { addDays, todayPerth } from '../lib/dates'
 import type { Outlet, Story } from './core'
 import { unratedOutlet } from './collect'
 
@@ -18,6 +19,7 @@ export interface Summary {
 
 interface Meta {
   built: string
+  stale?: boolean
   feeds: { outlet: string; ok: boolean; count: number; error?: string }[]
   extraOutlets?: Record<string, string>
   sentiment?: string
@@ -76,6 +78,11 @@ function persist() {
   }
 }
 
+/** News is stale when the job has not finished a run for 3 hours (a dead job, not just a failed fetch). */
+export function isOld(meta: { built: string } | null, now = Date.now()): boolean {
+  return !!meta && now - Date.parse(meta.built) > 3 * 3600_000
+}
+
 let running: Promise<void> | null = null
 let lastRun = 0
 
@@ -87,14 +94,20 @@ export function refreshNews(): Promise<void> {
     try {
       let got = false
       if (getToken()) {
-        const [s, o, m, names] = await Promise.all([
+        const today = todayPerth()
+        const days = [today, addDays(today, -1), addDays(today, -2)]
+        const [s, o, m, ...sums] = await Promise.all([
           readFile<Story[]>('news/stories.json'),
           readFile<Outlet[]>('news/outlets.json'),
           readFile<Meta>('news/meta.json'),
-          listDir('news/summaries').catch(() => [] as string[]),
+          // summaries: one file per Perth day (last 3 days cover the 48 h of stories)
+          ...days.map((d) => readFile<{ items: Record<string, Summary> }>(`news/summaries/${d}.json`).catch(() => ({ data: null }))),
         ])
+        for (const f of sums) if (f.data?.items) summaries = { ...f.data.items, ...summaries }
         if (s.data?.length && o.data?.length) {
-          set({ stories: s.data, outlets: withExtras(o.data, m.data), meta: m.data, source: 'jarvis-data', summarised: new Set(names.map((n) => n.replace(/\.json$/, ''))), error: null, stale: false })
+          set({ stories: s.data, outlets: withExtras(o.data, m.data), meta: m.data, source: 'jarvis-data', summarised: new Set(Object.keys(summaries)), error: null, stale: !!m.data?.stale || isOld(m.data) })
+          sVersion++
+          sListeners.forEach((l) => l())
           got = true
         }
       }
@@ -108,7 +121,14 @@ export function refreshNews(): Promise<void> {
         }
       }
       if (!got) set({ error: getToken() ? 'the news job has not run yet' : 'connect jarvis-data in Settings → Sync', stale: state.stories.length > 0 })
-      else persist()
+      else {
+        persist()
+        try {
+          localStorage.setItem(SKEY, JSON.stringify(summaries))
+        } catch {
+          /* full */
+        }
+      }
     } catch (e) {
       set({ error: (e as Error).message, stale: state.stories.length > 0 })
     } finally {
@@ -136,35 +156,9 @@ export function useNews(): NewsState {
 
 // ---------- summaries (written once a day by the summary task; fetched only when shown) ----------
 const sListeners = new Set<() => void>()
-const inflight = new Set<string>()
 let sVersion = 0
 
-async function fetchSummary(id: string) {
-  if (inflight.has(id) || summaries[id] || !state.summarised.has(id) || !getToken()) return
-  inflight.add(id)
-  try {
-    const { data } = await readFile<Summary>(`news/summaries/${id}.json`)
-    if (data?.short) {
-      summaries = { ...summaries, [id]: data }
-      const keys = Object.keys(summaries)
-      if (keys.length > 400) for (const k of keys.slice(0, keys.length - 400)) delete summaries[k]
-      try {
-        localStorage.setItem(SKEY, JSON.stringify(summaries))
-      } catch {
-        /* full */
-      }
-      sVersion++
-      sListeners.forEach((l) => l())
-    }
-  } catch {
-    /* shown without a summary: the feed's own description is used */
-  } finally {
-    inflight.delete(id)
-  }
-}
-
 export function useSummary(id: string): Summary | null {
-  useEffect(() => void fetchSummary(id), [id])
   useSyncExternalStore(
     (l) => {
       sListeners.add(l)

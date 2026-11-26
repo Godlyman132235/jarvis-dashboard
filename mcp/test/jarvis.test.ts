@@ -207,3 +207,13 @@ describe('schedule tools', () => {
     expect(s).toContain('Now: free.')
   })
 })
+
+describe('big files', () => {
+  it('a file over 1 MB (no content in the answer) is read raw, and still saves with its sha', async () => {
+    gh.big.add('todos/items.json')
+    gh.set('todos/items.json', [todo({ id: 'tBig', title: 'Big file task' })])
+    expect(await j.listTodos({ view: 'all', limit: 5 })).toMatch(/tBig \| Big file task/)
+    await j.addTodo({ title: 'Another' })
+    expect(gh.json<Todo[]>('todos/items.json').map((t) => t.title)).toEqual(['Big file task', 'Another'])
+  })
+})

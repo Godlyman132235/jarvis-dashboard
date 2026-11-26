@@ -33,9 +33,35 @@ describe('news job', () => {
     const meta = gh.json<{ feeds: { ok: boolean }[]; sentiment: string }>('news/meta.json')
     expect(meta.feeds.filter((f) => !f.ok).length).toBe(47)
     expect(meta.sentiment).toBe('none')
-    // second run: outlets not rewritten
+    // second run with most feeds down: the last good stories are kept, and meta says stale
+    const before = gh.files.get('news/stories.json')
+    const r = await runNews(data, { now: NOW, fetch: feeds, log: () => {} })
+    expect(r.partial).toBe(true)
+    expect(gh.files.get('news/stories.json')).toBe(before)
+    expect(gh.json<{ stale: boolean }>('news/meta.json').stale).toBe(true)
+    // third identical run: nothing changed, so nothing written
     const writes = gh.writes
     await runNews(data, { now: NOW, fetch: feeds, log: () => {} })
-    expect(gh.writes - writes).toBe(0) // nothing changed, so nothing written
+    expect(gh.writes - writes).toBe(0)
+  })
+
+  it('Alpha Vantage is called at most once a Perth day', async () => {
+    const gh = new FakeGithub()
+    let avCalls = 0
+    const f = (async (url: string) => {
+      if (String(url).includes('alphavantage')) {
+        avCalls++
+        return new Response('{"feed":[]}')
+      }
+      return new Response(`<rss>${item('Markets steady as investors await central bank decision', 'https://x.example/' + Math.random())}</rss>`)
+    }) as unknown as typeof fetch
+    const data = new DataClient({ token: 't', fetch: gh.fetch })
+    await runNews(data, { now: NOW, fetch: f, avKey: 'k', log: () => {} })
+    const first = avCalls
+    await runNews(data, { now: new Date(NOW.getTime() + 3600_000), fetch: f, avKey: 'k', log: () => {} })
+    expect(first).toBeLessThanOrEqual(2)
+    expect(avCalls).toBe(first) // same Perth day: no new calls
+    await runNews(data, { now: new Date(NOW.getTime() + 24 * 3600_000), fetch: f, avKey: 'k', log: () => {} })
+    expect(avCalls).toBe(first * 2)
   })
 })

@@ -50,6 +50,23 @@
     "sentiment": {
       "type": "string",
       "description": "alphavantage | none (no key)"
+    },
+    "tried": {
+      "type": "string",
+      "format": "date-time",
+      "description": "last run, even when it kept the old stories"
+    },
+    "avDate": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date",
+      "description": "Perth date Alpha Vantage was last called (once a day)"
+    },
+    "stale": {
+      "type": "boolean",
+      "description": "true when the last run kept the previous stories because under 70% of feeds worked"
     }
   }
 }

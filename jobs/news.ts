@@ -8,12 +8,23 @@ import type { WatchItem } from '../app/src/lib/watchlist'
 import { DataClient, readToken, NO_TOKEN } from '../mcp/src/github'
 import { validate } from '../mcp/src/validate'
 import seed from './news-outlets.json'
+import { todayPerth } from '../app/src/lib/dates'
 
-/** Validate, then write only if the file changed (an unchanged hour makes no commit). */
-async function save(data: DataClient, path: string, value: unknown, message: string) {
+interface Meta {
+  built: string
+  tried?: string
+  feeds: { outlet: string; ok: boolean; count: number; error?: string }[]
+  extraOutlets?: Record<string, string>
+  sentiment?: string
+  avDate?: string | null
+  stale?: boolean
+}
+
+/** Validate, then write only if the file changed (an unchanged hour makes no commit). Big files compact. */
+async function save(data: DataClient, path: string, value: unknown, message: string, compact = false) {
   const problem = validate(path, value)
   if (problem) throw new Error(`Not saved: ${problem}`)
-  await data.writeText(path, JSON.stringify(value, null, 2) + '\n', message)
+  await data.writeText(path, (compact ? JSON.stringify(value) : JSON.stringify(value, null, 2)) + '\n', message)
 }
 
 export async function runNews(data: DataClient, o: { avKey?: string | null; now?: Date; fetch?: typeof fetch; log?: (s: string) => void } = {}) {
@@ -35,15 +46,38 @@ export async function runNews(data: DataClient, o: { avKey?: string | null; now?
     ...held.filter((t) => !watchlist.some((w) => w.ticker?.toUpperCase() === t)).map((t) => ({ ticker: t, name: t })),
   ]
   const previous = (await data.readJson<Story[]>('news/stories.json')).data ?? []
+  const prevMeta = (await data.readJson<Meta>('news/meta.json')).data
+  const now = o.now ?? new Date()
+  const today = todayPerth(now)
+  // Alpha Vantage: once a Perth day (2 calls), never on every hourly run
+  const avKey = o.avKey && prevMeta?.avDate !== today ? o.avKey : null
   // 3. fetch and build
-  const c = await collect({ outlets: outlets.filter((x) => x.feed), watch, held, previous, avKey: o.avKey, now: o.now, fetch: o.fetch })
+  const c = await collect({ outlets: outlets.filter((x) => x.feed), watch, held, previous, avKey, now, fetch: o.fetch, extraOutlets: prevMeta?.extraOutlets })
   const bad = c.feeds.filter((f) => !f.ok)
+  const okShare = c.feeds.length ? (c.feeds.length - bad.length) / c.feeds.length : 0
   log(`feeds: ${c.feeds.length - bad.length}/${c.feeds.length} ok${bad.length ? ` (failed: ${bad.map((b) => `${b.outlet} ${b.error}`).join('; ')})` : ''}`)
-  log(`stories: ${c.stories.length}`)
-  // 4. write (whole-file replace: only this job writes these two files)
-  await save(data, 'news/stories.json', c.stories, 'news: hourly stories')
-  await save(data, 'news/meta.json', { built: c.built, feeds: c.feeds, extraOutlets: c.extraOutlets, sentiment: o.avKey ? 'alphavantage' : 'none' }, 'news: meta')
-  return c
+  // 4. guard: with under 70% of feeds working, badges and bars would be wrong, so keep the last good stories
+  const partial = okShare < 0.7 && previous.length > 0
+  if (partial) log(`only ${Math.round(okShare * 100)}% of feeds worked: kept the last good stories, marked stale`)
+  else {
+    log(`stories: ${c.stories.length}`)
+    await save(data, 'news/stories.json', c.stories, 'news: hourly stories', true)
+  }
+  // 5. meta: only when feed health changes, the AV day changes, or every 2 hours (the app calls news stale after 3 h)
+  const failing = bad.map((b) => b.outlet).sort().join(',')
+  const prevFailing = (prevMeta?.feeds ?? []).filter((f) => !f.ok).map((f) => f.outlet).sort().join(',')
+  const meta: Meta = {
+    built: partial ? prevMeta?.built ?? c.built : c.built,
+    tried: c.built,
+    feeds: c.feeds,
+    extraOutlets: { ...(prevMeta?.extraOutlets ?? {}), ...c.extraOutlets },
+    sentiment: o.avKey ? 'alphavantage' : 'none',
+    avDate: c.avCalled ? today : prevMeta?.avDate ?? null,
+    stale: partial,
+  }
+  const old = prevMeta ? now.getTime() - Date.parse(prevMeta.tried ?? prevMeta.built) > 2 * 3600_000 : true
+  if (!prevMeta || old || partial !== !!prevMeta.stale || failing !== prevFailing || meta.avDate !== prevMeta.avDate) await save(data, 'news/meta.json', meta, 'news: meta')
+  return { ...c, partial }
 }
 
 // CLI

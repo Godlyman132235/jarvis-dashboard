@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "news.summaries.day",
+  "title": "news/summaries/{YYYY-MM-DD}.json — one file per Perth day, written by the 07:00 summary task, kept 7 days",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "written",
+    "items"
+  ],
+  "properties": {
+    "written": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "items": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^s[0-9a-z]+$"
+      },
+      "additionalProperties": {
+        "$ref": "news.summary"
+      }
+    }
+  }
+}

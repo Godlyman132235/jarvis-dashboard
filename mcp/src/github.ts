@@ -81,9 +81,10 @@ export class DataClient {
     const res = await this.gh(path)
     if (res.status === 404) return { data: null, sha: null }
     if (!res.ok) throw new DataError(`Couldn't read ${path} (GitHub ${res.status}). Try again in a moment.`)
-    const body = (await res.json()) as { content: string; sha: string }
+    const body = (await res.json()) as { content: string; sha: string; size?: number }
+    const text = !body.content && (body.size ?? 0) > 0 ? await this.raw(path) : dec(body.content)
     try {
-      return { data: JSON.parse(dec(body.content)) as T, sha: body.sha }
+      return { data: JSON.parse(text) as T, sha: body.sha }
     } catch {
       throw new DataError(`${path} in jarvis-data isn't valid JSON. Fix the file before changing it.`)
     }
@@ -93,8 +94,15 @@ export class DataClient {
     const res = await this.gh(path)
     if (res.status === 404) return { text: null, sha: null }
     if (!res.ok) throw new DataError(`Couldn't read ${path} (GitHub ${res.status}).`)
-    const body = (await res.json()) as { content: string; sha: string }
-    return { text: dec(body.content), sha: body.sha }
+    const body = (await res.json()) as { content: string; sha: string; size?: number }
+    return { text: !body.content && (body.size ?? 0) > 0 ? await this.raw(path) : dec(body.content), sha: body.sha }
+  }
+
+  /** Files over 1 MB come back from the contents API without content: read them raw. */
+  private async raw(path: string): Promise<string> {
+    const res = await this.gh(path, { headers: { Accept: 'application/vnd.github.raw' } })
+    if (!res.ok) throw new DataError(`Couldn't read ${path} (GitHub ${res.status}).`)
+    return res.text()
   }
 
   /** Names of the files in a folder (missing folder -> []). */

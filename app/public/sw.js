@@ -1,6 +1,6 @@
 // Jarvis offline cache. App shell: network first, cache fallback. Built assets
 // (hashed names): cache first. GitHub API calls are never cached (data syncs live).
-const CACHE = 'jarvis-v1'
+const CACHE = 'jarvis-v2'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon.svg'])))
@@ -23,8 +23,11 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone()
-          caches.open(CACHE).then((c) => c.put('/', copy))
+          // only a real page replaces the cached shell (never the login page or an error)
+          if (res.ok && !res.redirected) {
+            const copy = res.clone()
+            caches.open(CACHE).then((c) => c.put('/', copy))
+          }
           return res
         })
         .catch(() => caches.match('/')),
@@ -38,8 +41,10 @@ self.addEventListener('fetch', (e) => {
         (hit) =>
           hit ||
           fetch(req).then((res) => {
-            const copy = res.clone()
-            caches.open(CACHE).then((c) => c.put(req, copy))
+            if (res.ok) {
+              const copy = res.clone()
+              caches.open(CACHE).then((c) => c.put(req, copy))
+            }
             return res
           }),
       ),

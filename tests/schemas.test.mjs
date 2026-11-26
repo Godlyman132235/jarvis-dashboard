@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 // Phase 0, check 5: a malformed data file must fail loudly.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -93,6 +94,10 @@ const CASES = {
     good: { short: 'The RBA left the cash rate unchanged, according to its statement.', long: null, framing: { left: null, right: null }, sentiment: null, sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T },
     bad:  { short: 'The RBA left the cash rate unchanged.', sources: [], written: T },
   },
+  'news.summaries.day': {
+    good: { written: T, items: { s1abc: { short: 'The RBA left the cash rate unchanged, according to its statement.', sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T } } },
+    bad:  { written: T, items: { 'not an id': { short: 'x', sources: [], written: T } } },
+  },
   'widget': {
     good: { portfolio: { aud: 1000, usd: 650, pctToday: 0.4 }, now: { block: 'Study', until: '19:00' }, todos: [{ title: 'Essay', due: 'due Fri' }], headline: 'RBA holds', written: T },
     bad:  { portfolio: { aud: 1000 } },
@@ -136,12 +141,12 @@ test('empty objects and arrays are valid (the Phase 0 skeleton)', () => {
   for (const id of schemaIds()) {
     const validate = ajv.getSchema(id)
     const empty = Array.isArray(CASES[id].good) ? [] : {}
-    if (id === 'news.summary' || id === 'requests.request' || id === 'news.meta') continue // one-item files, and meta written only by the news job
+    if (id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta') continue // one-item files, and meta written only by the news job
     assert.ok(validate(empty), `${id} rejected the empty skeleton:\n${ajv.errorsText(validate.errors)}`)
   }
 })
 
-test(`the real jarvis-data repo validates (${DATA_DIR})`, () => {
+test(`the real jarvis-data repo validates (${DATA_DIR})`, { skip: !existsSync(DATA_DIR) && 'no jarvis-data folder next to this repo (CI)' }, () => {
   const results = validateDataDir()
   const bad = results.filter((r) => !r.ok)
   assert.equal(

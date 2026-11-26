@@ -19,6 +19,7 @@ number, and free only.
 | **Company data: statements, estimates, ownership, supply chain, private cos** | company-research, market-data-integrity | openbb, sec-edgar, alphavantage | SEC EDGAR, Yahoo, Alpha Vantage, FRED, Form D |
 | **Written research** (when Sahaj asks Claude/Jarvis) | earnings-preview, earnings-analysis, thesis-tracker, catalyst-calendar, competitive-analysis, sector-overview | openbb, sec-edgar, alphavantage | same as above |
 | **Alerts (5% / 15%)** | market-data-integrity | n/a | our fetched prices |
+| **World map** (Phase 6: layers, pins, hotspots, chokepoints) | world-map (project skill with verified sources), maplibre-tile-sources, maplibre-source-wiring, maplibre-cartography, maplibre-fonts-glyphs (MIT, from maplibre/maplibre-agent-skills, installed 26 Nov 2026), frontend-design, dataviz | context7 (MapLibre docs), cloudflare-docs (Worker route) | USGS, GDACS, NASA EONET, NWS, IODA, GDELT files, adsb.lol, Wikidata, OFAC, IMF PortWatch, OpenFreeMap (see world-map) |
 | **Schedule** (Google-Calendar-like, colours, pins) | schedule-todo-ui | context7 (FullCalendar docs) | own data in jarvis-data |
 | **To-do** (Todoist-like, fully customisable) and **habits** | schedule-todo-ui | Todoist connector only for the one-off import | own data in jarvis-data |
 | **jarvis-mcp** (link to Roamies) | mcp-builder | n/a | n/a |

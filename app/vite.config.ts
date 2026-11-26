@@ -7,6 +7,27 @@ import type { Outlet } from './src/news/core'
 import seedOutlets from '../jobs/news-outlets.json'
 import { RESEARCH } from './src/finance/research'
 
+/** On the Mac only: the one-off Todoist import file (personal data, never copied into a build). */
+function devSeed(): Plugin {
+  return {
+    name: 'jarvis-dev-seed',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/seed/todoist-import.json', async (_req, res) => {
+        try {
+          const mod = 'node:fs/promises'
+          const { readFile } = (await import(/* @vite-ignore */ mod)) as { readFile(p: URL, enc: string): Promise<string> }
+          res.setHeader('Content-Type', 'application/json')
+          res.end(await readFile(new URL('./seed/todoist-import.json', import.meta.url), 'utf8'))
+        } catch {
+          res.statusCode = 404
+          res.end('{}')
+        }
+      })
+    },
+  }
+}
+
 /** On the Mac only: /api/news builds stories live from the feeds (same code as the hourly job). */
 function liveNews(): Plugin {
   let cache: { at: number; body: string } | null = null
@@ -59,6 +80,6 @@ function priceProxy(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), liveNews(), priceProxy()],
+  plugins: [react(), tailwindcss(), devSeed(), liveNews(), priceProxy()],
   server: { port: 5173 },
 })

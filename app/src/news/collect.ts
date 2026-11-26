@@ -113,20 +113,25 @@ export interface Collected {
   extraOutlets: Record<string, string>
 }
 
-export async function collect(o: { outlets: Outlet[]; watch: WatchName[]; held: string[]; previous?: Story[]; avKey?: string | null; now?: Date; fetch?: typeof fetch }): Promise<Collected> {
+export async function collect(o: { outlets: Outlet[]; watch: WatchName[]; held: string[]; previous?: Story[]; avKey?: string | null; now?: Date; fetch?: typeof fetch; extraOutlets?: Record<string, string> }): Promise<Collected & { avCalled: boolean }> {
   const now = o.now ?? new Date()
   const { articles, feeds } = await fetchAll(o.outlets, o.fetch)
   const extraOutlets: Record<string, string> = {}
-  if (o.avKey) {
-    const scored = await fetchSentiment(o.avKey, o.watch, o.fetch)
+  // Alpha Vantage allows ~25 calls a day: it is called only when the job passes a key (once a day),
+  // and earlier scores are carried forward from the previous stories by URL.
+  const carried = (o.previous ?? []).flatMap((s) => s.articles).filter((a) => a.sentimentBy === 'alphavantage')
+  const scored: (Article & { outletName?: string })[] = carried.map((a) => ({ ...a, outletName: o.extraOutlets?.[a.outlet] }))
+  if (o.avKey) scored.push(...(await fetchSentiment(o.avKey, o.watch, o.fetch)))
+  {
     const byUrl = new Map(articles.map((a) => [a.url, a]))
     for (const s of scored) {
       const same = byUrl.get(s.url)
       if (same) Object.assign(same, { sentiment: s.sentiment, sentimentLabel: s.sentimentLabel, sentimentBy: s.sentimentBy })
       else {
-        extraOutlets[s.outlet] = s.outletName
+        if (s.outlet.startsWith('av:')) extraOutlets[s.outlet] = s.outletName ?? s.outlet.slice(3)
         const { outletName: _n, ...a } = s
         articles.push(a)
+        byUrl.set(a.url, a)
       }
     }
   }
@@ -138,9 +143,9 @@ export async function collect(o: { outlets: Outlet[]; watch: WatchName[]; held: 
     const keep = neutralPick(s.articles, omap, (a) => !!a.description)
     s.articles = s.articles.map((a) => (a === keep ? a : { ...a, description: undefined }))
   }
-  return { stories, feeds, built: now.toISOString(), extraOutlets }
+  return { stories, feeds, built: now.toISOString(), extraOutlets, avCalled: !!o.avKey }
 }
 
 export function unratedOutlet(id: string, name: string): Outlet {
-  return { id, name, url: '', feed: '', via: 'rss', country: '', region: 'INTL', desk: 'finance', lean: null, rater: 'Media Bias/Fact Check', raterLabel: 'Not rated (reached us through Alpha Vantage)', raterUrl: null, raterUpdated: null, factual: null, questionable: false, checked: '' }
+  return { id, name, url: '', feed: '', via: 'rss', country: '', region: 'INTL', desk: 'finance', lean: null, rater: 'none', raterLabel: 'Not rated (reached us through Alpha Vantage)', raterUrl: null, raterUpdated: null, factual: null, questionable: false, checked: '' }
 }

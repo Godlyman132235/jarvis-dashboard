@@ -95,7 +95,7 @@ describe('tags', () => {
 
 describe('sentiment bands (Alpha Vantage)', () => {
   it('labels at each band edge', () => {
-    expect([-0.35, -0.2, -0.15, 0, 0.15, 0.35].map(sentimentLabel)).toEqual(['Bearish', 'Somewhat bearish', 'Neutral', 'Neutral', 'Somewhat bullish', 'Bullish'])
+    expect([-0.35, -0.2, -0.15, -0.14, 0, 0.15, 0.35].map(sentimentLabel)).toEqual(['Bearish', 'Somewhat bearish', 'Somewhat bearish', 'Neutral', 'Neutral', 'Somewhat bullish', 'Bullish']) // Alpha Vantage: −0.35 < x ≤ −0.15 somewhat bearish
   })
 })
 
