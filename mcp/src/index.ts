@@ -299,6 +299,73 @@ export function createServer(jarvis: Jarvis): McpServer {
     wrap((a) => jarvis.findFree(a)),
   )
 
+  // ---------- finance (Phase 4). Research only: never buy/sell/hold advice. ----------
+  const NET = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+  const ticker = z.string().min(1).max(12).describe('e.g. AAPL, BHP.AX (ASX ends in .AX), ^NDX / ^GSPC / ^AXJO for the indexes')
+
+  server.registerTool(
+    'get_quote',
+    {
+      title: 'Get prices',
+      description:
+        'Latest price and today\'s move for up to 20 tickers, each with its source and last-trade time (Perth). ASX prices are ~20 min delayed. Read-only. Research only, not financial advice: never turn this into buy/sell/hold advice.',
+      inputSchema: z.object({ tickers: z.array(ticker).min(1).max(20) }),
+      annotations: NET,
+    },
+    wrap((a) => jarvis.finance.getQuote(a)),
+  )
+
+  server.registerTool(
+    'get_stats',
+    {
+      title: 'Company stats',
+      description:
+        'Key stats for one ticker: price, 52-week range, and for US companies market cap, trailing P/E, price/sales, net margin, current and quick ratio (liquidity), debt/equity and latest filings, from SEC EDGAR with dates. ASX: price data only, the rest says [NO DATA]. Read-only. Research only, not financial advice.',
+      inputSchema: z.object({ ticker }),
+      annotations: NET,
+    },
+    wrap((a) => jarvis.finance.getStats(a)),
+  )
+
+  server.registerTool(
+    'watch_ticker',
+    {
+      title: 'Add to the watchlist',
+      description:
+        'Add (or update) a company on the watchlist under an industry: defence, energy, banking-fintech, ai-tech, healthcare, entertainment, other. tier: major or emerging. source is required: who says it belongs there (e.g. "SEC industry code: Aircraft"). Leave ticker out for a private company (news-only row). The ticker is checked on Yahoo first.',
+      inputSchema: z.object({
+        ticker: ticker.optional(),
+        name: z.string().max(120).optional(),
+        industry: z.string().min(1).max(40),
+        tier: z.enum(['major', 'emerging']),
+        source: z.string().min(3).max(300),
+        note: z.string().max(300).optional(),
+      }),
+      annotations: WRITE,
+    },
+    wrap((a) => jarvis.finance.watchTicker(a), refresh),
+  )
+
+  server.registerTool(
+    'add_lot',
+    {
+      title: 'Add a holding (one buy)',
+      description:
+        'Record one buy in Sahaj\'s holdings: ticker, date (YYYY-MM-DD, today or earlier), units, price per unit and total fees, in the stock\'s own currency (USD for US, AUD for .AX). Only for a buy Sahaj reports; never suggest buying.',
+      inputSchema: z.object({
+        ticker,
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        units: z.number().positive(),
+        price: z.number().positive(),
+        fees: z.number().min(0).default(0),
+        currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+        note: z.string().max(200).optional(),
+      }),
+      annotations: WRITE,
+    },
+    wrap((a) => jarvis.finance.addLot(a), refresh),
+  )
+
   return server
 }
 

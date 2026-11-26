@@ -45,3 +45,16 @@ One line per session: date, phase, what changed, anything learnt.
   schedule files, jarvis-mcp list_blocks/add_block/move_block/delete_block/find_free_time + snapshot.
   Verified: 16 schema + 45 app + 24 server tests, build, smoke, live read, browser run. 3d (Reconnect)
   blocked: no Compass calendar linked in Reconnect. Not deployed.
+- 2026-11-26 — Phase 4 (4a–4d + MCP; 4f started): price/filings proxy in worker/src/proxy.js served as a
+  Pages Function at /api/* behind the password lock (Yahoo chart, Frankfurter FX, SEC EDGAR facts/filings/
+  Form 4, House disclosure index) and inside `npm run dev`; holdings maths in cents (AUD at buy-date vs today's
+  rate, totals from summed dollars), Settings → Holdings, Portfolio terminal page (command bar, NDX/SPX/XJO/
+  AUDUSD strip, benchmark chart 1D–Since buy with time-weighted "Mine" line, holdings table), home 1D chart,
+  watchlist by industry + research run (5 major + 3 emerging each, SEC industry code / Yahoo listing date
+  as source; found Anthropic listed on Nasdaq 19 Nov 2026), stock page (price+volume, P/E, P/S, market cap,
+  current/quick ratio, avg volume/value traded, P/E and liquidity history, 5y statements, 8 quarters EPS,
+  Form 4 insiders, filings), Congress panel (House PTR index), jarvis-mcp get_quote/get_stats/watch_ticker/
+  add_lot + portfolio in snapshot. lightweight-charts 5.2.0 added (spec chart library). Verified: 24 root +
+  74 app + 30 mcp tests, smoke (19 tools), builds, live browser run 390/1440. Not built: 30-min price job
+  (4e), estimates/next earnings (needs free Alpha Vantage key), 13F holders, supply chain parsing, Congress
+  trade lines (PDF reader package blocked pending Sahaj's OK). Not deployed.

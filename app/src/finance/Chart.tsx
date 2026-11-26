@@ -1,0 +1,163 @@
+// TradingView Lightweight Charts v5 wrapper in the Jarvis tokens. Created once per mount,
+// data swapped with setData when the range changes, removed on unmount. Times are UTC
+// seconds in the data and shown in Perth time.
+import {
+  ColorType,
+  createChart,
+  CrosshairMode,
+  HistogramSeries,
+  LineSeries,
+  type IChartApi,
+  type ISeriesApi,
+  type Time,
+  type UTCTimestamp,
+} from 'lightweight-charts'
+import { useEffect, useRef } from 'react'
+
+export interface Line {
+  id: string
+  label: string
+  color: string
+  data: { time: number; value: number }[]
+  width?: 1 | 2 | 3
+  muted?: boolean
+}
+
+const perth = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Perth', ...opts })
+const fTime = perth({ hour: 'numeric', minute: '2-digit', hour12: true })
+const fDay = perth({ day: 'numeric', month: 'short' })
+const fMonth = perth({ month: 'short', year: '2-digit' })
+const fYear = perth({ year: 'numeric' })
+const fFull = perth({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })
+
+const toDate = (t: Time) => new Date((t as number) * 1000)
+
+export function Chart({
+  lines,
+  mode,
+  volume,
+  height = 320,
+  intraday = false,
+  onPick,
+  endLabels = true,
+}: {
+  lines: Line[]
+  /** 'percent' = every line already in % change; 'price' = raw prices */
+  mode: 'percent' | 'price' | 'ratio'
+  volume?: { time: number; value: number; up: boolean }[]
+  height?: number | '100%'
+  intraday?: boolean
+  onPick?: (id: string) => void
+  /** ticker label beside each line's last value (off in small charts, where the legend shows it) */
+  endLabels?: boolean
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const chart = useRef<IChartApi | null>(null)
+  const series = useRef(new Map<string, ISeriesApi<'Line'>>())
+  const vol = useRef<ISeriesApi<'Histogram'> | null>(null)
+
+  useEffect(() => {
+    const el = box.current!
+    const c = createChart(el, {
+      autoSize: true,
+      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: '#9A9AA8', fontFamily: "'IBM Plex Mono', ui-monospace, monospace", fontSize: 11, attributionLogo: false },
+      grid: { vertLines: { color: 'rgba(38,40,56,0.45)' }, horzLines: { color: 'rgba(38,40,56,0.6)' } },
+      rightPriceScale: { borderColor: '#262838', scaleMargins: { top: 0.08, bottom: 0.08 } },
+      timeScale: { borderColor: '#262838', rightOffset: 4, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
+      crosshair: { mode: CrosshairMode.Normal, vertLine: { color: '#5D5E6E', labelBackgroundColor: '#262838' }, horzLine: { color: '#5D5E6E', labelBackgroundColor: '#262838' } },
+      localization: { locale: 'en-AU', timeFormatter: (t: Time) => fFull.format(toDate(t)) },
+    })
+    chart.current = c
+    const s = series.current
+    return () => {
+      c.remove()
+      chart.current = null
+      s.clear()
+      vol.current = null
+    }
+  }, [])
+
+  // axis labels: times for intraday, days/months/years otherwise
+  useEffect(() => {
+    chart.current?.applyOptions({
+      timeScale: {
+        timeVisible: intraday,
+        tickMarkFormatter: (t: Time, type: number) => {
+          const d = toDate(t)
+          if (type === 0) return fYear.format(d)
+          if (type === 1) return fMonth.format(d)
+          if (type === 2) return fDay.format(d)
+          return fTime.format(d).replace(/\s/g, '').toLowerCase()
+        },
+      },
+    })
+  }, [intraday])
+
+  useEffect(() => {
+    const c = chart.current
+    if (!c) return
+    const fmt =
+      mode === 'percent'
+        ? (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}%`
+        : mode === 'ratio'
+          ? (v: number) => `${v.toFixed(1)}×`
+          : (v: number) => v.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: v < 1 ? 4 : 2 })
+    const live = new Set(lines.map((l) => l.id))
+    for (const [id, s] of series.current)
+      if (!live.has(id)) {
+        c.removeSeries(s)
+        series.current.delete(id)
+      }
+    for (const l of lines) {
+      let s = series.current.get(l.id)
+      const opts = {
+        color: l.color,
+        lineWidth: (l.width ?? 2) as 1 | 2 | 3,
+        title: endLabels ? l.label : '', // the label at the line's end, in its colour
+        priceLineVisible: false,
+        lastValueVisible: true,
+        crosshairMarkerRadius: 3,
+        priceFormat: { type: 'custom' as const, formatter: fmt, minMove: 0.01 },
+      }
+      if (!s) {
+        s = c.addSeries(LineSeries, opts)
+        series.current.set(l.id, s)
+      } else s.applyOptions(opts)
+      s.setData(l.data.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })))
+    }
+    if (volume?.length) {
+      if (!vol.current) {
+        vol.current = c.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false }, 1)
+        c.panes()[1]?.setHeight(70)
+      }
+      vol.current.setData(volume.map((v) => ({ time: v.time as UTCTimestamp, value: v.value, color: v.up ? 'rgba(43,182,115,0.45)' : 'rgba(229,72,77,0.45)' })))
+    } else if (vol.current) {
+      c.removeSeries(vol.current)
+      vol.current = null
+    }
+    c.timeScale().fitContent()
+  }, [lines, mode, volume, endLabels])
+
+  // click near a line selects it (phase 5 will filter finance news by it)
+  useEffect(() => {
+    const c = chart.current
+    if (!c || !onPick) return
+    const h = (p: { point?: { x: number; y: number }; time?: Time }) => {
+      if (!p.point || p.time === undefined) return
+      let best: [string, number] | null = null
+      for (const [id, s] of series.current) {
+        const d = s.data().find((x) => x.time === p.time) as { value?: number } | undefined
+        if (d?.value === undefined) continue
+        const y = s.priceToCoordinate(d.value)
+        if (y === null) continue
+        const dist = Math.abs(y - p.point.y)
+        if (!best || dist < best[1]) best = [id, dist]
+      }
+      if (best && best[1] < 24) onPick(best[0])
+    }
+    c.subscribeClick(h)
+    return () => c.unsubscribeClick(h)
+  }, [onPick])
+
+  return <div ref={box} className="w-full" style={{ height }} role="img" aria-label={`Chart: ${lines.map((l) => l.label).join(', ')}`} />
+}

@@ -62,8 +62,8 @@ const CASES = {
     bad:  [{ id: 'l1', ticker: 'VAS', exchange: 'ASX', date: '2026-10-01', units: 10, price: 98.5, fees: 5, currency: 'AUD', source: 'typed-it-in' }],
   },
   'watchlist': {
-    good: [{ ticker: null, name: 'OpenAI', industry: 'AI', listed: false, tier: 'emerging', note: null }],
-    bad:  [{ ticker: null, name: 'OpenAI', industry: 'AI', listed: false, tier: 'huge' }],
+    good: [{ id: 'w-openai', ticker: null, name: 'OpenAI', industry: 'ai-tech', listed: false, tier: 'emerging', note: null, source: 'Company press release', ipo: 'No IPO filed (news-only row)' }],
+    bad:  [{ id: 'w-openai', ticker: null, name: 'OpenAI', industry: 'ai-tech', listed: false, tier: 'emerging' }], // no source
   },
   'market.quotes': {
     good: { 'VAS.AX': { price: 98.5, currency: 'AUD', change: 0.2, changePct: 0.2, asOf: T, source: 'Yahoo Finance', stale: false } },

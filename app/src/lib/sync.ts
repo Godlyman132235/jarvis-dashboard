@@ -8,6 +8,8 @@ import { logKeys, mergeItems, mergeLog, newest } from './merge'
 import { getState, setState, subscribe, type Req } from './store'
 import type { Todo, TodoSettings } from './todo'
 import type { Block, Mark, Pin, SchedCategory, TemplateItem } from './schedule'
+import type { Lot } from './market'
+import { normWatch, type WatchItem } from './watchlist'
 
 const EPOCH = new Date(0).toISOString()
 /** Old files had categories without id/updated: give them stable ones so they merge item by item. */
@@ -197,6 +199,8 @@ export function syncNow(): Promise<void> {
       const pins = await syncFile<Pin[]>('schedule/pins.json', (r) => mergeItems(s.pins, r ?? [], s.base.pins))
       const marks = await syncFile<Mark[]>('schedule/marks.json', (r) => mergeItems(s.marks, r ?? [], s.base.marks))
       const template = await syncFile<TemplateItem[]>('schedule/template.json', (r) => mergeItems(normTpl(s.template), normTpl(r), s.base.template))
+      const lots = await syncFile<Lot[]>('holdings/lots.json', (r) => mergeItems(s.lots, r ?? [], s.base.lots))
+      const watch = await syncFile<WatchItem[]>('watchlist.json', (r) => mergeItems(s.watch, normWatch(r), s.base.watch))
       await syncRequests()
       const at = new Date().toISOString()
       setState((cur) => {
@@ -213,6 +217,8 @@ export function syncNow(): Promise<void> {
           pins,
           marks,
           template,
+          lots,
+          watch,
           base: {
             todos: todos.map((t) => t.id),
             habits: habits.map((h) => h.id),
@@ -222,6 +228,8 @@ export function syncNow(): Promise<void> {
             pins: pins.map((p) => p.id),
             marks: marks.map((m) => m.id),
             template: template.map((t) => t.id),
+            lots: lots.map((l) => l.id),
+            watch: watch.map((w) => w.id),
           },
           lastSync: at,
           syncedRev: cur.rev,

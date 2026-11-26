@@ -1,0 +1,230 @@
+// The Portfolio full page: a calm Bloomberg-style terminal. Command bar ("/" to jump to any
+// ticker), benchmark chart, holdings, watchlist, Congress trades; a ticker opens its stock page.
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { useQuote } from '../lib/live'
+import { asOfLabel, displayTicker, INDEXES, money, pct, price as fmtPrice, RANGES, tone, type LotResult, type RangeId } from '../lib/market'
+import { settingsTabNext } from '../settings/SettingsPage'
+import { useHoldings } from './data'
+import { Performance } from './Performance'
+import { Box, DelayedPill, Footer, Head, LivePrice, Move, QuoteCell, StalePill } from './ui'
+import { Watchlist } from './Watchlist'
+const StockPage = lazy(() => import('./StockPage'))
+const Congress = lazy(() => import('./Congress'))
+
+const STRIP = [...INDEXES.map((i) => ({ symbol: i.symbol, label: i.short })), { symbol: 'AUDUSD=X', label: 'AUD/USD' }]
+
+export function CommandBar({ onOpen, inputRef }: { onOpen: (s: string) => void; inputRef: React.RefObject<HTMLInputElement | null> }) {
+  const [v, setV] = useState('')
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[10px] border border-rule bg-[#0f1017] px-2 py-1.5">
+      <form
+        className="flex min-w-[220px] flex-1 items-center gap-2 sm:max-w-[340px]"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const s = v.trim().toUpperCase()
+          if (/^[A-Z0-9.^=-]{1,12}$/.test(s)) {
+            onOpen(s)
+            setV('')
+            inputRef.current?.blur()
+          }
+        }}
+      >
+        <span className="num text-[13px] text-ember" aria-hidden>›</span>
+        <input
+          ref={inputRef}
+          value={v}
+          onChange={(e) => setV(e.target.value)}
+          placeholder="Ticker, e.g. NVDA or CBA.AX"
+          aria-label="Open a ticker (press / to focus)"
+          title="Press / to focus, Enter to open"
+          spellCheck={false}
+          autoCapitalize="characters"
+          className="num min-w-0 flex-1 bg-transparent py-1 text-[13px] text-ink uppercase placeholder:text-faint placeholder:normal-case focus:outline-none"
+        />
+        <kbd className="num hidden rounded border border-rule-2 px-1.5 text-[10.5px] text-faint sm:inline">/</kbd>
+        <button className="num rounded-[5px] bg-ember px-2 py-0.5 text-[11px] font-semibold text-[#160a04] hover:bg-ember-hot">GO</button>
+      </form>
+      <div className="scroll-quiet -mx-1 flex min-w-0 basis-full items-center gap-0.5 overflow-x-auto lg:flex-1 lg:basis-auto lg:justify-end">
+        {STRIP.map((s) => <QuoteCell key={s.symbol} symbol={s.symbol} label={s.label} onOpen={onOpen} />)}
+      </div>
+    </div>
+  )
+}
+
+type Sort = 'ticker' | 'value' | 'day' | 'gain' | 'pct'
+
+function Summary({ h }: { h: ReturnType<typeof useHoldings> }) {
+  const t = h.totals
+  const has = h.rows.some((r) => r.valueAud !== null)
+  return (
+    <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-b border-rule px-3 py-3">
+      <div className="col-span-2">
+        <div className="text-[11px] text-faint">Value (AUD, incl. currency moves)</div>
+        <div className="num text-[26px] leading-tight font-medium tracking-[-0.02em] text-ink">{has ? money(t.valueAud, 'AUD') : '—'}</div>
+      </div>
+      <div>
+        <div className="text-[11px] text-faint">Today</div>
+        <div className={`num text-[13px] ${tone(t.dayAud)}`}>{has ? `${money(t.dayAud, 'AUD', true)} ` : '— '}<Move value={has ? t.dayPct : null} className="text-[12px]" /></div>
+      </div>
+      <div>
+        <div className="text-[11px] text-faint">Since bought</div>
+        <div className={`num text-[13px] ${tone(t.gainAud)}`}>{has ? `${money(t.gainAud, 'AUD', true)} ` : '— '}<Move value={has ? t.pctAud : null} className="text-[12px]" /></div>
+      </div>
+      <div className="col-span-2 text-[11px] text-faint">
+        Cost {has ? money(t.costAud, 'AUD') : '—'}
+        {h.fxInfo.map(({ c, fx }) => (
+          <span key={c}> · {c}→AUD {fx ? `${fx.rate.toFixed(4)} (${fx.source.split(' ')[0]}, ${fx.date})` : '…'}</span>
+        ))}
+        {t.excluded.length > 0 && <span className="text-ember-hot"> · Not in totals: {t.excluded.map((e) => `${e.ticker} (${e.reason})`).join(', ')}</span>}
+      </div>
+    </div>
+  )
+}
+
+function HoldingRow({ ticker, rows, selected, onOpen, onSelect }: { ticker: string; rows: LotResult[]; selected: boolean; onOpen: (s: string) => void; onSelect: () => void }) {
+  const { quote, error } = useQuote(ticker)
+  const [open, setOpen] = useState(false)
+  const units = rows.reduce((s, r) => s + r.lot.units, 0)
+  const sum = (k: 'valueAud' | 'gainAud' | 'costAud' | 'dayAud' | 'gain' | 'cost') => (rows.every((r) => r[k] !== null) ? rows.reduce((s, r) => s + (r[k] as number), 0) : null)
+  const valueAud = sum('valueAud')
+  const gainAud = sum('gainAud')
+  const costAud = sum('costAud')
+  const gain = sum('gain')
+  const ccy = rows[0].lot.currency
+  return (
+    <>
+      <tr aria-selected={selected} onClick={onSelect} onDoubleClick={() => onOpen(ticker)}
+        className={`cursor-default border-b border-rule/60 ${selected ? 'bg-ember/[0.08]' : 'hover:bg-white/[0.03]'}`}>
+        <td className="py-1.5 pr-2 pl-3 text-left">
+          <button className="font-sans text-[12.5px] font-semibold text-ink hover:text-ember-hot" onClick={() => onOpen(ticker)}>{displayTicker(ticker)}</button>
+          {rows.length > 1 && <button className="ml-1.5 text-[10.5px] text-faint hover:text-ink" onClick={(e) => { e.stopPropagation(); setOpen(!open) }} aria-expanded={open}>{rows.length} lots {open ? '▴' : '▾'}</button>}
+          <div className="flex gap-1">{quote?.delayed && <DelayedPill />}{quote?.stale && <StalePill at={quote.asOf} />}</div>
+        </td>
+        <td className="px-2 text-right">{units}</td>
+        <td className="px-2 text-right">{quote ? <LivePrice q={quote} /> : error ? <span className="text-faint" title={error}>—</span> : '…'}</td>
+        <td className="px-2 text-right"><Move value={quote?.changePct} /></td>
+        <td className="px-2 text-right text-ink">{valueAud !== null ? money(valueAud, 'AUD') : '—'}</td>
+        <td className={`px-2 text-right ${tone(gainAud)}`}>{gainAud !== null ? money(gainAud, 'AUD', true) : '—'}</td>
+        <td className="px-2 text-right"><Move value={gainAud !== null && costAud ? (gainAud / costAud) * 100 : null} /></td>
+        <td className={`pr-3 pl-2 text-right ${tone(gain)}`}>{ccy !== 'AUD' && gain !== null ? money(gain, ccy, true) : ccy === 'AUD' ? <span className="text-faint">same</span> : '—'}</td>
+      </tr>
+      {open && rows.map((r) => (
+        <tr key={r.lot.id} className="border-b border-rule/40 bg-white/[0.015] text-[11.5px] text-mute">
+          <td className="py-1 pr-2 pl-6 text-left">{r.lot.date}</td>
+          <td className="px-2 text-right">{r.lot.units}</td>
+          <td className="px-2 text-right" title="Price paid per unit">@ {fmtPrice(r.lot.price, r.lot.currency)}</td>
+          <td />
+          <td className="px-2 text-right">{r.valueAud !== null ? money(r.valueAud, 'AUD') : '—'}</td>
+          <td className={`px-2 text-right ${tone(r.gainAud)}`}>{r.gainAud !== null ? money(r.gainAud, 'AUD', true) : r.missing}</td>
+          <td className="px-2 text-right"><Move value={r.pctAud} /></td>
+          <td className={`pr-3 pl-2 text-right ${tone(r.gain)}`}>{r.gain !== null ? `${money(r.gain, r.lot.currency, true)} (${pct(r.pct)})` : '—'}</td>
+        </tr>
+      ))}
+    </>
+  )
+}
+
+function Holdings({ onOpen, onEdit }: { onOpen: (s: string) => void; onEdit: () => void }) {
+  const h = useHoldings()
+  const [sort, setSort] = useState<Sort>('value')
+  const [sel, setSel] = useState(0)
+  const groups = useMemo(() => {
+    const m = new Map<string, LotResult[]>()
+    for (const r of h.rows) m.set(r.lot.ticker.toUpperCase(), [...(m.get(r.lot.ticker.toUpperCase()) ?? []), r])
+    const val = (rs: LotResult[], k: 'valueAud' | 'gainAud' | 'dayAud') => rs.reduce((s, r) => s + (r[k] ?? 0), 0)
+    const list = [...m.entries()]
+    const by: Record<Sort, (a: [string, LotResult[]]) => number | string> = {
+      ticker: (a) => a[0],
+      value: (a) => -val(a[1], 'valueAud'),
+      day: (a) => -(h.quotes[a[0]]?.quote?.changePct ?? -1e9),
+      gain: (a) => -val(a[1], 'gainAud'),
+      pct: (a) => { const c = a[1].reduce((s, r) => s + (r.costAud ?? 0), 0); return c ? -val(a[1], 'gainAud') / c : 0 },
+    }
+    return list.sort((a, z) => { const x = by[sort](a); const y = by[sort](z); return x < y ? -1 : x > y ? 1 : 0 })
+  }, [h.rows, h.quotes, sort])
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(groups.length - 1, s + 1)) }
+    if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)) }
+    if (e.key === 'Enter' && groups[sel]) onOpen(groups[sel][0])
+  }
+  const th = (label: string, k?: Sort, left = false) => (
+    <th scope="col" className={`px-2 py-1.5 font-medium ${left ? 'pl-3 text-left' : 'text-right'}`} aria-sort={k && sort === k ? 'descending' : undefined}>
+      {k ? <button className={`${sort === k ? 'text-ink' : ''} hover:text-ink`} onClick={() => setSort(k)}>{label}{sort === k ? ' ▾' : ''}</button> : label}
+    </th>
+  )
+  return (
+    <Box label="Holdings" className="flex flex-col">
+      <Head title="Holdings" source={h.rows.length ? 'Prices: Yahoo Finance · FX: Frankfurter (ECB)' : undefined}>
+        <button className="text-[11.5px] text-ember-hot hover:underline" onClick={onEdit}>{h.lots.length ? 'Edit lots' : 'Add holdings'}</button>
+      </Head>
+      {h.lots.length ? (
+        <>
+          <Summary h={h} />
+          <div className="scroll-quiet overflow-x-auto" tabIndex={0} onKeyDown={onKey} aria-label="Holdings table, arrow keys to move, Enter to open">
+            <table className="num w-full min-w-[620px] border-collapse text-[12.5px]">
+              <thead className="sticky top-0 bg-[#0f1017]">
+                <tr className="border-b border-rule text-[10.5px] text-faint">
+                  {th('Ticker', 'ticker', true)}{th('Units')}{th('Last')}{th('Day', 'day')}{th('Value A$', 'value')}{th('Gain A$', 'gain')}{th('Gain %', 'pct')}{th('Gain (own ccy)')}
+                </tr>
+              </thead>
+              <tbody>
+                {groups.map(([t, rows], i) => <HoldingRow key={t} ticker={t} rows={rows} selected={i === sel} onSelect={() => setSel(i)} onOpen={onOpen} />)}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : (
+        <div className="space-y-2 px-3 py-4">
+          <p className="m-0 text-[13.5px] text-ink">Add your holdings to see your value, gains and how you compare with the Nasdaq, S&P 500 and ASX 200.</p>
+          <button className="btn btn-ember" onClick={onEdit}>Add holdings</button>
+        </div>
+      )}
+    </Box>
+  )
+}
+
+export default function FinancePage({ onSettings }: { onSettings: () => void }) {
+  const [range, setRange] = useState<RangeId>('1D')
+  const [stock, setStock] = useState<string | null>(null)
+  const search = useRef<HTMLInputElement>(null)
+  const editHoldings = () => { settingsTabNext('holdings'); onSettings() }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null
+      const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT')
+      if (typing || e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key === '/') { e.preventDefault(); search.current?.focus() }
+      const r = RANGES.find((x) => x.key === e.key)
+      if (r && !stock) setRange(r.id)
+      if (e.key === 'Escape' && stock) { e.stopPropagation(); setStock(null) }
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [stock])
+
+  return (
+    <div className="flex flex-col gap-3">
+      <CommandBar onOpen={setStock} inputRef={search} />
+      {stock ? (
+        <Suspense fallback={<div className="h-[60vh] animate-pulse rounded-[10px] bg-white/[0.02]" aria-label="Loading the stock page" />}>
+          <StockPage symbol={stock} onBack={() => setStock(null)} onOpen={setStock} />
+        </Suspense>
+      ) : (
+        <>
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+            <Box label="Performance vs benchmarks" className="flex flex-col">
+              <Performance range={range} setRange={setRange} onOpen={setStock} />
+            </Box>
+            <Holdings onOpen={setStock} onEdit={editHoldings} />
+          </div>
+          <Watchlist onOpen={setStock} />
+          <Suspense fallback={null}>
+            <Congress onOpen={setStock} />
+          </Suspense>
+        </>
+      )}
+      <Footer sources={`Prices: Yahoo Finance (ASX ~20 min delayed) · FX: Frankfurter/ECB · Filings: SEC EDGAR · Times in Perth (AWST) · ${asOfLabel(new Date().toISOString())}`} />
+    </div>
+  )
+}

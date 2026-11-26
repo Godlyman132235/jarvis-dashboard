@@ -6,46 +6,6 @@ function Arrives({ children }: { children: React.ReactNode }) {
   return <p className="subtitle m-0 text-[14px]">{children}</p>
 }
 
-/** Portfolio chart frame: grid and series names only, no lines, no numbers. */
-export function PortfolioGhost({ big = false }: { big?: boolean }) {
-  const series = [
-    { name: 'My holdings', color: '#F26B2B' },
-    { name: 'Nasdaq', color: '#5B8CFF' },
-    { name: 'S&P 500', color: '#B38CFF' },
-    { name: 'ASX 200', color: '#2BB673' },
-  ]
-  return (
-    <div className={`flex min-h-0 flex-1 flex-col px-4 pb-4 ${big ? 'gap-4' : 'gap-3'}`}>
-      <div className="flex flex-wrap gap-x-3 gap-y-1">
-        {series.map((s) => (
-          <span key={s.name} className="inline-flex items-center gap-1.5 text-[11.5px] text-mute">
-            <span className="h-[2px] w-3 rounded-full opacity-60" style={{ background: s.color }} />
-            {s.name}
-          </span>
-        ))}
-      </div>
-      <div className={`relative min-h-[120px] flex-1 ${big ? 'min-h-[360px]' : ''}`}>
-        <svg className="absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden>
-          {[20, 40, 60, 80].map((y) => (
-            <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="#262838" strokeWidth="0.4" vectorEffect="non-scaling-stroke" />
-          ))}
-          {[16.6, 33.3, 50, 66.6, 83.3].map((x) => (
-            <line key={x} y1="0" y2="100" x1={x} x2={x} stroke="#1f2030" strokeWidth="0.4" vectorEffect="non-scaling-stroke" />
-          ))}
-          <line x1="0" x2="100" y1="50" y2="50" stroke="#333548" strokeDasharray="2 3" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-        </svg>
-        <div className="absolute inset-0 grid place-items-center">
-          <span className="num rounded-md bg-night/80 px-2 py-1 text-[11.5px] text-faint">[NO DATA: prices arrive in Phase 4]</span>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <Arrives>Today's moves for every holding, beside the three indexes.</Arrives>
-        <span className="text-[11px] text-faint">Research only. Not financial advice.</span>
-      </div>
-    </div>
-  )
-}
-
 function GhostRows({ n, bar }: { n: number; bar: 'sentiment' | 'lean' }) {
   return (
     <ul className="m-0 space-y-3.5 p-0" aria-hidden>

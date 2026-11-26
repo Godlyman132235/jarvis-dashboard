@@ -12,9 +12,10 @@ import {
   FinanceNewsGhost,
   LinkThread,
   MapGhost,
-  PortfolioGhost,
   WorldNewsGhost,
 } from './sections/Placeholders'
+import { PortfolioPanel } from './finance/PortfolioPanel'
+const FinancePage = lazy(() => import('./finance/FinancePage'))
 import { SettingsPage } from './settings/SettingsPage'
 import { TodoPage } from './todo/TodoPage'
 import { openNewTask } from './todo/NewTask'
@@ -90,7 +91,7 @@ function TopBar() {
   )
 }
 
-function FullPage({ id, onClose, initialTask, onNewTask }: { id: PageId; onClose: () => void; initialTask: string | null; onNewTask: () => void }) {
+function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; onClose: () => void; initialTask: string | null; onNewTask: () => void; onGo: (p: PageId) => void }) {
   const onDragEnd = (_: unknown, info: PanInfo) => info.offset.x > 120 && onClose()
   return (
     <motion.div className="fixed inset-0 z-40" initial={{ opacity: 1 }} exit={{ opacity: 1 }}>
@@ -133,7 +134,11 @@ function FullPage({ id, onClose, initialTask, onNewTask }: { id: PageId; onClose
         >
           {id === 'todo' && <TodoPage initialTask={initialTask} onNewTask={onNewTask} />}
           {id === 'settings' && <SettingsPage />}
-          {id === 'portfolio' && <div className="flex min-h-[60vh] flex-col"><PortfolioGhost big /></div>}
+          {id === 'portfolio' && (
+            <Suspense fallback={<div className="h-[70vh] animate-pulse rounded-xl bg-white/[0.02]" aria-label="Loading your portfolio" />}>
+              <FinancePage onSettings={() => onGo('settings')} />
+            </Suspense>
+          )}
           {id === 'finance' && <div className="flex flex-col"><FinanceNewsGhost big /></div>}
           {id === 'map' && <div className="flex min-h-[60vh] flex-col"><MapGhost big /></div>}
           {id === 'world' && <div className="flex flex-col"><WorldNewsGhost big /></div>}
@@ -227,7 +232,7 @@ export default function App() {
             {/* Middle-left: portfolio over finance news (linked) */}
             <div className="order-2 flex min-h-0 flex-col gap-3">
               <Panel id="portfolio" title="Portfolio today" onOpen={open} className="min-h-[260px] xl:min-h-0 xl:flex-[0_0_42%]">
-                <PortfolioGhost />
+                <PortfolioPanel />
               </Panel>
               <LinkThread label="linked to the chart" />
               <Panel id="finance" title="Finance & economy news" onOpen={open} className="min-h-[300px] xl:min-h-0 xl:flex-1">
@@ -260,7 +265,7 @@ export default function App() {
           </motion.main>
 
           <AnimatePresence>
-            {page && <FullPage key={page} id={page} onClose={() => go(null)} onNewTask={newTask} initialTask={page === 'todo' ? task : null} />}
+            {page && <FullPage key={page} id={page} onClose={() => go(null)} onNewTask={newTask} onGo={go} initialTask={page === 'todo' ? task : null} />}
           </AnimatePresence>
         </LayoutGroup>
         <AskJarvis />

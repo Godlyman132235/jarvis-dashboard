@@ -16,8 +16,14 @@ import { newId, PRIORITY_COLOR, type SavedFilter } from '../lib/todo'
 import { Close, Flag, Plus, Trash } from '../ui/icons'
 import { deletePin, deleteSchedCategory, upsertPin, upsertSchedCategory } from '../lib/store'
 import { toast } from '../ui/Toast'
+import { HoldingsEditor } from '../finance/HoldingsEditor'
 
-type Tab = 'todo' | 'schedule' | 'look' | 'sync' | 'data'
+export type Tab = 'todo' | 'schedule' | 'holdings' | 'look' | 'sync' | 'data'
+let nextTab: Tab | null = null
+/** Open Settings on a given tab next time it mounts (e.g. "Add holdings" from the Portfolio page). */
+export function settingsTabNext(t: Tab): void {
+  nextTab = t
+}
 
 function Group({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
@@ -324,10 +330,15 @@ function Data() {
 }
 
 export function SettingsPage() {
-  const [tab, setTab] = useState<Tab>('todo')
+  const [tab, setTab] = useState<Tab>(() => {
+    const t = nextTab ?? 'todo'
+    nextTab = null
+    return t
+  })
   const tabs: { id: Tab; label: string }[] = [
     { id: 'todo', label: 'To-do' },
     { id: 'schedule', label: 'Schedule' },
+    { id: 'holdings', label: 'Holdings' },
     { id: 'look', label: 'Look' },
     { id: 'sync', label: 'Sync' },
     { id: 'data', label: 'Data' },
@@ -357,6 +368,9 @@ export function SettingsPage() {
             <Group title="Schedule categories" note="Each block has one. The colour fills its edge on the week grid and its bar in Hours this week."><SchedCategories /></Group>
             <Group title="Pins" note="A pin marks a block, a time or a whole day: an exam, a fight night, a deadline. Place them from the Schedule page."><Pins /></Group>
           </>
+        )}
+        {tab === 'holdings' && (
+          <Group title="Holdings" note="One row for each buy. Your Portfolio page and the home chart use these. Research only. Not financial advice."><HoldingsEditor /></Group>
         )}
         {tab === 'look' && <Look />}
         {tab === 'sync' && <Sync />}

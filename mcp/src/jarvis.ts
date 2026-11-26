@@ -38,6 +38,7 @@ import { addDays, shortDate, weekday as wd } from '../../app/src/lib/dates'
 import { cardId, checkCard, renderCard, type Card } from './cards'
 import { DataClient, DataError } from './github'
 import { validate } from './validate'
+import { Finance, localApi, type Api } from './finance'
 
 const ITEMS = 'todos/items.json'
 const SETTINGS = 'todos/settings.json'
@@ -59,10 +60,14 @@ export interface Request {
 const iso = () => new Date().toISOString()
 
 export class Jarvis {
+  readonly finance: Finance
   constructor(
     private data: DataClient,
     private now: () => Date = () => new Date(),
-  ) {}
+    api: Api = localApi,
+  ) {
+    this.finance = new Finance(data, api, now)
+  }
 
   private today() {
     return todayPerth(this.now())
@@ -527,8 +532,8 @@ ${uniq.join('\n')}`
   // ---------- snapshot ----------
 
   async snapshot(): Promise<string> {
-    const [todos, habits, log, requests, blocks] = await Promise.all([this.todos(), this.habits(), this.log(), this.requests(), this.blocksAround(this.today(), 2)])
-    return buildSnapshot({ todos, habits, log, requests: requests as RequestLite[], blocks }, this.now())
+    const [todos, habits, log, requests, blocks, portfolio] = await Promise.all([this.todos(), this.habits(), this.log(), this.requests(), this.blocksAround(this.today(), 2), this.finance.portfolioLines()])
+    return buildSnapshot({ todos, habits, log, requests: requests as RequestLite[], blocks, portfolio }, this.now())
   }
 
   /** Keep snapshot.md fresh after a change (best effort: a failure here never fails the change). */

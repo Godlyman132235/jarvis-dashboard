@@ -19,6 +19,13 @@ Research only. Not financial advice. Bloomberg-style dense layout, monospace fig
 - Cloudflare Worker gives live prices while the app is open.
 - MCP: `get_quote`, `get_stats`, `watch_ticker`, `add_lot`. Snapshot adds holdings + day
   moves.
+- **Added by Sahaj (26 Nov 2026):** stock page shows P/E and liquidity as graphs too (P/E
+  over 5 years, current + quick ratio over time, average daily volume and value traded).
+- **Added by Sahaj (26 Nov 2026): politicians' trades.** US House members' trade reports
+  from the House Clerk's official index (who filed, when, link to each report). Trade lines
+  (ticker, buy/sell, amount range) live inside the PDFs and need a PDF reader package (ask
+  Sahaj first). Amounts are ranges, so "growth" is an estimate only. Senate: behind a terms
+  page. Australian MPs don't disclose trades: [NO DATA].
 
 **Checks (Sahaj):**
 - [ ] US and ASX price match Yahoo (ASX ~20 min delay)
@@ -26,3 +33,4 @@ Research only. Not financial advice. Bloomberg-style dense layout, monospace fig
 - [ ] Worker off → shows "stale"
 - [ ] a US holding shows 5 years of statements with SEC as source; an ASX one shows
   what's free or [NO DATA]
+- [ ] Politicians' trades lists the latest House reports and each PDF opens

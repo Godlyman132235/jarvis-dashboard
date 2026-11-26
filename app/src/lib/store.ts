@@ -17,6 +17,8 @@ import {
   type TemplateItem,
 } from './schedule'
 import { addDays } from './dates'
+import type { Lot } from './market'
+import type { WatchItem } from './watchlist'
 import {
   DEFAULT_SETTINGS,
   firstDue,
@@ -51,7 +53,7 @@ export interface State {
   log: HabitLog
   glow: Glow
   /** ids present at the last successful sync (for the three-way merge) */
-  base: { todos: string[]; habits: string[]; log: string[]; blocks: string[]; schedCats: string[]; pins: string[]; marks: string[]; template: string[] }
+  base: { todos: string[]; habits: string[]; log: string[]; blocks: string[]; schedCats: string[]; pins: string[]; marks: string[]; template: string[]; lots: string[]; watch: string[] }
   lastSync: string | null
   /** true once the one-off Todoist import has been accepted or declined */
   importDone: boolean
@@ -68,6 +70,10 @@ export interface State {
   routineUntil: string | null
   /** ids of answered requests whose answer has been seen */
   seen: string[]
+  /** holdings/lots.json */
+  lots: Lot[]
+  /** watchlist.json */
+  watch: WatchItem[]
 }
 
 const KEY = 'jarvis.v1'
@@ -79,7 +85,7 @@ function initial(): State {
     habits: [],
     log: {},
     glow: 'default',
-    base: { todos: [], habits: [], log: [], blocks: [], schedCats: [], pins: [], marks: [], template: [] },
+    base: { todos: [], habits: [], log: [], blocks: [], schedCats: [], pins: [], marks: [], template: [], lots: [], watch: [] },
     lastSync: null,
     importDone: false,
     rev: 0,
@@ -92,6 +98,8 @@ function initial(): State {
     marks: [],
     template: [],
     routineUntil: null,
+    lots: [],
+    watch: [],
   }
 }
 
@@ -479,4 +487,36 @@ export function applyStandardWeek(weekStart: string): Block[] {
   const fresh = stampTemplate(state.template, weekStart, state.blocks, () => newId('b'), now())
   setState((s) => ({ blocks: [...s.blocks, ...fresh] }))
   return fresh
+}
+
+// ---------- holdings (Settings → Holdings) ----------
+export function upsertLot(l: Omit<Lot, 'id' | 'updated'> & { id?: string }): Lot {
+  const lot: Lot = { ...l, ticker: l.ticker.trim().toUpperCase(), id: l.id ?? newId('l'), updated: now() }
+  setState((s) => ({ lots: s.lots.some((x) => x.id === lot.id) ? s.lots.map((x) => (x.id === lot.id ? lot : x)) : [...s.lots, lot] }))
+  return lot
+}
+export function deleteLot(id: string): Lot | undefined {
+  const prev = getState().lots.find((l) => l.id === id)
+  setState((s) => ({ lots: s.lots.filter((l) => l.id !== id) }))
+  return prev
+}
+export function restoreLot(l: Lot): void {
+  setState((s) => ({ lots: [...s.lots.filter((x) => x.id !== l.id), { ...l, updated: now() }] }))
+}
+
+// ---------- watchlist ----------
+export function upsertWatch(w: Omit<WatchItem, 'updated'>): WatchItem {
+  const item: WatchItem = { ...w, updated: now() }
+  setState((s) => ({ watch: s.watch.some((x) => x.id === item.id) ? s.watch.map((x) => (x.id === item.id ? item : x)) : [...s.watch, item] }))
+  return item
+}
+export function deleteWatch(id: string): void {
+  setState((s) => ({ watch: s.watch.filter((w) => w.id !== id) }))
+}
+/** Add research rows that are not there yet (same id = already there; Sahaj's edits win). */
+export function addWatchRows(rows: Omit<WatchItem, 'updated'>[]): number {
+  const have = new Set(getState().watch.map((w) => w.id))
+  const add = rows.filter((r) => !have.has(r.id)).map((r) => ({ ...r, updated: now() }))
+  if (add.length) setState((s) => ({ watch: [...s.watch, ...add] }))
+  return add.length
 }

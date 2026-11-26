@@ -29,7 +29,7 @@ function block(title: string, list: Todo[], today: string): string[] {
 }
 
 export function buildSnapshot(
-  data: { todos: Todo[]; habits: Habit[]; log: HabitLog; requests: RequestLite[]; blocks?: Block[] },
+  data: { todos: Todo[]; habits: Habit[]; log: HabitLog; requests: RequestLite[]; blocks?: Block[]; portfolio?: string[] },
   now: Date = new Date(),
 ): string {
   const today = todayPerth(now)
@@ -66,6 +66,7 @@ export function buildSnapshot(
   }
 
   const pending = data.requests.filter((r) => r.status === 'pending')
+  if (data.portfolio?.length) out.push('', '## Portfolio (research only, not financial advice)', ...data.portfolio)
   out.push('', '## Requests from the app')
   if (!pending.length) out.push('None waiting.')
   else {

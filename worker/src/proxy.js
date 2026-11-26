@@ -1,0 +1,345 @@
+// Jarvis price + filings proxy (00-core B2 "Cloudflare Worker proxying Yahoo Finance, 60 s cache").
+// Runs as a Cloudflare Pages Function at /api/* (behind the site password lock, so it is not an
+// open proxy), and inside the Vite dev server on the Mac. Plain code, no model.
+//
+// Rules (skill market-data-integrity): every figure carries source + asOf; a bad quote is
+// rejected, never patched; nothing is interpolated. Upstreams are fixed hosts only.
+
+const YAHOO = 'https://query2.finance.yahoo.com/v8/finance/chart/'
+const FRANKFURTER = 'https://api.frankfurter.dev/v1/'
+const SEC_DATA = 'https://data.sec.gov/'
+const SEC_WWW = 'https://www.sec.gov/'
+const HOUSE = 'https://disclosures-clerk.house.gov/public_disc/financial-pdfs/'
+// SEC asks automated clients to identify themselves. Generic name on purpose (no personal details).
+const SEC_UA = 'jarvis-dashboard personal-research-tool'
+// Yahoo answers a plain 'Mozilla/5.0' but rate-limits (429) a full desktop-browser string.
+const BROWSER_UA = 'Mozilla/5.0'
+
+export const SYMBOL = /^[A-Za-z0-9.^=-]{1,20}$/
+const RANGES = { '1d': '5m', '5d': '30m', '1mo': '1d', '6mo': '1d', '1y': '1d', '5y': '1wk', max: '1mo' }
+
+// ---------- tiny in-memory cache (per isolate / per dev server) ----------
+const memo = new Map()
+async function cached(key, ttlSec, fn) {
+  const hit = memo.get(key)
+  if (hit && hit.until > Date.now()) return hit.value
+  const value = await fn()
+  memo.set(key, { value, until: Date.now() + ttlSec * 1000 })
+  if (memo.size > 500) memo.delete(memo.keys().next().value)
+  return value
+}
+export function clearCache() {
+  memo.clear()
+}
+
+class Upstream extends Error {
+  constructor(message, status = 502) {
+    super(message)
+    this.status = status
+  }
+}
+
+async function getJson(url, { ua = BROWSER_UA, ttl = 60 } = {}) {
+  const res = await fetch(url, { headers: { 'User-Agent': ua, Accept: 'application/json' }, cf: { cacheTtl: ttl, cacheEverything: true } })
+  if (res.status === 404) throw new Upstream('not found', 404)
+  if (!res.ok) throw new Upstream(`upstream ${res.status}`)
+  return res.json()
+}
+async function getText(url, { ua = SEC_UA, ttl = 3600 } = {}) {
+  const res = await fetch(url, { headers: { 'User-Agent': ua }, cf: { cacheTtl: ttl, cacheEverything: true } })
+  if (!res.ok) throw new Upstream(`upstream ${res.status}`, res.status === 404 ? 404 : 502)
+  return res.text()
+}
+
+// ---------- Yahoo chart -> one clean shape ----------
+
+/** Turn Yahoo's chart JSON into {quote, points}. Rejects impossible quotes instead of guessing. */
+export function normaliseChart(raw, symbol, now = Date.now()) {
+  const r = raw?.chart?.result?.[0]
+  if (!r?.meta) throw new Upstream(raw?.chart?.error?.description ?? 'no data', 404)
+  const m = r.meta
+  const price = m.regularMarketPrice
+  if (!(typeof price === 'number' && price > 0)) throw new Upstream('price missing or not positive')
+  // Previous close: price − today's change when Yahoo gives it, else chartPreviousClose on a 1-day range.
+  const prev =
+    typeof m.fulldayChange === 'number' ? round(price - m.fulldayChange, 6)
+    : typeof m.previousClose === 'number' ? m.previousClose
+    : m.range === '1d' && typeof m.chartPreviousClose === 'number' ? m.chartPreviousClose
+    : null
+  const change = prev ? round(price - prev, 6) : null
+  const changePct = prev ? round(((price - prev) / prev) * 100, 4) : null
+  const suspect = changePct !== null && Math.abs(changePct) > 60
+  const q = r.indicators?.quote?.[0] ?? {}
+  const ts = r.timestamp ?? []
+  const points = []
+  for (let i = 0; i < ts.length; i++) {
+    const c = q.close?.[i]
+    if (typeof c !== 'number' || !(c > 0)) continue // gap stays a gap (no interpolation)
+    const px = (x) => (typeof x === 'number' ? round(x, 4) : round(c, 4))
+    points.push({ t: ts[i], o: px(q.open?.[i]), h: px(q.high?.[i]), l: px(q.low?.[i]), c: round(c, 4), v: q.volume?.[i] ?? null })
+  }
+  const asx = m.exchangeName === 'ASX' || /\.AX$/i.test(symbol)
+  return {
+    quote: {
+      symbol: m.symbol ?? symbol,
+      name: m.longName ?? m.shortName ?? null,
+      exchange: m.fullExchangeName ?? m.exchangeName ?? null,
+      currency: m.currency ?? null,
+      price,
+      prevClose: prev,
+      change,
+      changePct,
+      dayHigh: m.regularMarketDayHigh ?? null,
+      dayLow: m.regularMarketDayLow ?? null,
+      volume: m.regularMarketVolume ?? null,
+      high52: m.fiftyTwoWeekHigh ?? null,
+      low52: m.fiftyTwoWeekLow ?? null,
+      tz: m.exchangeTimezoneName ?? null,
+      type: m.instrumentType ?? null,
+      asOf: new Date((m.regularMarketTime ?? now / 1000) * 1000).toISOString(),
+      fetched: new Date(now).toISOString(),
+      source: 'Yahoo Finance',
+      delayed: asx,
+      suspect,
+    },
+    points,
+  }
+}
+
+const round = (x, dp) => Math.round(x * 10 ** dp) / 10 ** dp
+
+async function chart(symbol, range) {
+  const interval = RANGES[range]
+  return cached(`chart:${symbol}:${range}`, range === '1d' ? 60 : 900, async () =>
+    normaliseChart(await getJson(`${YAHOO}${encodeURIComponent(symbol)}?range=${range}&interval=${interval}&includePrePost=false`), symbol),
+  )
+}
+
+// ---------- FX (Frankfurter, ECB reference rates) ----------
+async function fx(base, to, date) {
+  const path = date === 'latest' ? 'latest' : date
+  return cached(`fx:${base}:${to}:${path}`, date === 'latest' ? 3600 : 86400 * 30, async () => {
+    const j = await getJson(`${FRANKFURTER}${path}?base=${base}&symbols=${to}`, { ttl: 3600 })
+    const rate = j?.rates?.[to]
+    if (!(typeof rate === 'number' && rate > 0)) throw new Upstream('no rate')
+    // Frankfurter returns the last business day on/before the date asked: say which day it is.
+    return { base, to, rate, date: j.date, asked: path, source: 'Frankfurter (ECB reference rate)' }
+  })
+}
+
+/** Daily rates from a start date to today: [{date, rate}], business days only (weekends carry Friday). */
+async function fxSeries(base, to, from) {
+  return cached(`fxs:${base}:${to}:${from}`, 3600, async () => {
+    const j = await getJson(`${FRANKFURTER}${from}..?base=${base}&symbols=${to}`, { ttl: 3600 })
+    const rates = Object.entries(j?.rates ?? {})
+      .map(([date, r]) => ({ date, rate: r?.[to] }))
+      .filter((x) => typeof x.rate === 'number' && x.rate > 0)
+      .sort((a, b) => (a.date < b.date ? -1 : 1))
+    if (!rates.length) throw new Upstream('no rates')
+    return { base, to, rates, source: 'Frankfurter (ECB reference rates)' }
+  })
+}
+
+// ---------- SEC EDGAR ----------
+async function cikFor(ticker) {
+  const all = await cached('sec:tickers', 86400, () => getJson(`${SEC_WWW}files/company_tickers.json`, { ua: SEC_UA, ttl: 86400 }))
+  const t = ticker.toUpperCase().replace(/\.US$/, '')
+  for (const k in all) if (all[k].ticker === t) return { cik: String(all[k].cik_str).padStart(10, '0'), name: all[k].title }
+  return null
+}
+
+// Only the facts the stock page uses (companyfacts is many MB).
+export const CONCEPTS = {
+  'us-gaap': [
+    'Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'SalesRevenueNet',
+    'GrossProfit', 'OperatingIncomeLoss', 'NetIncomeLoss',
+    'EarningsPerShareDiluted', 'EarningsPerShareBasic',
+    'Assets', 'Liabilities', 'AssetsCurrent', 'LiabilitiesCurrent', 'StockholdersEquity',
+    'CashAndCashEquivalentsAtCarryingValue', 'InventoryNet', 'LongTermDebtNoncurrent', 'LongTermDebt',
+    'NetCashProvidedByUsedInOperatingActivities', 'PaymentsToAcquirePropertyPlantAndEquipment',
+    'WeightedAverageNumberOfDilutedSharesOutstanding',
+  ],
+  dei: ['EntityCommonStockSharesOutstanding'],
+}
+
+export function slimFacts(raw) {
+  const out = {}
+  for (const [ns, list] of Object.entries(CONCEPTS)) {
+    for (const c of list) {
+      const units = raw?.facts?.[ns]?.[c]?.units
+      if (!units) continue
+      const [unit, rows] = Object.entries(units)[0]
+      out[c] = {
+        unit,
+        rows: rows
+          .filter((r) => /^(10-K|10-Q|20-F|40-F|10-K\/A|10-Q\/A)$/.test(r.form))
+          .map((r) => ({ start: r.start ?? null, end: r.end, val: r.val, fy: r.fy, fp: r.fp, form: r.form, filed: r.filed, accn: r.accn })),
+      }
+    }
+  }
+  return out
+}
+
+const FORMS = /^(10-K|10-Q|8-K|20-F|6-K|4|S-1|DEF 14A|SC 13G|SC 13D|SC 13G\/A|SC 13D\/A|13F-HR)$/
+export function slimFilings(sub, cik) {
+  const r = sub?.filings?.recent
+  if (!r) return []
+  const out = []
+  const n = Math.min(r.form?.length ?? 0, 400)
+  for (let i = 0; i < n && out.length < 80; i++) {
+    if (!FORMS.test(r.form[i])) continue
+    const acc = r.accessionNumber[i].replace(/-/g, '')
+    out.push({
+      form: r.form[i],
+      date: r.filingDate[i],
+      report: r.reportDate?.[i] || null,
+      desc: r.primaryDocDescription?.[i] || null,
+      url: `${SEC_WWW}Archives/edgar/data/${Number(cik)}/${acc}/${r.primaryDocument[i]}`,
+      xml: r.form[i] === '4' ? `${SEC_WWW}Archives/edgar/data/${Number(cik)}/${acc}/${String(r.primaryDocument[i]).replace(/^xsl[^/]+\//, '')}` : undefined,
+    })
+  }
+  return out
+}
+
+async function company(ticker) {
+  return cached(`sec:co:${ticker}`, 6 * 3600, async () => {
+    const id = await cikFor(ticker)
+    if (!id) throw new Upstream('not an SEC filer (non-US companies are not in EDGAR)', 404)
+    const [facts, sub] = await Promise.all([
+      getJson(`${SEC_DATA}api/xbrl/companyfacts/CIK${id.cik}.json`, { ua: SEC_UA, ttl: 6 * 3600 }),
+      getJson(`${SEC_DATA}submissions/CIK${id.cik}.json`, { ua: SEC_UA, ttl: 3600 }),
+    ])
+    return {
+      ticker: ticker.toUpperCase(),
+      cik: id.cik,
+      name: sub?.name ?? id.name,
+      sic: sub?.sicDescription ?? null,
+      fiscalYearEnd: sub?.fiscalYearEnd ?? null,
+      facts: slimFacts(facts),
+      filings: slimFilings(sub, id.cik),
+      asOf: new Date().toISOString(),
+      source: 'SEC EDGAR (XBRL company facts + submissions)',
+    }
+  })
+}
+
+/** Form 4 XML -> non-derivative transactions. Regex, because the format is fixed and Workers have no DOM. */
+export function parseForm4(xml) {
+  const tag = (src, name) => {
+    const m = new RegExp(`<${name}>\\s*(?:<value>)?\\s*([^<]*?)\\s*(?:</value>)?\\s*</${name}>`, 'i').exec(src)
+    return m ? m[1].trim() : null
+  }
+  const owner = tag(xml, 'rptOwnerName')
+  const rel = []
+  if (tag(xml, 'isDirector') === '1' || tag(xml, 'isDirector') === 'true') rel.push('Director')
+  if (tag(xml, 'isOfficer') === '1' || tag(xml, 'isOfficer') === 'true') rel.push(tag(xml, 'officerTitle') || 'Officer')
+  if (tag(xml, 'isTenPercentOwner') === '1' || tag(xml, 'isTenPercentOwner') === 'true') rel.push('10% owner')
+  const out = []
+  for (const block of xml.match(/<nonDerivativeTransaction>[\s\S]*?<\/nonDerivativeTransaction>/gi) ?? []) {
+    const shares = Number(tag(block, 'transactionShares'))
+    const price = tag(block, 'transactionPricePerShare')
+    out.push({
+      owner,
+      role: rel.join(', ') || null,
+      date: tag(block, 'transactionDate'),
+      code: tag(block, 'transactionCode'), // P = open-market buy, S = sale, A = award, M = option exercise, F = tax
+      acquired: tag(block, 'transactionAcquiredDisposedCode') === 'A',
+      shares: Number.isFinite(shares) ? shares : null,
+      price: price && Number.isFinite(Number(price)) ? Number(price) : null,
+      after: Number(tag(block, 'sharesOwnedFollowingTransaction')) || null,
+    })
+  }
+  return out
+}
+
+async function insiders(ticker) {
+  return cached(`sec:ins:${ticker}`, 6 * 3600, async () => {
+    const co = await company(ticker)
+    const form4 = co.filings.filter((f) => f.form === '4').slice(0, 15)
+    const rows = []
+    for (const f of form4) {
+      try {
+        for (const t of parseForm4(await getText(f.xml))) rows.push({ ...t, filed: f.date, url: f.url })
+      } catch {
+        /* one unreadable filing is skipped, not guessed */
+      }
+    }
+    return { ticker: co.ticker, rows, asOf: new Date().toISOString(), source: 'SEC EDGAR Form 4' }
+  })
+}
+
+// ---------- router ----------
+const json = (body, status = 200, maxAge = 30) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': status === 200 ? `private, max-age=${maxAge}` : 'no-store' },
+  })
+
+export async function handle(request) {
+  const url = new URL(request.url)
+  const path = url.pathname.replace(/^\/api/, '')
+  const p = (k) => url.searchParams.get(k) ?? ''
+  try {
+    if (path === '/chart') {
+      const s = p('s')
+      const range = p('range') || '1d'
+      if (!SYMBOL.test(s) || !(range in RANGES)) return json({ error: 'bad symbol or range' }, 400)
+      return json(await chart(s, range), 200, range === '1d' ? 30 : 300)
+    }
+    if (path === '/quotes') {
+      const list = p('s').split(',').filter(Boolean).slice(0, 40)
+      if (!list.length || !list.every((s) => SYMBOL.test(s))) return json({ error: 'bad symbols' }, 400)
+      const out = {}
+      await Promise.all(
+        list.map(async (s) => {
+          try {
+            const c = await chart(s, '1d')
+            out[s] = { ...c.quote, spark: c.points.map((x) => [x.t, x.c]) }
+          } catch (e) {
+            out[s] = { error: e.message }
+          }
+        }),
+      )
+      return json(out)
+    }
+    if (path === '/fx') {
+      const base = p('base').toUpperCase()
+      const to = p('to').toUpperCase()
+      const date = p('date') || 'latest'
+      if (!/^[A-Z]{3}$/.test(base) || !/^[A-Z]{3}$/.test(to) || !(date === 'latest' || /^\d{4}-\d{2}-\d{2}$/.test(date)))
+        return json({ error: 'bad fx query' }, 400)
+      if (base === to) return json({ base, to, rate: 1, date, asked: date, source: 'same currency' })
+      return json(await fx(base, to, date), 200, 3600)
+    }
+    if (path === '/fxseries') {
+      const base = p('base').toUpperCase()
+      const to = p('to').toUpperCase()
+      const from = p('from')
+      if (!/^[A-Z]{3}$/.test(base) || !/^[A-Z]{3}$/.test(to) || !/^\d{4}-\d{2}-\d{2}$/.test(from)) return json({ error: 'bad fx query' }, 400)
+      return json(await fxSeries(base, to, from), 200, 3600)
+    }
+    if (path === '/house/fd') {
+      // US House financial-disclosure index for one year (a small ZIP holding an XML list).
+      // Passed through as bytes: the app unzips and reads it, so the Worker does no heavy work.
+      const year = Number(p('year'))
+      if (!(year >= 2012 && year <= new Date().getUTCFullYear())) return json({ error: 'bad year' }, 400)
+      const res = await fetch(`${HOUSE}${year}FD.zip`, { cf: { cacheTtl: 6 * 3600, cacheEverything: true } })
+      if (!res.ok) return json({ error: `upstream ${res.status}` }, 502)
+      return new Response(res.body, { headers: { 'Content-Type': 'application/zip', 'Cache-Control': 'private, max-age=3600', 'X-Source': 'US House Clerk financial disclosures' } })
+    }
+    if (path === '/sec/company') {
+      const t = p('ticker')
+      if (!/^[A-Za-z.-]{1,10}$/.test(t)) return json({ error: 'bad ticker' }, 400)
+      return json(await company(t), 200, 3600)
+    }
+    if (path === '/sec/insiders') {
+      const t = p('ticker')
+      if (!/^[A-Za-z.-]{1,10}$/.test(t)) return json({ error: 'bad ticker' }, 400)
+      return json(await insiders(t), 200, 3600)
+    }
+    return json({ error: 'unknown route' }, 404)
+  } catch (e) {
+    const status = e instanceof Upstream ? e.status : 502
+    return json({ error: e.message ?? 'failed' }, status)
+  }
+}

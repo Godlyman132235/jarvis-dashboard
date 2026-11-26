@@ -11,6 +11,10 @@ here if Phase 4 needs something different:
 - `market.quotes` — ticker → `{price, currency, change, changePct, asOf, source, stale}`
 - `market.history` — daily candles `{time, open, high, low, close, volume}`, oldest first
 - `market.fx` — pair (e.g. `AUDUSD`) → `{rate, asOf, source, stale}`
+- `watchlist` (Phase 4) — adds `id`, `source` (required: who says the company belongs there),
+  `sourceUrl`, `ipo` (private rows), `asOf`, `researched`, `updated`; `industry` is one of
+  defence, energy, banking-fintech, ai-tech, healthcare, entertainment, other.
+- `holdings.lots` (Phase 4) — adds optional `note` and `updated` (for the item merge).
 - `schedule.template` — `{id, title, category, day 0-6, start "HH:MM", end "HH:MM"}`
 
 `asOf`/`source` are required on every price and rate, because B1.2 says no figure exists
