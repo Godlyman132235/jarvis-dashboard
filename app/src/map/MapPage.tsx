@@ -83,7 +83,7 @@ function PinCard({ pin }: { pin: PickedPin }) {
         <p className="m-0 text-[14px] font-medium text-ink">{p.title}</p>
         <dl className="m-0 grid grid-cols-[64px_1fr] gap-x-2 gap-y-1">
           <dt className="text-faint">Where</dt><dd className="m-0 text-mute">{p.place || `${pin.lat.toFixed(2)}, ${pin.lon.toFixed(2)}`}</dd>
-          <dt className="text-faint">When</dt><dd className="num m-0 text-mute">{p.layer === 'bases' || p.layer === 'nuclear' || p.layer === 'sanctions' ? `list built ${p.asOf.slice(0, 10)}` : when(p.time)}</dd>
+          <dt className="text-faint">When</dt><dd className="num m-0 text-mute">{p.layer === 'bases' || p.layer === 'nuclear' || p.layer === 'sanctions' ? `list built ${p.asOf.slice(0, 10)}` : p.layer === 'waterways' ? `daily data, latest day ${p.time.slice(0, 10)}` : when(p.time)}</dd>
           {p.value !== null && p.value !== undefined && (<><dt className="text-faint">Value</dt><dd className="num m-0 text-mute">{p.value.toLocaleString('en-AU')} {p.unit}</dd></>)}
           <dt className="text-faint">Level</dt><dd className="m-0 text-mute">{SEV[p.severity]} ({p.severity} of 3)</dd>
           <dt className="text-faint">Source</dt>

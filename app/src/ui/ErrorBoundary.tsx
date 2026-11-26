@@ -15,7 +15,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode; label: strin
         <p className="m-0 text-[13.5px] text-ink">{this.props.label} couldn’t load.</p>
         <p className="m-0 text-[12px] text-faint">{chunk ? 'This part of the app needs internet the first time, or the app was just updated.' : 'Something went wrong in this part only; the rest of Jarvis still works.'}</p>
         <div className="flex gap-2">
-          <button className="btn" onClick={() => this.setState({ error: null })}>Try again</button>
+          {/* a failed page download stays failed until the app reloads, so Try again reloads in that case */}
+          <button className="btn" onClick={() => (chunk ? location.reload() : this.setState({ error: null }))}>Try again</button>
           <button className="btn btn-quiet" onClick={() => location.reload()}>Reload Jarvis</button>
         </div>
       </div>
