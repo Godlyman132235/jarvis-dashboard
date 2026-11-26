@@ -8,7 +8,9 @@ import { Habits } from './habits/Habits'
 import { clockPerth, longDatePerth } from './lib/dates'
 import { useStore } from './lib/store'
 import { startSync, useSyncStatus } from './lib/sync'
-import { LinkThread, MapGhost } from './sections/Placeholders'
+import { LinkThread } from './sections/Placeholders'
+const MapPage = lazy(() => import('./map/MapPage'))
+const MapPanel = lazy(() => import('./map/MapPanel').then((m) => ({ default: m.MapPanel })))
 // Pages and chart/news panels load in their own chunks (the main bundle stays small)
 const FinancePage = lazy(() => import('./finance/FinancePage'))
 const PortfolioPanel = lazy(() => import('./finance/PortfolioPanel').then((m) => ({ default: m.PortfolioPanel })))
@@ -150,7 +152,7 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
           {id === 'settings' && <Part label="Settings" tall><SettingsPage /></Part>}
           {id === 'portfolio' && <Part label="Your portfolio" tall><FinancePage onSettings={() => onGo('settings')} /></Part>}
           {id === 'finance' && <Part label="News" tall><NewsPage initial="economy" /></Part>}
-          {id === 'map' && <div className="flex min-h-[60vh] flex-col"><MapGhost big /></div>}
+          {id === 'map' && <Part label="World map" tall><MapPage /></Part>}
           {id === 'world' && <Part label="News" tall><NewsPage initial="IN" /></Part>}
           {id === 'schedule' && <Part label="Your schedule" tall><SchedulePage /></Part>}
         </motion.div>
@@ -249,7 +251,7 @@ export default function App() {
             {/* Middle-right: map over world news (linked) */}
             <div className="order-3 flex min-h-0 flex-col gap-3">
               <Panel id="map" title="World map" onOpen={open} className="min-h-[260px] xl:min-h-0 xl:flex-[0_0_42%]">
-                <MapGhost />
+                <Part label="World map"><MapPanel onOpen={() => open('map')} /></Part>
               </Panel>
               <LinkThread label="linked to the map" />
               <Panel id="world" title="Politics, war & world news" onOpen={open} className="min-h-[300px] xl:min-h-0 xl:flex-1">

@@ -366,6 +366,36 @@ export function createServer(jarvis: Jarvis): McpServer {
     wrap((a) => jarvis.finance.addLot(a), refresh),
   )
 
+  // ---------- world map (Phase 6). Research only: no advice, no forecasts. ----------
+  server.registerTool(
+    'get_map_events',
+    {
+      title: 'World map events',
+      description:
+        'Events from the world map: layers natural (quakes M4.5+, GDACS Orange/Red, NASA EONET), weather (US severe alerts, cyclones), outages (IODA), conflicts (GDELT media-reported counts, not verified), waterways (chokepoint transits, IMF PortWatch), economic (news placed on the map), military (aircraft snapshot), sanctions (US OFAC only). Optional near = a country, big city or strait name, with radius_km. Each line has what, where, when (Perth), source. Use for "what\'s happening near my holdings / in Taiwan?". Read-only.',
+      inputSchema: z.object({
+        layers: z.array(z.string().max(20)).max(8).optional(),
+        near: z.string().max(60).optional(),
+        radius_km: z.number().int().min(10).max(5000).optional(),
+        hours: z.number().int().min(1).max(168).optional(),
+        min_severity: z.number().int().min(0).max(3).optional(),
+        limit: z.number().int().min(1).max(40).optional(),
+      }),
+      annotations: RO,
+    },
+    wrap((a) => jarvis.map.getMapEvents(a)),
+  )
+
+  server.registerTool(
+    'get_hotspots',
+    {
+      title: 'Hotspots',
+      description: 'Top 10 countries by activity score with the parts of each score (conflict events vs baseline, disasters, outages, news). Activity, not a forecast. Read-only.',
+      annotations: RO,
+    },
+    wrap(() => jarvis.map.getHotspots()),
+  )
+
   return server
 }
 

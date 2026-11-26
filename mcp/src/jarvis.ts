@@ -39,6 +39,7 @@ import { cardId, checkCard, renderCard, type Card } from './cards'
 import { DataClient, DataError } from './github'
 import { validate } from './validate'
 import { Finance, localApi, type Api } from './finance'
+import { MapTools } from './map'
 
 const ITEMS = 'todos/items.json'
 const SETTINGS = 'todos/settings.json'
@@ -61,12 +62,14 @@ const iso = () => new Date().toISOString()
 
 export class Jarvis {
   readonly finance: Finance
+  readonly map: MapTools
   constructor(
     private data: DataClient,
     private now: () => Date = () => new Date(),
     api: Api = localApi,
   ) {
     this.finance = new Finance(data, api, now)
+    this.map = new MapTools(data, now)
   }
 
   private today() {
@@ -532,8 +535,8 @@ ${uniq.join('\n')}`
   // ---------- snapshot ----------
 
   async snapshot(): Promise<string> {
-    const [todos, habits, log, requests, blocks, portfolio, news] = await Promise.all([this.todos(), this.habits(), this.log(), this.requests(), this.blocksAround(this.today(), 2), this.finance.portfolioLines(), this.newsLines()])
-    return buildSnapshot({ todos, habits, log, requests: requests as RequestLite[], blocks, portfolio, news }, this.now())
+    const [todos, habits, log, requests, blocks, portfolio, news, world] = await Promise.all([this.todos(), this.habits(), this.log(), this.requests(), this.blocksAround(this.today(), 2), this.finance.portfolioLines(), this.newsLines(), this.map.snapshotLines()])
+    return buildSnapshot({ todos, habits, log, requests: requests as RequestLite[], blocks, portfolio, news, world }, this.now())
   }
 
   /** Top 5 world and top 3 finance stories, with how many outlets and their badges. */

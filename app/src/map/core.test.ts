@@ -75,6 +75,9 @@ describe('rules', () => {
     const many = Array.from({ length: 9000 }, (_, i) => ({ ...fromUsgs(usgs, AS_OF)[0], properties: { ...fromUsgs(usgs, AS_OF)[0].properties, id: `x${i}`, detail: 'x'.repeat(120) } }))
     expect(() => layerJson(many)).toThrow(/too big/)
     expect(cap(many, 10)).toHaveLength(10)
+    // ranked input with equal severity and time keeps its order
+    const ranked = [3, 2, 1].map((v) => ({ ...many[0], properties: { ...many[0].properties, id: `r${v}`, value: v } }))
+    expect(cap(ranked).map((p) => p.properties.id)).toEqual(['r3', 'r2', 'r1'])
   })
 })
 

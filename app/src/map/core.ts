@@ -378,7 +378,8 @@ export function inWindow(p: PinProps, w: Window, now: Date = new Date()): boolea
 
 /** Most severe and most recent first, capped. */
 export function cap(pins: Pin[], n = MAX_FEATURES): Pin[] {
-  return [...pins].sort((a, b) => b.properties.severity - a.properties.severity || (a.properties.time < b.properties.time ? 1 : -1)).slice(0, n)
+  // stable: equal severity and time keep their order (hotspots arrive already ranked by score)
+  return [...pins].sort((a, b) => b.properties.severity - a.properties.severity || (a.properties.time < b.properties.time ? 1 : a.properties.time > b.properties.time ? -1 : 0)).slice(0, n)
 }
 
 /** A layer file must stay under 900 KB (GitHub reads, app memory). */

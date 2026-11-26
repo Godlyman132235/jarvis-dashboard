@@ -35,7 +35,7 @@ interface MapMeta {
 
 const INFO: Record<LayerId, { source: string; licence: string; limits: string }> = {
   natural: { source: 'USGS, GDACS, NASA EONET', licence: 'public domain (USGS, NASA); GDACS: cite', limits: 'Quakes M4.5+; GDACS Orange/Red only; same quake shown once (USGS wins)' },
-  weather: { source: 'NWS (US), GDACS + EONET storms', licence: 'public domain (NWS, NASA); GDACS: cite', limits: 'US Severe/Extreme alerts only; Australia: [NO DATA: no free automatable BoM feed]' },
+  weather: { source: 'NWS (US), GDACS + EONET storms', licence: 'public domain (NWS, NASA); GDACS: cite', limits: 'US Severe/Extreme alerts only, plus cyclones and storms worldwide' },
   outages: { source: 'IODA (Georgia Tech)', licence: 'cite IODA', limits: 'Country-level signals; a score is a signal size, not people affected' },
   conflicts: { source: 'GDELT 2.0', licence: 'cite GDELT', limits: 'Media-reported events (CAMEO 18–20) in 0.5° cells; not verified casualties; geocoding can be wrong' },
   hotspots: { source: 'Jarvis activity score from GDELT, GDACS, IODA, news', licence: 'derived', limits: 'Activity score, not a forecast; parts shown on each' },

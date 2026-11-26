@@ -56,6 +56,12 @@ outages/military + home panel + phone preview; 6c static layers (bases, nuclear,
 sanctions, waterways); 6d conflicts + hotspots + "what changed" feed; 6e links, economic
 layer, holdings overlay, Jarvis tools; 6f optional ships and FIRMS fires.
 
+**Built 26 Nov 2026 (notes):** H1, H2, 6a–6e done in one session; 6f (ships, FIRMS) waits for free keys.
+Map job `.github/workflows/map.yml` (every 3 h; needs JARVIS_GITHUB_TOKEN). Hotspot score:
+log2(1+conflict 24 h) + 6 × rise over the country's own daily baseline (capped 5×; none until 2 days
+are collected) + 4 × GDACS red + 2 × orange + 2 × outages + news stories (≤10). Holdings overlay
+matches by listing country (ASX → Australia, US → United States), not head office.
+
 **Checks (Sahaj):**
 - [ ] each layer toggles; choices stay after reload on the same device
 - [ ] a pin shows what / where / when / source; a quake never appears twice

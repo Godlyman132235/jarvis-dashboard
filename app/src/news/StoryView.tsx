@@ -6,6 +6,7 @@ import { Close } from '../ui/icons'
 import { sentimentLabel, type Outlet, type Story } from './core'
 import { useNews, useSummary } from './data'
 import { ago, Badges, LeanBar, outletCount, raterLine, SentimentBar, TOPIC_LABEL } from './ui'
+import { flyTo } from '../map/data'
 
 let openId: string | null = null
 const ls = new Set<() => void>()
@@ -52,7 +53,16 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
           {story.regions.map((r) => REGION[r]).join(' · ')} · {TOPIC_LABEL[story.topic]} · {n} outlet{n === 1 ? '' : 's'} · first seen {ago(story.first)}, latest {ago(story.last)}
         </p>
         <h2 id="story-title" className="m-0 text-[26px] leading-[1.2] font-semibold tracking-[-0.02em]">{story.title}</h2>
-        <Badges story={story} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Badges story={story} />
+          {story.geo && (
+            <button className="rounded-full border border-rule-2 px-2 py-0.5 text-[11px] text-mute hover:text-ink" onClick={() => {
+              flyTo(story.geo!.lon, story.geo!.lat, story.geo!.precision === 'country' ? 3.5 : 5)
+              openStory(null)
+              window.setTimeout(() => (location.hash = '#/map'), 50)
+            }}>Show on map · {story.geo.name}</button>
+          )}
+        </div>
       </header>
 
       <section aria-label="Summary" className="space-y-3">

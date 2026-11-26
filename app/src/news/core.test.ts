@@ -92,6 +92,8 @@ describe('tags', () => {
     expect(tickersIn('Pineapple prices soar; AI boom continues', w)).toEqual([])
     expect(tickersIn('Nvidia shares jump', [{ ticker: 'NVDA', name: 'NVIDIA' }])).toEqual(['NVDA'])
     expect(tickersIn('New visa rules for students', [{ ticker: 'V', name: 'Visa' }])).toEqual([])
+    expect(tickersIn('Albanese and Bowen on the back foot over COP flop', [{ ticker: 'COP', name: 'ConocoPhillips' }])).toEqual([])
+    expect(tickersIn('Oil majors rise; ConocoPhillips (COP) up 3%', [{ ticker: 'COP', name: 'ConocoPhillips' }])).toEqual(['COP'])
   })
 })
 

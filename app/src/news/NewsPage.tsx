@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Story } from './core'
 import { pickTicker, useNews, usePickedTicker } from './data'
+import { pickPin, usePickedPin } from '../map/data'
 import { openStory } from './StoryView'
 import { ago, StoryCard, TOPIC_LABEL } from './ui'
 
@@ -98,14 +99,29 @@ export function NewsPage({ initial = 'IN' }: { initial?: SectionId }) {
 }
 
 /** Home: politics, war & world news. */
+/** Stories placed within 600 km of a picked map pin (plain distance, no guessing). */
+function nearPin(s: Story, p: { lon: number; lat: number }): boolean {
+  if (!s.geo) return false
+  const toR = Math.PI / 180
+  const h = Math.sin(((s.geo.lat - p.lat) * toR) / 2) ** 2 + Math.cos(p.lat * toR) * Math.cos(s.geo.lat * toR) * Math.sin(((s.geo.lon - p.lon) * toR) / 2) ** 2
+  return 2 * 6371 * Math.asin(Math.sqrt(h)) <= 600
+}
+
 export function WorldNewsPanel() {
   const { stories, outlets } = useNews()
   const [sec, setSec] = useState<SectionId>('IN')
   const mine = useMine()
-  const list = stories.filter((s) => s.section === 'world' && inSection(s, sec, mine)).slice(0, 8)
+  const pin = usePickedPin()
+  const list = pin ? stories.filter((s) => nearPin(s, pin)).slice(0, 8) : stories.filter((s) => s.section === 'world' && inSection(s, sec, mine)).slice(0, 8)
   return (
     <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">
-      <div className="flex items-center gap-1" role="tablist" aria-label="Region">
+      {pin && (
+        <div className="flex items-center gap-2 pb-1 text-[12px] text-mute">
+          Near the map pin <span className="rounded-full border border-ember/50 px-2 text-ember-hot">{pin.place || pin.title}</span>
+          <button className="text-faint underline-offset-2 hover:text-ink hover:underline" onClick={() => pickPin(null)}>Show all</button>
+        </div>
+      )}
+      <div className={`flex items-center gap-1 ${pin ? 'hidden' : ''}`} role="tablist" aria-label="Region">
         {SECTIONS.slice(0, 5).map((x) => (
           <button key={x.id} role="tab" aria-selected={sec === x.id} onClick={() => setSec(x.id)}
             className={`rounded-full px-2 py-0.5 text-[12px] ${sec === x.id ? 'bg-white/[0.08] text-ink' : 'text-mute hover:text-ink'}`}>{x.label}</button>
@@ -113,7 +129,7 @@ export function WorldNewsPanel() {
       </div>
       <div className="scroll-quiet min-h-0 flex-1 divide-y divide-rule/70 overflow-y-auto">
         {list.map((s) => <StoryCard key={s.id} story={s} outlets={outlets} onOpen={openStory} compact />)}
-        {!list.length && <p className="m-0 py-4 text-[13px] text-faint">Nothing in the last two days.</p>}
+        {!list.length && <p className="m-0 py-4 text-[13px] text-faint">{pin ? 'No stories placed near this pin in the last two days.' : 'Nothing in the last two days.'}</p>}
       </div>
       <Status />
     </div>

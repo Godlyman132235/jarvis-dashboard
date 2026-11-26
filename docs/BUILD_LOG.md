@@ -72,3 +72,16 @@ One line per session: date, phase, what changed, anything learnt.
   31 mcp tests, smoke, builds, data check, live browser run 390/1440. Incident: Phase 4 test lots had
   synced to real jarvis-data via the Playwright browser's token; deleted (jarvis-data 97066e9).
   Not done: job secrets + first run (Sahaj), summary cloud task schedule (Sahaj's OK), Alpha Vantage key.
+- 2026-11-26 — Phase 6 (H1, H2, 6a–6e): H1 news-job guard (<70% feeds keeps last good, stale), Alpha
+  Vantage once a Perth day, stable compact files, >1 MB raw reads + 304 conditional sync, day-file
+  summaries (7-day prune), summary/snapshot trust boundary, CSP _headers, SW ok-only caching, Todoist
+  seed out of builds, ci.yml. H2 ErrorBoundary + lazy pages (main 692→445 KB), stale/source on portfolio
+  totals, tappable rater dots + caption, storage-full guard, phone input/tab/sheet fixes, chart zoom kept,
+  story overlay history/inert. 6a maplibre-gl 6.19.0 (lazy, worker via setWorkerUrl), map core + real
+  fixtures (USGS, GDACS, EONET, NWS, IODA, adsb.lol, GDELT), gazetteer (429 places), story geo, map
+  schemas, /api/map/live, jobs/map.ts + map.yml. 6b–6e map page (layers rail with freshness/limits,
+  24H/48H/7D, search, globe, pin card, what changed, hotspots with parts, holdings overlay, licences),
+  home map (desktop live, phone SVG), pin ↔ story links, economic layer, Jarvis get_map_events /
+  get_hotspots + snapshot lines. Verified: 25 root + 105 app + 37 mcp tests, smoke (21 tools), builds,
+  data check, live dry run of the map job (10/11 layers; bases over 900 KB → capped), browser 390/1440.
+  Needs Sahaj: merge to main + JARVIS_GITHUB_TOKEN secret, first runs. 6f waits for AISStream/FIRMS keys.

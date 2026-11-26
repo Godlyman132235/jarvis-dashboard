@@ -268,7 +268,8 @@ export function tickersIn(text: string, watch: WatchName[]): string[] {
     // company names match whatever their case ("NVIDIA" ~ "Nvidia") but only when capitalised in the
     // headline, so everyday words ("visa rules", "block", "target") don't
     if (short.length >= 3 && [...text.matchAll(new RegExp(`\\b${esc(short)}\\b`, 'gi'))].some((m) => /^\p{Lu}/u.test(m[0]))) out.add(w.ticker)
-    else if (t.length >= 2 && new RegExp(`(\\$${esc(t)}\\b|\\(${esc(t)}\\)|\\b${esc(t)}\\b(?=[^a-z]))`).test(text + ' ') && (t.length >= 3 || text.includes(`(${t})`))) out.add(w.ticker)
+    // a bare symbol in capitals is too loose ("COP" the climate summit, "AI"): only $COP, (COP), NYSE: COP
+    else if (t.length >= 1 && new RegExp(`(\\$${esc(t)}\\b|\\(${esc(t)}\\)|\\b(NYSE|NASDAQ|Nasdaq|ASX):\\s?${esc(t)}\\b)`).test(text)) out.add(w.ticker)
   }
   return [...out]
 }
