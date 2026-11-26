@@ -17,6 +17,9 @@ export function toast(text: string, action?: ToastData['action']): void {
   current = { id: ++seq, text, action }
   emit()
 }
+if (typeof window !== 'undefined')
+  window.addEventListener('jarvis:storage-full', () => toast('This device’s storage is full: changes still sync to jarvis-data, but may not survive closing the app offline.'))
+
 function dismiss(id: number) {
   if (current?.id === id) {
     current = null
@@ -39,7 +42,7 @@ export function ToastHost() {
   }, [t])
 
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center p-4 pb-[calc(var(--ask-space)+var(--kb,0px))]">
+    <div data-story aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-0 z-[70] flex justify-center p-4 pb-[calc(var(--ask-space)+var(--kb,0px))]">
       <AnimatePresence>
         {t && (
           <motion.div

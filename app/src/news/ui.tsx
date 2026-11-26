@@ -1,6 +1,6 @@
 // News building blocks: the far-left ↔ far-right bar, the bearish ↔ bullish bar, badges, cards.
 // Neutral colours on purpose (no red/blue team colours); every dot names its outlet and rater.
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import { leanDots, sentimentLabel, type Outlet, type Story } from './core'
 import { useSummary } from './data'
 
@@ -42,21 +42,26 @@ function stack(values: number[], step = 0.06): number[] {
 /** Far left ↔ far right: one dot per rated outlet at its lean; unrated outlets in a chip, never on the bar. */
 export const LeanBar = memo(function LeanBar({ story, outlets, size = 'sm' }: { story: Pick<Story, 'articles'>; outlets: Map<string, Outlet>; size?: 'sm' | 'lg' }) {
   const { dots, unrated } = leanDots(story, outlets)
+  const [tapped, setTapped] = useState<string | null>(null)
   const sorted = [...dots].sort((a, b) => a.value - b.value)
   const rows = stack(sorted.map((d) => d.value))
   const lg = size === 'lg'
   const h = lg ? 10 + Math.max(0, ...rows) * 9 : 4 + Math.max(0, ...rows) * 6
   return (
+    <div className="flex flex-col gap-0.5">
     <div className="flex items-center gap-2" aria-label={`Who covered it: ${sorted.map((d) => raterLine(d.outlet)).join('; ')}${unrated.length ? `; not rated: ${unrated.map((u) => u.name).join(', ')}` : ''}`}>
       <span className={`shrink-0 text-faint ${lg ? 'text-[11px]' : 'text-[10px]'}`}>Far left</span>
       <div className="relative flex-1" style={{ height: h + (lg ? 10 : 6) }}>
         <span className="absolute inset-x-0 bottom-[3px] h-[3px] rounded-full bg-gradient-to-r from-white/[0.10] via-white/[0.04] to-white/[0.10]" />
         <span className="absolute bottom-0 left-1/2 h-[9px] w-px -translate-x-1/2 bg-white/25" aria-hidden />
         {sorted.map((d, i) => (
-          <span
+          <button
+            type="button"
             key={d.outlet.id}
             title={raterLine(d.outlet)}
-            className={`absolute -translate-x-1/2 rounded-full border ${d.outlet.questionable ? 'border-mute bg-transparent' : 'border-night bg-[#c9cad4]'} ${lg ? 'h-[9px] w-[9px]' : 'h-[7px] w-[7px]'}`}
+            aria-label={raterLine(d.outlet)}
+            onClick={(e) => { e.stopPropagation(); setTapped(tapped === d.outlet.id ? null : d.outlet.id) }}
+            className={`absolute -translate-x-1/2 rounded-full border p-0 ${d.outlet.questionable ? 'border-mute bg-transparent' : 'border-night bg-[#c9cad4]'} ${tapped === d.outlet.id ? 'ring-2 ring-ember-hot' : ''} ${lg ? 'h-[9px] w-[9px]' : 'h-[7px] w-[7px]'} pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']`}
             style={{ left: `${((d.value + 1) / 2) * 100}%`, bottom: (lg ? 0 : 1) + rows[i] * (lg ? 9 : 6) }}
           />
         ))}
@@ -67,6 +72,10 @@ export const LeanBar = memo(function LeanBar({ story, outlets, size = 'sm' }: { 
           Not rated {unrated.length}
         </span>
       )}
+    </div>
+    <p className="m-0 text-[10px] leading-snug text-faint">
+      {tapped && outlets.get(tapped) ? raterLine(outlets.get(tapped)!) : `Rated by ${[...new Set(sorted.map((d) => d.outlet.rater))].join(', ') || 'no rater'} · tap a dot for its rating`}
+    </p>
     </div>
   )
 })

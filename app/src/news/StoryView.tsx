@@ -9,10 +9,23 @@ import { ago, Badges, LeanBar, outletCount, raterLine, SentimentBar, TOPIC_LABEL
 
 let openId: string | null = null
 const ls = new Set<() => void>()
+/** Opening a story adds a history entry, so the phone's Back gesture closes the story (not the page behind). */
 export function openStory(id: string | null) {
+  if (id && !openId) history.pushState({ ...(history.state ?? {}), story: id }, '', location.href)
+  if (!id && openId && history.state?.story) {
+    history.back()
+    return
+  }
   openId = id
   ls.forEach((l) => l())
 }
+if (typeof window !== 'undefined')
+  window.addEventListener('popstate', () => {
+    if (openId && !history.state?.story) {
+      openId = null
+      ls.forEach((l) => l())
+    }
+  })
 function useOpen() {
   return useSyncExternalStore((l) => (ls.add(l), () => ls.delete(l)), () => openId)
 }
@@ -115,6 +128,10 @@ export function StoryHost() {
   const story = id ? stories.find((s) => s.id === id) : null
   useEffect(() => {
     if (!id) return
+    // everything behind the story is inert (no focus, no clicks, no "q" shortcut); focus returns after
+    const back = document.activeElement as HTMLElement | null
+    const behind = [...document.querySelectorAll<HTMLElement>('#root > * > *')].filter((el) => !el.closest('[data-story]'))
+    behind.forEach((el) => el.setAttribute('inert', ''))
     const k = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
@@ -122,12 +139,16 @@ export function StoryHost() {
       }
     }
     window.addEventListener('keydown', k, true)
-    return () => window.removeEventListener('keydown', k, true)
+    return () => {
+      window.removeEventListener('keydown', k, true)
+      behind.forEach((el) => el.removeAttribute('inert'))
+      back?.focus?.()
+    }
   }, [id])
   return (
     <AnimatePresence>
       {story && (
-        <motion.div className="fixed inset-0 z-[60]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <motion.div data-story className="fixed inset-0 z-[60]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <div className="absolute inset-0 bg-night/80" onClick={() => openStory(null)} />
           <motion.section role="dialog" aria-modal="true" aria-labelledby="story-title"
             className="scroll-quiet absolute inset-x-0 top-0 bottom-0 overflow-y-auto border-rule bg-[#11121a] sm:inset-x-[max(12px,calc(50%-440px))] sm:top-6 sm:bottom-6 sm:rounded-[16px] sm:border"

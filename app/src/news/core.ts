@@ -415,3 +415,8 @@ export function sentimentLabel(x: number): string {
   if (x < 0.35) return 'Somewhat bullish'
   return 'Bullish'
 }
+
+/** An outlet that only reached us through Alpha Vantage: never rated, never on the bar. */
+export function unratedOutlet(id: string, name: string): Outlet {
+  return { id, name, url: '', feed: '', via: 'rss', country: '', region: 'INTL', desk: 'finance', lean: null, rater: 'none', raterLabel: 'Not rated (reached us through Alpha Vantage)', raterUrl: null, raterUpdated: null, factual: null, questionable: false, checked: '' }
+}

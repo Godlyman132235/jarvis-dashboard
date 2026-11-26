@@ -1,6 +1,7 @@
 // Fetch every outlet feed (plain code) and, if a free Alpha Vantage key is set, add its
 // bearish↔bullish scores. Used by the hourly job (jobs/news.ts) and the Mac dev server.
-import { buildStories, neutralPick, parseFeed, sentimentLabel, type Article, type Outlet, type Story, type WatchName } from './core'
+import { buildStories, neutralPick, parseFeed, sentimentLabel, unratedOutlet, type Article, type Outlet, type Story, type WatchName } from './core'
+export { unratedOutlet }
 
 const UA = 'Mozilla/5.0 (compatible; jarvis-news/1.0; personal reader)'
 
@@ -144,8 +145,4 @@ export async function collect(o: { outlets: Outlet[]; watch: WatchName[]; held: 
     s.articles = s.articles.map((a) => (a === keep ? a : { ...a, description: undefined }))
   }
   return { stories, feeds, built: now.toISOString(), extraOutlets, avCalled: !!o.avKey }
-}
-
-export function unratedOutlet(id: string, name: string): Outlet {
-  return { id, name, url: '', feed: '', via: 'rss', country: '', region: 'INTL', desk: 'finance', lean: null, rater: 'none', raterLabel: 'Not rated (reached us through Alpha Vantage)', raterUrl: null, raterUpdated: null, factual: null, questionable: false, checked: '' }
 }

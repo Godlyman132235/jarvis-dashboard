@@ -127,12 +127,32 @@ export function getState(): State {
 export function setState(fn: (s: State) => Partial<State>, data = true): void {
   const patch = fn(state)
   state = { ...state, ...patch, ...(data ? { rev: state.rev + 1 } : {}) }
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state))
-  } catch {
-    /* storage full: keep running in memory */
-  }
+  saveState()
   listeners.forEach((l) => l())
+}
+
+/** Caches that may be dropped to make room for your own data (they refill from the network). */
+const CACHES = ['jarvis.api.v1', 'jarvis.quotes.v1', 'jarvis.news.v1', 'jarvis.summaries.v1', 'jarvis.house.v1']
+let warned = false
+function saveState() {
+  if (typeof localStorage === 'undefined') return
+  const text = JSON.stringify(state)
+  try {
+    localStorage.setItem(KEY, text)
+    return
+  } catch {
+    /* full: drop caches, then try again */
+  }
+  for (const k of CACHES) localStorage.removeItem(k)
+  try {
+    localStorage.setItem(KEY, text)
+  } catch {
+    // still full: keep running in memory and say so once (sync still saves it to jarvis-data)
+    if (!warned) {
+      warned = true
+      window.dispatchEvent(new CustomEvent('jarvis:storage-full'))
+    }
+  }
 }
 
 export function subscribe(l: () => void): () => void {

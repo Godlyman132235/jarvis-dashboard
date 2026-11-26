@@ -131,7 +131,7 @@ export function BlockEditor({ draft, onClose }: { draft: Draft; onClose: () => v
         <label className="sr-only" htmlFor="blk-title">Title</label>
         <input
           id="blk-title"
-          autoFocus
+          autoFocus={typeof matchMedia === 'undefined' || !matchMedia('(pointer: coarse)').matches}
           autoComplete="off"
           className="field border-transparent! bg-transparent! px-1! text-[19px] font-medium"
           placeholder="What's this time for?"

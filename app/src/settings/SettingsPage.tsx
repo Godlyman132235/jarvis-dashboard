@@ -1,4 +1,5 @@
 import { motion } from 'motion/react'
+import { todayPerth } from '../lib/dates'
 import { useState } from 'react'
 import {
   deleteCategory,
@@ -266,7 +267,7 @@ function Sync() {
   const text =
     status.kind === 'off' ? 'Not connected. Everything is saved on this device only.'
     : status.kind === 'syncing' ? 'Syncing…'
-    : status.kind === 'synced' ? `Synced at ${new Date(status.at).toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' })}`
+    : status.kind === 'synced' ? `Synced at ${new Date(status.at).toLocaleTimeString('en-AU', { timeZone: 'Australia/Perth', hour: 'numeric', minute: '2-digit' })} Perth time`
     : status.kind === 'offline' ? 'Offline. Changes are saved here and sync when you reconnect.'
     : status.message
   return (
@@ -287,7 +288,7 @@ function Sync() {
           </div>
         </form>
         <p className={`mt-4 mb-0 text-[13px] ${status.kind === 'error' ? 'text-down' : 'text-mute'}`}>{text}</p>
-        {lastSync && <p className="num mt-1 mb-0 text-[11.5px] text-faint">Last full sync {lastSync.replace('T', ' ').slice(0, 16)} UTC</p>}
+        {lastSync && <p className="num mt-1 mb-0 text-[11.5px] text-faint">Last full sync {new Date(lastSync).toLocaleString('en-AU', { timeZone: 'Australia/Perth', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} Perth time</p>}
       </Group>
       <Group title="Where the token lives">
         <p className="m-0 max-w-lg text-[13px] text-mute">
@@ -314,10 +315,10 @@ function Data() {
           className="btn"
           onClick={() => {
             const s = getState()
-            const blob = new Blob([JSON.stringify({ todos: s.todos, settings: s.settings, habits: s.habits, log: s.log }, null, 2)], { type: 'application/json' })
+            const blob = new Blob([JSON.stringify({ todos: s.todos, settings: s.settings, habits: s.habits, log: s.log, blocks: s.blocks, schedCats: s.schedCats, pins: s.pins, marks: s.marks, template: s.template, lots: s.lots, watch: s.watch, requests: s.requests }, null, 2)], { type: 'application/json' })
             const a = document.createElement('a')
             a.href = URL.createObjectURL(blob)
-            a.download = `jarvis-backup-${new Date().toISOString().slice(0, 10)}.json`
+            a.download = `jarvis-backup-${todayPerth()}.json`
             a.click()
             URL.revokeObjectURL(a.href)
           }}
@@ -345,7 +346,7 @@ export function SettingsPage() {
   ]
   return (
     <div className="grid gap-8 md:grid-cols-[180px_minmax(0,1fr)]">
-      <nav className="flex gap-1 md:flex-col" aria-label="Settings sections">
+      <nav className="flex flex-wrap gap-1 md:flex-col md:flex-nowrap" aria-label="Settings sections">
         {tabs.map((t) => (
           <button key={t.id} onClick={() => setTab(t.id)} aria-current={tab === t.id}
             className={`relative rounded-lg px-3 py-2 text-left text-[14px] transition-colors ${tab === t.id ? 'text-ink' : 'text-mute hover:text-ink'}`}>

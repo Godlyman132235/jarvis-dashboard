@@ -60,7 +60,10 @@ function Summary({ h }: { h: ReturnType<typeof useHoldings> }) {
     <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-b border-rule px-3 py-3">
       <div className="col-span-2">
         <div className="text-[11px] text-faint">Value (AUD, incl. currency moves)</div>
-        <div className="num text-[26px] leading-tight font-medium tracking-[-0.02em] text-ink">{has ? money(t.valueAud, 'AUD') : '—'}</div>
+        <div className="flex flex-wrap items-baseline gap-2">
+          <span className="num text-[26px] leading-tight font-medium tracking-[-0.02em] text-ink">{has ? money(t.valueAud, 'AUD') : '—'}</span>
+          {h.fresh.stale && h.fresh.oldest ? <StalePill at={h.fresh.oldest} /> : h.fresh.oldest && <span className="text-[11px] text-faint">{h.fresh.source}, oldest price {asOfLabel(h.fresh.oldest)}</span>}
+        </div>
       </div>
       <div>
         <div className="text-[11px] text-faint">Today</div>
@@ -183,6 +186,11 @@ function Holdings({ onOpen, onEdit }: { onOpen: (s: string) => void; onEdit: () 
   )
 }
 
+function PageFooter() {
+  const h = useHoldings()
+  return <Footer sources={`Prices: Yahoo Finance (ASX ~20 min delayed) · FX: Frankfurter/ECB · Filings: SEC EDGAR · Times in Perth (AWST)${h.fresh.newest ? ` · latest price ${asOfLabel(h.fresh.newest)}` : ''}`} />
+}
+
 export default function FinancePage({ onSettings }: { onSettings: () => void }) {
   const [range, setRange] = useState<RangeId>('1D')
   const [stock, setStock] = useState<string | null>(null)
@@ -224,7 +232,7 @@ export default function FinancePage({ onSettings }: { onSettings: () => void }) 
           </Suspense>
         </>
       )}
-      <Footer sources={`Prices: Yahoo Finance (ASX ~20 min delayed) · FX: Frankfurter/ECB · Filings: SEC EDGAR · Times in Perth (AWST) · ${asOfLabel(new Date().toISOString())}`} />
+      <PageFooter />
     </div>
   )
 }

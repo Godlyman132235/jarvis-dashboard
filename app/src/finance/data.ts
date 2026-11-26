@@ -26,7 +26,12 @@ export function useHoldings() {
   const fxBuy = (l: Lot) => (l.currency === 'AUD' ? 1 : apiData<Fx>(fxUrl(l.currency, l.date))?.rate ?? null)
   const rows = lots.map((l) => lotResult(l, quotes[l.ticker.toUpperCase()]?.quote ?? undefined, fxBuy(l), fxNow(l.currency)))
   const fxInfo = ccys.map((c) => ({ c, fx: apiData<Fx & { date: string }>(fxUrl(c, 'latest')) }))
-  return { lots, tickers, quotes, rows, totals: totals(rows), fxNow, fxInfo }
+  // freshness of the totals: the oldest price used, and whether any is stale
+  const used = tickers.map((t) => quotes[t]?.quote).filter((q): q is Quote => !!q)
+  const oldest = used.reduce<Quote | null>((m, q) => (!m || q.asOf < m.asOf ? q : m), null)
+  const newest = used.reduce<Quote | null>((m, q) => (!m || q.asOf > m.asOf ? q : m), null)
+  const fresh = { oldest: oldest?.asOf ?? null, newest: newest?.asOf ?? null, stale: used.some((q) => q.stale), source: oldest?.source ?? null }
+  return { lots, tickers, quotes, rows, totals: totals(rows), fxNow, fxInfo, fresh }
 }
 
 /** Symbols the chart follows: holdings, or until there are any, the first listed watchlist majors. */

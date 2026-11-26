@@ -1,5 +1,5 @@
-import { AnimatePresence, LayoutGroup, motion, MotionConfig, type PanInfo } from 'motion/react'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { AnimatePresence, LayoutGroup, motion, MotionConfig, useDragControls, type PanInfo } from 'motion/react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { NowStrip, TodayStrip } from './schedule/TodayStrip'
 import { todayPerth } from './lib/dates'
 import { topUpRoutine } from './lib/store'
@@ -9,12 +9,16 @@ import { clockPerth, longDatePerth } from './lib/dates'
 import { useStore } from './lib/store'
 import { startSync, useSyncStatus } from './lib/sync'
 import { LinkThread, MapGhost } from './sections/Placeholders'
-import { FinanceNewsPanel, NewsPage, WorldNewsPanel } from './news/NewsPage'
-import { StoryHost } from './news/StoryView'
-import { PortfolioPanel } from './finance/PortfolioPanel'
+// Pages and chart/news panels load in their own chunks (the main bundle stays small)
 const FinancePage = lazy(() => import('./finance/FinancePage'))
-import { SettingsPage } from './settings/SettingsPage'
-import { TodoPage } from './todo/TodoPage'
+const PortfolioPanel = lazy(() => import('./finance/PortfolioPanel').then((m) => ({ default: m.PortfolioPanel })))
+const NewsPage = lazy(() => import('./news/NewsPage').then((m) => ({ default: m.NewsPage })))
+const FinanceNewsPanel = lazy(() => import('./news/NewsPage').then((m) => ({ default: m.FinanceNewsPanel })))
+const WorldNewsPanel = lazy(() => import('./news/NewsPage').then((m) => ({ default: m.WorldNewsPanel })))
+const StoryHost = lazy(() => import('./news/StoryView').then((m) => ({ default: m.StoryHost })))
+const SettingsPage = lazy(() => import('./settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const TodoPage = lazy(() => import('./todo/TodoPage').then((m) => ({ default: m.TodoPage })))
+import { ErrorBoundary } from './ui/ErrorBoundary'
 import { openNewTask } from './todo/NewTask'
 import { TodoSection } from './todo/TodoSection'
 import { Close, Gear } from './ui/icons'
@@ -88,8 +92,19 @@ function TopBar() {
   )
 }
 
+/** Error boundary + lazy loading for one part of the app. */
+function Part({ label, children, tall = false }: { label: string; children: ReactNode; tall?: boolean }) {
+  return (
+    <ErrorBoundary label={label} compact={!tall}>
+      <Suspense fallback={<div className={`${tall ? 'h-[70vh]' : 'min-h-[120px] flex-1'} animate-pulse rounded-xl bg-white/[0.02]`} aria-label={`Loading ${label.toLowerCase()}`} />}>{children}</Suspense>
+    </ErrorBoundary>
+  )
+}
+
 function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; onClose: () => void; initialTask: string | null; onNewTask: () => void; onGo: (p: PageId) => void }) {
   const onDragEnd = (_: unknown, info: PanInfo) => info.offset.x > 120 && onClose()
+  // swipe-to-close starts only on the header, so charts, the calendar and the map can pan freely
+  const drag = useDragControls()
   return (
     <motion.div className="fixed inset-0 z-40" initial={{ opacity: 1 }} exit={{ opacity: 1 }}>
       <motion.div
@@ -108,7 +123,7 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
         style={{ borderRadius: 16 }}
         transition={{ type: 'spring', stiffness: 260, damping: 32 }}
       >
-        <header className="flex items-center gap-3 border-b border-rule px-5 pt-[max(14px,env(safe-area-inset-top))] pb-3.5 lg:px-8">
+        <header onPointerDown={(e) => coarse && drag.start(e)} style={{ touchAction: coarse ? 'pan-y' : undefined }} className="flex items-center gap-3 border-b border-rule px-5 pt-[max(14px,env(safe-area-inset-top))] pb-3.5 lg:px-8">
           <h2 id="page-title" className="m-0 text-[20px] font-medium tracking-[-0.02em]">
             <motion.span layoutId={`title-${id}`} className="inline-block">
               {TITLES[id]}
@@ -121,6 +136,8 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
         </header>
         <motion.div
           drag={coarse ? 'x' : false}
+          dragControls={drag}
+          dragListener={false}
           dragConstraints={{ left: 0, right: 0 }}
           dragElastic={{ left: 0, right: 0.5 }}
           onDragEnd={onDragEnd}
@@ -129,21 +146,13 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
           animate={{ opacity: 1, y: 0, transition: { delay: 0.12, duration: 0.3 } }}
           exit={{ opacity: 0, transition: { duration: 0.1 } }}
         >
-          {id === 'todo' && <TodoPage initialTask={initialTask} onNewTask={onNewTask} />}
-          {id === 'settings' && <SettingsPage />}
-          {id === 'portfolio' && (
-            <Suspense fallback={<div className="h-[70vh] animate-pulse rounded-xl bg-white/[0.02]" aria-label="Loading your portfolio" />}>
-              <FinancePage onSettings={() => onGo('settings')} />
-            </Suspense>
-          )}
-          {id === 'finance' && <NewsPage initial="economy" />}
+          {id === 'todo' && <Part label="To-do" tall><TodoPage initialTask={initialTask} onNewTask={onNewTask} /></Part>}
+          {id === 'settings' && <Part label="Settings" tall><SettingsPage /></Part>}
+          {id === 'portfolio' && <Part label="Your portfolio" tall><FinancePage onSettings={() => onGo('settings')} /></Part>}
+          {id === 'finance' && <Part label="News" tall><NewsPage initial="economy" /></Part>}
           {id === 'map' && <div className="flex min-h-[60vh] flex-col"><MapGhost big /></div>}
-          {id === 'world' && <NewsPage initial="IN" />}
-          {id === 'schedule' && (
-            <Suspense fallback={<div className="h-[70vh] animate-pulse rounded-xl bg-white/[0.02]" aria-label="Loading your schedule" />}>
-              <SchedulePage />
-            </Suspense>
-          )}
+          {id === 'world' && <Part label="News" tall><NewsPage initial="IN" /></Part>}
+          {id === 'schedule' && <Part label="Your schedule" tall><SchedulePage /></Part>}
         </motion.div>
       </motion.section>
     </motion.div>
@@ -229,11 +238,11 @@ export default function App() {
             {/* Middle-left: portfolio over finance news (linked) */}
             <div className="order-2 flex min-h-0 flex-col gap-3">
               <Panel id="portfolio" title="Portfolio today" onOpen={open} className="min-h-[260px] xl:min-h-0 xl:flex-[0_0_42%]">
-                <PortfolioPanel />
+                <Part label="Portfolio"><PortfolioPanel /></Part>
               </Panel>
               <LinkThread label="linked to the chart" />
               <Panel id="finance" title="Finance & economy news" onOpen={open} className="min-h-[300px] xl:min-h-0 xl:flex-1">
-                <FinanceNewsPanel />
+                <Part label="Finance news"><FinanceNewsPanel /></Part>
               </Panel>
             </div>
 
@@ -244,7 +253,7 @@ export default function App() {
               </Panel>
               <LinkThread label="linked to the map" />
               <Panel id="world" title="Politics, war & world news" onOpen={open} className="min-h-[300px] xl:min-h-0 xl:flex-1">
-                <WorldNewsPanel />
+                <Part label="World news"><WorldNewsPanel /></Part>
               </Panel>
             </div>
 
@@ -266,7 +275,7 @@ export default function App() {
           </AnimatePresence>
         </LayoutGroup>
         <AskJarvis />
-        <StoryHost />
+        <ErrorBoundary label="Story" compact><Suspense fallback={null}><StoryHost /></Suspense></ErrorBoundary>
         <ToastHost />
       </div>
     </MotionConfig>

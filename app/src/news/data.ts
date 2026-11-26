@@ -4,8 +4,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { getToken, readFile } from '../lib/sync'
 import { addDays, todayPerth } from '../lib/dates'
-import type { Outlet, Story } from './core'
-import { unratedOutlet } from './collect'
+import { unratedOutlet, type Outlet, type Story } from './core'
 
 export interface Summary {
   short: string

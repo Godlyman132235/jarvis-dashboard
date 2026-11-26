@@ -1,8 +1,8 @@
 // Home "Portfolio today": rolling 1-day move of each holding beside NDX / SPX / XJO.
-import { money, tone } from '../lib/market'
+import { asOfLabel, money, tone } from '../lib/market'
 import { useHoldings } from './data'
 import { Performance } from './Performance'
-import { Move } from './ui'
+import { Move, StalePill } from './ui'
 import { pickTicker } from '../news/data'
 
 export function PortfolioPanel() {
@@ -17,6 +17,7 @@ export function PortfolioPanel() {
             <span className={`num text-[12.5px] ${tone(h.totals.dayAud)}`}>{money(h.totals.dayAud, 'AUD', true)}</span>
             <Move value={h.totals.dayPct} className="text-[12.5px]" />
             <span className="text-[11px] text-faint">today</span>
+            {h.fresh.stale && h.fresh.oldest ? <StalePill at={h.fresh.oldest} /> : h.fresh.oldest && <span className="text-[10.5px] text-faint">{h.fresh.source} · {asOfLabel(h.fresh.oldest)}</span>}
           </>
         ) : (
           <span className="text-[12.5px] text-mute">{h.lots.length ? 'Waiting for prices…' : 'Add holdings in Settings to see your value.'}</span>

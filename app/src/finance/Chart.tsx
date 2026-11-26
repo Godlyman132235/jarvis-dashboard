@@ -61,6 +61,7 @@ export function Chart({
   const series = useRef(new Map<string, ISeriesApi<'Line'>>())
   const vol = useRef<ISeriesApi<'Histogram'> | null>(null)
   const marks = useRef(new Map<string, ISeriesMarkersPluginApi<Time>>())
+  const fitted = useRef('')
 
   useEffect(() => {
     const el = box.current!
@@ -142,7 +143,12 @@ export function Chart({
       c.removeSeries(vol.current)
       vol.current = null
     }
-    c.timeScale().fitContent()
+    // fit to the data only when the set of lines changes (a new range), so a 60 s price poll keeps your zoom
+    const key = lines.map((l) => `${l.id}:${l.data[0]?.time ?? ''}`).join('|')
+    if (key !== fitted.current) {
+      c.timeScale().fitContent()
+      fitted.current = key
+    }
   }, [lines, mode, volume, endLabels])
 
   useEffect(() => {

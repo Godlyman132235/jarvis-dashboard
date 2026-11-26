@@ -184,3 +184,9 @@ html { scroll-padding-bottom: var(--ask-space); }
     radial-gradient(circle at 50% 55%, #ff8a3d 0%, #b2481a 50%, #3a1a0e 100%);
   box-shadow: 0 0 0 1px rgb(242 107 43 / 0.5), 0 0 16px rgb(242 107 43 / 0.45);
 }
+
+/* Phones: inputs at 16px stop iOS zooming in on focus; small buttons get a 44px touch area. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px !important; }
+  .touch-44 { min-height: 44px; min-width: 44px; }
+}

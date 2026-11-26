@@ -45,7 +45,7 @@ function Status() {
 }
 
 export function NewsPage({ initial = 'IN' }: { initial?: SectionId }) {
-  const { stories, outlets } = useNews()
+  const { stories, outlets, loading, error } = useNews()
   const mine = useMine()
   const [sec, setSec] = useState<SectionId>(initial)
   const [topic, setTopic] = useState<Story['topic'] | null>(null)
@@ -78,7 +78,9 @@ export function NewsPage({ initial = 'IN' }: { initial?: SectionId }) {
         </div>
       )}
       {!lead ? (
-        <p className="m-0 py-10 text-center text-[14px] text-mute">{sec === 'mine' ? 'No news about your holdings or watchlist in the last two days.' : 'Nothing here in the last two days.'}</p>
+        <p className="m-0 py-10 text-center text-[14px] text-mute">
+          {!stories.length ? (loading ? 'Loading news…' : `No news yet: ${error ?? 'the news job has not run'}.`) : sec === 'mine' ? 'No news about your holdings or watchlist in the last two days.' : 'Nothing here in the last two days.'}
+        </p>
       ) : (
         <>
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -89,7 +91,7 @@ export function NewsPage({ initial = 'IN' }: { initial?: SectionId }) {
         </>
       )}
       <p className="m-0 border-t border-rule pt-2 text-[11px] text-faint">
-        Outlets rated by Media Bias/Fact Check (checked 26 Nov 2026). Headlines and links only; summaries are written once a day and keep every claim attributed. Finance tone is research only, not financial advice.
+        Outlets rated by Media Bias/Fact Check (checked 26 Nov 2026). Headlines and links only; summaries are written once a day and keep every claim attributed. Research only. Not financial advice.
       </p>
     </div>
   )

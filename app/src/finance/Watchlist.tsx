@@ -48,7 +48,7 @@ function ListedRow({ w, onOpen }: { w: WatchItem; onOpen: (s: string) => void })
         {webUrl(w.sourceUrl) ? <a className="hover:text-ink" href={webUrl(w.sourceUrl)!} target="_blank" rel="noreferrer">{w.source}</a> : w.source}
       </td>
       <td className="pr-2 text-right">
-        <button className="btn btn-quiet min-h-6! px-1.5! opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-down!" aria-label={`Remove ${w.name} from the watchlist`}
+        <button className="btn btn-quiet min-h-6! px-1.5! opacity-0 group-hover:opacity-100 focus:opacity-100 pointer-coarse:opacity-100 hover:text-down!" aria-label={`Remove ${w.name} from the watchlist`}
           onClick={() => { deleteWatch(w.id); toast(`Removed ${w.name}`, { label: 'Undo', run: () => upsertWatch(w) }) }}><Trash className="h-3 w-3" /></button>
       </td>
     </tr>
@@ -69,7 +69,7 @@ function PrivateRow({ w }: { w: WatchItem }) {
         {webUrl(w.sourceUrl) ? <a className="hover:text-ink" href={webUrl(w.sourceUrl)!} target="_blank" rel="noreferrer">{w.source}</a> : w.source}
       </td>
       <td className="pr-2 text-right">
-        <button className="btn btn-quiet min-h-6! px-1.5! opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-down!" aria-label={`Remove ${w.name} from the watchlist`}
+        <button className="btn btn-quiet min-h-6! px-1.5! opacity-0 group-hover:opacity-100 focus:opacity-100 pointer-coarse:opacity-100 hover:text-down!" aria-label={`Remove ${w.name} from the watchlist`}
           onClick={() => { deleteWatch(w.id); toast(`Removed ${w.name}`, { label: 'Undo', run: () => upsertWatch(w) }) }}><Trash className="h-3 w-3" /></button>
       </td>
     </tr>
