@@ -24,3 +24,6 @@ app/public/seed/
 .playwright-mcp/
 research_notes/
 reports/
+
+# built job bundles
+.jobs/

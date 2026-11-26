@@ -28,6 +28,7 @@ export const MAP = [
   { file: 'market/fx.json',           schema: 'market.fx' },
   { file: 'news/outlets.json',        schema: 'news.outlets' },
   { file: 'news/stories.json',        schema: 'news.stories' },
+  { file: 'news/meta.json',           schema: 'news.meta', optional: true },
   { file: 'widget.json',              schema: 'widget' },
   { dir:  'market/history',           schema: 'market.history' },
   { dir:  'news/summaries',           schema: 'news.summary' },

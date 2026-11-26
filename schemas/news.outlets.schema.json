@@ -1,21 +1,30 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "news.outlets",
-  "title": "news/outlets.json",
+  "title": "news/outlets.json — rated outlets (Phase 5)",
   "type": "array",
   "items": {
     "type": "object",
     "additionalProperties": false,
     "required": [
+      "id",
       "name",
       "url",
       "feed",
+      "via",
       "country",
+      "region",
+      "desk",
       "lean",
       "rater",
+      "raterLabel",
       "checked"
     ],
     "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$"
+      },
       "name": {
         "type": "string",
         "minLength": 1
@@ -28,9 +37,29 @@
         "type": "string",
         "format": "uri"
       },
+      "via": {
+        "enum": [
+          "rss",
+          "google-news"
+        ]
+      },
       "country": {
         "type": "string",
         "minLength": 2
+      },
+      "region": {
+        "enum": [
+          "AU",
+          "US",
+          "IN",
+          "INTL"
+        ]
+      },
+      "desk": {
+        "enum": [
+          "general",
+          "finance"
+        ]
       },
       "lean": {
         "type": [
@@ -39,14 +68,39 @@
         ],
         "minimum": -1,
         "maximum": 1,
-        "description": "-1 far left, 0 centre, +1 far right; null = not rated"
+        "description": "-1 far left, 0 centre, +1 far right; null = not rated (never on the bar)"
       },
       "rater": {
         "type": "string",
         "minLength": 1
       },
       "raterLabel": {
-        "type": "string"
+        "type": "string",
+        "minLength": 1
+      },
+      "raterUrl": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^https://"
+      },
+      "raterUpdated": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "format": "date"
+      },
+      "factual": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "questionable": {
+        "type": "boolean",
+        "description": "rater lists it as a questionable source: shown, never counted toward Confirmed"
       },
       "checked": {
         "type": "string",

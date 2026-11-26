@@ -86,7 +86,7 @@ async function gh(path: string, init: RequestInit = {}): Promise<Response> {
   })
 }
 
-async function readFile<T>(path: string): Promise<{ data: T | null; sha: string | null }> {
+export async function readFile<T>(path: string): Promise<{ data: T | null; sha: string | null }> {
   const res = await gh(path)
   if (res.status === 404) return { data: null, sha: null }
   if (res.status === 401) throw new Error('GitHub token was refused. Paste a new one in Settings → Sync.')
@@ -95,7 +95,7 @@ async function readFile<T>(path: string): Promise<{ data: T | null; sha: string 
   return { data: JSON.parse(b64decode(body.content)) as T, sha: body.sha }
 }
 
-async function listDir(path: string): Promise<string[]> {
+export async function listDir(path: string): Promise<string[]> {
   const res = await gh(path)
   if (res.status === 404) return []
   if (!res.ok) throw new Error(`Couldn't list ${path} (GitHub ${res.status}).`)

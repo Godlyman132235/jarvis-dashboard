@@ -1,0 +1,151 @@
+// News pages and home panels. Sections (phase 5): India, Australia, USA (first), World,
+// Geopolitics, Economy & markets, My stocks. Finance news on the home screen follows the
+// portfolio chart: click a line and it filters to that ticker.
+import { useMemo, useState } from 'react'
+import { useStore } from '../lib/store'
+import type { Story } from './core'
+import { pickTicker, useNews, usePickedTicker } from './data'
+import { openStory } from './StoryView'
+import { ago, StoryCard, TOPIC_LABEL } from './ui'
+
+export const SECTIONS = [
+  { id: 'IN', label: 'India' },
+  { id: 'AU', label: 'Australia' },
+  { id: 'US', label: 'USA' },
+  { id: 'WORLD', label: 'World' },
+  { id: 'geo', label: 'Geopolitics' },
+  { id: 'economy', label: 'Economy & markets' },
+  { id: 'mine', label: 'My stocks' },
+] as const
+export type SectionId = (typeof SECTIONS)[number]['id']
+
+export function inSection(s: Story, sec: SectionId, mine: Set<string>): boolean {
+  if (sec === 'geo') return s.topic === 'conflict'
+  if (sec === 'economy') return s.section === 'finance'
+  if (sec === 'mine') return s.tickers.some((t) => mine.has(t.toUpperCase()))
+  return s.regions.includes(sec)
+}
+
+function useMine(): Set<string> {
+  const lots = useStore((s) => s.lots)
+  const watch = useStore((s) => s.watch)
+  return useMemo(() => new Set([...lots.map((l) => l.ticker.toUpperCase()), ...watch.filter((w) => w.ticker).map((w) => w.ticker!.toUpperCase())]), [lots, watch])
+}
+
+function Status() {
+  const { meta, source, error, stale, loading } = useNews()
+  const ok = meta?.feeds.filter((f) => f.ok).length ?? 0
+  return (
+    <p className="m-0 text-[11px] text-faint">
+      {meta ? `Updated ${ago(meta.built)} · ${ok}/${meta.feeds.length} feeds · ${source}` : loading ? 'Loading news…' : ''}
+      {stale && <span className="text-ember-hot"> · stale{error ? ` (${error})` : ''}</span>}
+      {!meta && error && !loading && <span>[NO DATA: {error}]</span>}
+    </p>
+  )
+}
+
+export function NewsPage({ initial = 'IN' }: { initial?: SectionId }) {
+  const { stories, outlets } = useNews()
+  const mine = useMine()
+  const [sec, setSec] = useState<SectionId>(initial)
+  const [topic, setTopic] = useState<Story['topic'] | null>(null)
+  const list = stories.filter((s) => inSection(s, sec, mine))
+  const topics = [...new Set(list.map((s) => s.topic))].filter((t) => t !== 'other')
+  const shown = topic ? list.filter((s) => s.topic === topic) : list
+  const [lead, ...rest] = shown
+  return (
+    <div className="mx-auto flex max-w-[1180px] flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <nav className="scroll-quiet -mx-1 flex min-w-0 items-center gap-1 overflow-x-auto" role="tablist" aria-label="News section">
+          {SECTIONS.map((x) => {
+            const n = stories.filter((s) => inSection(s, x.id, mine)).length
+            return (
+              <button key={x.id} role="tab" aria-selected={sec === x.id} onClick={() => { setSec(x.id); setTopic(null) }}
+                className={`shrink-0 rounded-full px-3 py-1 text-[13px] pointer-coarse:py-2 ${sec === x.id ? 'bg-white/[0.08] text-ink' : 'text-mute hover:text-ink'}`}>
+                {x.label} <span className="num text-[11px] text-faint">{n}</span>
+              </button>
+            )
+          })}
+        </nav>
+        <div className="ml-auto"><Status /></div>
+      </div>
+      {topics.length > 1 && (
+        <div className="flex flex-wrap gap-1.5" aria-label="Topic">
+          <button onClick={() => setTopic(null)} className={`rounded-full border px-2.5 py-0.5 text-[12px] ${!topic ? 'border-ink/40 text-ink' : 'border-rule text-mute hover:text-ink'}`}>All topics</button>
+          {topics.map((t) => (
+            <button key={t} onClick={() => setTopic(topic === t ? null : t)} className={`rounded-full border px-2.5 py-0.5 text-[12px] ${topic === t ? 'border-ink/40 text-ink' : 'border-rule text-mute hover:text-ink'}`}>{TOPIC_LABEL[t]}</button>
+          ))}
+        </div>
+      )}
+      {!lead ? (
+        <p className="m-0 py-10 text-center text-[14px] text-mute">{sec === 'mine' ? 'No news about your holdings or watchlist in the last two days.' : 'Nothing here in the last two days.'}</p>
+      ) : (
+        <>
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <StoryCard story={lead} outlets={outlets} onOpen={openStory} lead />
+            <div className="flex flex-col gap-4">{rest.slice(0, 2).map((s) => <StoryCard key={s.id} story={s} outlets={outlets} onOpen={openStory} />)}</div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{rest.slice(2, 60).map((s) => <StoryCard key={s.id} story={s} outlets={outlets} onOpen={openStory} />)}</div>
+        </>
+      )}
+      <p className="m-0 border-t border-rule pt-2 text-[11px] text-faint">
+        Outlets rated by Media Bias/Fact Check (checked 26 Nov 2026). Headlines and links only; summaries are written once a day and keep every claim attributed. Finance tone is research only, not financial advice.
+      </p>
+    </div>
+  )
+}
+
+/** Home: politics, war & world news. */
+export function WorldNewsPanel() {
+  const { stories, outlets } = useNews()
+  const [sec, setSec] = useState<SectionId>('IN')
+  const mine = useMine()
+  const list = stories.filter((s) => s.section === 'world' && inSection(s, sec, mine)).slice(0, 8)
+  return (
+    <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">
+      <div className="flex items-center gap-1" role="tablist" aria-label="Region">
+        {SECTIONS.slice(0, 5).map((x) => (
+          <button key={x.id} role="tab" aria-selected={sec === x.id} onClick={() => setSec(x.id)}
+            className={`rounded-full px-2 py-0.5 text-[12px] ${sec === x.id ? 'bg-white/[0.08] text-ink' : 'text-mute hover:text-ink'}`}>{x.label}</button>
+        ))}
+      </div>
+      <div className="scroll-quiet min-h-0 flex-1 divide-y divide-rule/70 overflow-y-auto">
+        {list.map((s) => <StoryCard key={s.id} story={s} outlets={outlets} onOpen={openStory} compact />)}
+        {!list.length && <p className="m-0 py-4 text-[13px] text-faint">Nothing in the last two days.</p>}
+      </div>
+      <Status />
+    </div>
+  )
+}
+
+/** Home: finance & economy news, filtered to holdings / watchlist / economy, and to the picked chart line. */
+export function FinanceNewsPanel() {
+  const { stories, outlets } = useNews()
+  const mine = useMine()
+  const picked = usePickedTicker()
+  const list = useMemo(() => {
+    const fin = stories.filter((s) => s.section === 'finance')
+    if (picked) return fin.filter((s) => s.tickers.includes(picked))
+    const ours = fin.filter((s) => s.tickers.some((t) => mine.has(t.toUpperCase())))
+    const macro = fin.filter((s) => !ours.includes(s) && s.topic === 'economy')
+    return [...ours, ...macro].slice(0, 10)
+  }, [stories, mine, picked])
+  return (
+    <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">
+      {picked && (
+        <div className="flex items-center gap-2 pb-1 text-[12px] text-mute">
+          Showing news about <span className="num rounded-full border border-ember/50 px-2 text-ember-hot">{picked.replace(/\.AX$/, '')}</span>
+          <button className="text-faint underline-offset-2 hover:text-ink hover:underline" onClick={() => pickTicker(null)}>Show all</button>
+        </div>
+      )}
+      <div className="scroll-quiet min-h-0 flex-1 divide-y divide-rule/70 overflow-y-auto">
+        {list.map((s) => <StoryCard key={s.id} story={s} outlets={outlets} onOpen={openStory} compact />)}
+        {!list.length && <p className="m-0 py-4 text-[13px] text-faint">{picked ? `No news about ${picked} in the last two days.` : 'No finance news in the last two days.'}</p>}
+      </div>
+      <div className="flex items-baseline justify-between gap-2">
+        <Status />
+        <span className="text-[10.5px] text-faint">Research only. Not financial advice.</span>
+      </div>
+    </div>
+  )
+}

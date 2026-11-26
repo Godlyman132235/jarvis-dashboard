@@ -12,7 +12,8 @@ number, and free only.
 |---|---|---|---|
 | **Whole app look** | frontend-design, trading-terminal-ui | playwright (screenshots), context7 (library docs) | n/a |
 | **World news** (India, Australia, USA first, then world) | unbiased-news | (none needed; fetchers are plain code) | Outlet RSS feeds, GDELT DOC API, Guardian Open Platform (free key) |
-| **Far-left ↔ far-right bar** | unbiased-news | n/a | Ratings from AllSides / Ad Fontes / MBFC, entered by hand with rater named |
+| **Far-left ↔ far-right bar** | unbiased-news | n/a | Ratings from MBFC (main), AllSides / Ad Fontes (by hand), rater named |
+| **Claim checks and "Confirmed" badge** (Phase 5) | source-verification, fact-check-workflow (MIT, from jamditis/claude-skills-journalism, installed 26 Nov 2026) | n/a | Primary sources, filings, court records |
 | **Finance news** + **bearish ↔ bullish bar** | finance-news-sentiment, unbiased-news (grouping, badges) | alphavantage | Alpha Vantage NEWS_SENTIMENT (free key), outlet RSS |
 | **Finance terminal: prices and charts** | trading-terminal-ui, market-data-integrity | context7 (Lightweight Charts docs) | Yahoo via our Worker, Frankfurter FX |
 | **Company data: statements, estimates, ownership, supply chain, private cos** | company-research, market-data-integrity | openbb, sec-edgar, alphavantage | SEC EDGAR, Yahoo, Alpha Vantage, FRED, Form D |

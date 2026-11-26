@@ -78,15 +78,19 @@ const CASES = {
     bad:  { AUD: { rate: 0.65, asOf: T, source: 'Yahoo Finance' } },
   },
   'news.outlets': {
-    good: [{ name: 'ABC News', url: 'https://www.abc.net.au', feed: 'https://www.abc.net.au/news/feed/51120/rss.xml', country: 'AU', lean: 0, rater: 'AllSides', checked: '2026-11-23' }],
-    bad:  [{ name: 'ABC News', url: 'https://www.abc.net.au', feed: 'https://www.abc.net.au/feed', country: 'AU', lean: 5, rater: 'AllSides', checked: '2026-11-23' }],
+    good: [{ id: 'abc-au', name: 'ABC News', url: 'https://www.abc.net.au/news', feed: 'https://www.abc.net.au/news/feed/51120/rss.xml', via: 'rss', country: 'AU', region: 'AU', desk: 'general', lean: -0.33, rater: 'Media Bias/Fact Check', raterLabel: 'Left-Center', raterUrl: 'https://mediabiasfactcheck.com/abc-news-australia/', raterUpdated: '2026-04-09', factual: 'High', questionable: false, checked: '2026-11-26' }],
+    bad:  [{ id: 'abc-au', name: 'ABC News', url: 'https://www.abc.net.au/news', feed: 'https://www.abc.net.au/news/feed/51120/rss.xml', via: 'rss', country: 'AU', region: 'AU', desk: 'general', lean: 5, rater: 'Media Bias/Fact Check', raterLabel: 'Left-Center', checked: '2026-11-26' }],
   },
   'news.stories': {
-    good: [{ id: 'n1', title: 'RBA holds rates', section: 'finance', articles: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a', time: T, headline: 'RBA holds', sentiment: -0.2, sentimentLabel: 'Somewhat bearish', sentimentBy: 'alphavantage' }], badges: ['Confirmed'], tickers: ['VAS.AX'], geo: null }],
-    bad:  [{ id: 'n1', title: 'RBA holds rates', section: 'sport', articles: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a', time: T, headline: 'RBA holds' }], biasSpread: 1, badges: ['Confirmed'] }],
+    good: [{ id: 's1', title: 'RBA holds rates', section: 'finance', regions: ['AU'], topic: 'economy', articles: [{ outlet: 'abc-au', url: 'https://www.abc.net.au/a', time: T, headline: 'RBA holds', opinion: false, sentiment: -0.2, sentimentLabel: 'Somewhat bearish', sentimentBy: 'alphavantage' }], badges: ['Confirmed'], blindSide: null, tickers: ['VAS.AX'], first: T, last: T, score: 12.5 }],
+    bad:  [{ id: 's1', title: 'RBA holds rates', section: 'sport', regions: ['AU'], topic: 'economy', articles: [{ outlet: 'abc-au', url: 'https://www.abc.net.au/a', time: T, headline: 'RBA holds' }], badges: ['Confirmed'], tickers: [], first: T, last: T, score: 1 }],
+  },
+  'news.meta': {
+    good: { built: T, feeds: [{ outlet: 'abc-au', ok: true, count: 25 }], extraOutlets: {}, sentiment: 'none' },
+    bad:  { feeds: [] },
   },
   'news.summary': {
-    good: { short: 'The RBA left the cash rate unchanged.', long: null, sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T },
+    good: { short: 'The RBA left the cash rate unchanged, according to its statement.', long: null, framing: { left: null, right: null }, sentiment: null, sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T },
     bad:  { short: 'The RBA left the cash rate unchanged.', sources: [], written: T },
   },
   'widget': {
@@ -132,7 +136,7 @@ test('empty objects and arrays are valid (the Phase 0 skeleton)', () => {
   for (const id of schemaIds()) {
     const validate = ajv.getSchema(id)
     const empty = Array.isArray(CASES[id].good) ? [] : {}
-    if (id === 'news.summary' || id === 'requests.request') continue // one-item files are never empty
+    if (id === 'news.summary' || id === 'requests.request' || id === 'news.meta') continue // one-item files, and meta written only by the news job
     assert.ok(validate(empty), `${id} rejected the empty skeleton:\n${ajv.errorsText(validate.errors)}`)
   }
 })

@@ -3,6 +3,7 @@ import { money, tone } from '../lib/market'
 import { useHoldings } from './data'
 import { Performance } from './Performance'
 import { Move } from './ui'
+import { pickTicker } from '../news/data'
 
 export function PortfolioPanel() {
   const h = useHoldings()
@@ -22,7 +23,7 @@ export function PortfolioPanel() {
         )}
       </div>
       <div className="flex min-h-[170px] flex-1 flex-col">
-        <Performance range="1D" compact height="100%" />
+        <Performance range="1D" compact height="100%" onLinePick={pickTicker} />
       </div>
       <span className="pt-1 text-right text-[10.5px] text-faint">Research only. Not financial advice.</span>
     </div>

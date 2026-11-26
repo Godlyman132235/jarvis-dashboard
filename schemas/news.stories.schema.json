@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "news.stories",
-  "title": "news/stories.json",
+  "title": "news/stories.json — grouped stories, best first (Phase 5)",
   "type": "array",
   "items": {
     "type": "object",
@@ -10,8 +10,14 @@
       "id",
       "title",
       "section",
+      "regions",
+      "topic",
       "articles",
-      "badges"
+      "badges",
+      "tickers",
+      "first",
+      "last",
+      "score"
     ],
     "properties": {
       "id": {
@@ -26,6 +32,32 @@
         "enum": [
           "finance",
           "world"
+        ],
+        "description": "which bar: world = far-left/far-right, finance = bearish/bullish"
+      },
+      "regions": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "enum": [
+            "IN",
+            "AU",
+            "US",
+            "WORLD"
+          ]
+        },
+        "uniqueItems": true
+      },
+      "topic": {
+        "enum": [
+          "politics",
+          "elections",
+          "conflict",
+          "disaster",
+          "economy",
+          "health",
+          "courts",
+          "other"
         ]
       },
       "articles": {
@@ -43,7 +75,8 @@
           "properties": {
             "outlet": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "description": "outlet id from news/outlets.json, or av:<name> for outlets only seen through Alpha Vantage"
             },
             "url": {
               "type": "string",
@@ -56,6 +89,16 @@
             "headline": {
               "type": "string",
               "minLength": 1
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300
+            },
+            "opinion": {
+              "type": "boolean"
             },
             "sentiment": {
               "type": [
@@ -82,11 +125,6 @@
           }
         }
       },
-      "biasSpread": {
-        "type": "number",
-        "minimum": 0,
-        "maximum": 4
-      },
       "badges": {
         "type": "array",
         "items": {
@@ -99,6 +137,13 @@
         },
         "uniqueItems": true
       },
+      "blindSide": {
+        "enum": [
+          "left",
+          "right",
+          null
+        ]
+      },
       "tickers": {
         "type": "array",
         "items": {
@@ -106,6 +151,17 @@
           "minLength": 1
         },
         "uniqueItems": true
+      },
+      "first": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "last": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "score": {
+        "type": "number"
       },
       "geo": {
         "type": [
@@ -132,9 +188,6 @@
             "type": "string"
           }
         }
-      },
-      "topic": {
-        "type": "string"
       }
     }
   }

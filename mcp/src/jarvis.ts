@@ -532,8 +532,16 @@ ${uniq.join('\n')}`
   // ---------- snapshot ----------
 
   async snapshot(): Promise<string> {
-    const [todos, habits, log, requests, blocks, portfolio] = await Promise.all([this.todos(), this.habits(), this.log(), this.requests(), this.blocksAround(this.today(), 2), this.finance.portfolioLines()])
-    return buildSnapshot({ todos, habits, log, requests: requests as RequestLite[], blocks, portfolio }, this.now())
+    const [todos, habits, log, requests, blocks, portfolio, news] = await Promise.all([this.todos(), this.habits(), this.log(), this.requests(), this.blocksAround(this.today(), 2), this.finance.portfolioLines(), this.newsLines()])
+    return buildSnapshot({ todos, habits, log, requests: requests as RequestLite[], blocks, portfolio, news }, this.now())
+  }
+
+  /** Top 5 world and top 3 finance stories, with how many outlets and their badges. */
+  async newsLines(): Promise<string[]> {
+    const stories = (await this.data.readJson<{ title: string; section: string; articles: { outlet: string }[]; badges: string[]; tickers: string[] }[]>('news/stories.json').catch(() => ({ data: null }))).data ?? []
+    const line = (s: (typeof stories)[number]) =>
+      `- ${s.title} (${new Set(s.articles.map((a) => a.outlet)).size} outlets${s.badges.length ? `, ${s.badges.join(', ')}` : ''}${s.tickers.length ? `, ${s.tickers.join(' ')}` : ''})`
+    return [...stories.filter((s) => s.section === 'world').slice(0, 5).map(line), ...stories.filter((s) => s.section === 'finance').slice(0, 3).map(line)]
   }
 
   /** Keep snapshot.md fresh after a change (best effort: a failure here never fails the change). */

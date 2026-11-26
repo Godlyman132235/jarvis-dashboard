@@ -4,6 +4,7 @@ import { pct, RANGES, tone, type RangeId } from '../lib/market'
 import { Chart } from './Chart'
 import { MINE, useBenchmark, useChartSymbols } from './data'
 import { Head, NoData } from './ui'
+import { useNews, usePickedTicker } from '../news/data'
 
 export function RangeKeys({ value, onChange }: { value: RangeId; onChange: (r: RangeId) => void }) {
   return (
@@ -18,12 +19,24 @@ export function RangeKeys({ value, onChange }: { value: RangeId; onChange: (r: R
   )
 }
 
-export function Performance({ range, setRange, height = 380, compact = false, onOpen }: { range: RangeId; setRange?: (r: RangeId) => void; height?: number | '100%'; compact?: boolean; onOpen?: (s: string) => void }) {
+export function Performance({ range, setRange, height = 380, compact = false, onOpen, onLinePick }: { range: RangeId; setRange?: (r: RangeId) => void; height?: number | '100%'; compact?: boolean; onOpen?: (s: string) => void; onLinePick?: (s: string) => void }) {
+  const { stories } = useNews()
+  const picked = usePickedTicker()
   const { symbols, fromWatchlist } = useChartSymbols()
   const b = useBenchmark(range, symbols, true)
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   const shown = useMemo(() => b.lines.filter((l) => !hidden.has(l.id)), [b.lines, hidden])
-  const pick = useCallback((id: string) => id !== MINE.id && id.startsWith('^') === false && onOpen?.(id), [onOpen])
+  const pick = useCallback((id: string) => {
+    if (id === MINE.id || id.startsWith('^')) return
+    if (onLinePick) onLinePick(id)
+    else onOpen?.(id)
+  }, [onOpen, onLinePick])
+  // news about a ticker: a mark on its line (finance stories in the last two days)
+  const markers = useMemo(() => {
+    const m: Record<string, { time: number; text: string }[]> = {}
+    for (const s of stories) if (s.section === 'finance') for (const t of s.tickers) (m[t.toUpperCase()] ??= []).push({ time: Math.floor(Date.parse(s.first) / 1000), text: s.title })
+    return m
+  }, [stories])
   const toggle = (id: string) => setHidden((h) => { const n = new Set(h); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const legend = [...b.lines].sort((a, z) => (a.id === MINE.id ? -1 : z.id === MINE.id ? 1 : 0))
   return (
@@ -40,14 +53,14 @@ export function Performance({ range, setRange, height = 380, compact = false, on
             <button key={l.id} onClick={() => toggle(l.id)} aria-pressed={!hidden.has(l.id)} title={hidden.has(l.id) ? 'Show line' : 'Hide line'}
               className={`inline-flex items-center gap-1.5 text-[11.5px] ${hidden.has(l.id) ? 'opacity-40' : ''}`}>
               <span className="h-[2px] w-3 rounded-full" style={{ background: l.color, height: l.width === 3 ? 3 : 2 }} />
-              <span className={l.id === MINE.id ? 'font-medium text-ink' : 'text-mute'}>{l.id === MINE.id ? MINE.label : l.label}</span>
+              <span className={l.id === MINE.id || l.id === picked ? 'font-medium text-ink' : 'text-mute'}>{l.id === MINE.id ? MINE.label : l.label}</span>
               <span className={`num ${tone(last)}`}>{pct(last)}</span>
             </button>
           )
         })}
       </div>
       <div className={`relative min-h-0 flex-1 ${compact ? '' : 'px-1'}`}>
-        <Chart lines={shown} mode="percent" height={height} intraday={b.intraday} onPick={onOpen ? pick : undefined} endLabels={!compact} />
+        <Chart lines={shown} mode="percent" height={height} intraday={b.intraday} onPick={onOpen || onLinePick ? pick : undefined} endLabels={!compact} markers={markers} />
         {!b.lines.length && (
           <div className="absolute inset-0 grid place-items-center">
             {b.loading && !b.errors.length ? <span className="ghost h-3 w-40" /> : <NoData reason={b.errors[0] ?? 'no prices for this range'} className="rounded-md bg-night/80 px-2 py-1" />}

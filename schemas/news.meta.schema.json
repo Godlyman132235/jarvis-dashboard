@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "news.meta",
+  "title": "news/meta.json — when the news job last ran and how each feed did",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "built",
+    "feeds"
+  ],
+  "properties": {
+    "built": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "feeds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "outlet",
+          "ok",
+          "count"
+        ],
+        "properties": {
+          "outlet": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "extraOutlets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "av:<id> → outlet name (not rated)"
+    },
+    "sentiment": {
+      "type": "string",
+      "description": "alphavantage | none (no key)"
+    }
+  }
+}

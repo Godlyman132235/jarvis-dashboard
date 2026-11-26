@@ -4,11 +4,13 @@
 import {
   ColorType,
   createChart,
+  createSeriesMarkers,
   CrosshairMode,
   HistogramSeries,
   LineSeries,
   type IChartApi,
   type ISeriesApi,
+  type ISeriesMarkersPluginApi,
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts'
@@ -40,6 +42,7 @@ export function Chart({
   intraday = false,
   onPick,
   endLabels = true,
+  markers,
 }: {
   lines: Line[]
   /** 'percent' = every line already in % change; 'price' = raw prices */
@@ -50,11 +53,14 @@ export function Chart({
   onPick?: (id: string) => void
   /** ticker label beside each line's last value (off in small charts, where the legend shows it) */
   endLabels?: boolean
+  /** small marks on a line (e.g. news about that ticker), snapped to the line's nearest earlier point */
+  markers?: Record<string, { time: number; text: string }[]>
 }) {
   const box = useRef<HTMLDivElement>(null)
   const chart = useRef<IChartApi | null>(null)
   const series = useRef(new Map<string, ISeriesApi<'Line'>>())
   const vol = useRef<ISeriesApi<'Histogram'> | null>(null)
+  const marks = useRef(new Map<string, ISeriesMarkersPluginApi<Time>>())
 
   useEffect(() => {
     const el = box.current!
@@ -107,6 +113,7 @@ export function Chart({
       if (!live.has(id)) {
         c.removeSeries(s)
         series.current.delete(id)
+        marks.current.delete(id)
       }
     for (const l of lines) {
       let s = series.current.get(l.id)
@@ -137,6 +144,29 @@ export function Chart({
     }
     c.timeScale().fitContent()
   }, [lines, mode, volume, endLabels])
+
+  useEffect(() => {
+    for (const l of lines) {
+      const s = series.current.get(l.id)
+      if (!s) continue
+      const want = markers?.[l.id] ?? []
+      const times = l.data.map((p) => p.time)
+      const placed = new Map<number, string[]>()
+      for (const m of want) {
+        // a marker must sit on an existing point: the last one at or before the news time
+        let t: number | null = null
+        for (const x of times) if (x <= m.time) t = x
+        if (t === null) continue
+        placed.set(t, [...(placed.get(t) ?? []), m.text])
+      }
+      const list = [...placed.entries()].sort((a, b) => a[0] - b[0]).map(([t, txt]) => ({ time: t as UTCTimestamp, position: 'aboveBar' as const, shape: 'circle' as const, color: l.color, size: 0.6, text: txt.length > 1 ? `${txt.length} news` : 'news' }))
+      let api = marks.current.get(l.id)
+      if (!api && list.length) {
+        api = createSeriesMarkers(s, list)
+        marks.current.set(l.id, api)
+      } else api?.setMarkers(list)
+    }
+  }, [lines, markers])
 
   // click near a line selects it (phase 5 will filter finance news by it)
   useEffect(() => {

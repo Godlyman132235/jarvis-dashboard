@@ -8,12 +8,9 @@ import { Habits } from './habits/Habits'
 import { clockPerth, longDatePerth } from './lib/dates'
 import { useStore } from './lib/store'
 import { startSync, useSyncStatus } from './lib/sync'
-import {
-  FinanceNewsGhost,
-  LinkThread,
-  MapGhost,
-  WorldNewsGhost,
-} from './sections/Placeholders'
+import { LinkThread, MapGhost } from './sections/Placeholders'
+import { FinanceNewsPanel, NewsPage, WorldNewsPanel } from './news/NewsPage'
+import { StoryHost } from './news/StoryView'
 import { PortfolioPanel } from './finance/PortfolioPanel'
 const FinancePage = lazy(() => import('./finance/FinancePage'))
 import { SettingsPage } from './settings/SettingsPage'
@@ -139,9 +136,9 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
               <FinancePage onSettings={() => onGo('settings')} />
             </Suspense>
           )}
-          {id === 'finance' && <div className="flex flex-col"><FinanceNewsGhost big /></div>}
+          {id === 'finance' && <NewsPage initial="economy" />}
           {id === 'map' && <div className="flex min-h-[60vh] flex-col"><MapGhost big /></div>}
-          {id === 'world' && <div className="flex flex-col"><WorldNewsGhost big /></div>}
+          {id === 'world' && <NewsPage initial="IN" />}
           {id === 'schedule' && (
             <Suspense fallback={<div className="h-[70vh] animate-pulse rounded-xl bg-white/[0.02]" aria-label="Loading your schedule" />}>
               <SchedulePage />
@@ -236,7 +233,7 @@ export default function App() {
               </Panel>
               <LinkThread label="linked to the chart" />
               <Panel id="finance" title="Finance & economy news" onOpen={open} className="min-h-[300px] xl:min-h-0 xl:flex-1">
-                <FinanceNewsGhost />
+                <FinanceNewsPanel />
               </Panel>
             </div>
 
@@ -247,7 +244,7 @@ export default function App() {
               </Panel>
               <LinkThread label="linked to the map" />
               <Panel id="world" title="Politics, war & world news" onOpen={open} className="min-h-[300px] xl:min-h-0 xl:flex-1">
-                <WorldNewsGhost />
+                <WorldNewsPanel />
               </Panel>
             </div>
 
@@ -269,6 +266,7 @@ export default function App() {
           </AnimatePresence>
         </LayoutGroup>
         <AskJarvis />
+        <StoryHost />
         <ToastHost />
       </div>
     </MotionConfig>

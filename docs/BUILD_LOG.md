@@ -58,3 +58,17 @@ One line per session: date, phase, what changed, anything learnt.
   74 app + 30 mcp tests, smoke (19 tools), builds, live browser run 390/1440. Not built: 30-min price job
   (4e), estimates/next earnings (needs free Alpha Vantage key), 13F holders, supply chain parsing, Congress
   trade lines (PDF reader package blocked pending Sahaj's OK). Not deployed.
+- 2026-11-26 — Phase 5 (news): 50 outlets with MBFC ratings read that day (4 not rated, 7 questionable:
+  hollow dot, never count toward Confirmed), feeds checked live (49/50 working; Guardian AU 403). Plain-code
+  pipeline in app/src/news (RSS/Atom parse, grouping with name veto + 2-headline rule, majority-vote region/
+  topic, sport/celebrity skipped, badges per skill, neutral headline/description pick, ranking with holdings
+  boost, id carry-over), Alpha Vantage NEWS_SENTIMENT path (per-ticker first) used when a key is set.
+  jobs/news.ts + hourly GitHub Actions workflow write news/stories.json + news/meta.json (skips unchanged);
+  `npm run dev` builds the same stories live at /api/news. App: home Finance panel (holdings/watchlist/
+  economy, click a chart line to filter, news marks on lines) and World panel (India/Australia/USA/World/
+  Geopolitics), full News page (7 sections, topic chips, lead + grid), story page (summary or feed
+  description, left/right framing, large bar with rater names, headlines left→right linking out).
+  jobs/summaries-prompt.md (24 lines). Jarvis snapshot adds top headlines. Verified: 92 app + 24 root +
+  31 mcp tests, smoke, builds, data check, live browser run 390/1440. Incident: Phase 4 test lots had
+  synced to real jarvis-data via the Playwright browser's token; deleted (jarvis-data 97066e9).
+  Not done: job secrets + first run (Sahaj), summary cloud task schedule (Sahaj's OK), Alpha Vantage key.
