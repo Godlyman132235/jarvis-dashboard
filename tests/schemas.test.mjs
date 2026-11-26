@@ -98,6 +98,14 @@ const CASES = {
     good: { written: T, items: { s1abc: { short: 'The RBA left the cash rate unchanged, according to its statement.', sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T } } },
     bad:  { written: T, items: { 'not an id': { short: 'x', sources: [], written: T } } },
   },
+  'map.layer': {
+    good: { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [142.4, 38.3] }, properties: { layer: 'natural', id: 'usgs:x1', title: 'M6.1 earthquake', place: 'off Honshu, Japan', time: T, severity: 2, value: 6.1, unit: 'magnitude', source: 'USGS', sourceUrl: 'https://earthquake.usgs.gov/x', asOf: T } }] },
+    bad:  { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [142.4, 38.3] }, properties: { layer: 'natural', id: 'x', title: 'Q', place: '', time: T, severity: 2, source: 'USGS', sourceUrl: 'javascript:alert(1)', asOf: T } }] },
+  },
+  'map.meta': {
+    good: { gdeltCursor: '20261126061500', layers: { natural: { asOf: T, ok: true, count: 12, source: 'USGS, GDACS, NASA EONET', licence: 'public domain / cite' } } },
+    bad:  { layers: { natural: { ok: true } } },
+  },
   'widget': {
     good: { portfolio: { aud: 1000, usd: 650, pctToday: 0.4 }, now: { block: 'Study', until: '19:00' }, todos: [{ title: 'Essay', due: 'due Fri' }], headline: 'RBA holds', written: T },
     bad:  { portfolio: { aud: 1000 } },
@@ -141,7 +149,7 @@ test('empty objects and arrays are valid (the Phase 0 skeleton)', () => {
   for (const id of schemaIds()) {
     const validate = ajv.getSchema(id)
     const empty = Array.isArray(CASES[id].good) ? [] : {}
-    if (id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta') continue // one-item files, and meta written only by the news job
+    if (id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer') continue // one-item files, and meta written only by the news job
     assert.ok(validate(empty), `${id} rejected the empty skeleton:\n${ajv.errorsText(validate.errors)}`)
   }
 })

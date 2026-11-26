@@ -52,6 +52,8 @@ export interface Story {
   first: string
   last: string
   score: number
+  /** set by the news job from the gazetteer only when one place clearly dominates (Phase 6) */
+  geo?: { lat: number; lon: number; name: string; precision: 'city' | 'country' | 'chokepoint' } | null
 }
 
 // ---------- feeds ----------
@@ -263,8 +265,9 @@ export function tickersIn(text: string, watch: WatchName[]): string[] {
     const t = w.ticker.replace(/\.AX$/i, '').replace(/^\^/, '')
     const short = w.name.replace(/,?\s+(inc|corp|corporation|ltd|limited|group|holdings|plc|co|company|technologies|platforms|pbc)\.?$/i, '').trim()
     const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    // company names match with their capital letter ("Visa", "Block", "Meta"), so everyday words don't
-    if (short.length >= 3 && new RegExp(`\\b${esc(short)}\\b`).test(text)) out.add(w.ticker)
+    // company names match whatever their case ("NVIDIA" ~ "Nvidia") but only when capitalised in the
+    // headline, so everyday words ("visa rules", "block", "target") don't
+    if (short.length >= 3 && [...text.matchAll(new RegExp(`\\b${esc(short)}\\b`, 'gi'))].some((m) => /^\p{Lu}/u.test(m[0]))) out.add(w.ticker)
     else if (t.length >= 2 && new RegExp(`(\\$${esc(t)}\\b|\\(${esc(t)}\\)|\\b${esc(t)}\\b(?=[^a-z]))`).test(text + ' ') && (t.length >= 3 || text.includes(`(${t})`))) out.add(w.ticker)
   }
   return [...out]

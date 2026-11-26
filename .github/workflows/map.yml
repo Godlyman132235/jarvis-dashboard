@@ -1,0 +1,27 @@
+# Map job every 3 hours (Phase 6): natural, weather, outages, conflicts (GDELT, incremental),
+# military snapshot, hotspots, economic; bases/nuclear/sanctions weekly; chokepoints daily.
+# ~8 runs a day × ~2 min ≈ 480 Actions minutes a month (keep the total under ~1,400).
+# Secret: JARVIS_GITHUB_TOKEN (Contents read/write on jarvis-data only).
+name: map
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: map
+  cancel-in-progress: false
+jobs:
+  map:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix mcp --no-audit --no-fund
+      - run: npm run map
+        env:
+          JARVIS_GITHUB_TOKEN: ${{ secrets.JARVIS_GITHUB_TOKEN }}

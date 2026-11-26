@@ -90,6 +90,8 @@ describe('tags', () => {
     expect(tickersIn('Apple shares rise after iPhone sales beat', w)).toEqual(['AAPL'])
     expect(tickersIn('BHP posts record iron ore output', w)).toEqual(['BHP.AX'])
     expect(tickersIn('Pineapple prices soar; AI boom continues', w)).toEqual([])
+    expect(tickersIn('Nvidia shares jump', [{ ticker: 'NVDA', name: 'NVIDIA' }])).toEqual(['NVDA'])
+    expect(tickersIn('New visa rules for students', [{ ticker: 'V', name: 'Visa' }])).toEqual([])
   })
 })
 

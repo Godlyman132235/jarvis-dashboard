@@ -9,6 +9,8 @@ import { DataClient, readToken, NO_TOKEN } from '../mcp/src/github'
 import { validate } from '../mcp/src/validate'
 import seed from './news-outlets.json'
 import { todayPerth } from '../app/src/lib/dates'
+import { geocode, type Place } from '../app/src/map/core'
+import gazetteer from './gazetteer.json'
 
 interface Meta {
   built: string
@@ -60,7 +62,9 @@ export async function runNews(data: DataClient, o: { avKey?: string | null; now?
   const partial = okShare < 0.7 && previous.length > 0
   if (partial) log(`only ${Math.round(okShare * 100)}% of feeds worked: kept the last good stories, marked stale`)
   else {
-    log(`stories: ${c.stories.length}`)
+    // place each story on the map only when one place clearly dominates its headlines
+    for (const st of c.stories) st.geo = geocode(st.articles.map((a) => `${a.headline}. ${a.description ?? ''}`).join(' \n '), gazetteer.places as Place[])
+    log(`stories: ${c.stories.length} (${c.stories.filter((x) => x.geo).length} placed on the map)`)
     await save(data, 'news/stories.json', c.stories, 'news: hourly stories', true)
   }
   // 5. meta: only when feed health changes, the AV day changes, or every 2 hours (the app calls news stale after 3 h)

@@ -8,6 +8,7 @@
 | `/api/chart?s=AAPL&range=1d\|5d\|1mo\|6mo\|1y\|5y\|max` | price history | Yahoo Finance | 60 s (1d) / 15 min |
 | `/api/fx?base=USD&to=AUD&date=latest\|YYYY-MM-DD` | exchange rate | Frankfurter (ECB) | 1 h / 30 days |
 | `/api/fxseries?base=USD&to=AUD&from=YYYY-MM-DD` | daily rates to today | Frankfurter (ECB) | 1 h |
+| `/api/map/live?layer=quakes\|mil` | live quakes (USGS week, M4.5+) / military aircraft (adsb.lol, trimmed) | USGS, adsb.lol | 60 s |
 | `/api/house/fd?year=2026` | US House disclosure index (ZIP, passed through) | House Clerk | 6 h |
 | `/api/sec/company?ticker=AAPL` | statements facts + filings list | SEC EDGAR | 6 h |
 | `/api/sec/insiders?ticker=AAPL` | last 15 Form 4 insider trades | SEC EDGAR | 6 h |

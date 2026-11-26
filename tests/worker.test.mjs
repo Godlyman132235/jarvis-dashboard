@@ -74,3 +74,20 @@ test('upstream failure → error status, never a made-up price', async () => {
     globalThis.fetch = real
   }
 })
+
+test('map live route: allow-list only, aircraft trimmed to known fields', async () => {
+  clearCache()
+  assert.equal((await handle(new Request('http://x/api/map/live?layer=ships'))).status, 400)
+  const real = globalThis.fetch
+  globalThis.fetch = async (u) => {
+    assert.match(String(u), /^https:\/\/api\.adsb\.lol\/v2\/mil$/)
+    return new Response(JSON.stringify({ now: 1, ac: [{ hex: 'ae1', flight: 'RCH1', lat: 1, lon: 2, secret: 'x', squawk: '7700' }] }))
+  }
+  try {
+    const j = await (await handle(new Request('http://x/api/map/live?layer=mil'))).json()
+    assert.deepEqual(Object.keys(j.ac[0]).sort(), ['flight', 'hex', 'lat', 'lon'])
+    assert.equal(j.source, 'adsb.lol (ODbL)')
+  } finally {
+    globalThis.fetch = real
+  }
+})

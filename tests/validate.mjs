@@ -32,6 +32,8 @@ export const MAP = [
   { file: 'widget.json',              schema: 'widget' },
   { dir:  'market/history',           schema: 'market.history' },
   { dir:  'news/summaries',           schema: 'news.summaries.day' },
+  { dir:  'map/layers',               schema: 'map.layer', optional: true },
+  { file: 'map/meta.json',            schema: 'map.meta', optional: true },
   { dir:  'requests',                 schema: 'requests.request' },
 ]
 
@@ -84,10 +86,10 @@ export function validateDataDir(dataDir = DATA_DIR) {
     else {
       const abs = join(dataDir, entry.dir)
       if (!existsSync(abs)) {
-        results.push({ file: entry.dir, schema: entry.schema, ok: false, errors: 'missing folder' })
+        if (!entry.optional) results.push({ file: entry.dir, schema: entry.schema, ok: false, errors: 'missing folder' })
         continue
       }
-      for (const n of readdirSync(abs).filter((n) => n.endsWith('.json'))) {
+      for (const n of readdirSync(abs).filter((n) => n.endsWith('.json') || n.endsWith('.geojson'))) {
         check(join(entry.dir, n), entry.schema)
       }
     }

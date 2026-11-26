@@ -10,6 +10,12 @@ const FRANKFURTER = 'https://api.frankfurter.dev/v1/'
 const SEC_DATA = 'https://data.sec.gov/'
 const SEC_WWW = 'https://www.sec.gov/'
 const HOUSE = 'https://disclosures-clerk.house.gov/public_disc/financial-pdfs/'
+// Map layers that stay live while the map is open (allow-list; fixed hosts)
+const MAP_LIVE = {
+  quakes: { url: 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson', source: 'USGS' },
+  mil: { url: 'https://api.adsb.lol/v2/mil', source: 'adsb.lol (ODbL)' },
+}
+const AC_FIELDS = ['hex', 'flight', 'r', 't', 'lat', 'lon', 'alt_baro', 'gs', 'track', 'seen', 'seen_pos']
 // SEC asks automated clients to identify themselves. Generic name on purpose (no personal details).
 const SEC_UA = 'jarvis-dashboard personal-research-tool'
 // Yahoo answers a plain 'Mozilla/5.0' but rate-limits (429) a full desktop-browser string.
@@ -317,6 +323,18 @@ export async function handle(request) {
       const from = p('from')
       if (!/^[A-Z]{3}$/.test(base) || !/^[A-Z]{3}$/.test(to) || !/^\d{4}-\d{2}-\d{2}$/.test(from)) return json({ error: 'bad fx query' }, 400)
       return json(await fxSeries(base, to, from), 200, 3600)
+    }
+    if (path === '/map/live') {
+      const layer = p('layer')
+      const src = MAP_LIVE[layer]
+      if (!src) return json({ error: 'unknown layer' }, 400)
+      const body = await cached(`map:${layer}`, 60, async () => {
+        const j = await getJson(src.url, { ttl: 60 })
+        // aircraft: only the fields the map shows (smaller, and nothing unexpected passes through)
+        if (layer === 'mil') return { now: j?.now ?? Date.now(), ac: (j?.ac ?? []).slice(0, 600).map((a) => Object.fromEntries(AC_FIELDS.filter((k) => k in a).map((k) => [k, a[k]]))) }
+        return { type: 'FeatureCollection', features: (j?.features ?? []).slice(0, 1500) }
+      })
+      return json({ ...body, asOf: new Date().toISOString(), source: src.source }, 200, 60)
     }
     if (path === '/house/fd') {
       // US House financial-disclosure index for one year (a small ZIP holding an XML list).

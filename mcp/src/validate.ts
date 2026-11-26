@@ -15,11 +15,13 @@ import stories from '../../schemas/news.stories.schema.json'
 import newsMeta from '../../schemas/news.meta.schema.json'
 import summary from '../../schemas/news.summary.schema.json'
 import summaryDay from '../../schemas/news.summaries.day.schema.json'
+import mapLayer from '../../schemas/map.layer.schema.json'
+import mapMeta from '../../schemas/map.meta.schema.json'
 import type { Validator } from './github'
 
 const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true })
 addFormats(ajv)
-for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay]) ajv.addSchema(s)
+for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, mapLayer, mapMeta]) ajv.addSchema(s)
 
 const BY_PATH: Record<string, string> = {
   'todos/items.json': 'todos.items',
@@ -32,10 +34,11 @@ const BY_PATH: Record<string, string> = {
   'news/outlets.json': 'news.outlets',
   'news/stories.json': 'news.stories',
   'news/meta.json': 'news.meta',
+  'map/meta.json': 'map.meta',
 }
 
 export const validate: Validator = (path, data) => {
-  const id = BY_PATH[path] ?? (path.startsWith('requests/') ? 'requests.request' : path.startsWith('news/summaries/') ? 'news.summaries.day' : null)
+  const id = BY_PATH[path] ?? (path.startsWith('requests/') ? 'requests.request' : path.startsWith('news/summaries/') ? 'news.summaries.day' : /^map\/layers\/[a-z]+\.geojson$/.test(path) ? 'map.layer' : null)
   if (!id) return null
   const v = ajv.getSchema(id)!
   return v(data) ? null : `${path} would break its format (${ajv.errorsText(v.errors, { separator: '; ' })}).`

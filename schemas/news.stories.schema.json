@@ -171,7 +171,9 @@
         "additionalProperties": false,
         "required": [
           "lat",
-          "lon"
+          "lon",
+          "name",
+          "precision"
         ],
         "properties": {
           "lat": {
@@ -186,6 +188,13 @@
           },
           "name": {
             "type": "string"
+          },
+          "precision": {
+            "enum": [
+              "city",
+              "country",
+              "chokepoint"
+            ]
           }
         }
       }

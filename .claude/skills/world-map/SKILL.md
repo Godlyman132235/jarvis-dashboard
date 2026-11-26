@@ -52,5 +52,15 @@ source, licence, stale?, error?, gdeltCursor?}`. Static layers carry `built`.
 - MapLibre: lazy chunk, docs via Context7; skills maplibre-tile-sources,
   maplibre-source-wiring, maplibre-cartography, maplibre-fonts-glyphs.
 
-## Recorded fields (fill in 6a from real fixtures)
-(none yet)
+## Recorded fields (6a, from real responses on 26 Nov 2026; fixtures in app/src/map/fixtures)
+- **USGS** `features[].id`, `properties.{mag,place,time(ms),url,alert,tsunami,sig}`, `geometry.coordinates [lon,lat,depth]`.
+- **GDACS** Point features; `properties.{eventtype EQ|TC|FL|VO|WF|DR, eventid, episodeid, name, alertlevel, country, iso3, fromdate, todate (no Z), severitydata{severity,severitytext,severityunit}, url{report,details,geometry}}`. The list includes months-old events: filter by `todate` to 7 days. EQ times are exact (dedupe works on 10 min).
+- **EONET** (served as application/rss+xml, body is GeoJSON): `properties.{id,title,description,date,magnitudeValue,magnitudeUnit,categories[{id}],sources[{url}]}`; storms are LineString tracks (use the last point); most open events are `seaLakeIce` (skipped).
+- **NWS** `properties.{id,@id,event,severity,urgency,areaDesc,onset,expires,headline,affectedZones[]}`; ~93% of Severe/Extreme alerts have `geometry: null` → centre of `affectedZones[0]` (GET the zone URL, cache in `map/nws-zones.json`).
+- **IODA** `/v2/outages/events` → `data[].{location "country/XX", location_name, start (unix), duration (s), score, datasource (bgp|ping-slash24|…)}`.
+- **adsb.lol** `/v2/mil` → `{ac[], now (ms), total}`; `ac[].{hex,flight (padded),r,t,lat,lon,alt_baro (number|"ground"),gs,track,seen,seen_pos}`.
+- **GDELT 2.0 export** (tab-separated, 61 columns; http redirects to https:443): 0 GlobalEventID, 26 EventCode, 28 EventRootCode, 52 ActionGeo_FullName, 53 ActionGeo_CountryCode (FIPS), 56 ActionGeo_Lat, 57 ActionGeo_Long, 59 DATEADDED (yyyymmddhhmmss), 60 SOURCEURL. ~60 located CAMEO 18–20 rows per 15-min file.
+- **IMF PortWatch** `services9.arcgis.com/weJ1QsnbMYJlCHdG/.../Daily_Chokepoints_Data/FeatureServer/0/query` → `attributes.{date,portid chokepointN,portname,n_total,n_tanker,n_container,n_cargo,capacity}`; 28 chokepoints; ~4 days behind; licence field blank in the service.
+- **Wikidata** bases: classes Q695850 (airbase), Q1324633 (naval base), Q245016 (military base), Q18691599 (military installation); filter P576/P582 (dissolved/ended). Nuclear: Q134447 (power plant), P576 = closed. Bases layer must be capped (~2,200) to stay under 900 KB.
+- **OFAC** `treasury.gov/ofac/downloads/sdn.csv` redirects to a signed S3 URL (follow redirects); column 4 = programmes like `[RUSSIA-EO14024] [IFSR]`; no country column (country fill via the programme table in jobs/map.ts).
+- **Natural Earth 110m** countries: `NAME, ISO_A2_EH, FIPS_10 (maps GDELT country codes), LABEL_X/LABEL_Y`; places: `nameascii, iso_a2, latitude, longitude, pop_max`. Gazetteer: jobs/gazetteer.json (429 places).

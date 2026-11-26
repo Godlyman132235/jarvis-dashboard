@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "validate-data": "node tests/validate.mjs",
-    "news": "mcp/node_modules/.bin/esbuild jobs/news.ts --bundle --platform=node --format=esm --outfile=.jobs/news.mjs --log-level=warning && node .jobs/news.mjs"
+    "news": "mcp/node_modules/.bin/esbuild jobs/news.ts --bundle --platform=node --format=esm --outfile=.jobs/news.mjs --log-level=warning && node .jobs/news.mjs",
+    "map": "mcp/node_modules/.bin/esbuild jobs/map.ts --bundle --platform=node --format=esm --outfile=.jobs/map.mjs --log-level=warning && node .jobs/map.mjs"
   },
   "devDependencies": {
     "ajv": "8.17.1",
