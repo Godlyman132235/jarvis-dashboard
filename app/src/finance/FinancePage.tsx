@@ -8,6 +8,7 @@ import { useHoldings } from './data'
 import { Performance } from './Performance'
 import { Box, DelayedPill, Footer, Head, LivePrice, Move, QuoteCell, StalePill } from './ui'
 import { Watchlist } from './Watchlist'
+import { usePopupOpen } from '../ui/popup'
 const StockPage = lazy(() => import('./StockPage'))
 const Congress = lazy(() => import('./Congress'))
 
@@ -194,6 +195,7 @@ function PageFooter() {
 export default function FinancePage({ onSettings }: { onSettings: () => void }) {
   const [range, setRange] = useState<RangeId>('1D')
   const [stock, setStock] = useState<string | null>(null)
+  usePopupOpen(!!stock)
   const search = useRef<HTMLInputElement>(null)
   const editHoldings = () => { settingsTabNext('holdings'); onSettings() }
 

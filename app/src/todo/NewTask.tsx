@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { todayPerth } from '../lib/dates'
 import { createTodo, useStore, type NewTask as Draft } from '../lib/store'
 import { dueInfo, parseQuickAdd } from '../lib/todo'
+import { CloseButton } from '../ui/CloseButton'
 import { Plus } from '../ui/icons'
+import { closeOnEsc, usePopupOpen } from '../ui/popup'
 import { toast } from '../ui/Toast'
 import { CategoryPicker, Field, PriorityPicker, RepeatPicker } from './fields'
 
@@ -39,6 +41,16 @@ export function NewTask() {
     return () => window.removeEventListener(EVENT, on)
   }, [])
 
+  usePopupOpen(open)
+  // Esc closes just this popup, wherever focus is (the app-level Esc ignores it while we are open)
+  const closeRef = useRef<() => void>(() => {})
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => closeOnEsc(e, () => closeRef.current())
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [open])
+
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }))
   const close = () => {
     setOpen(false)
@@ -46,6 +58,7 @@ export function NewTask() {
     setLabels('')
     setError('')
   }
+  closeRef.current = close
 
   // what the title shortcuts will fill in (only for fields still empty)
   const q = d.title.trim() ? parseQuickAdd(d.title, today, cats.map((c) => c.name)) : null
@@ -109,17 +122,12 @@ export function NewTask() {
               e.preventDefault()
               submit()
             }}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.stopPropagation()
-                close()
-              }
-            }}
           >
             <div className="scroll-quiet space-y-4 p-3 xl:max-h-[56vh] xl:overflow-y-auto">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center">
                 <span className="text-[14px] font-medium">New task</span>
-                <span className="text-[11px] text-faint">Esc to close</span>
+                <span className="ml-auto mr-1 hidden text-[11px] text-faint sm:inline">Esc to close</span>
+                <CloseButton onClick={close} />
               </div>
 
               <Field label="Task" htmlFor="nt-title">

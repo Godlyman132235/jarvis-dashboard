@@ -92,7 +92,7 @@ export function Chart({
       grid: { vertLines: { color: 'rgba(38,40,56,0.45)' }, horzLines: { color: 'rgba(38,40,56,0.6)' } },
       rightPriceScale: { borderColor: '#262838', scaleMargins: { top: 0.08, bottom: 0.08 } },
       timeScale: { borderColor: '#262838', rightOffset: 4, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
-      crosshair: { mode: CrosshairMode.Normal, vertLine: { color: '#5D5E6E', labelBackgroundColor: '#262838' }, horzLine: { color: '#5D5E6E', labelBackgroundColor: '#262838' } },
+      crosshair: { mode: CrosshairMode.Normal, vertLine: { color: '#5D5E6E', labelBackgroundColor: '#262838' }, horzLine: { visible: false, labelVisible: false } },
       localization: { locale: 'en-AU', timeFormatter: (t: Time) => fFull.format(toDate(t)) },
     })
     chart.current = c

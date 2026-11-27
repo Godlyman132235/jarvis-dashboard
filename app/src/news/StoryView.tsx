@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useSyncExternalStore } from 'react'
 import { Close } from '../ui/icons'
+import { usePopupOpen } from '../ui/popup'
 import { sentimentLabel, type Outlet, type Story } from './core'
 import { useNews, useSummary } from './data'
 import { ago, Badges, LeanBar, outletCount, raterLine, SentimentBar, TOPIC_LABEL } from './ui'
@@ -136,6 +137,7 @@ export function StoryHost() {
   const id = useOpen()
   const { stories, outlets } = useNews()
   const story = id ? stories.find((s) => s.id === id) : null
+  usePopupOpen(!!story)
   useEffect(() => {
     if (!id) return
     // everything behind the story is inert (no focus, no clicks, no "q" shortcut); focus returns after

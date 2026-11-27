@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { addRequest, markAnswersSeen, useStore, type Req } from '../lib/store'
 import { getToken, useSyncStatus } from '../lib/sync'
 import { Close } from '../ui/icons'
+import { usePopupOpen } from '../ui/popup'
 import { toast } from '../ui/Toast'
 
 /**
@@ -95,6 +96,7 @@ export function AskJarvis() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  usePopupOpen(open)
   // close the list on outside click / Esc
   useEffect(() => {
     if (!open) return

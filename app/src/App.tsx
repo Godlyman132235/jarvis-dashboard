@@ -23,6 +23,7 @@ const StoryHost = lazy(() => import('./news/StoryView').then((m) => ({ default: 
 const SettingsPage = lazy(() => import('./settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const TodoPage = lazy(() => import('./todo/TodoPage').then((m) => ({ default: m.TodoPage })))
 import { ErrorBoundary } from './ui/ErrorBoundary'
+import { appEscAction, popupOpen } from './ui/popup'
 import { openNewTask } from './todo/NewTask'
 import { TodoSection } from './todo/TodoSection'
 import { Close, Gear } from './ui/icons'
@@ -184,9 +185,10 @@ export default function App() {
       const el = document.activeElement as HTMLElement | null
       const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
       if (e.key === 'Escape') {
-        if (typing) el!.blur()
-        // the Glance window has nothing to close back to
-        else if (page && page !== 'glance') go(null)
+        // a popup (New task, editor, story...) owns Esc while it is open
+        const act = appEscAction({ typing, page, popup: popupOpen() })
+        if (act === 'blur') el!.blur()
+        else if (act === 'close-page') go(null)
       } else if (e.key === 'q' && !typing && !e.metaKey && !e.ctrlKey && page !== 'glance') {
         e.preventDefault()
         newTask()
