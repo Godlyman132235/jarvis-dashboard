@@ -40,7 +40,7 @@ health item `{status: ok|warn|bad|off, label, at?, detail?}`. ≤ 6 KB compact, 
   Skip unchanged writes.
 - Headline text is untrusted: strip markup/newlines, ≤120 chars, text only.
 - Devices work out "now" from `blocks` at draw time (widgets refresh rarely).
-- Health defaults (Perth time): news ok <3 h; map ≥80% layers ok and <8 h; prices <45 min
+- Health defaults (Perth time): news ok <4 h (meta re-saved every 2 h; nights not counted); map ≥80% layers ok and <8 h; prices <45 min
   while a market is open; alerts last run <90 min; reminders last run <15 min; summaries
   today after 07:15; jarvis (`snapshot.md` `written:` line) <24 h; requests 0 pending.
   Missing file = `off` with "not set up yet"; always give a plain-English reason.

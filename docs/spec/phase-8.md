@@ -52,7 +52,8 @@ Writers (no new Actions runs): end of `jobs/news.ts`, `jobs/map.ts`, Phase 7 `jo
 `Jarvis.refreshSnapshot()`; the app (only after its first sync; ~60 s after a widget field
 changed, price-only changes at most every 15 min, retry after 5 min on failure). Pure
 `buildWidget(data, now)` in `jobs/widget.ts`; pure `healthOf` in `app/src/lib/health.ts`.
-Health thresholds (defaults, Perth time): news ok <3 h; map ok ≥80% layers and <8 h;
+Health thresholds (defaults, Perth time): news ok <4 h (meta.json is re-saved every 2 h when
+nothing changed; night 23:00–06:00 not counted); map ok ≥80% layers and <8 h;
 prices ok <45 min while a market is open; alerts last run <90 min; reminders last run <15
 min; summaries today after 07:15; jarvis (`snapshot.md` `written:` line, add it) <24 h;
 requests 0 pending. Missing Phase 7 files → `off` ("not set up yet"), never invented.

@@ -20,7 +20,8 @@ export const PART_NAME: Record<Part, string> = {
 
 /** Thresholds in one place (defaults from docs/spec/phase-8.md). */
 export const T = {
-  newsOkH: 3, newsWarnH: 6,
+  // news/meta.json is only re-saved every 2 h when nothing changed, so `built` lags up to ~3 h
+  newsOkH: 4, newsWarnH: 7,
   mapOkShare: 0.8, mapWarnShare: 0.5, mapOkH: 8, mapWarnH: 16,
   pricesOkMin: 45, pricesWarnMin: 90,
   alertsOkMin: 90,
@@ -98,7 +99,7 @@ export function healthOf(i: HealthInputs, now: Date = new Date()): Health {
         ? { status: 'ok', label: `Updated ${ageText(age(i.news.built))}`, at: i.news.built }
         : a < T.newsWarnH * H
           ? { status: 'warn', label: `Late: updated ${ageText(age(i.news.built))}`, at: i.news.built, detail: 'The hourly news job missed a run or two.' }
-          : { status: 'bad', label: `Stopped: updated ${ageText(age(i.news.built))}`, at: i.news.built, detail: 'The news job has not finished for over 6 hours. Check GitHub → Actions → news.' }
+          : { status: 'bad', label: `Stopped: updated ${ageText(age(i.news.built))}`, at: i.news.built, detail: 'The news job has not finished for over 7 hours. Check GitHub → Actions → news.' }
   }
 
   // map: share of layers ok and the newest layer time

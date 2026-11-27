@@ -96,9 +96,15 @@ One line per session: date, phase, what changed, anything learnt.
   lot changes (now a lots fingerprint; no holdings clears), GitHub errors shown as "not set up yet", asks
   past 25 files not counted, Glance partial totals, news "Stopped" every morning, "tomorrow" for blocks
   days away, Esc/Q in Glance, no retry, writes from a not-yet-synced device, price-only writes every
-  minute (now 15 min), tray menu rebuilt every minute. Found live: the site redirects to Cloudflare
+  minute (now 15 min), tray menu rebuilt every minute. /code-review (9, all fixed): app wrote an old
+  schedule and old "all ok" health (now rebuilt and re-checked at save), jobs saved widget.json without a
+  clash check (DataClient.rewrite), menu bar never said "(old)" for a 6 h old file, news "Late" because
+  meta.json is re-saved every 2 h (news ok now <4 h), edits waited behind a 15-min price timer, Glance
+  hid GitHub errors, "Open Status" did nothing when already on that hash, price time now shown in the
+  menu bar and on the iPhone widget. /security-review could not run (no origin/HEAD); reviewed by hand.
+  Found live: the site redirects to Cloudflare
   Access although the docs say it was dropped; the Mac app now allows that one login host. Verified:
-  31 root + 117 app + 46 mcp + 5 Rust tests, both typechecks, Scriptable test, screenshots 390/1440 and
-  Glance 330 (writes blocked). Not done (needs Sahaj): 8a (merge/push, JARVIS_GITHUB_TOKEN, deploy,
+  31 root + 117 app + 47 mcp + 6 Rust + 6 widget-script tests, both typechecks, app build, mcp smoke
+  (21 tools), screenshots 390/1440 and Glance 330 (writes blocked). Not done (needs Sahaj): 8a (merge/push, JARVIS_GITHUB_TOKEN, deploy,
   remove Access), OK for @tauri-apps/cli then `npm run mac:install`, iPhone setup. Overview of the whole
   project: vault note "overview.md".

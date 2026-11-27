@@ -6,7 +6,7 @@ pub mod summary;
 use std::sync::{mpsc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use summary::{allowed, external_ok, now_next, one_line, status_lines, tray_title, Widget, SITE};
+use summary::{allowed, external_ok, is_old, now_next, one_line, prices_line, status_lines, tray_title, Widget, SITE};
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
@@ -104,8 +104,11 @@ fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
 
 fn open_page(app: &AppHandle, hash: &str) {
     if let Some(w) = main_window(app) {
-        // constant strings only: nothing from outside is ever run as script
-        let _ = w.eval(format!("location.hash={}", serde_json::to_string(hash).unwrap_or_default()));
+        // constant strings only: nothing from outside is ever run as script. If the page already
+        // has this hash (e.g. Settings opened on Status, then another tab clicked), setting it
+        // again fires nothing, so step to "#/" quietly first.
+        let h = serde_json::to_string(hash).unwrap_or_default();
+        let _ = w.eval(format!("(function(h){{if(location.hash===h)history.replaceState(null,'','#/');location.hash=h}})({h})"));
         show(&w);
     }
 }
@@ -223,6 +226,11 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         menu.append(&MenuItem::with_id(app, "refresh", "Check Again", true, None::<&str>)?)?;
     } else if let Some(w) = sh.widget.as_ref() {
         let (now_l, next_l) = now_next(w, unix_now() as i64);
+        if let Some(p) = prices_line(w, unix_now() as i64) {
+            // the portfolio number in the title always comes with its price time here
+            menu.append(&info(&p)?)?;
+            menu.append(&PredefinedMenuItem::separator(app)?)?;
+        }
         menu.append(&info(&now_l)?)?;
         menu.append(&info(&next_l)?)?;
         menu.append(&PredefinedMenuItem::separator(app)?)?;
@@ -284,8 +292,8 @@ fn refresh_tray(app: &AppHandle) {
             let title = if !sh.has_token {
                 "Connect Jarvis".to_string()
             } else {
-                let old = sh.last_ok.map(|t| unix_now().saturating_sub(t) > OLD_AFTER).unwrap_or(true);
-                tray_title(sh.widget.as_ref(), old)
+                let failing = sh.last_ok.map(|t| unix_now().saturating_sub(t) > OLD_AFTER).unwrap_or(true);
+                tray_title(sh.widget.as_ref(), is_old(sh.widget.as_ref(), unix_now() as i64, failing))
             };
             // everything the menu shows; rebuilding an open menu every minute could close it
             let now_next = sh.widget.as_ref().map(|w| now_next(w, unix_now() as i64));

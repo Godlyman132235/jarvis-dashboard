@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { gatherHealth, healthOf, type Health, type Reader } from '../lib/health'
 import { getToken, listDir, readFile, readText } from '../lib/sync'
 
-const reader: Reader = {
+export const reader: Reader = {
   json: async <T>(p: string) => (await readFile<T>(p)).data,
   text: (p: string) => readText(p),
   list: (d: string) => listDir(d),

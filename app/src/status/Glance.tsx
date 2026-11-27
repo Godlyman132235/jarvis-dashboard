@@ -34,7 +34,7 @@ export default function Glance() {
   const usd = useApi<Fx>(h.lots.length ? '/api/fx?base=USD&to=AUD&date=latest' : null, 3600_000)
   const blocksSaved = useStore((s) => s.blocks)
   const todos = useStore((s) => s.todos)
-  const { health } = useHealth()
+  const { health, error } = useHealth()
   const today = todayPerth()
   const ids = new Set(blocksSaved.map((b) => b.id))
   const blocks = [...blocksSaved, ...routineBlocks(addDays(today, -1), 3).filter((b) => !ids.has(b.id))]
@@ -110,7 +110,7 @@ export default function Glance() {
             <span style={{ color: GLYPH[health[p].status].color }} aria-hidden>{GLYPH[health[p].status].g}</span> {SHORT[p] ?? PART_NAME[p]}
             <span className="sr-only">: {GLYPH[health[p].status].word}</span>
           </span>
-        )) : <span className="col-span-4 text-faint">Status needs jarvis-data connected (Settings → Sync).</span>}
+        )) : <span className="col-span-4 text-faint">{error ?? 'Checking…'}</span>}
       </section>
       {/* a new window: in the Mac app this brings up the main Jarvis window instead of filling Glance */}
       <a href="#/" target="_blank" rel="noopener" className="border-t border-rule px-3.5 py-2 text-[12px] text-ember-hot hover:text-ink">Open Jarvis</a>

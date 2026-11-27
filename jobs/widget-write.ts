@@ -25,12 +25,11 @@ export async function writeWidget(data: DataClient, o: { now?: Date; portfolio?:
   const now = o.now ?? new Date()
   const read = readerOf(data)
   const today = todayPerth(now)
-  const [todos, saved, stories, outlets, prev, inputs] = await Promise.all([
+  const [todos, saved, stories, outlets, inputs] = await Promise.all([
     read.json<Todo[]>('todos/items.json'),
     read.json<Block[]>('schedule/blocks.json'),
     o.stories ? Promise.resolve(o.stories) : read.json<Story[]>('news/stories.json'),
     read.json<Outlet[]>('news/outlets.json'),
-    read.json<Widget>('widget.json'),
     gatherHealth(read),
   ])
   // routine (sleep, school, Muay Thai, work) the app has not saved yet, as Jarvis does
@@ -38,10 +37,20 @@ export async function writeWidget(data: DataClient, o: { now?: Date; portfolio?:
   const blocks = [...(saved ?? []), ...routineBlocks(addDays(today, -1), 3).filter((b) => !ids.has(b.id))]
   const names = new Map((outlets ?? []).map((x) => [x.id, x.name]))
   const built = buildWidget({ todos: todos ?? [], blocks, stories: stories ?? [], outletName: (id) => names.get(id) ?? id, portfolio: o.portfolio, health: healthOf(inputs, now) }, now)
-  const next = fit(mergeWidget(prev, built, o.portfolio))
-  if (sameWidget(prev, next)) return 'unchanged'
-  const problem = validate('widget.json', next)
-  if (problem) throw new Error(problem)
-  await data.writeText('widget.json', JSON.stringify(next) + '\n', 'widget: refresh')
-  return 'written'
+  // merge with the stored file at save time (re-read on a clash), so a newer portfolio the app or
+  // Jarvis saved while this job was reading is kept
+  const wrote = await data.rewrite('widget.json', (cur) => {
+    let prev: Widget | null = null
+    try {
+      prev = cur ? (JSON.parse(cur) as Widget) : null
+    } catch {
+      prev = null
+    }
+    const next = fit(mergeWidget(prev, built, o.portfolio))
+    if (sameWidget(prev, next)) return null
+    const problem = validate('widget.json', next)
+    if (problem) throw new Error(problem)
+    return JSON.stringify(next) + '\n'
+  }, 'widget: refresh')
+  return wrote ? 'written' : 'unchanged'
 }

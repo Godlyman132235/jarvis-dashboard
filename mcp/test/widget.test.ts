@@ -80,6 +80,20 @@ describe('writer rules', () => {
     const soon = block('Gym', '2026-11-27T08:00:00+08:00', '2026-11-27T09:00:00+08:00')
     expect(buildWidget({ todos: [], blocks: [far, soon], portfolio: null, health: null }, NOW).next?.block).toBe('Gym')
   })
+  it('a job never overwrites a newer portfolio saved while it was reading (clash → merge again)', async () => {
+    const gh = new FakeGithub()
+    gh.set('todos/items.json', [todo(1)])
+    const data = new DataClient({ token: 't', fetch: gh.fetch })
+    expect(await writeWidget(data, { now: NOW })).toBe('written')
+    const fresh: WidgetPortfolio = { aud: 1512.4, usd: 993.63, pctToday: 0.4, asOf: '2026-11-26T05:30:00.000Z', stale: false, lots: '1-abcd' }
+    // the app saves a new portfolio just before the job's save lands
+    gh.beforeNextPut = () => gh.set('widget.json', { ...gh.json<Widget>('widget.json'), portfolio: fresh })
+    gh.set('todos/items.json', [todo(1), todo(2)]) // so the job has something new to save
+    expect(await writeWidget(data, { now: new Date(NOW.getTime() + 3600_000) })).toBe('written')
+    const saved = gh.json<Widget>('widget.json')
+    expect(saved.portfolio).toEqual(fresh)
+    expect(saved.todos).toHaveLength(2)
+  })
   it('only the time changed → no write', async () => {
     const gh = new FakeGithub()
     gh.set('todos/items.json', [todo(1)])

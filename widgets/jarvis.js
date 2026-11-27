@@ -55,6 +55,14 @@ function hm12(ms) {
 
 const perthDay = (ms) => Math.floor((ms + PERTH) / 86400000)
 
+/** "prices 3:05pm" (today) or "prices Fri 4pm": every number comes with its time. */
+function pricesAt(iso, now) {
+  const t = Date.parse(iso || '')
+  if (!isFinite(t)) return null
+  const day = perthDay(t) === perthDay(now) ? '' : `${['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed'][((perthDay(t) % 7) + 7) % 7]} `
+  return `prices ${day}${hm12(t)}`
+}
+
 /** How old the file is: fresh, amber (> 90 min) or red (> 6 h). No time → red. */
 function ageTone(written, now) {
   const t = Date.parse(written ?? '')
@@ -104,6 +112,7 @@ function plan(w, opts) {
       usd: opts.private ? null : p.usd == null ? '[NO DATA: no USD rate]' : money(p.usd, 'US$'),
       pct: pct(p.pctToday),
       pctTone: typeof p.pctToday === 'number' ? (p.pctToday > 0 ? 'up' : p.pctToday < 0 ? 'down' : 'mute') : 'mute',
+      asOf: pricesAt(p.asOf, now),
       old,
     }
   }
@@ -190,7 +199,7 @@ function draw(pl) {
     text(row, pl.portfolio.aud || '[NO DATA]', pl.family === 'small' ? 20 : 24, pl.portfolio.old ? 'mute' : 'ink', { mono: true, min: 0.6 })
     row.addSpacer(6)
     if (pl.portfolio.pct) text(row, pl.portfolio.pct, 12, pl.portfolio.pctTone, { mono: true })
-    const sub = [pl.portfolio.usd, pl.portfolio.old ? 'old prices' : null].filter(Boolean).join('  ')
+    const sub = [pl.portfolio.usd, pl.portfolio.asOf, pl.portfolio.old ? 'old' : null].filter(Boolean).join('  ')
     if (sub) text(w, sub, 10, pl.portfolio.old ? 'amber' : 'faint', { mono: true })
   } else {
     text(w, 'Portfolio: no prices yet', 12, 'faint')
@@ -284,6 +293,6 @@ async function main() {
 }
 
 // test hook (the Mac test reads the logic above; Scriptable never has `module`)
-if (typeof module !== 'undefined') module.exports = { plan, lockLine, nowNext, ageTone, money, pct, hm12, oneLine, todoRows }
+if (typeof module !== 'undefined') module.exports = { plan, lockLine, nowNext, ageTone, money, pct, hm12, oneLine, todoRows, pricesAt }
 // RUN
 if (typeof Script !== 'undefined') await main()

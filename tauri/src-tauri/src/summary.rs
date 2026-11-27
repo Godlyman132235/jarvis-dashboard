@@ -49,6 +49,9 @@ pub struct Portfolio {
     pub aud: Option<f64>,
     #[serde(default)]
     pub pct_today: Option<f64>,
+    /// oldest price used (ISO time)
+    #[serde(default)]
+    pub as_of: Option<String>,
     #[serde(default)]
     pub stale: bool,
 }
@@ -69,6 +72,28 @@ pub struct Todo {
     pub title: String,
     #[serde(default)]
     pub due: Option<String>,
+}
+
+/// Same limit as the iPhone widget's red: a file nobody has written for 6 hours is old.
+pub const FILE_OLD_AFTER: i64 = 6 * 3600;
+
+/// Is what the menu bar shows out of date? Either reads have failed for a while
+/// (`reads_failing`) or the file itself was last written over 6 hours ago (writers stopped).
+pub fn is_old(w: Option<&Widget>, now: i64, reads_failing: bool) -> bool {
+    let written = w.and_then(|w| w.written.as_deref()).and_then(parse_iso);
+    reads_failing || written.map(|t| now - t > FILE_OLD_AFTER).unwrap_or(true)
+}
+
+/// "Prices as of 3:05pm" (today) or "Prices as of Fri 4pm": the time of the oldest price used.
+pub fn prices_line(w: &Widget, now: i64) -> Option<String> {
+    let t = parse_iso(w.portfolio.as_ref()?.as_of.as_deref()?)?;
+    let day = if perth_day(t) == perth_day(now) {
+        String::new()
+    } else {
+        const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+        format!("{} ", DAYS[(perth_day(t) + 4).rem_euclid(7) as usize])
+    };
+    Some(format!("Prices as of {day}{}", hm12(t)))
 }
 
 /// "A$1,512 ▲0.4%". No portfolio → "Jarvis". Old prices or an old file get "(old)":
@@ -283,6 +308,21 @@ mod tests {
         let none: Widget = serde_json::from_str(r#"{"portfolio":null}"#).unwrap();
         assert_eq!(tray_title(Some(&none), false), "Jarvis");
         assert_eq!(tray_title(None, false), "Jarvis");
+    }
+
+    #[test]
+    fn old_file_and_price_time() {
+        let now = parse_iso("2026-11-30T10:00:00+08:00").unwrap();
+        let fresh: Widget = serde_json::from_str(r#"{"written":"2026-11-30T09:30:00+08:00","portfolio":{"aud":1,"pctToday":0,"asOf":"2026-11-28T05:00:00Z","stale":false}}"#).unwrap();
+        assert!(!is_old(Some(&fresh), now, false));
+        assert!(is_old(Some(&fresh), now, true));
+        let weekend: Widget = serde_json::from_str(r#"{"written":"2026-11-28T09:30:00+08:00"}"#).unwrap();
+        assert!(is_old(Some(&weekend), now, false));
+        assert!(is_old(None, now, false));
+        // 2026-11-28T05:00Z is Sat 1pm in Perth
+        assert_eq!(prices_line(&fresh, now).as_deref(), Some("Prices as of Sat 1pm"));
+        let today: Widget = serde_json::from_str(r#"{"portfolio":{"aud":1,"asOf":"2026-11-30T01:05:00Z"}}"#).unwrap();
+        assert_eq!(prices_line(&today, now).as_deref(), Some("Prices as of 9:05am"));
     }
 
     #[test]

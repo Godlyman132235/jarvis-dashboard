@@ -19,23 +19,24 @@ describe('missing files are "off", never invented', () => {
 
 describe('news', () => {
   const now = at('2026-11-26T14:00:00+08:00')
-  it('ok under 3 h, warn 3–6 h, bad after; stale flag is bad', () => {
-    expect(healthOf({ ...none, news: { built: ago(now, 2.9) } }, now).news.status).toBe('ok')
-    expect(healthOf({ ...none, news: { built: ago(now, 3.1) } }, now).news.status).toBe('warn')
-    expect(healthOf({ ...none, news: { built: ago(now, 6.1) } }, now).news.status).toBe('bad')
+  it('ok under 4 h (meta is re-saved every 2 h), warn 4–7 h, bad after; stale flag is bad', () => {
+    expect(healthOf({ ...none, news: { built: ago(now, 3.9) } }, now).news.status).toBe('ok')
+    expect(healthOf({ ...none, news: { built: ago(now, 4.1) } }, now).news.status).toBe('warn')
+    expect(healthOf({ ...none, news: { built: ago(now, 7.1) } }, now).news.status).toBe('bad')
     expect(healthOf({ ...none, news: { built: ago(now, 0.5), stale: true } }, now).news.status).toBe('bad')
   })
-  it('overnight (the job sleeps 23:00–06:00) the 23:07 run stays ok until 06:00 + 3 h', () => {
+  it('overnight (the job sleeps 23:00–06:00) the 23:07 run stays ok until 06:00 + 4 h', () => {
     const lastRun = new Date('2026-11-26T23:07:00+08:00').toISOString()
     expect(healthOf({ ...none, news: { built: lastRun } }, at('2026-11-27T05:59:00+08:00')).news.status).toBe('ok')
     expect(healthOf({ ...none, news: { built: lastRun } }, at('2026-11-26T22:59:00+08:00')).news.status).toBe('ok')
   })
-  it('the morning after: 23:07 is still ok at 06:05 and 06:59 (the 06:07 run may be late), late by 09:30', () => {
+  it('the morning after: 23:07 is still ok at 06:05, 06:59 and 09:30; late by 10:30; stopped by 13:30', () => {
     const lastRun = new Date('2026-11-26T23:07:00+08:00').toISOString()
     expect(healthOf({ ...none, news: { built: lastRun } }, at('2026-11-27T06:05:00+08:00')).news.status).toBe('ok')
     expect(healthOf({ ...none, news: { built: lastRun } }, at('2026-11-27T06:59:00+08:00')).news.status).toBe('ok')
-    expect(healthOf({ ...none, news: { built: lastRun } }, at('2026-11-27T09:30:00+08:00')).news.status).toBe('warn')
-    expect(healthOf({ ...none, news: { built: lastRun } }, at('2026-11-27T12:30:00+08:00')).news.status).toBe('bad')
+    expect(healthOf({ ...none, news: { built: lastRun } }, at('2026-11-27T09:30:00+08:00')).news.status).toBe('ok')
+    expect(healthOf({ ...none, news: { built: lastRun } }, at('2026-11-27T10:30:00+08:00')).news.status).toBe('warn')
+    expect(healthOf({ ...none, news: { built: lastRun } }, at('2026-11-27T13:30:00+08:00')).news.status).toBe('bad')
   })
   it('quiet hours counted once per night, also across two nights', () => {
     const h = 3600_000

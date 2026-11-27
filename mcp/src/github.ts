@@ -150,6 +150,26 @@ export class DataClient {
     }
   }
 
+  /**
+   * Read-merge-write a whole text file (widget.json) with clash detection: `make(current)`
+   * returns the new text, or null to leave the file alone. If someone else wrote in between,
+   * it starts again from a fresh read, so their change is merged, never overwritten.
+   */
+  async rewrite(path: string, make: (current: string | null) => string | null, message: string): Promise<boolean> {
+    for (let attempt = 0; ; attempt++) {
+      const { text: cur, sha } = await this.readText(path)
+      const next = make(cur)
+      if (next === null || next === cur) return false
+      try {
+        await this.put(path, next, sha, message)
+        return true
+      } catch (e) {
+        if (e instanceof Conflict && attempt < this.retries) continue
+        throw e instanceof Conflict ? new DataError(`${path} kept changing while saving. Try again.`) : e
+      }
+    }
+  }
+
   /** Write a whole text file (cards, snapshot). Overwrites with the current sha. */
   async writeText(path: string, text: string, message: string, mustBeNew = false): Promise<void> {
     for (let attempt = 0; ; attempt++) {
