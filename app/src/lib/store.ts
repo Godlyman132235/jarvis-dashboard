@@ -4,15 +4,17 @@ import { toggleLog, type Habit, type HabitLog } from './habits'
 import {
   applyTemplate as stampTemplate,
   DEFAULT_SCHED_CATEGORIES,
-  expandRepeat,
-  ms,
+  findOccurrence,
+  migrateSeries,
   routineBlocks,
-  toPerthIso,
+  seriesDelete,
+  seriesUpdate,
   weekToTemplate,
+  type Scope,
   type Block,
   type Mark,
   type Pin,
-  type RepeatKind,
+  type RepeatRule,
   type SchedCategory,
   type TemplateItem,
 } from './schedule'
@@ -68,6 +70,8 @@ export interface State {
   template: TemplateItem[]
   /** routine blocks have been generated up to (not including) this date on this device */
   routineUntil: string | null
+  /** Settings → Schedule "Hours shown" (this device only): week grid and Today strip */
+  schedHours: SchedHours
   /** ids of answered requests whose answer has been seen */
   seen: string[]
   /** holdings/lots.json */
@@ -77,6 +81,12 @@ export interface State {
 }
 
 const KEY = 'jarvis.v1'
+
+export interface SchedHours {
+  start: string
+  end: string
+}
+export const DEFAULT_SCHED_HOURS: SchedHours = { start: '06:00', end: '24:00' }
 
 function initial(): State {
   return {
@@ -98,6 +108,7 @@ function initial(): State {
     marks: [],
     template: [],
     routineUntil: null,
+    schedHours: DEFAULT_SCHED_HOURS,
     lots: [],
     watch: [],
   }
@@ -108,7 +119,10 @@ function load(): State {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const saved = JSON.parse(raw)
-      return { ...initial(), ...saved, base: { ...initial().base, ...(saved.base ?? {}) } }
+      const s: State = { ...initial(), ...saved, base: { ...initial().base, ...(saved.base ?? {}) } }
+      // older copied-out repeats become one block with a rule, before any merge or sync
+      const blocks = migrateSeries(s.blocks)
+      return blocks === s.blocks ? s : { ...s, blocks, rev: s.rev + 1 }
     }
   } catch {
     /* corrupt storage: start fresh rather than crash */
@@ -402,60 +416,70 @@ export function addBlock(b: Omit<Block, 'id' | 'updated' | 'source'> & { source?
   return blk
 }
 
-export type Scope = 'one' | 'following' | 'all'
+export type { Scope }
 
-function inScope(b: Block, target: Block, scope: Scope): boolean {
-  if (b.id === target.id) return true
-  if (scope === 'one' || !target.seriesId || b.seriesId !== target.seriesId) return false
-  return scope === 'all' || ms(b.start) >= ms(target.start)
+/** What a schedule change did, so Undo can put it back exactly. */
+export interface Change {
+  /** old copies of every block changed or removed */
+  prev: Block[]
+  /** ids of blocks this change created */
+  added: string[]
+}
+const NO_CHANGE: Change = { prev: [], added: [] }
+
+/** Undo a change: drop what it made, put back old copies (replacing newer versions). Accepts a plain list too. */
+export function restoreBlocks(c: Change | Block[]): void {
+  const { prev, added } = Array.isArray(c) ? { prev: c, added: [] as string[] } : c
+  const gone = new Set(added)
+  const byId = new Map(prev.map((b) => [b.id, { ...b, updated: blockStamp() }]))
+  setState((s) => ({ blocks: [...s.blocks.filter((b) => !byId.has(b.id) && !gone.has(b.id)), ...byId.values()] }))
+}
+
+/** Apply a set of edits in one step: `put` replaces/creates by id, `del` removes. */
+function commit(put: Block[], del: string[] = []): Change {
+  const cur = new Map(state.blocks.map((b) => [b.id, b]))
+  const prev = [...put.map((b) => cur.get(b.id)), ...del.map((id) => cur.get(id))].filter((b): b is Block => !!b)
+  const added = put.filter((b) => !cur.has(b.id)).map((b) => b.id)
+  const stamp = blockStamp()
+  const puts = new Map(put.map((b) => [b.id, { ...b, updated: stamp }]))
+  const dels = new Set(del)
+  setState((s) => ({
+    blocks: [...s.blocks.filter((b) => !dels.has(b.id)).map((b) => puts.get(b.id) ?? b), ...[...puts.values()].filter((b) => !cur.has(b.id))],
+  }))
+  return { prev, added }
+}
+
+/** Is this (shown) block one occurrence of a repeating series? */
+export function isSeriesOccurrence(id: string): boolean {
+  return !!findOccurrence(state.blocks, id)
 }
 
 /**
- * Change a block (or its series). Time changes move every block in scope by the same amount;
- * other fields are copied. Returns the old copies for Undo.
+ * Change a block. For one occurrence of a repeating series (id "<master>@<date>"):
+ * 'one' = skip that date on the master + a detached copy with the change;
+ * 'following' = end the old rule the day before + a new master from here;
+ * 'all' = change the master (a time change moves the whole series by the same amount).
+ * Returns what changed, for Undo.
  */
-export function updateBlock(id: string, patch: Partial<Block>, scope: Scope = 'one'): Block[] {
-  const target = state.blocks.find((b) => b.id === id)
-  if (!target) return []
-  const dStart = patch.start ? ms(patch.start) - ms(target.start) : 0
-  const dEnd = patch.end ? ms(patch.end) - ms(target.end) : 0
-  const { start: _s, end: _e, ...rest } = patch
-  const prev: Block[] = []
-  setState((s) => ({
-    blocks: s.blocks.map((b) => {
-      if (!inScope(b, target, scope)) return b
-      prev.push(b)
-      const start = b.id === id && patch.start ? patch.start : dStart ? toPerthIso(ms(b.start) + dStart) : b.start
-      const end = b.id === id && patch.end ? patch.end : dEnd ? toPerthIso(ms(b.end) + dEnd) : b.end
-      // a routine block that is edited becomes Sahaj's own, so it no longer looks like the default
-      return { ...b, ...rest, start, end, updated: blockStamp() }
-    }),
-  }))
-  return prev
+export function updateBlock(id: string, patch: Partial<Block>, scope: Scope = 'one'): Change {
+  const r = seriesUpdate(state.blocks, id, patch, scope, () => newId('b'))
+  return r ? commit(r.put, r.del) : NO_CHANGE
 }
 
-export function deleteBlock(id: string, scope: Scope = 'one'): Block[] {
-  const target = state.blocks.find((b) => b.id === id)
-  if (!target) return []
-  const gone = state.blocks.filter((b) => inScope(b, target, scope))
-  const ids = new Set(gone.map((b) => b.id))
-  setState((s) => ({ blocks: s.blocks.filter((b) => !ids.has(b.id)) }))
-  return gone
+/**
+ * Delete a block. For one occurrence of a series: 'one' skips that date, 'following' ends
+ * the rule the day before, 'all' removes the master and its detached copies.
+ */
+export function deleteBlock(id: string, scope: Scope = 'one'): Change {
+  const r = seriesDelete(state.blocks, id, scope)
+  return r ? commit(r.put, r.del) : NO_CHANGE
 }
 
-/** Undo: put back old copies (replacing any newer versions with the same id). */
-export function restoreBlocks(prev: Block[]): void {
-  const byId = new Map(prev.map((b) => [b.id, { ...b, updated: blockStamp() }]))
-  setState((s) => ({ blocks: [...s.blocks.filter((b) => !byId.has(b.id)), ...byId.values()] }))
-}
-
-/** Turn one block into a repeating series until a date. Returns how many were added. */
-export function repeatBlock(id: string, kind: RepeatKind, until: string): number {
+/** Set (or clear) the repeat rule on a block. Returns what changed. */
+export function setRepeat(id: string, rule: RepeatRule | null): Change {
   const b = state.blocks.find((x) => x.id === id)
-  if (!b) return 0
-  const series = expandRepeat(b, kind, until, () => newId('b'), blockStamp())
-  setState((s) => ({ blocks: [...s.blocks.filter((x) => x.id !== id), ...series] }))
-  return series.length - 1
+  if (!b) return NO_CHANGE
+  return commit([{ ...b, repeat: rule, seriesId: rule ? null : b.seriesId, recurrenceId: rule ? null : b.recurrenceId }])
 }
 
 // categories (schedule)
@@ -499,7 +523,8 @@ export function deleteMark(id: string): void {
 
 // standard week
 export function saveStandardWeek(weekStart: string): number {
-  const items = weekToTemplate(state.blocks, weekStart, () => newId('w'), now())
+  // repeating blocks already repeat, so the standard week leaves them out
+  const items = weekToTemplate(state.blocks.filter((b) => !b.repeat), weekStart, () => newId('w'), now())
   setState(() => ({ template: items }))
   return items.length
 }
@@ -507,6 +532,11 @@ export function applyStandardWeek(weekStart: string): Block[] {
   const fresh = stampTemplate(state.template, weekStart, state.blocks, () => newId('b'), now())
   setState((s) => ({ blocks: [...s.blocks, ...fresh] }))
   return fresh
+}
+
+/** Settings → Schedule "Hours shown". Kept on this device (not a data file). */
+export function setSchedHours(h: SchedHours): void {
+  setState(() => ({ schedHours: h }), false)
 }
 
 // ---------- holdings (Settings → Holdings) ----------

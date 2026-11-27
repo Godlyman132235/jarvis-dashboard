@@ -37,3 +37,8 @@
 
 /* FullCalendar's own event box stays invisible: our .jb is the block. */
 .jarvis-cal { --fc-pulse-event: transparent; --fc-pulse-event-contrast: #f2f2f2; }
+
+/* Fit the chosen hours on one screen: FullCalendar's Pulse theme pads each hour label by 8px
+   (which sets a 32px minimum per row). Pinned to @fullcalendar/react 7.1.5's class names; if they
+   change this simply stops applying and the grid scrolls a little instead. */
+.jarvis-cal .fc-pulse-bvX.fc-pulse-uqG { margin-block: 0; top: -8px; }

@@ -2,7 +2,7 @@
 // Jarvis's refreshSnapshot). No new Actions runs. Skips the write when nothing but the time changed.
 import { addDays, todayPerth } from '../app/src/lib/dates'
 import { gatherHealth, healthOf, type Reader } from '../app/src/lib/health'
-import { routineBlocks, type Block } from '../app/src/lib/schedule'
+import { blocksForDays, type Block } from '../app/src/lib/schedule'
 import type { Todo } from '../app/src/lib/todo'
 import type { Outlet, Story } from '../app/src/news/core'
 import type { DataClient } from '../mcp/src/github'
@@ -33,8 +33,7 @@ export async function writeWidget(data: DataClient, o: { now?: Date; portfolio?:
     gatherHealth(read),
   ])
   // routine (sleep, school, Muay Thai, work) the app has not saved yet, as Jarvis does
-  const ids = new Set((saved ?? []).map((b) => b.id))
-  const blocks = [...(saved ?? []), ...routineBlocks(addDays(today, -1), 3).filter((b) => !ids.has(b.id))]
+  const blocks = blocksForDays(saved ?? [], addDays(today, -1), 3) // repeats expanded
   const names = new Map((outlets ?? []).map((x) => [x.id, x.name]))
   const built = buildWidget({ todos: todos ?? [], blocks, stories: stories ?? [], outletName: (id) => names.get(id) ?? id, portfolio: o.portfolio, health: healthOf(inputs, now) }, now)
   // merge with the stored file at save time (re-read on a clash), so a newer portfolio the app or

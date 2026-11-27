@@ -46,6 +46,17 @@ const CASES = {
     good: [{ id: 'b2', title: 'Gym', category: 'Gym', start: T, end: T, source: 'app', templateId: null, seriesId: 's1', color: '#2BB673', note: 'legs', pins: ['p1'], updated: T }],
     bad:  [{ id: 'b2', title: 'Gym', category: 'Gym', start: T, end: T, source: 'app', color: 'green', updated: T }],
   },
+  'schedule.blocks (repeat rule + exception)': {
+    schema: 'schedule.blocks',
+    good: [
+      { id: 'b3', title: 'Gym', category: 'Gym', start: T, end: T, source: 'app', allDay: false, location: 'PCYC', remindMin: 5, updated: T,
+        repeat: { freq: 'weekly', interval: 2, byDay: [1, 3], ends: { type: 'never' }, exdates: ['2026-12-07'], tz: 'Australia/Perth' } },
+      { id: 'b4', title: 'Gym (late)', category: 'Gym', start: T, end: T, source: 'app', seriesId: 'b3', recurrenceId: '2026-12-07', repeat: null, remindMin: null, updated: T },
+      { id: 'b5', title: 'Run', category: 'Gym', start: T, end: T, source: 'jarvis', repeat: { freq: 'daily', interval: 1, ends: { type: 'count', n: 10 }, tz: 'Australia/Perth' }, updated: T },
+      { id: 'b6', title: 'Camp', category: 'Rest', start: T, end: T, source: 'app', allDay: true, repeat: { freq: 'weekly', interval: 1, byDay: [6], ends: { type: 'until', date: '2027-03-01' }, tz: 'Australia/Perth' }, updated: T },
+    ],
+    bad: [{ id: 'b3', title: 'Gym', category: 'Gym', start: T, end: T, source: 'app', updated: T, repeat: { freq: 'monthly', interval: 0, byDay: [7], ends: { type: 'sometime' }, tz: 'Australia/Perth' } }],
+  },
   'schedule.pins': {
     good: [{ id: 'p1', name: 'Exam', icon: '📝', color: '#F26B2B', note: null, updated: T }],
     bad:  [{ id: 'p1', name: 'Exam', icon: '📝', color: 'orange', updated: T }],

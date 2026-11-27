@@ -19,20 +19,28 @@ import {
   type TodoSettings,
 } from '../../app/src/lib/todo'
 import {
+  applyEdit,
+  blocksForDays,
   blocksOn,
-
   DEFAULT_SCHED_CATEGORIES,
-  expandRepeat,
+  describeRepeat,
   findFreeTime,
   iso as isoAt,
+  migrateSeries,
   ms,
+  occurrenceRef,
   planInFreeTime,
-  routineBlocks,
+  ruleFromKind,
+  seriesDelete,
+  seriesUpdate,
   toPerthIso,
   wall,
   type Block,
+  type RepeatEnds,
   type RepeatKind,
+  type RepeatRule,
   type SchedCategory,
+  type Scope,
 } from '../../app/src/lib/schedule'
 import { addDays, shortDate, weekday as wd } from '../../app/src/lib/dates'
 import { cardId, checkCard, renderCard, type Card } from './cards'
@@ -389,13 +397,14 @@ export class Jarvis {
 
   // ---------- schedule ----------
 
-  /** Saved blocks plus routine blocks (which the app generates) for the days asked, without duplicates. */
+  /**
+   * Saved blocks (repeat rules expanded into the days asked, ids "<master>@<date>") plus routine
+   * blocks the app generates, without duplicates. Older copied-out series are read as rules too.
+   */
   async blocksAround(from: string, days: number): Promise<Block[]> {
-    const saved = (await this.data.readJson<Block[]>(BLOCKS)).data ?? []
-    const ids = new Set(saved.map((b) => b.id))
+    const saved = migrateSeries((await this.data.readJson<Block[]>(BLOCKS)).data ?? [])
     // routine the app hasn't saved yet; once saved (or deleted after saving), the saved copy wins
-    const routine = routineBlocks(addDays(from, -1), days + 1).filter((b) => !ids.has(b.id))
-    return [...saved, ...routine]
+    return blocksForDays(saved, addDays(from, -1), days + 1)
   }
 
   private async schedCategoryNames(): Promise<string[]> {
@@ -407,7 +416,9 @@ export class Jarvis {
     const s = wall(b.start)
     const e = wall(b.end)
     const day = `${DAY_SHORT[wd(s.date)]} ${shortDate(s.date)}`
-    return `${b.id} | ${day} ${s.hm}–${e.hm}${e.date !== s.date ? ' (next day)' : ''} | ${b.title} | ${b.category}${b.source !== 'app' ? ` | ${b.source}` : ''}${b.seriesId ? ' | repeats' : ''}`
+    const when = b.allDay ? `${day} all day` : `${day} ${s.hm}–${e.hm}${e.date !== s.date ? ' (next day)' : ''}`
+    const rep = b.repeat ? ` | ${describeRepeat(b.repeat).toLowerCase()}` : b.recurrenceId && b.id.includes('@') ? ' | repeats' : ''
+    return `${b.id} | ${when} | ${b.title} | ${b.category}${b.source !== 'app' ? ` | ${b.source}` : ''}${b.location ? ` | at ${b.location}` : ''}${rep}`
   }
 
   private parseDay(text: string | undefined): string {
@@ -434,7 +445,26 @@ ${uniq.join('\n')}`
     return all.filter((b) => b.id !== skip && ms(b.start) < ms(e) && ms(b.end) > ms(s))
   }
 
-  async addBlock(i: { title: string; category: string; date: string; start: string; end?: string; minutes?: number; note?: string; repeat?: RepeatKind; until?: string }): Promise<string> {
+  /** A repeat rule from add_block's words: preset + every N + days + an end. */
+  private ruleOf(i: { repeat?: RepeatKind | 'custom'; every?: number; on_days?: string[]; until?: string; times?: number }, date: string): RepeatRule | null {
+    if (!i.repeat) {
+      if (i.until || i.times || i.every || i.on_days) throw new DataError('Give repeat (daily, weekdays, weekly, fortnightly or custom) to make a block repeat.')
+      return null
+    }
+    if (i.until && i.times) throw new DataError('Give until or times, not both.')
+    const ends: RepeatEnds = i.until ? { type: 'until', date: this.parseDue(i.until) } : i.times ? { type: 'count', n: i.times } : { type: 'never' }
+    if (ends.type === 'until' && ends.date < date) throw new DataError(`until (${ends.date}) is before the first day (${date}).`)
+    if (i.repeat !== 'custom') return ruleFromKind(i.repeat, date, ends)
+    const names = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+    const byDay = (i.on_days ?? []).map((d) => {
+      const n = names.indexOf(d.trim().toLowerCase().slice(0, 3))
+      if (n < 0) throw new DataError(`"${d}" is not a weekday. Use mon, tue, wed, thu, fri, sat, sun.`)
+      return n
+    })
+    return { freq: 'weekly', interval: i.every ?? 1, byDay: byDay.length ? [...new Set(byDay)].sort() : [wd(date)], ends, tz: 'Australia/Perth' }
+  }
+
+  async addBlock(i: { title: string; category: string; date: string; start: string; end?: string; minutes?: number; note?: string; location?: string; remind_min?: number | null; repeat?: RepeatKind | 'custom'; every?: number; on_days?: string[]; until?: string; times?: number }): Promise<string> {
     const valid = await this.schedCategoryNames()
     const category = valid.find((c) => c.toLowerCase() === i.category.trim().toLowerCase())
     if (!category) throw new DataError(`There's no "${i.category}" schedule category. Pick from: ${valid.join(', ')}.`)
@@ -447,22 +477,30 @@ ${uniq.join('\n')}`
       end = isoAt(i.end > i.start ? date : addDays(date, 1), i.end)
     } else end = toPerthIso(ms(start) + (i.minutes ?? 60) * 60000)
     if (ms(end) - ms(start) > 16 * 3600_000) throw new DataError('A block can be at most 16 hours long.')
+    const repeat = this.ruleOf(i, date)
     const stamp = iso()
-    const base: Block = { id: newId('b'), title: i.title.trim(), category, start, end, source: 'jarvis', templateId: null, seriesId: null, color: null, note: i.note?.trim() || null, pins: [], updated: stamp }
-    const series = i.repeat ? expandRepeat(base, i.repeat, i.until ? this.parseDue(i.until) : addDays(date, 56), () => newId('b'), stamp) : [base]
+    const base: Block = {
+      id: newId('b'), title: i.title.trim(), category, start, end, source: 'jarvis', templateId: null, seriesId: null, color: null,
+      note: i.note?.trim() || null, pins: [], ...(i.location?.trim() ? { location: i.location.trim() } : {}),
+      ...(i.remind_min !== undefined ? { remindMin: i.remind_min } : {}), ...(repeat ? { repeat } : {}), updated: stamp,
+    }
     const around = await this.blocksAround(date, 2)
     const clash = this.overlaps(around, start, end)
-    await this.data.update<Block[]>(BLOCKS, [], (cur) => [...cur, ...series], validate, `jarvis: add block "${base.title}"`)
+    // one block: a repeat is stored once as a rule (the app and Jarvis expand it for the days they show)
+    await this.data.update<Block[]>(BLOCKS, [], (cur) => [...cur, base], validate, `jarvis: add block "${base.title}"`)
     return [
-      `Added: ${this.blockRow(series[0])}${series.length > 1 ? ` and ${series.length - 1} repeats` : ''}`,
+      `Added: ${this.blockRow(base)}`,
       clash.length ? `Note: it overlaps ${clash.map((b) => `${b.title} ${wall(b.start).hm}–${wall(b.end).hm}`).join(', ')}.` : '',
     ].filter(Boolean).join('\n')
   }
 
-  /** Find one block by id, or by title on a day. */
+  /** Find one block by id (an occurrence id "<id>@<date>" too), or by title on a day. */
   private findBlock(all: Block[], ref: string, date?: string): Block {
     const byId = all.find((b) => b.id === ref)
     if (byId) return byId
+    // a series' own id: its occurrence on that day (or the next one)
+    const series = all.filter((b) => b.seriesId === ref && b.id.startsWith(`${ref}@`))
+    if (series.length) return (date ? series.find((b) => wall(b.start).date === date) : undefined) ?? series.filter((b) => ms(b.end) > this.now().getTime())[0] ?? series[0]
     const r = ref.trim().toLowerCase()
     let m = all.filter((b) => b.title.toLowerCase().includes(r))
     if (date) m = m.filter((b) => wall(b.start).date === date)
@@ -472,10 +510,26 @@ ${uniq.join('\n')}`
     throw new DataError(`"${ref}" matches ${m.length} blocks. Use the id:\n${m.slice(0, 8).map((b) => this.blockRow(b)).join('\n')}`)
   }
 
-  async moveBlock(i: { block: string; on?: string; date?: string; start?: string; end?: string; minutes?: number }): Promise<string> {
+  /** Write one series-aware edit to blocks.json (re-read at write time, so the latest file is used). */
+  private async writeEdit(make: (cur: Block[]) => { put: Block[]; del: string[] } | null, msg: string): Promise<void> {
+    await this.data.update<Block[]>(
+      BLOCKS,
+      [],
+      (cur0) => {
+        const cur = migrateSeries(cur0)
+        const e = make(cur)
+        if (!e) throw new DataError('That block is no longer there. Use list_blocks to see ids.')
+        return applyEdit(cur, e, iso())
+      },
+      validate,
+      msg,
+    )
+  }
+
+  async moveBlock(i: { block: string; on?: string; date?: string; start?: string; end?: string; minutes?: number; scope?: Scope }): Promise<string> {
     if (i.start && !HM.test(i.start)) throw new DataError('start must be a 24h time like 16:30.')
     if (i.end && !HM.test(i.end)) throw new DataError('end must be a 24h time like 18:00.')
-    const on = i.on ? this.parseDay(i.on) : undefined
+    const on = i.on ? this.parseDay(i.on) : (occurrenceRef(i.block)?.date ?? undefined)
     const around = await this.blocksAround(on ?? this.today(), on ? 2 : 14)
     const b = this.findBlock(around, i.block, on)
     const s0 = wall(b.start)
@@ -483,25 +537,30 @@ ${uniq.join('\n')}`
     const date = i.date ? this.parseDay(i.date) : s0.date
     const start = isoAt(date, i.start ?? s0.hm)
     const end = i.end ? isoAt(i.end > (i.start ?? s0.hm) ? date : addDays(date, 1), i.end) : toPerthIso(ms(start) + (i.minutes ? i.minutes * 60000 : len))
-    const moved: Block = { ...b, start, end, updated: iso() }
-    await this.data.update<Block[]>(
-      BLOCKS,
-      [],
-      (cur) => (cur.some((x) => x.id === b.id) ? cur.map((x) => (x.id === b.id ? moved : x)) : [...cur, moved]),
-      validate,
-      `jarvis: move block "${b.title}"`,
-    )
+    const scope = i.scope ?? 'one'
+    const moved: Block = { ...b, start, end }
+    if (b.source === 'routine' && !b.id.includes('@')) {
+      // routine the app hasn't saved yet: save the moved copy
+      await this.writeEdit((cur) => ({ put: [{ ...(cur.find((x) => x.id === b.id) ?? b), start, end }], del: [] }), `jarvis: move block "${b.title}"`)
+    } else {
+      await this.writeEdit((cur) => seriesUpdate(cur, b.id, { start, end }, scope, () => newId('b')), `jarvis: move block "${b.title}"`)
+    }
+    const series = b.id.includes('@')
+    const what = !series ? '' : scope === 'all' ? ' (and the whole series)' : scope === 'following' ? ' (and every later one)' : ' (this one only; the rest of the series stays)'
     const clash = this.overlaps(await this.blocksAround(date, 2), start, end, b.id)
-    return [`Moved: ${this.blockRow(moved)}`, clash.length ? `Note: it now overlaps ${clash.map((x) => x.title).join(', ')}.` : ''].filter(Boolean).join('\n')
+    return [`Moved: ${this.blockRow(moved)}${what}`, clash.length ? `Note: it now overlaps ${clash.map((x) => x.title).join(', ')}.` : ''].filter(Boolean).join('\n')
   }
 
-  async deleteBlock(i: { block: string; on?: string }): Promise<string> {
-    const on = i.on ? this.parseDay(i.on) : undefined
+  async deleteBlock(i: { block: string; on?: string; scope?: Scope }): Promise<string> {
+    const on = i.on ? this.parseDay(i.on) : (occurrenceRef(i.block)?.date ?? undefined)
     const around = await this.blocksAround(on ?? this.today(), on ? 2 : 14)
     const b = this.findBlock(around, i.block, on)
-    await this.data.update<Block[]>(BLOCKS, [], (cur) => cur.filter((x) => x.id !== b.id), validate, `jarvis: delete block "${b.title}"`)
+    const scope = i.scope ?? 'one'
+    await this.writeEdit((cur) => seriesDelete(cur, b.id, scope) ?? { put: [], del: [] }, `jarvis: delete block "${b.title}"`)
     if (b.source === 'routine') return `Removed ${b.title} on ${wall(b.start).date} from the saved schedule. Note: routine comes back on devices that haven't synced it yet; delete it in the app to be sure.`
-    return `Deleted: ${this.blockRow(b)}. (Undo in the app's Schedule, or ask me to add it back.)`
+    const series = b.id.includes('@')
+    const what = !series ? '' : scope === 'all' ? ' and the whole series' : scope === 'following' ? ' and every later one' : ' (only this day; the series goes on)'
+    return `Deleted: ${this.blockRow(b)}${what}. (Undo in the app's Schedule, or ask me to add it back.)`
   }
 
   async findFree(i: { before: string; minutes_needed?: number; from?: string; min_chunk?: number; max_chunk?: number; day_start?: string; day_end?: string }): Promise<string> {

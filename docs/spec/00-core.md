@@ -60,7 +60,12 @@ round 3 answers (22 Nov 2026, B7) folded in. This file plus the current
 todos/items.json      [{id,title,desc,due,dueTime,priority:1-4,categories[],subtasks[],done,doneAt,created,updated}]
 habits/habits.json    [{id,name,days[0-6],remindAt:"18:00",created}]
 habits/log.json       {"YYYY-MM-DD":[habitId]}
-schedule/blocks.json  [{id,title,category,start,end,source:"app|jarvis|reconnect|routine",templateId?,updated}]
+schedule/blocks.json  [{id,title,category,start,end,source:"app|jarvis|reconnect|routine",templateId?,color?,note?,pins[]?,
+                       allDay?,location?,remindMin?(min before; missing=5, null=none),
+                       repeat?:{freq:"daily|weekly",interval,byDay?[0-6],ends:{type:"never"}|{type:"until",date}|{type:"count",n},
+                                exdates?[date],tz:"Australia/Perth"}   (only on a series' first block),
+                       seriesId?,recurrenceId?(date)   (a detached exception of series seriesId),updated}]
+                      Repeats are stored once and expanded only for the window needed (lib/schedule.ts expandRepeats)
 schedule/template.json    standard week blocks
 schedule/categories.json  [{name,color}]  default: School, Study, Training, Work, Gym, Projects, Social, Rest (all editable)
 schedule/pins.json    [{id,name,icon,color,note}]  custom pins; blocks carry pins[] (B8)

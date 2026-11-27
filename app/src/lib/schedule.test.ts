@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   applyTemplate,
   currentBlock,
-  expandRepeat,
+  expandRepeats,
   findFreeTime,
   hoursByCategory,
   iso,
@@ -10,6 +10,7 @@ import {
   planInFreeTime,
   routineAt,
   routineBlocks,
+  ruleFromKind,
   startOfWeek,
   weekToTemplate,
   type Block,
@@ -65,16 +66,17 @@ describe('weeks, repeats, templates', () => {
     expect(startOfWeek('2026-11-29')).toBe('2026-11-23') // Sunday
     expect(startOfWeek('2026-11-30')).toBe('2026-11-30')
   })
-  it('weekly repeat keeps time and length, shares a series id', () => {
-    const b = blk({ id: 'gym', start: iso('2026-11-25', '17:00'), end: iso('2026-11-25', '18:30') })
-    const s = expandRepeat(b, 'weekly', '2026-12-16', id, S)
+  it('weekly repeat keeps time and length; every occurrence points at the master', () => {
+    const b = blk({ id: 'gym', start: iso('2026-11-25', '17:00'), end: iso('2026-11-25', '18:30'), repeat: ruleFromKind('weekly', '2026-11-25', { type: 'until', date: '2026-12-16' }) })
+    const s = expandRepeats([b], iso('2026-11-23', '00:00'), iso('2027-01-31', '00:00'))
     expect(s.map((x) => x.start)).toEqual(['2026-11-25', '2026-12-02', '2026-12-09', '2026-12-16'].map((d) => iso(d, '17:00')))
-    expect(new Set(s.map((x) => x.seriesId)).size).toBe(1)
-    expect(s[3].end).toBe(iso('2026-12-16', '18:30'))
+    expect(new Set(s.map((x) => x.seriesId))).toEqual(new Set(['gym']))
+    expect(s[3]).toMatchObject({ id: 'gym@2026-12-16', end: iso('2026-12-16', '18:30'), recurrenceId: '2026-12-16' })
+    expect(s[0].repeat).toBeUndefined()
   })
   it('weekdays repeat skips Sat and Sun', () => {
-    const b = blk({ start: iso('2026-11-27', '07:00'), end: iso('2026-11-27', '07:30') })
-    expect(expandRepeat(b, 'weekdays', '2026-12-01', id, S).map((x) => x.start.slice(0, 10))).toEqual(['2026-11-27', '2026-11-30', '2026-12-01'])
+    const b = blk({ start: iso('2026-11-27', '07:00'), end: iso('2026-11-27', '07:30'), repeat: ruleFromKind('weekdays', '2026-11-27', { type: 'until', date: '2026-12-01' }) })
+    expect(expandRepeats([b], iso('2026-11-23', '00:00'), iso('2026-12-31', '00:00')).map((x) => x.start.slice(0, 10))).toEqual(['2026-11-27', '2026-11-30', '2026-12-01'])
   })
   it('save a week as standard and stamp it on another week once', () => {
     const wk = [blk({ start: iso('2026-11-25', '17:00'), end: iso('2026-11-25', '18:00'), title: 'Gym', category: 'Gym' }), ...routineBlocks('2026-11-23', 7)]

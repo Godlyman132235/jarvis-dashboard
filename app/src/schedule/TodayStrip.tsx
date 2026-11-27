@@ -1,12 +1,23 @@
-import { useEffect, useRef, useState } from 'react'
-import { clockPerth, todayPerth } from '../lib/dates'
-import { blocksOn, currentBlock, iso, ms, nextBlock, wall } from '../lib/schedule'
-import { useStore } from '../lib/store'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { addDays, clockPerth, todayPerth } from '../lib/dates'
+import { blocksOn, currentBlock, expandRepeats, hmToMin, iso, ms, nextBlock, wall, type Block } from '../lib/schedule'
+import { DEFAULT_SCHED_HOURS, useStore, type SchedHours } from '../lib/store'
 import { catColor } from './parts'
 import './blocks.css'
 
-const START = 6 * 60
-const END = 23 * 60
+/** Settings → Schedule "Hours shown" in minutes from midnight (default 06:00–24:00). */
+function range(h: SchedHours = DEFAULT_SCHED_HOURS): { START: number; END: number } {
+  const a = hmToMin(h.start)
+  const z = h.end === '24:00' ? 1440 : hmToMin(h.end)
+  return z > a ? { START: a, END: z } : { START: 360, END: 1440 }
+}
+
+/** Saved blocks with repeats expanded, yesterday to tomorrow (enough for now/next and today). */
+function useTodayBlocks(): Block[] {
+  const blocks = useStore((s) => s.blocks)
+  const today = todayPerth()
+  return useMemo(() => expandRepeats(blocks, iso(addDays(today, -1), '00:00'), iso(addDays(today, 2), '00:00')), [blocks, today])
+}
 
 function useNow() {
   const [t, setT] = useState(Date.now())
@@ -19,7 +30,7 @@ function useNow() {
 
 /** "Now: Study until 17:30" — names the current block even when it sits outside 06:00–23:00. */
 function NowLine({ t }: { t: number }) {
-  const blocks = useStore((s) => s.blocks)
+  const blocks = useTodayBlocks()
   const cats = useStore((s) => s.schedCats)
   const cur = currentBlock(blocks, t)
   const nxt = nextBlock(blocks.filter((b) => b.source !== 'routine' || b.category !== 'Rest'), t)
@@ -43,14 +54,28 @@ function NowLine({ t }: { t: number }) {
   )
 }
 
-/** Home right rail: today 06:00–23:00 with blocks, red now-line, auto-scrolled to now. */
+/** Home right rail: today (06:00–24:00 by default) with blocks, red now-line, auto-scrolled to now. */
 export function TodayStrip({ big = false }: { big?: boolean }) {
   const t = useNow()
-  const blocks = useStore((s) => s.blocks)
+  const blocks = useTodayBlocks()
   const cats = useStore((s) => s.schedCats)
   const pins = useStore((s) => s.pins)
+  const { START, END } = range(useStore((s) => s.schedHours))
   const ref = useRef<HTMLDivElement>(null)
-  const hourPx = big ? 64 : 48
+  // the hours fill the panel: size each hour from the panel's height (never below a readable minimum)
+  const minPx = big ? 40 : 26
+  const [fitPx, setFitPx] = useState<number | null>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => {
+      const px = (el.clientHeight - 12) / ((END - START) / 60)
+      setFitPx((old) => (px > 0 && (old === null || Math.abs(old - px) > 0.5) ? px : old))
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [START, END])
+  const hourPx = Math.max(minPx, fitPx ?? (big ? 64 : 48))
   const today = todayPerth()
   const nowMin = wall(t).min
   const inDay = nowMin >= START && nowMin <= END
@@ -72,8 +97,8 @@ export function TodayStrip({ big = false }: { big?: boolean }) {
       <NowLine t={t} />
       <div ref={ref} className="scroll-quiet relative min-h-0 flex-1 overflow-y-auto">
         <div className="relative" style={{ height: ((END - START) / 60) * hourPx + 12 }}>
-          {Array.from({ length: 18 }, (_, i) => 6 + i).map((h) => (
-            <div key={h} className="absolute inset-x-0 flex items-start gap-2" style={{ top: (h - 6) * hourPx }}>
+          {Array.from({ length: (END - START) / 60 + 1 }, (_, i) => START / 60 + i).filter((h) => Number.isInteger(h)).map((h) => (
+            <div key={h} className="absolute inset-x-0 flex items-start gap-2" style={{ top: (h * 60 - START) / 60 * hourPx }}>
               <span className={`num w-9 shrink-0 -translate-y-[7px] text-right text-[10.5px] text-faint ${inDay && Math.abs(nowMin - h * 60) < 14 ? 'invisible' : ''}`}>
                 {String(h).padStart(2, '0')}:00
               </span>
@@ -116,7 +141,8 @@ export function TodayStrip({ big = false }: { big?: boolean }) {
 /** Phone/tablet: the Now strip that leads the page. */
 export function NowStrip() {
   const t = useNow()
-  const blocks = useStore((s) => s.blocks)
+  const blocks = useTodayBlocks()
+  const { START, END } = range(useStore((s) => s.schedHours))
   const cats = useStore((s) => s.schedCats)
   const today = todayPerth()
   const dayStart = ms(iso(today, '00:00'))
@@ -137,7 +163,7 @@ export function NowStrip() {
             <span key={b.id} className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full" style={{ left: `${pct(s)}%`, width: `${Math.max(1, pct(e) - pct(s))}%`, background: catColor(cats, b), opacity: b.source === 'routine' ? 0.45 : 0.9 }} />
           )
         })}
-        {[6, 9, 12, 15, 18, 21].map((h) => (
+        {[3, 6, 9, 12, 15, 18, 21].filter((h) => h * 60 >= START && h * 60 < END).map((h) => (
           <span key={h} className="num absolute -top-1 -translate-x-1/2 text-[9.5px] text-faint" style={{ left: `${pct(h * 60)}%` }}>{h}</span>
         ))}
         <span className="absolute top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-full bg-down shadow-[0_0_8px_#E5484D]" style={{ left: `${pct(wall(t).min)}%` }} />

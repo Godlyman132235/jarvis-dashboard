@@ -7,7 +7,7 @@ import type { Habit, HabitLog } from './habits'
 import { logKeys, mergeItems, mergeLog, newest } from './merge'
 import { getState, setState, subscribe, type Req } from './store'
 import type { Todo, TodoSettings } from './todo'
-import type { Block, Mark, Pin, SchedCategory, TemplateItem } from './schedule'
+import { migrateSeries, type Block, type Mark, type Pin, type SchedCategory, type TemplateItem } from './schedule'
 import type { Lot } from './market'
 import { normWatch, type WatchItem } from './watchlist'
 
@@ -245,7 +245,8 @@ export function syncNow(): Promise<void> {
         syncFile<TodoSettings>('todos/settings.json', (r) => newest(s.settings, r)),
         syncFile<Habit[]>('habits/habits.json', (r) => mergeItems(s.habits, r ?? [], s.base.habits)),
         syncFile<HabitLog>('habits/log.json', (r) => mergeLog(s.log, r ?? {}, s.base.log)),
-        syncFile<Block[]>('schedule/blocks.json', (r) => mergeItems(s.blocks, r ?? [], s.base.blocks)),
+        // older copied-out repeats (from any device or Jarvis) collapse to one rule before merging
+        syncFile<Block[]>('schedule/blocks.json', (r) => migrateSeries(mergeItems(migrateSeries(s.blocks), migrateSeries(r ?? []), s.base.blocks))),
         syncFile<SchedCategory[]>('schedule/categories.json', (r) =>
           mergeItems(normCats(s.schedCats) as (SchedCategory & { id: string })[], normCats(r), s.base.schedCats),
         ),

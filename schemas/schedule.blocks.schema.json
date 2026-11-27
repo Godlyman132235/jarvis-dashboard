@@ -81,6 +81,138 @@
           "null"
         ],
         "maxLength": 2000
+      },
+      "recurrenceId": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "description": "detached exception: the Perth date of the occurrence it replaces"
+      },
+      "repeat": {
+        "description": "repeat rule, only on a series master (RFC 5545-like); occurrences are expanded by the reader",
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "freq",
+              "interval",
+              "ends",
+              "tz"
+            ],
+            "properties": {
+              "freq": {
+                "enum": [
+                  "daily",
+                  "weekly"
+                ]
+              },
+              "interval": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 52
+              },
+              "byDay": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 6
+                },
+                "minItems": 1,
+                "maxItems": 7,
+                "uniqueItems": true
+              },
+              "ends": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "type"
+                    ],
+                    "properties": {
+                      "type": {
+                        "const": "never"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "type",
+                      "date"
+                    ],
+                    "properties": {
+                      "type": {
+                        "const": "until"
+                      },
+                      "date": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "type",
+                      "n"
+                    ],
+                    "properties": {
+                      "type": {
+                        "const": "count"
+                      },
+                      "n": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 999
+                      }
+                    }
+                  }
+                ]
+              },
+              "exdates": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "uniqueItems": true
+              },
+              "tz": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        ]
+      },
+      "allDay": {
+        "type": "boolean"
+      },
+      "location": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "maxLength": 200
+      },
+      "remindMin": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 0,
+        "maximum": 1440,
+        "description": "reminder lead time in minutes; missing = 5, null = none"
       }
     }
   }
