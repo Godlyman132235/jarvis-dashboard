@@ -150,7 +150,7 @@ export interface Picked {
   iso2: string | null
 }
 let picked: Picked | null = null
-let focus: { lon: number; lat: number; zoom: number; at: number } | null = null
+let focus: { lon: number; lat: number; zoom: number; at: number; bbox?: [number, number, number, number] } | null = null
 const kl = new Set<() => void>()
 const emit = () => kl.forEach((l) => l())
 /** Pick a pin: the World news panel filters to stories near it. Same pattern as pickTicker. */
@@ -160,8 +160,8 @@ export function pickPin(p: Picked | null) {
 }
 export const usePickedPin = () => useSyncExternalStore((l) => (kl.add(l), () => kl.delete(l)), () => picked)
 /** A story asks the map to fly to its place. */
-export function flyTo(lon: number, lat: number, zoom = 4) {
-  focus = { lon, lat, zoom, at: Date.now() }
+export function flyTo(lon: number, lat: number, zoom = 4, bbox?: [number, number, number, number]) {
+  focus = { lon, lat, zoom, at: Date.now(), ...(bbox ? { bbox } : {}) }
   emit()
 }
 export const useFocus = () => useSyncExternalStore((l) => (kl.add(l), () => kl.delete(l)), () => focus)

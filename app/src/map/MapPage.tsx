@@ -7,7 +7,8 @@ import { useStore } from '../lib/store'
 import { useNews } from '../news/data'
 import { openStory } from '../news/StoryView'
 import { distanceKm, inWindow, LAYERS, type LayerId, type Pin, type PinProps, type Place, type Window } from './core'
-import { pickPin, setPrefs, toggleLayer, useFocus, useMapData, usePickedPin, usePrefs, flyTo } from './data'
+import { flyTo, pickPin, setPrefs, toggleLayer, useFocus, useMapData, usePickedPin, usePrefs } from './data'
+import { PlaceSearch } from './PlaceSearch'
 import type { PickedPin } from './MapView'
 import gazetteer from '../../../jobs/gazetteer.json'
 const MapView = lazy(() => import('./MapView'))
@@ -244,11 +245,9 @@ export default function MapPage() {
   const focus = useFocus()
   const pickedPin = usePickedPin()
   const [sel, setSel] = useState<PickedPin | null>(null)
-  const [q, setQ] = useState('')
   const search = useRef<HTMLInputElement>(null)
   const now = new Date()
   const counts = useMemo(() => Object.fromEntries(LAYERS.map((l) => [l.id, (data.layers[l.id] ?? []).filter((p) => inWindow(p.properties, prefs.window, now)).length])), [data.layers, prefs.window]) // eslint-disable-line react-hooks/exhaustive-deps
-  const matches = q.trim().length >= 2 ? places.filter((p) => [p.n, ...p.a].some((n) => n.toLowerCase().startsWith(q.trim().toLowerCase()))).slice(0, 6) : []
 
   useEffect(() => {
     // a pick from a list (hotspots, what changed) also opens its detail card
@@ -282,22 +281,7 @@ export default function MapPage() {
               className={`num rounded-[5px] px-2 py-0.5 text-[11.5px] touch-44 ${prefs.window === w ? 'bg-ember/15 text-ember-hot' : 'text-mute hover:text-ink'}`}>{w.toUpperCase()}</button>
           ))}
         </div>
-        <div className="relative min-w-[200px] flex-1 sm:max-w-[320px]">
-          <input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a country, city or strait" aria-label="Find a place (press /)"
-            className="num w-full rounded-md border border-rule bg-transparent px-2 py-1 text-[12.5px] text-ink placeholder:text-faint focus:border-ember/60 focus:outline-none"
-            onKeyDown={(e) => { if (e.key === 'Enter' && matches[0]) { flyTo(matches[0].lon, matches[0].lat, matches[0].t === 'country' ? 3.5 : 5.5); setQ('') } }} />
-          {matches.length > 0 && (
-            <ul className="absolute inset-x-0 top-full z-20 m-0 mt-1 overflow-hidden rounded-md border border-rule bg-[#14151e] p-0 shadow-lg">
-              {matches.map((m) => (
-                <li key={`${m.t}${m.n}`} className="list-none">
-                  <button className="flex w-full justify-between px-2 py-1.5 text-left text-[12.5px] hover:bg-white/[0.05]" onClick={() => { flyTo(m.lon, m.lat, m.t === 'country' ? 3.5 : 5.5); setQ('') }}>
-                    <span className="text-ink">{m.n}</span><span className="text-faint">{m.t}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <PlaceSearch inputRef={search} />
         <button onClick={() => setPrefs({ globe: !prefs.globe })} aria-pressed={prefs.globe} className={`rounded-[5px] px-2 py-0.5 text-[11.5px] touch-44 ${prefs.globe ? 'bg-white/[0.08] text-ink' : 'text-mute hover:text-ink'}`}>Globe</button>
         <span className="ml-auto text-[10.5px] text-faint">
           {data.loading ? 'Loading layers…' : data.error ? `[NO DATA: ${data.error}]` : `Times in Perth (AWST)${data.live.error ? ` · live feed: ${data.live.error}` : ''}`}
