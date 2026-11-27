@@ -19,3 +19,92 @@ One line per session: date, phase, what changed, anything learnt.
   secrets) + 10 tests. `SESSION_KEY` set; `SITE_PASSWORD` set by Sahaj. Learnt: Pages Functions need
   `compatibility_date` in wrangler.toml or the upload fails ("node:stream"). **Phase 0 marked done**
   at Sahaj's request; his two lock checks in docs/spec/phase-0.md still to tick.
+- 2026-11-24 — Phase 1, all sub-steps in one session at Sahaj's request: Vite/React/TS/Tailwind/Motion app in
+  `app/` (home grid 18/32/32/18, phone order Now→To-do→Portfolio→Finance→Map→World, honest placeholders,
+  shared-element full pages, To-do tabs/quick add/repeat/subtasks/sections/labels/saved filters, habits with
+  streaks, Settings, GitHub sync to jarvis-data with 3-way merge, PWA + offline). Schemas widened
+  (todos.items custom fields, new todos.settings). 20 Todoist tasks staged in gitignored `app/public/seed/`,
+  imported only when Sahaj taps "Import all". 22 app tests + 16 schema tests pass. Not yet deployed.
+- 2026-11-24 — Phase 1 fix: tasks are now created only in one "New task" section (top of the home To-do
+  rail; full form: name, description, date, time, priority, categories, repeat, labels; Q opens it). Quick-add
+  boxes removed. Every task row shows an "Edit" button on hover (always shown on touch) that opens the editor.
+  Creating and editing share the same pickers (`app/src/todo/fields.tsx`). Installed skill
+  vercel-labs web-design-guidelines (reviewed: text rules only). 25 app tests pass.
+- 2026-11-25 — Phase 2 (2a–2d in one session at Sahaj's request): `mcp/` jarvis-mcp server with the 10
+  spec tools (SDK v2, Keychain token, schema-checked safe writes with clash retry, reuses app/src/lib
+  logic), `jobs/snapshot.ts`, card validator + `docs/spec/cards.md`, requests schema, Ask Jarvis
+  bubble (iPhone keyboard lift from research, offline queue, request list with answers), registered
+  in Claude Code (connected) and `~/Roamies/Data/mcp.json`, Roamies skill `jarvis-requests`. Faint
+  text raised to #83849A for WCAG AA. Verified: 16 schema + 25 app + 17 server tests, stdio smoke
+  test, live read/write round-trip on jarvis-data, browser E2E against a fake GitHub. Not done (need
+  Sahaj): Keychain token, deploy (blocked by permission check), Roamies restart.
+- 2026-11-25 — Phase 3 (3a, 3b, 3c, 3e in one session): FullCalendar 7.1.5 week/3-day/day/month page
+  (drag create/move/resize, repeats with this/following/all, routine faded+hatched, Google keys
+  c/t/j/k/d/w/m/z), pins on blocks/times/days + filter, standard week, hours-per-category chart, Today
+  and Now strips with real blocks, Settings → Schedule, schemas widened (+pins, marks), sync of 5
+  schedule files, jarvis-mcp list_blocks/add_block/move_block/delete_block/find_free_time + snapshot.
+  Verified: 16 schema + 45 app + 24 server tests, build, smoke, live read, browser run. 3d (Reconnect)
+  blocked: no Compass calendar linked in Reconnect. Not deployed.
+- 2026-11-26 — Phase 4 (4a–4d + MCP; 4f started): price/filings proxy in worker/src/proxy.js served as a
+  Pages Function at /api/* behind the password lock (Yahoo chart, Frankfurter FX, SEC EDGAR facts/filings/
+  Form 4, House disclosure index) and inside `npm run dev`; holdings maths in cents (AUD at buy-date vs today's
+  rate, totals from summed dollars), Settings → Holdings, Portfolio terminal page (command bar, NDX/SPX/XJO/
+  AUDUSD strip, benchmark chart 1D–Since buy with time-weighted "Mine" line, holdings table), home 1D chart,
+  watchlist by industry + research run (5 major + 3 emerging each, SEC industry code / Yahoo listing date
+  as source; found Anthropic listed on Nasdaq 19 Nov 2026), stock page (price+volume, P/E, P/S, market cap,
+  current/quick ratio, avg volume/value traded, P/E and liquidity history, 5y statements, 8 quarters EPS,
+  Form 4 insiders, filings), Congress panel (House PTR index), jarvis-mcp get_quote/get_stats/watch_ticker/
+  add_lot + portfolio in snapshot. lightweight-charts 5.2.0 added (spec chart library). Verified: 24 root +
+  74 app + 30 mcp tests, smoke (19 tools), builds, live browser run 390/1440. Not built: 30-min price job
+  (4e), estimates/next earnings (needs free Alpha Vantage key), 13F holders, supply chain parsing, Congress
+  trade lines (PDF reader package blocked pending Sahaj's OK). Not deployed.
+- 2026-11-26 — Phase 5 (news): 50 outlets with MBFC ratings read that day (4 not rated, 7 questionable:
+  hollow dot, never count toward Confirmed), feeds checked live (49/50 working; Guardian AU 403). Plain-code
+  pipeline in app/src/news (RSS/Atom parse, grouping with name veto + 2-headline rule, majority-vote region/
+  topic, sport/celebrity skipped, badges per skill, neutral headline/description pick, ranking with holdings
+  boost, id carry-over), Alpha Vantage NEWS_SENTIMENT path (per-ticker first) used when a key is set.
+  jobs/news.ts + hourly GitHub Actions workflow write news/stories.json + news/meta.json (skips unchanged);
+  `npm run dev` builds the same stories live at /api/news. App: home Finance panel (holdings/watchlist/
+  economy, click a chart line to filter, news marks on lines) and World panel (India/Australia/USA/World/
+  Geopolitics), full News page (7 sections, topic chips, lead + grid), story page (summary or feed
+  description, left/right framing, large bar with rater names, headlines left→right linking out).
+  jobs/summaries-prompt.md (24 lines). Jarvis snapshot adds top headlines. Verified: 92 app + 24 root +
+  31 mcp tests, smoke, builds, data check, live browser run 390/1440. Incident: Phase 4 test lots had
+  synced to real jarvis-data via the Playwright browser's token; deleted (jarvis-data 97066e9).
+  Not done: job secrets + first run (Sahaj), summary cloud task schedule (Sahaj's OK), Alpha Vantage key.
+- 2026-11-26 — Phase 6 (H1, H2, 6a–6e): H1 news-job guard (<70% feeds keeps last good, stale), Alpha
+  Vantage once a Perth day, stable compact files, >1 MB raw reads + 304 conditional sync, day-file
+  summaries (7-day prune), summary/snapshot trust boundary, CSP _headers, SW ok-only caching, Todoist
+  seed out of builds, ci.yml. H2 ErrorBoundary + lazy pages (main 692→445 KB), stale/source on portfolio
+  totals, tappable rater dots + caption, storage-full guard, phone input/tab/sheet fixes, chart zoom kept,
+  story overlay history/inert. 6a maplibre-gl 6.19.0 (lazy, worker via setWorkerUrl), map core + real
+  fixtures (USGS, GDACS, EONET, NWS, IODA, adsb.lol, GDELT), gazetteer (429 places), story geo, map
+  schemas, /api/map/live, jobs/map.ts + map.yml. 6b–6e map page (layers rail with freshness/limits,
+  24H/48H/7D, search, globe, pin card, what changed, hotspots with parts, holdings overlay, licences),
+  home map (desktop live, phone SVG), pin ↔ story links, economic layer, Jarvis get_map_events /
+  get_hotspots + snapshot lines. Verified: 25 root + 105 app + 37 mcp tests, smoke (21 tools), builds,
+  data check, live dry run of the map job (10/11 layers; bases over 900 KB → capped), browser 390/1440.
+  Needs Sahaj: merge to main + JARVIS_GITHUB_TOKEN secret, first runs. 6f waits for AISStream/FIRMS keys.
+- 2026-11-27 — Phase 8 (8b–8e, finished after a usage cut-off on 26 Nov): widget.json (schema widened, pure
+  buildWidget/fit/pickPortfolio in jobs/widget.ts, writeWidget at the end of the news and map jobs and in
+  Jarvis's refreshSnapshot, the app's WidgetWriter), Status board (healthOf in app/src/lib/health.ts,
+  Settings → Status, `written:` line in snapshot.md), Glance page `#/glance`, Tauri 2 Mac app in tauri/
+  (opens the live site, fallback page, hide-on-close, window memory, single instance, links to the
+  browser, menus, Cmd+1…6, menu-bar item reading widget.json with the Keychain token in Rust, Glance
+  window, open at login), Scriptable widget widgets/jarvis.js, guides docs/mac-app.md and
+  docs/widget-setup.md. Audit fixes: widget writer timer never fired while open, old portfolio kept after
+  lot changes (now a lots fingerprint; no holdings clears), GitHub errors shown as "not set up yet", asks
+  past 25 files not counted, Glance partial totals, news "Stopped" every morning, "tomorrow" for blocks
+  days away, Esc/Q in Glance, no retry, writes from a not-yet-synced device, price-only writes every
+  minute (now 15 min), tray menu rebuilt every minute. /code-review (9, all fixed): app wrote an old
+  schedule and old "all ok" health (now rebuilt and re-checked at save), jobs saved widget.json without a
+  clash check (DataClient.rewrite), menu bar never said "(old)" for a 6 h old file, news "Late" because
+  meta.json is re-saved every 2 h (news ok now <4 h), edits waited behind a 15-min price timer, Glance
+  hid GitHub errors, "Open Status" did nothing when already on that hash, price time now shown in the
+  menu bar and on the iPhone widget. /security-review could not run (no origin/HEAD); reviewed by hand.
+  Found live: the site redirects to Cloudflare
+  Access although the docs say it was dropped; the Mac app now allows that one login host. Verified:
+  31 root + 117 app + 47 mcp + 6 Rust + 6 widget-script tests, both typechecks, app build, mcp smoke
+  (21 tools), screenshots 390/1440 and Glance 330 (writes blocked). Not done (needs Sahaj): 8a (merge/push, JARVIS_GITHUB_TOKEN, deploy,
+  remove Access), OK for @tauri-apps/cli then `npm run mac:install`, iPhone setup. Overview of the whole
+  project: vault note "overview.md".

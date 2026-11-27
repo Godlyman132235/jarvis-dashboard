@@ -14,20 +14,27 @@ export const DATA_DIR =
 // One entry per file in 00-core.md B3. `dir` entries cover every .json in a folder.
 export const MAP = [
   { file: 'todos/items.json',         schema: 'todos.items' },
+  { file: 'todos/settings.json',      schema: 'todos.settings', optional: true }, // app creates it on first sync
   { file: 'habits/habits.json',       schema: 'habits.habits' },
   { file: 'habits/log.json',          schema: 'habits.log' },
   { file: 'schedule/blocks.json',     schema: 'schedule.blocks' },
   { file: 'schedule/template.json',   schema: 'schedule.template' },
   { file: 'schedule/categories.json', schema: 'schedule.categories' },
+  { file: 'schedule/pins.json',       schema: 'schedule.pins', optional: true },  // app creates on first sync
+  { file: 'schedule/marks.json',      schema: 'schedule.marks', optional: true },
   { file: 'holdings/lots.json',       schema: 'holdings.lots' },
   { file: 'watchlist.json',           schema: 'watchlist' },
   { file: 'market/quotes.json',       schema: 'market.quotes' },
   { file: 'market/fx.json',           schema: 'market.fx' },
   { file: 'news/outlets.json',        schema: 'news.outlets' },
   { file: 'news/stories.json',        schema: 'news.stories' },
+  { file: 'news/meta.json',           schema: 'news.meta', optional: true },
   { file: 'widget.json',              schema: 'widget' },
   { dir:  'market/history',           schema: 'market.history' },
-  { dir:  'news/summaries',           schema: 'news.summary' },
+  { dir:  'news/summaries',           schema: 'news.summaries.day' },
+  { dir:  'map/layers',               schema: 'map.layer', optional: true },
+  { file: 'map/meta.json',            schema: 'map.meta', optional: true },
+  { dir:  'requests',                 schema: 'requests.request' },
 ]
 
 export function buildAjv() {
@@ -50,9 +57,10 @@ export function validateDataDir(dataDir = DATA_DIR) {
   const ajv = buildAjv()
   const results = []
 
-  const check = (rel, schemaId) => {
+  const check = (rel, schemaId, optional = false) => {
     const abs = join(dataDir, rel)
     if (!existsSync(abs)) {
+      if (optional) return
       results.push({ file: rel, schema: schemaId, ok: false, errors: 'missing file' })
       return
     }
@@ -74,14 +82,14 @@ export function validateDataDir(dataDir = DATA_DIR) {
   }
 
   for (const entry of MAP) {
-    if (entry.file) check(entry.file, entry.schema)
+    if (entry.file) check(entry.file, entry.schema, entry.optional)
     else {
       const abs = join(dataDir, entry.dir)
       if (!existsSync(abs)) {
-        results.push({ file: entry.dir, schema: entry.schema, ok: false, errors: 'missing folder' })
+        if (!entry.optional) results.push({ file: entry.dir, schema: entry.schema, ok: false, errors: 'missing folder' })
         continue
       }
-      for (const n of readdirSync(abs).filter((n) => n.endsWith('.json'))) {
+      for (const n of readdirSync(abs).filter((n) => n.endsWith('.json') || n.endsWith('.geojson'))) {
         check(join(entry.dir, n), entry.schema)
       }
     }

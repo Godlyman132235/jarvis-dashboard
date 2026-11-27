@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "map.meta",
+  "title": "map/meta.json — freshness of each map layer",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "layers"
+  ],
+  "properties": {
+    "gdeltCursor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^\\d{14}$"
+    },
+    "layers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "asOf",
+          "ok",
+          "count",
+          "source",
+          "licence"
+        ],
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "source": {
+            "type": "string"
+          },
+          "licence": {
+            "type": "string"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          },
+          "built": {
+            "type": "string",
+            "format": "date"
+          },
+          "limits": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

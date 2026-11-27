@@ -1,0 +1,226 @@
+import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
+import { todayPerth } from '../lib/dates'
+import { createTodo, useStore, type NewTask as Draft } from '../lib/store'
+import { dueInfo, parseQuickAdd } from '../lib/todo'
+import { Plus } from '../ui/icons'
+import { toast } from '../ui/Toast'
+import { CategoryPicker, Field, PriorityPicker, RepeatPicker } from './fields'
+
+const EVENT = 'jarvis:new-task'
+
+/** Open the New task section from anywhere (the q key, the full To-do page). */
+export function openNewTask(): void {
+  window.dispatchEvent(new Event(EVENT))
+}
+
+const blank = (): Draft => ({ title: '', desc: '', due: null, dueTime: null, priority: 4, categories: [], labels: [], repeat: null })
+
+/** The one place tasks are created. Every field can be set before the task exists. */
+export function NewTask() {
+  const [open, setOpen] = useState(false)
+  const [d, setD] = useState<Draft>(blank)
+  const [labels, setLabels] = useState('')
+  const [error, setError] = useState('')
+  const title = useRef<HTMLInputElement>(null)
+  const root = useRef<HTMLElement>(null)
+  const cats = useStore((s) => s.settings.categories)
+  const today = todayPerth()
+
+  useEffect(() => {
+    const on = () => {
+      setOpen(true)
+      requestAnimationFrame(() => {
+        root.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+        title.current?.focus()
+      })
+    }
+    window.addEventListener(EVENT, on)
+    return () => window.removeEventListener(EVENT, on)
+  }, [])
+
+  const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }))
+  const close = () => {
+    setOpen(false)
+    setD(blank())
+    setLabels('')
+    setError('')
+  }
+
+  // what the title shortcuts will fill in (only for fields still empty)
+  const q = d.title.trim() ? parseQuickAdd(d.title, today, cats.map((c) => c.name)) : null
+  const hints: string[] = []
+  if (q) {
+    if (!d.due && q.due) hints.push(dueInfo(q, today).label)
+    else if (!d.dueTime && q.dueTime) hints.push(`at ${q.dueTime}`)
+    if (!d.repeat && q.repeat) hints.push(q.repeat)
+    if (d.priority === 4 && q.priority < 4) hints.push(`P${q.priority}`)
+    hints.push(...q.categories.filter((c) => !d.categories.includes(c)).map((c) => `#${c}`))
+    hints.push(...q.labels.map((l) => `@${l}`))
+  }
+
+  const submit = () => {
+    if (!d.title.trim()) {
+      setError('Give the task a name first.')
+      title.current?.focus()
+      return
+    }
+    const t = createTodo({ ...d, labels: labels.split(',').map((x) => x.trim().replace(/^@/, '')).filter(Boolean) })
+    if (!t) {
+      setError('The name was only shortcuts. Add some words, e.g. “Essay draft fri”.')
+      title.current?.focus()
+      return
+    }
+    toast(`Added: ${t.title}${t.due ? ` (${dueInfo(t, today).label.replace(/^due /, '')})` : ''}`)
+    setD(blank())
+    setLabels('')
+    setError('')
+    title.current?.focus()
+  }
+
+  return (
+    <section ref={root} aria-labelledby="new-task-h" className="rounded-xl border border-rule bg-slate-2/70">
+      <h3 id="new-task-h" className="sr-only">New task</h3>
+      {!open ? (
+        <button
+          onClick={() => {
+            setOpen(true)
+            requestAnimationFrame(() => title.current?.focus())
+          }}
+          className="group flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13.5px] text-mute transition-colors hover:text-ink"
+        >
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-ember text-[#160a04] shadow-[0_0_14px_rgb(242_107_43/0.45)] transition-transform group-hover:scale-105">
+            <Plus className="h-3.5 w-3.5" />
+          </span>
+          New task
+          <kbd className="num ml-auto hidden rounded border border-rule px-1.5 text-[10.5px] text-faint lg:inline">Q</kbd>
+        </button>
+      ) : null}
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.form
+            key="form"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden"
+            onSubmit={(e) => {
+              e.preventDefault()
+              submit()
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.stopPropagation()
+                close()
+              }
+            }}
+          >
+            <div className="scroll-quiet space-y-4 p-3 xl:max-h-[56vh] xl:overflow-y-auto">
+              <div className="flex items-center justify-between">
+                <span className="text-[14px] font-medium">New task</span>
+                <span className="text-[11px] text-faint">Esc to close</span>
+              </div>
+
+              <Field label="Task" htmlFor="nt-title">
+                <input
+                  ref={title}
+                  id="nt-title"
+                  name="title"
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  className="field text-[14px]"
+                  placeholder="Essay draft fri 5pm…"
+                  value={d.title}
+                  onChange={(e) => {
+                    set({ title: e.target.value })
+                    setError('')
+                  }}
+                  aria-invalid={!!error}
+                  aria-describedby="nt-hint"
+                />
+                <span id="nt-hint" className="text-[11.5px]" aria-live="polite">
+                  {error ? (
+                    <span className="text-down">{error}</span>
+                  ) : hints.length ? (
+                    <span className="num text-ember-hot">Will set: {hints.join('  ')}</span>
+                  ) : (
+                    <span className="text-faint">Shortcuts work here too: fri, 5pm, p1, #School.</span>
+                  )}
+                </span>
+              </Field>
+
+              <Field label="Description" htmlFor="nt-desc">
+                <textarea
+                  id="nt-desc"
+                  name="description"
+                  rows={3}
+                  className="field scroll-quiet resize-y text-[13.5px] leading-relaxed"
+                  placeholder="Notes, links, what done looks like…"
+                  value={d.desc}
+                  onChange={(e) => set({ desc: e.target.value })}
+                />
+              </Field>
+
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="Due date" htmlFor="nt-due">
+                  <input
+                    id="nt-due"
+                    name="due"
+                    type="date"
+                    className="field num px-2! text-[12.5px]"
+                    value={d.due ?? ''}
+                    onChange={(e) => set({ due: e.target.value || null })}
+                  />
+                </Field>
+                <Field label="Time" htmlFor="nt-time">
+                  <input
+                    id="nt-time"
+                    name="time"
+                    type="time"
+                    className="field num px-2! text-[12.5px]"
+                    value={d.dueTime ?? ''}
+                    onChange={(e) => set({ dueTime: e.target.value || null })}
+                  />
+                </Field>
+              </div>
+
+              <Field label="Priority">
+                <PriorityPicker compact value={d.priority} onChange={(priority) => set({ priority })} />
+              </Field>
+
+              <Field label="Categories">
+                <CategoryPicker value={d.categories} onChange={(categories) => set({ categories })} />
+              </Field>
+
+              <Field label="Repeat">
+                <RepeatPicker id="nt-repeat" value={d.repeat} onChange={(repeat) => set({ repeat })} />
+              </Field>
+
+              <Field label="Labels" htmlFor="nt-labels">
+                <input
+                  id="nt-labels"
+                  name="labels"
+                  autoComplete="off"
+                  className="field text-[13px]"
+                  placeholder="exam, shop…"
+                  value={labels}
+                  onChange={(e) => setLabels(e.target.value)}
+                />
+              </Field>
+
+              <div className="flex items-center gap-2 pt-1">
+                <button type="submit" className="btn btn-ember flex-1">
+                  Add task
+                </button>
+                <button type="button" className="btn btn-quiet" onClick={close}>
+                  Close
+                </button>
+              </div>
+            </div>
+          </motion.form>
+        )}
+      </AnimatePresence>
+    </section>
+  )
+}

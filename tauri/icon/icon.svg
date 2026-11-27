@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Jarvis app icon: an ember ring, open at the top right, around a dot. Phase 1 tokens. -->
+  <defs>
+    <radialGradient id="glow" cx="72%" cy="24%" r="70%"><stop offset="0" stop-color="#3a1a0e" stop-opacity="0.9"/><stop offset="1" stop-color="#3a1a0e" stop-opacity="0"/></radialGradient>
+    <radialGradient id="navy" cx="18%" cy="88%" r="60%"><stop offset="0" stop-color="#1a2240" stop-opacity="0.85"/><stop offset="1" stop-color="#1a2240" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="#0f1017"/>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#navy)"/>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#glow)"/>
+  <rect x="101" y="101" width="822" height="822" rx="185" fill="none" stroke="#262838" stroke-width="2"/>
+  <circle cx="512" cy="512" r="232" fill="none" stroke="#262838" stroke-width="10"/>
+  <path d="M 676 348 A 232 232 0 1 0 744 512" fill="none" stroke="#F26B2B" stroke-width="44" stroke-linecap="round"/>
+  <g stroke="#9a9aa8" stroke-width="6" stroke-linecap="round" opacity="0.55"><line x1="512" y1="226" x2="512" y2="250"/><line x1="512" y1="774" x2="512" y2="798"/><line x1="226" y1="512" x2="250" y2="512"/></g>
+  <circle cx="512" cy="512" r="46" fill="#F26B2B"/>
+  <circle cx="744" cy="512" r="14" fill="#ff8a3d"/>
+</svg>

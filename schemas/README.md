@@ -11,12 +11,20 @@ here if Phase 4 needs something different:
 - `market.quotes` — ticker → `{price, currency, change, changePct, asOf, source, stale}`
 - `market.history` — daily candles `{time, open, high, low, close, volume}`, oldest first
 - `market.fx` — pair (e.g. `AUDUSD`) → `{rate, asOf, source, stale}`
+- `watchlist` (Phase 4) — adds `id`, `source` (required: who says the company belongs there),
+  `sourceUrl`, `ipo` (private rows), `asOf`, `researched`, `updated`; `industry` is one of
+  defence, energy, banking-fintech, ai-tech, healthcare, entertainment, other.
+- `holdings.lots` (Phase 4) — adds optional `note` and `updated` (for the item merge).
 - `schedule.template` — `{id, title, category, day 0-6, start "HH:MM", end "HH:MM"}`
 
 `asOf`/`source` are required on every price and rate, because B1.2 says no figure exists
 without a source and a time.
 
-`news.stories.section` only allows `finance` and `world`, and `badges` only the three
-from note 03. Adding a section means editing the enum — deliberately, so a typo fails.
+**News (Phase 5):** `news.outlets` items carry `id`, `region`, `desk`, `via` (rss | google-news),
+`raterUrl`, `raterUpdated`, `factual`, `questionable`. `news.stories` items carry `regions[]`
+(IN/AU/US/WORLD), `topic`, `first`, `last`, `score`, `blindSide`; `section` is the bar type
+(`world` = far-left/far-right, `finance` = bearish/bullish). `news.meta` (new) records each job
+run and feed health. `news.summary` adds `framing {left,right}` and `sentiment` + `sentimentReason`
+("Claude's read", only when Alpha Vantage gave no score).
 
 `widget.json` keys are all optional: the Phase 0 skeleton is `{}` and jobs fill it in.

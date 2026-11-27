@@ -1,0 +1,191 @@
+// MapLibre map (lazy chunk only). OpenFreeMap dark basemap recoloured to the Jarvis tokens;
+// data layers sit under the place labels; severity is size + colour (never colour alone);
+// a click picks a pin and the app shows its details as plain text (no HTML from outside data).
+import * as maplibregl from 'maplibre-gl'
+import type { GeoJSONSource, Map as MLMap, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
+// MapLibre 6 with Vite 8: point it at the bundled worker (docs: "Bundler examples")
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import { useEffect, useRef } from 'react'
+import { inWindow, LAYERS, type LayerId, type Pin, type PinProps, type Window } from './core'
+
+maplibregl.setWorkerUrl(workerUrl)
+
+const STYLE = 'https://tiles.openfreemap.org/styles/dark'
+const FONT = ['Noto Sans Bold']
+
+/** The dark basemap in the app's colours (phase-6 spec look). */
+function restyle(map: MLMap) {
+  const set = (id: string, prop: string, v: string | number) => map.getLayer(id) && map.setPaintProperty(id, prop as Parameters<MLMap['setPaintProperty']>[1], v)
+  set('background', 'background-color', '#0b0b10')
+  set('water', 'fill-color', '#0d0e15')
+  set('waterway', 'line-color', '#0d0e15')
+  for (const id of ['landcover_wood', 'landuse_park', 'landuse_residential', 'landcover_glacier', 'landcover_ice_shelf']) set(id, 'fill-color', '#14151e')
+  set('building', 'fill-color', '#1a1b26')
+  for (const id of ['boundary_country_z0-4', 'boundary_country_z5-']) set(id, 'line-color', '#333548')
+  set('boundary_state', 'line-color', '#262838')
+  for (const l of map.getStyle().layers ?? []) {
+    if (l.type !== 'symbol' || !l.id.startsWith('place_')) continue
+    set(l.id, 'text-color', l.id.startsWith('place_country') ? '#9a9aa8' : '#83849a')
+    set(l.id, 'text-halo-color', 'rgba(11,11,16,0.85)')
+    set(l.id, 'text-halo-width', 1.2)
+  }
+  for (const l of map.getStyle().layers ?? []) if (l.id.startsWith('highway') || l.id.startsWith('railway') || l.id.startsWith('road_')) map.setLayoutProperty(l.id, 'visibility', 'none')
+}
+
+const radius = (base: number) => ['match', ['get', 'severity'], 3, base + 6, 2, base + 3, 1, base + 1, base] as unknown as number
+const colorOf = (id: LayerId) => LAYERS.find((l) => l.id === id)!.color
+
+/** Add one source + style layers per map layer, all below the place labels. */
+function addLayers(map: MLMap) {
+  const before = map.getLayer('place_other') ? 'place_other' : undefined
+  for (const { id } of LAYERS) {
+    if (map.getSource(id)) continue
+    map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, promoteId: 'id' })
+    const c = colorOf(id)
+    if (id === 'sanctions') {
+      map.addLayer({ id: `${id}-fill`, type: 'fill', source: id, paint: { 'fill-color': c, 'fill-opacity': ['match', ['get', 'severity'], 3, 0.28, 2, 0.2, 1, 0.13, 0.08] } }, before)
+      map.addLayer({ id: `${id}-line`, type: 'line', source: id, paint: { 'line-color': c, 'line-width': 0.8, 'line-opacity': 0.6 } }, before)
+      continue
+    }
+    if (id === 'conflicts') {
+      map.addLayer({ id: `${id}-pt`, type: 'circle', source: id, paint: { 'circle-color': c, 'circle-opacity': 0.5, 'circle-radius': ['interpolate', ['linear'], ['get', 'n'], 1, 2.5, 10, 5, 50, 9, 200, 14], 'circle-stroke-width': 0 } }, before)
+      continue
+    }
+    if (id === 'hotspots') {
+      map.addLayer({ id: `${id}-pt`, type: 'circle', source: id, paint: { 'circle-color': 'rgba(0,0,0,0)', 'circle-radius': radius(11), 'circle-stroke-color': c, 'circle-stroke-width': 2 } }, before)
+      map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, layout: { 'text-field': ['concat', '#', ['get', 'rank']], 'text-font': FONT, 'text-size': 11, 'text-offset': [0, -1.9], 'text-allow-overlap': true }, paint: { 'text-color': c, 'text-halo-color': 'rgba(11,11,16,0.9)', 'text-halo-width': 1.2 } })
+      continue
+    }
+    const base = id === 'bases' ? 2.2 : id === 'military' ? 3 : id === 'nuclear' ? 3 : id === 'waterways' ? 6 : 4
+    map.addLayer({
+      id: `${id}-pt`, type: 'circle', source: id,
+      paint: {
+        'circle-color': id === 'natural' ? ['case', ['>=', ['get', 'severity'], 2], '#e5484d', '#ff8a3d'] : id === 'waterways' ? ['case', ['>=', ['get', 'severity'], 2], '#e5484d', c] : c,
+        'circle-radius': radius(base),
+        'circle-opacity': id === 'bases' ? 0.7 : 0.9,
+        'circle-stroke-color': id === 'waterways' ? '#f2f2f2' : '#0b0b10',
+        'circle-stroke-width': id === 'waterways' ? 1 : 0.8,
+      },
+    }, before)
+    if (id === 'military')
+      map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, minzoom: 4, layout: { 'text-field': ['get', 'title'], 'text-font': FONT, 'text-size': 10, 'text-offset': [0, 1.1], 'text-anchor': 'top' }, paint: { 'text-color': c, 'text-halo-color': 'rgba(11,11,16,0.9)', 'text-halo-width': 1 } })
+    if (id === 'waterways')
+      map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, minzoom: 2.5, layout: { 'text-field': ['get', 'title'], 'text-font': FONT, 'text-size': 10, 'text-offset': [0, 1.2], 'text-anchor': 'top' }, paint: { 'text-color': '#c9cad4', 'text-halo-color': 'rgba(11,11,16,0.9)', 'text-halo-width': 1 } })
+  }
+}
+
+export interface PickedPin {
+  props: PinProps
+  lon: number
+  lat: number
+}
+
+export default function MapView({
+  layers, on, window: win, onPick, view, onView, focus, globe = false, compact = false, selectedId,
+}: {
+  layers: Partial<Record<LayerId, Pin[]>>
+  on: LayerId[]
+  window: Window
+  onPick?: (p: PickedPin | null) => void
+  view?: { lon: number; lat: number; zoom: number } | null
+  onView?: (v: { lon: number; lat: number; zoom: number }) => void
+  focus?: { lon: number; lat: number; zoom: number; at: number } | null
+  globe?: boolean
+  compact?: boolean
+  selectedId?: string | null
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const map = useRef<MLMap | null>(null)
+  const ready = useRef(false)
+  const latest = useRef({ layers, on, win, onPick, onView })
+  latest.current = { layers, on, win, onPick, onView }
+
+  const push = () => {
+    const m = map.current
+    if (!m || !ready.current) return
+    const { layers: ls, on: o, win: w } = latest.current
+    const now = new Date()
+    for (const { id } of LAYERS) {
+      const src = m.getSource(id) as GeoJSONSource | undefined
+      if (!src) continue
+      const pins = (ls[id] ?? []).filter((p) => inWindow(p.properties, w, now))
+      const features = pins.map((p, i) => ({
+        ...p,
+        properties: { ...p.properties, n: p.properties.w ? (w === '24h' ? p.properties.w.d1 : w === '48h' ? p.properties.w.d2 : p.properties.w.d7) : 1, rank: i + 1, w: undefined, parts: undefined, stories: undefined },
+      }))
+      src.setData({ type: 'FeatureCollection', features } as Parameters<GeoJSONSource['setData']>[0])
+      const vis = o.includes(id) ? 'visible' : 'none'
+      for (const suffix of ['-pt', '-fill', '-line', '-label']) if (m.getLayer(id + suffix)) m.setLayoutProperty(id + suffix, 'visibility', vis)
+    }
+  }
+
+  useEffect(() => {
+    const m = new maplibregl.Map({
+      container: box.current!,
+      style: STYLE,
+      center: view ? [view.lon, view.lat] : [60, 22],
+      zoom: view?.zoom ?? (compact ? 0.6 : 1.6),
+      attributionControl: { compact: true }, // the OpenFreeMap style carries its own attribution
+      dragRotate: false,
+      pitchWithRotate: false,
+      cooperativeGestures: compact,
+      maxZoom: 9,
+    })
+    map.current = m
+    m.touchZoomRotate.disableRotation()
+    if (!compact) m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
+    m.on('style.load', () => {
+      restyle(m)
+      addLayers(m)
+      ready.current = true
+      push()
+      if (globe) m.setProjection({ type: 'globe' })
+    })
+    const clickable = LAYERS.flatMap(({ id }) => (id === 'sanctions' ? [`${id}-fill`] : [`${id}-pt`]))
+    const onClick = (e: MapLayerMouseEvent) => {
+      const f = m.queryRenderedFeatures(e.point, { layers: clickable.filter((l) => m.getLayer(l)) })[0]
+      if (!f) return latest.current.onPick?.(null)
+      const pin = [...Object.values(latest.current.layers)].flat().find((p) => p?.properties.id === f.properties.id)
+      if (!pin) return
+      const c = pin.geometry.type === 'Point' ? (pin.geometry.coordinates as [number, number]) : [e.lngLat.lng, e.lngLat.lat]
+      latest.current.onPick?.({ props: pin.properties, lon: c[0], lat: c[1] })
+    }
+    m.on('click', onClick)
+    m.on('mousemove', (e: MapMouseEvent) => {
+      const hit = m.queryRenderedFeatures(e.point, { layers: clickable.filter((l) => m.getLayer(l)) }).length > 0
+      m.getCanvas().style.cursor = hit ? 'pointer' : ''
+    })
+    m.on('moveend', () => {
+      const c = m.getCenter()
+      latest.current.onView?.({ lon: Math.round(c.lng * 100) / 100, lat: Math.round(c.lat * 100) / 100, zoom: Math.round(m.getZoom() * 100) / 100 })
+    })
+    const ro = new ResizeObserver(() => m.resize())
+    ro.observe(box.current!)
+    return () => {
+      ro.disconnect()
+      m.remove()
+      map.current = null
+      ready.current = false
+    }
+    // the map is created once; data and options flow in through the effects below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(push, [layers, on, win])
+  useEffect(() => {
+    const m = map.current
+    if (m && ready.current) m.setProjection({ type: globe ? 'globe' : 'mercator' })
+  }, [globe])
+  useEffect(() => {
+    if (focus && map.current) map.current.flyTo({ center: [focus.lon, focus.lat], zoom: Math.max(map.current.getZoom(), focus.zoom), speed: 1.4 })
+  }, [focus?.at]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    // highlight the selected pin
+    const m = map.current
+    if (!m || !ready.current) return
+    for (const { id } of LAYERS) if (m.getLayer(`${id}-pt`)) m.setPaintProperty(`${id}-pt`, 'circle-stroke-color', ['case', ['==', ['get', 'id'], selectedId ?? ''], '#ff8a3d', id === 'waterways' ? '#f2f2f2' : '#0b0b10'])
+  }, [selectedId])
+
+  return <div ref={box} className="h-full w-full" role="application" aria-label="World map. Use the layer list and the panels beside it for the same information as text." />
+}

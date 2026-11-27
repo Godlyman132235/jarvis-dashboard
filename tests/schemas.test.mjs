@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 // Phase 0, check 5: a malformed data file must fail loudly.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -10,6 +11,19 @@ const CASES = {
   'todos.items': {
     good: [{ id: 't1', title: 'Essay', desc: null, due: '2026-11-27', dueTime: '09:00', priority: 1, categories: ['School'], subtasks: [{ id: 's1', title: 'Outline', done: false }], done: false, doneAt: null, created: T, updated: T }],
     bad:  [{ id: 't1', title: 'Essay', priority: 5, categories: ['School'], done: false, created: T, updated: T }],
+  },
+  'todos.items (custom fields)': {
+    schema: 'todos.items',
+    good: [{ id: 't2', title: 'Gloves', priority: 4, categories: ['Gear'], labels: ['shop'], section: 'Kit', repeat: 'every 2 weeks', done: false, created: T, updated: T }],
+    bad:  [{ id: 't2', title: 'Gloves', priority: 4, categories: ['Gear'], repeat: 'sometimes', done: false, created: T, updated: T }],
+  },
+  'requests.request': {
+    good: { id: 'rmabc123', text: 'Move gym to 6pm tomorrow', created: T, device: 'iPhone', status: 'pending', doneAt: null, result: null },
+    bad:  { id: 'rmabc123', text: 'x', created: T, device: 'iPhone', status: 'maybe' },
+  },
+  'todos.settings': {
+    good: { categories: [{ name: 'School', color: '#4C7DFF' }], labels: ['exam'], priorityNames: { 1: 'Urgent', 2: 'High', 3: 'Medium', 4: 'Low' }, filters: [{ id: 'f1', name: 'School this week', categories: ['School'], due: 'week' }], updated: T },
+    bad:  { categories: [{ name: 'School', color: 'blue' }], labels: [], priorityNames: { 1: 'a', 2: 'b', 3: 'c', 4: 'd' }, filters: [], updated: T },
   },
   'habits.habits': {
     good: [{ id: 'h1', name: 'Read', days: [1, 3, 5], remindAt: '18:00', created: T }],
@@ -27,6 +41,19 @@ const CASES = {
     good: [{ id: 'w1', title: 'School', category: 'School', day: 1, start: '08:20', end: '15:05' }],
     bad:  [{ id: 'w1', title: 'School', category: 'School', day: 7, start: '08:20', end: '15:05' }],
   },
+  'schedule.blocks (phase 3 fields)': {
+    schema: 'schedule.blocks',
+    good: [{ id: 'b2', title: 'Gym', category: 'Gym', start: T, end: T, source: 'app', templateId: null, seriesId: 's1', color: '#2BB673', note: 'legs', pins: ['p1'], updated: T }],
+    bad:  [{ id: 'b2', title: 'Gym', category: 'Gym', start: T, end: T, source: 'app', color: 'green', updated: T }],
+  },
+  'schedule.pins': {
+    good: [{ id: 'p1', name: 'Exam', icon: '📝', color: '#F26B2B', note: null, updated: T }],
+    bad:  [{ id: 'p1', name: 'Exam', icon: '📝', color: 'orange', updated: T }],
+  },
+  'schedule.marks': {
+    good: [{ id: 'm1', pinId: 'p1', date: '2026-11-27', time: null, updated: T }, { id: 'm2', pinId: 'p1', date: '2026-11-27', time: '09:00', updated: T }],
+    bad:  [{ id: 'm1', pinId: 'p1', date: '27/11/2026', time: null, updated: T }],
+  },
   'schedule.categories': {
     good: [{ name: 'School', color: '#4C7DF0' }],
     bad:  [{ name: 'School', color: 'blue' }],
@@ -36,8 +63,8 @@ const CASES = {
     bad:  [{ id: 'l1', ticker: 'VAS', exchange: 'ASX', date: '2026-10-01', units: 10, price: 98.5, fees: 5, currency: 'AUD', source: 'typed-it-in' }],
   },
   'watchlist': {
-    good: [{ ticker: null, name: 'OpenAI', industry: 'AI', listed: false, tier: 'emerging', note: null }],
-    bad:  [{ ticker: null, name: 'OpenAI', industry: 'AI', listed: false, tier: 'huge' }],
+    good: [{ id: 'w-openai', ticker: null, name: 'OpenAI', industry: 'ai-tech', listed: false, tier: 'emerging', note: null, source: 'Company press release', ipo: 'No IPO filed (news-only row)' }],
+    bad:  [{ id: 'w-openai', ticker: null, name: 'OpenAI', industry: 'ai-tech', listed: false, tier: 'emerging' }], // no source
   },
   'market.quotes': {
     good: { 'VAS.AX': { price: 98.5, currency: 'AUD', change: 0.2, changePct: 0.2, asOf: T, source: 'Yahoo Finance', stale: false } },
@@ -52,21 +79,43 @@ const CASES = {
     bad:  { AUD: { rate: 0.65, asOf: T, source: 'Yahoo Finance' } },
   },
   'news.outlets': {
-    good: [{ name: 'ABC News', url: 'https://www.abc.net.au', feed: 'https://www.abc.net.au/news/feed/51120/rss.xml', country: 'AU', lean: 0, rater: 'AllSides', checked: '2026-11-23' }],
-    bad:  [{ name: 'ABC News', url: 'https://www.abc.net.au', feed: 'https://www.abc.net.au/feed', country: 'AU', lean: 5, rater: 'AllSides', checked: '2026-11-23' }],
+    good: [{ id: 'abc-au', name: 'ABC News', url: 'https://www.abc.net.au/news', feed: 'https://www.abc.net.au/news/feed/51120/rss.xml', via: 'rss', country: 'AU', region: 'AU', desk: 'general', lean: -0.33, rater: 'Media Bias/Fact Check', raterLabel: 'Left-Center', raterUrl: 'https://mediabiasfactcheck.com/abc-news-australia/', raterUpdated: '2026-04-09', factual: 'High', questionable: false, checked: '2026-11-26' }],
+    bad:  [{ id: 'abc-au', name: 'ABC News', url: 'https://www.abc.net.au/news', feed: 'https://www.abc.net.au/news/feed/51120/rss.xml', via: 'rss', country: 'AU', region: 'AU', desk: 'general', lean: 5, rater: 'Media Bias/Fact Check', raterLabel: 'Left-Center', checked: '2026-11-26' }],
   },
   'news.stories': {
-    good: [{ id: 'n1', title: 'RBA holds rates', section: 'finance', articles: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a', time: T, headline: 'RBA holds', sentiment: -0.2, sentimentLabel: 'Somewhat bearish', sentimentBy: 'alphavantage' }], badges: ['Confirmed'], tickers: ['VAS.AX'], geo: null }],
-    bad:  [{ id: 'n1', title: 'RBA holds rates', section: 'sport', articles: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a', time: T, headline: 'RBA holds' }], biasSpread: 1, badges: ['Confirmed'] }],
+    good: [{ id: 's1', title: 'RBA holds rates', section: 'finance', regions: ['AU'], topic: 'economy', articles: [{ outlet: 'abc-au', url: 'https://www.abc.net.au/a', time: T, headline: 'RBA holds', opinion: false, sentiment: -0.2, sentimentLabel: 'Somewhat bearish', sentimentBy: 'alphavantage' }], badges: ['Confirmed'], blindSide: null, tickers: ['VAS.AX'], first: T, last: T, score: 12.5 }],
+    bad:  [{ id: 's1', title: 'RBA holds rates', section: 'sport', regions: ['AU'], topic: 'economy', articles: [{ outlet: 'abc-au', url: 'https://www.abc.net.au/a', time: T, headline: 'RBA holds' }], badges: ['Confirmed'], tickers: [], first: T, last: T, score: 1 }],
+  },
+  'news.meta': {
+    good: { built: T, feeds: [{ outlet: 'abc-au', ok: true, count: 25 }], extraOutlets: {}, sentiment: 'none' },
+    bad:  { feeds: [] },
   },
   'news.summary': {
-    good: { short: 'The RBA left the cash rate unchanged.', long: null, sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T },
+    good: { short: 'The RBA left the cash rate unchanged, according to its statement.', long: null, framing: { left: null, right: null }, sentiment: null, sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T },
     bad:  { short: 'The RBA left the cash rate unchanged.', sources: [], written: T },
+  },
+  'news.summaries.day': {
+    good: { written: T, items: { s1abc: { short: 'The RBA left the cash rate unchanged, according to its statement.', sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T } } },
+    bad:  { written: T, items: { 'not an id': { short: 'x', sources: [], written: T } } },
+  },
+  'map.layer': {
+    good: { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [142.4, 38.3] }, properties: { layer: 'natural', id: 'usgs:x1', title: 'M6.1 earthquake', place: 'off Honshu, Japan', time: T, severity: 2, value: 6.1, unit: 'magnitude', source: 'USGS', sourceUrl: 'https://earthquake.usgs.gov/x', asOf: T } }] },
+    bad:  { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [142.4, 38.3] }, properties: { layer: 'natural', id: 'x', title: 'Q', place: '', time: T, severity: 2, source: 'USGS', sourceUrl: 'javascript:alert(1)', asOf: T } }] },
+  },
+  'map.meta': {
+    good: { gdeltCursor: '20261126061500', layers: { natural: { asOf: T, ok: true, count: 12, source: 'USGS, GDACS, NASA EONET', licence: 'public domain / cite' } } },
+    bad:  { layers: { natural: { ok: true } } },
   },
   'widget': {
     good: { portfolio: { aud: 1000, usd: 650, pctToday: 0.4 }, now: { block: 'Study', until: '19:00' }, todos: [{ title: 'Essay', due: 'due Fri' }], headline: 'RBA holds', written: T },
     bad:  { portfolio: { aud: 1000 } },
   },
+  'widget (Phase 8 shape)': {
+    schema: 'widget',
+    good: { v: 1, written: T, portfolio: { aud: 1512.4, usd: 993.6, pctToday: 0.4, asOf: T, stale: false }, blocks: [{ title: 'Study', start: '2026-11-26T15:00:00+08:00', end: '2026-11-26T16:00:00+08:00', category: 'Study', routine: false }], now: { block: 'Study', until: '16:00' }, next: { block: 'Gym', at: '2026-11-26T16:30:00+08:00' }, todos: [{ title: 'Essay', due: 'due Fri', p: 1 }], headline: { title: 'RBA holds', outlet: 'ABC News', section: 'finance' }, health: { news: { status: 'ok', label: 'Updated 20 min ago', at: T }, alerts: { status: 'off', label: 'Not set up yet (Phase 7)' } } },
+    bad:  { v: 1, health: { news: { status: 'great', label: 'x' } } },
+  },
+
 }
 
 test('every schema compiles', () => {
@@ -78,7 +127,8 @@ test('every schema compiles', () => {
 
 test('there is a schema for every B3 file, and a test case for every schema', () => {
   const ids = schemaIds().sort()
-  assert.deepEqual(ids, Object.keys(CASES).sort(), 'schemas and test cases are out of step')
+  const covered = [...new Set(Object.entries(CASES).map(([k, c]) => c.schema ?? k))].sort()
+  assert.deepEqual(ids, covered, 'schemas and test cases are out of step')
   for (const entry of MAP) {
     assert.ok(ids.includes(entry.schema), `${entry.file ?? entry.dir} has no schema`)
   }
@@ -87,7 +137,7 @@ test('there is a schema for every B3 file, and a test case for every schema', ()
 test('good samples validate', () => {
   const ajv = buildAjv()
   for (const [id, c] of Object.entries(CASES)) {
-    const validate = ajv.getSchema(id)
+    const validate = ajv.getSchema(c.schema ?? id)
     assert.ok(validate(c.good), `${id} rejected a good sample:\n${ajv.errorsText(validate.errors)}`)
   }
 })
@@ -95,7 +145,7 @@ test('good samples validate', () => {
 test('malformed samples are rejected', () => {
   const ajv = buildAjv()
   for (const [id, c] of Object.entries(CASES)) {
-    const validate = ajv.getSchema(id)
+    const validate = ajv.getSchema(c.schema ?? id)
     assert.equal(validate(c.bad), false, `${id} accepted a malformed sample — it must fail loudly`)
   }
 })
@@ -105,12 +155,12 @@ test('empty objects and arrays are valid (the Phase 0 skeleton)', () => {
   for (const id of schemaIds()) {
     const validate = ajv.getSchema(id)
     const empty = Array.isArray(CASES[id].good) ? [] : {}
-    if (id === 'news.summary') continue // a summary file is never empty
+    if (id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer') continue // one-item files, and meta written only by the news job
     assert.ok(validate(empty), `${id} rejected the empty skeleton:\n${ajv.errorsText(validate.errors)}`)
   }
 })
 
-test(`the real jarvis-data repo validates (${DATA_DIR})`, () => {
+test(`the real jarvis-data repo validates (${DATA_DIR})`, { skip: !existsSync(DATA_DIR) && 'no jarvis-data folder next to this repo (CI)' }, () => {
   const results = validateDataDir()
   const bad = results.filter((r) => !r.ok)
   assert.equal(

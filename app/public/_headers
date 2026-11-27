@@ -1,0 +1,8 @@
+# Cloudflare Pages response headers (static files). Minimal CSP: only the hosts the app uses.
+# Map tiles/glyphs: tiles.openfreemap.org. Data: api.github.com (jarvis-data). Everything else goes through /api.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' https://api.github.com https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

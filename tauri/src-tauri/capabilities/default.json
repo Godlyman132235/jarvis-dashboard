@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Local pages only (the offline page). The live site gets no access to the app: no remote URLs here, no custom commands.",
+  "windows": ["main", "glance"],
+  "permissions": ["core:default"]
+}

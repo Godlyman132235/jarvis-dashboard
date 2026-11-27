@@ -1,7 +1,7 @@
 # Deploy
 
 **Live:** https://jarvis-dashboard-bew.pages.dev (Cloudflare Pages project `jarvis-dashboard`,
-production branch `main`). Account: camposv12026@gmail.com, id `0a8abba46c6aac6d317f53063418748e`.
+production branch `main`). Account: your Cloudflare account (email and account id are kept out of the repo; see the Cloudflare dashboard).
 
 ```
 npx wrangler pages deploy --branch=main   # run from the repo root so functions/ is included

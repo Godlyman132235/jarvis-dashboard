@@ -1,28 +1,75 @@
-# Phase 7 — Alerts + pings (Discord)
+# Phase 7 — Alerts + reminders (Discord)
 
-All plain code in GitHub Actions. No Claude.
+Full plan and reasoning: vault note "Phase plans/Phase 7 Plan". Skill: `discord-pings`.
+All plain code, **no Claude**. Research only, never advice words (buy, sell, hold, target).
+Sub-steps: before-7a (merge to main, secrets, first job runs), 7a foundation, 7b price job,
+7c alerts, 7d reminders timer, 7e settings + Jarvis + health, 7f optional extras.
 
-**Market alerts.** After each price job: any holding or watchlist ticker with
-|day move| >= 5% → Discord message: ticker, move, price, time, top matching story
-("no clear reason found" if none).
-**>= 15%** on a holding, a watchlist name, or a top-20-by-market-cap company in the
-S&P 500 or ASX 200 (B7) → breaks quiet hours per 00-core B1.5: wakes him at night,
-**never during school — held until 15:05**.
-Alerts within 10 minutes are bundled into one message.
+## Where things run (decided by Sahaj)
+- **Alerts** (price-driven): GitHub Actions `prices.yml` every 30 min while ASX or US is
+  open → `jobs/prices.ts` (fills `market/quotes.json`, fx, history: the missing 4e) →
+  `jobs/alerts.ts` → Discord **#alerts** via secret `DISCORD_WEBHOOK_URL`.
+- **Reminders** (blocks, to-dos, 18:00 habits): **Cloudflare Worker cron every 5 min**
+  (`worker-cron/`, free plan: 10 ms CPU, 50 subrequests) → Discord **#reminders** via the
+  secret `DISCORD_WEBHOOK_URL_2` (**note the underscore**; the GitHub secret cannot be read
+  back, so Sahaj pastes it once into Cloudflare with `wrangler secret put`). Reason: a 5-min
+  Actions cron would use ~8,600 of ~2,000 free minutes. The Worker reads a tiny
+  `reminders/queue.json` (next 48 h) with a **read-only** token `JARVIS_READ_TOKEN`; the
+  app, Jarvis (mcp) and the news job keep the queue fresh via pure `planReminders()`.
+  KV remembers sent ids. Measure real parse time in 7a; if blocks+todos parse < ~6 ms,
+  read them directly instead.
+- Actions budget: keep total ≈ 1,300 of 2,000 min: news every 2 h, map every 6 h, prices
+  ~700. Use odd cron minutes (GitHub delays :00). Crons are UTC.
 
-**Habit ping.** 18:00 Perth: one message listing today's unticked habits (skips if all
-done; respects quiet hours).
+## Quiet hours (00-core B1.5, Perth) — compute from `ROUTINE`/`routineAt`, not stored blocks
+`quietState(now)` → `{kind: free|sleep|school|muaythai|work, until}`; Fri 20:00 sleep runs
+into Sat work, so it frees at Sat 13:00. School only inside terms (`schedule/terms.json`,
+Sahaj enters his school's dates; school starts 2027-02-02).
+| Message | free | sleep / Muay Thai / work | school |
+|---|---|---|---|
+| alert 5% to <15% | send | held to next free time | held to 15:05 |
+| alert ≥15% | send | **send now** (wakes him) | held to 15:05 |
+| block reminder (5 min before) | send | dropped | dropped |
+| to-do due (with time) | send | held, "(was due 10:00)" | held to 15:05 |
+| 18:00 habit message | send | held to next free time same day, else dropped | n/a |
 
-**Schedule and to-do pings (B7).** Actions cron every 5 minutes reading
-`schedule/blocks.json` and `todos/items.json`: ping a few minutes before each schedule
-block starts (default 5 min) and when a to-do with a due time is due. All respect quiet
-hours.
+## Alert rules
+Holdings + watchlist ≥5% (|day move| vs previous close); ≥15% also for top-20 by market cap
+of S&P 500 and ASX 200 (`market/top20.json`, research run every 3 months with source+date).
+One message per price run (≤10 embeds, "+N more"); held alerts release as one "While you were
+away" message (latest value per ticker). Dedupe key `TICKER|dir|tier|tradingDate`, tiers
+5/10/15/20. Text: ▲/▼ ticker, move %, price+currency, previous close, quote time AWST +
+exchange time, "delayed 20 min" for ASX, source, "you hold/watchlist/top-20", top matching
+story (title, outlet, link; markup stripped) or "no clear reason found", footer "Research
+only. Not financial advice." Skip `suspect` (>60%), missing prevClose, stale, holidays.
+Market hours via `Intl` (Australia/Sydney, America/New_York) + `jobs/market-holidays.json`.
 
-**Tests** at 21:59, 22:00, 07:45, Fri 20:00, Sat 04:00, 08:20, 15:05, 18:00, plus
-school-term on/off.
+## Reminders
+Block 5 min before start (not `source:'routine'`); to-do at `dueTime` (not done); one 18:00
+message of today's scheduled-but-unticked habits (skip if none). `alerts/settings.json`
+`snoozeUntil` pauses everything. Per-habit `remindAt` is ignored (one time setting).
+
+## Discord client (`app/src/lib/discord.ts`)
+`allowed_mentions {parse: []}` always (feed text must never ping); only the 15% wake line uses
+`{parse:['everyone']}`; content ≤2000, embeds ≤10 and ≤6000 chars total; retry on 429 using
+`retry_after` (max 3); never log the URL; 404 → stop and report. Webhook URLs are secrets.
+
+## Data (schema + test + validator entry for each)
+`market/quotes.json` (widen), `market/top20.json`, `alerts/settings.json` (synced),
+`alerts/state.json` (job), `reminders/queue.json`, `schedule/terms.json` (synced).
+
+## Tests
+Quiet hours at 21:59, 22:00, 07:44, 07:45, Fri 19:59/20:00, Sat 03:59/04:00/12:59/13:00, Mon
+18:59/19:00/20:59/21:00, school 08:19/08:20/15:04/15:05 (term on/off, term break), 18:00, a
+DST-change day in New York and Sydney; alert thresholds 4.99/5.00/14.99/15.00, bundling,
+hold/release, dedupe, suspect skip, mention stripping, 429 retry; reminders: lead time,
+routine skipped, held to-do, habit only unticked, no duplicates on double trigger, snooze.
 
 **Checks (Sahaj):**
 - [ ] 5% test at 23:00 arrives 07:45
-- [ ] 15% test at 23:00 arrives immediately
+- [ ] 15% test at 23:00 arrives immediately (and buzzes the iPhone)
+- [ ] 15% test during school waits until 15:05
+- [ ] several alerts in one run arrive as one message with the reason or "no clear reason found"
+- [ ] a block starting soon pings 5 minutes before; routine blocks never ping
 - [ ] habit ping at 18:00 lists only unticked habits
-- [ ] a block starting soon pings 5 minutes before
+- [ ] Pause stops pings; turning the Cloudflare timer off triggers a health warning
