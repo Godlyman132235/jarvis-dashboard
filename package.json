@@ -16,5 +16,8 @@
   "devDependencies": {
     "ajv": "8.17.1",
     "ajv-formats": "3.0.1"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.5.438"
   }
 }

@@ -13,14 +13,29 @@ test('builds app/ into app/dist', () => {
 })
 
 test('/api/* goes to api/price before the single-page fallback', () => {
-  assert.deepEqual(cfg.rewrites[0], { source: '/api/:path*', destination: '/api/price?route=:path*' })
+  assert.deepEqual(cfg.rewrites.find((r) => r.source === '/api/:path*'), { source: '/api/:path*', destination: '/api/price?route=:path*' })
   assert.deepEqual(cfg.rewrites.at(-1), { source: '/:path*', destination: '/index.html' })
+})
+
+test('/api/house/ptr has its own function, listed before the /api/* catch-all', () => {
+  const i = cfg.rewrites.findIndex((r) => r.source === '/api/house/ptr')
+  const all = cfg.rewrites.findIndex((r) => r.source === '/api/:path*')
+  assert.ok(i >= 0 && i < all, 'the PDF reader rewrite comes first')
+  assert.deepEqual(cfg.rewrites[i], { source: '/api/house/ptr', destination: '/api/house/ptr' })
+  assert.ok(existsSync(new URL('../api/house/ptr.js', import.meta.url)))
+  assert.ok(cfg.functions['api/house/ptr.js'].maxDuration >= 15)
+})
+
+test('the root install brings pdfjs-dist (the function resolves it from the repo root)', () => {
+  assert.match(cfg.installCommand, /npm ci --omit=dev[^&]*&&[^&]*--prefix app/)
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.match(pkg.dependencies['pdfjs-dist'], /^\d+\.\d+\.\d+$/) // exact version, runtime dependency
 })
 
 test('security headers moved from Cloudflare _headers', () => {
   const h = Object.fromEntries(cfg.headers[0].headers.map((x) => [x.key, x.value]))
   assert.equal(cfg.headers[0].source, '/(.*)')
-  for (const part of ["default-src 'self'", "script-src 'self'", 'connect-src \'self\' https://api.github.com', "frame-ancestors 'none'", "object-src 'none'"]) assert.ok(h['Content-Security-Policy'].includes(part), part)
+  for (const part of ["default-src 'self'", "script-src 'self'", 'connect-src \'self\' https://api.github.com', 'https://photon.komoot.io', "frame-ancestors 'none'", "object-src 'none'"]) assert.ok(h['Content-Security-Policy'].includes(part), part)
   assert.equal(h['X-Frame-Options'], 'DENY')
   assert.equal(h['X-Content-Type-Options'], 'nosniff')
 })

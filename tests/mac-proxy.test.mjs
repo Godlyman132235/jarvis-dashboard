@@ -88,6 +88,18 @@ test('a proxy failure is a 502 with a reason, never a made-up answer', async () 
   })
 })
 
+test('by default the helper answers the House PDF route itself (checked input) and passes the rest to the price proxy', async () => {
+  await withServer(undefined, async (get) => {
+    const bad = await get('/api/house/ptr?year=2025&doc=..%2F..%2Fetc')
+    assert.equal(bad.status, 400)
+    assert.equal(JSON.parse(bad.body).error, 'bad doc id')
+    assert.equal(bad.headers['access-control-allow-origin'], 'tauri://localhost')
+    const other = await get('/api/nope')
+    assert.equal(other.status, 404)
+    assert.equal(JSON.parse(other.body).error, 'unknown route')
+  })
+})
+
 test('the helper port is the same in the app, the CSP and the helper', () => {
   const api = readFileSync(new URL('../app/src/lib/api.ts', import.meta.url), 'utf8')
   assert.match(api, new RegExp(`LOCAL_API = 'http://${HOST}:${PORT}'`))
