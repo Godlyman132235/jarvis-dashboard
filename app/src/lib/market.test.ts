@@ -103,8 +103,8 @@ describe('missing data is never a zero', () => {
 describe('series', () => {
   it('rebase to % from the previous close', () => {
     expect(rebase([{ t: 1, c: 101 }, { t: 2, c: 99 }], 100)).toEqual([
-      { time: 1, value: 1, price: 101 },
-      { time: 2, value: -1, price: 99 },
+      { time: 1, value: 1 },
+      { time: 2, value: -1 },
     ])
   })
 

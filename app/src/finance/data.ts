@@ -2,7 +2,7 @@
 import { useEffect, useMemo } from 'react'
 import { todayPerth } from '../lib/dates'
 import { apiData, fetchApi, peekApi, useApi, useApiTick, useQuotes } from '../lib/live'
-import { currencyOf, INDEXES, lotResult, portfolioSeries, rangeSince, rebase, RANGES, totals, type Fx, type Lot, type Pt, type Quote, type RangeId } from '../lib/market'
+import { INDEXES, lotResult, portfolioSeries, rangeSince, rebase, RANGES, totals, type Fx, type Lot, type Pt, type Quote, type RangeId } from '../lib/market'
 import { useStore } from '../lib/store'
 import type { Line } from './Chart'
 
@@ -111,7 +111,7 @@ export function useBenchmark(range: RangeId, symbols: string[], withMine: boolea
     }
     symbols.forEach((s, k) => {
       const data = pctLine(s)
-      if (data.length) lines.push({ id: s, label: s.replace(/\.AX$/, ''), color: HOLDING_COLORS[k % HOLDING_COLORS.length], data, width: 1, ccy: currencyOf(s) })
+      if (data.length) lines.push({ id: s, label: s.replace(/\.AX$/, ''), color: HOLDING_COLORS[k % HOLDING_COLORS.length], data, width: 1 })
       else missing.push(s)
     })
     // my holdings, in AUD incl. currency moves
@@ -140,7 +140,7 @@ export function useBenchmark(range: RangeId, symbols: string[], withMine: boolea
       const day = (t: number) => todayPerth(new Date(t * 1000))
       const effLots = y === '1d' || y === '5d' ? lots.map((l) => ({ ...l, date: '0000-01-01' })) : lots // intraday: today's holdings throughout
       const data = portfolioSeries(effLots, prices, fxFor, day)
-      if (data.length) lines.push({ id: MINE.id, label: 'Mine', color: MINE.color, data, width: 3, ccy: 'AUD' })
+      if (data.length) lines.push({ id: MINE.id, label: 'Mine', color: MINE.color, data, width: 3 })
       else mineNote = 'waiting for prices or exchange rates'
     }
     const errs = urls.map((u) => peekApi(u)?.error ?? null).filter(Boolean) as string[]

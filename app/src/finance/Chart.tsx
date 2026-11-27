@@ -11,7 +11,6 @@ import {
   type IChartApi,
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
-  type MouseEventParams,
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts'
@@ -21,10 +20,7 @@ export interface Line {
   id: string
   label: string
   color: string
-  /** value = % change (drawn); price = the real price/value at that moment (shown on hover) */
-  data: { time: number; value: number; price?: number }[]
-  /** currency of `price` (none for index levels) */
-  ccy?: string
+  data: { time: number; value: number }[]
   width?: 1 | 2 | 3
   muted?: boolean
 }
@@ -47,7 +43,6 @@ export function Chart({
   onPick,
   endLabels = true,
   markers,
-  onHover,
 }: {
   lines: Line[]
   /** 'percent' = every line already in % change; 'price' = raw prices */
@@ -60,8 +55,6 @@ export function Chart({
   endLabels?: boolean
   /** small marks on a line (e.g. news about that ticker), snapped to the line's nearest earlier point */
   markers?: Record<string, { time: number; text: string }[]>
-  /** the time (UTC seconds) under the crosshair, or null when it leaves the chart */
-  onHover?: (time: number | null) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
   const chart = useRef<IChartApi | null>(null)
@@ -69,10 +62,6 @@ export function Chart({
   const vol = useRef<ISeriesApi<'Histogram'> | null>(null)
   const marks = useRef(new Map<string, ISeriesMarkersPluginApi<Time>>())
   const fitted = useRef('')
-  const hover = useRef(onHover)
-  useEffect(() => {
-    hover.current = onHover
-  }, [onHover])
 
   useEffect(() => {
     const el = box.current!
@@ -86,11 +75,8 @@ export function Chart({
       localization: { locale: 'en-AU', timeFormatter: (t: Time) => fFull.format(toDate(t)) },
     })
     chart.current = c
-    const move = (p: MouseEventParams<Time>) => hover.current?.(p.time === undefined || !p.point ? null : (p.time as number))
-    c.subscribeCrosshairMove(move)
     const s = series.current
     return () => {
-      c.unsubscribeCrosshairMove(move)
       c.remove()
       chart.current = null
       s.clear()

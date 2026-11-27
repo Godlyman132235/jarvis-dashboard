@@ -1,9 +1,8 @@
 // Benchmark chart panel: my holdings vs Nasdaq 100, S&P 500 and ASX 200 (home and Portfolio page).
 import { useCallback, useMemo, useState } from 'react'
-import { arrow, RANGES, tone, type RangeId } from '../lib/market'
+import { pct, RANGES, tone, type RangeId } from '../lib/market'
 import { Chart } from './Chart'
 import { MINE, useBenchmark, useChartSymbols } from './data'
-import { asOfShort, readings, timeLabel } from './hover'
 import { Head, NoData } from './ui'
 import { useNews, usePickedTicker } from '../news/data'
 
@@ -26,7 +25,6 @@ export function Performance({ range, setRange, height = 380, compact = false, on
   const { symbols, fromWatchlist } = useChartSymbols()
   const b = useBenchmark(range, symbols, true)
   const [hidden, setHidden] = useState<Set<string>>(new Set())
-  const [hoverT, setHoverT] = useState<number | null>(null) // time under the crosshair (UTC seconds)
   const shown = useMemo(() => b.lines.filter((l) => !hidden.has(l.id)), [b.lines, hidden])
   const pick = useCallback((id: string) => {
     if (id === MINE.id || id.startsWith('^')) return
@@ -40,7 +38,6 @@ export function Performance({ range, setRange, height = 380, compact = false, on
     return m
   }, [stories])
   const toggle = (id: string) => setHidden((h) => { const n = new Set(h); if (n.has(id)) n.delete(id); else n.add(id); return n })
-  const read = useMemo(() => new Map(readings(b.lines, hoverT).map((r) => [r.id, r])), [b.lines, hoverT])
   const legend = [...b.lines].sort((a, z) => (a.id === MINE.id ? -1 : z.id === MINE.id ? 1 : 0))
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -49,34 +46,21 @@ export function Performance({ range, setRange, height = 380, compact = false, on
           {setRange && <RangeKeys value={range} onChange={setRange} />}
         </Head>
       )}
-      <div className={compact ? 'pb-1.5' : 'px-3 pt-2'}>
-        <p className="m-0 pb-1 text-[10.5px] text-faint" aria-live="off">
-          {hoverT === null ? 'Latest price of each line, at its own time (Perth). Hover the chart for any moment.' : timeLabel(hoverT, b.intraday)}
-        </p>
-        <div className="grid gap-x-4 gap-y-0.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
-          {legend.map((l) => {
-            const r = read.get(l.id)
-            return (
-              <button key={l.id} onClick={() => toggle(l.id)} aria-pressed={!hidden.has(l.id)} title={hidden.has(l.id) ? 'Show line' : 'Hide line'}
-                className={`flex items-center gap-1.5 text-left text-[11.5px] ${hidden.has(l.id) ? 'opacity-40' : ''}`}>
-                <span className="w-3 shrink-0 rounded-full" style={{ background: l.color, height: l.width === 3 ? 3 : 2 }} />
-                <span className={`w-14 shrink-0 truncate ${l.id === MINE.id || l.id === picked ? 'font-medium text-ink' : 'text-mute'}`}>{l.id === MINE.id ? MINE.label : l.label}</span>
-                {r?.ok ? (
-                  <>
-                    <span className="num text-ink">{r.price}</span>
-                    <span className={`num ${tone(r.change)}`}>{arrow(r.change)} {r.pct}</span>
-                    {hoverT === null && <span className="num text-[10px] text-faint">{asOfShort(r.at, b.intraday)}</span>}
-                  </>
-                ) : (
-                  <span className="text-[10.5px] text-faint">[NO DATA: {r?.reason ?? 'no prices'}]</span>
-                )}
-              </button>
-            )
-          })}
-        </div>
+      <div className={`flex flex-wrap gap-x-3 gap-y-1 ${compact ? 'pb-1.5' : 'px-3 pt-2'}`}>
+        {legend.map((l) => {
+          const last = l.data.at(-1)?.value
+          return (
+            <button key={l.id} onClick={() => toggle(l.id)} aria-pressed={!hidden.has(l.id)} title={hidden.has(l.id) ? 'Show line' : 'Hide line'}
+              className={`inline-flex items-center gap-1.5 text-[11.5px] ${hidden.has(l.id) ? 'opacity-40' : ''}`}>
+              <span className="h-[2px] w-3 rounded-full" style={{ background: l.color, height: l.width === 3 ? 3 : 2 }} />
+              <span className={l.id === MINE.id || l.id === picked ? 'font-medium text-ink' : 'text-mute'}>{l.id === MINE.id ? MINE.label : l.label}</span>
+              <span className={`num ${tone(last)}`}>{pct(last)}</span>
+            </button>
+          )
+        })}
       </div>
       <div className={`relative min-h-0 flex-1 ${compact ? '' : 'px-1'}`}>
-        <Chart lines={shown} mode="percent" height={height} intraday={b.intraday} onPick={onOpen || onLinePick ? pick : undefined} endLabels={!compact} markers={markers} onHover={setHoverT} />
+        <Chart lines={shown} mode="percent" height={height} intraday={b.intraday} onPick={onOpen || onLinePick ? pick : undefined} endLabels={!compact} markers={markers} />
         {!b.lines.length && (
           <div className="absolute inset-0 grid place-items-center">
             {b.loading && !b.errors.length ? <span className="ghost h-3 w-40" /> : <NoData reason={b.errors[0] ?? 'no prices for this range'} className="rounded-md bg-night/80 px-2 py-1" />}
