@@ -5,6 +5,9 @@ import { DEFAULT_SCHED_HOURS, useStore, type SchedHours } from '../lib/store'
 import { catColor } from './parts'
 import './blocks.css'
 
+const PAD_T = 8 // room above the first hour label (it sits 7px above its line)
+const PAD_B = 18 // room below the last hour label
+
 /** Settings → Schedule "Hours shown" in minutes from midnight (default 06:00–24:00). */
 function range(h: SchedHours = DEFAULT_SCHED_HOURS): { START: number; END: number } {
   const a = hmToMin(h.start)
@@ -69,7 +72,7 @@ export function TodayStrip({ big = false }: { big?: boolean }) {
     const el = ref.current
     if (!el || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(() => {
-      const px = (el.clientHeight - 12) / ((END - START) / 60)
+      const px = (el.clientHeight - PAD_T - PAD_B) / ((END - START) / 60)
       setFitPx((old) => (px > 0 && (old === null || Math.abs(old - px) > 0.5) ? px : old))
     })
     ro.observe(el)
@@ -96,7 +99,8 @@ export function TodayStrip({ big = false }: { big?: boolean }) {
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <NowLine t={t} />
       <div ref={ref} className="scroll-quiet relative min-h-0 flex-1 overflow-y-auto">
-        <div className="relative" style={{ height: ((END - START) / 60) * hourPx + 12 }}>
+        {/* PAD_T keeps the first hour's label from being clipped; PAD_B holds the last row, so nothing scrolls */}
+        <div className="relative" style={{ height: ((END - START) / 60) * hourPx + PAD_B, marginTop: PAD_T }}>
           {Array.from({ length: (END - START) / 60 + 1 }, (_, i) => START / 60 + i).filter((h) => Number.isInteger(h)).map((h) => (
             <div key={h} className="absolute inset-x-0 flex items-start gap-2" style={{ top: (h * 60 - START) / 60 * hourPx }}>
               <span className={`num w-9 shrink-0 -translate-y-[7px] text-right text-[10.5px] text-faint ${inDay && Math.abs(nowMin - h * 60) < 14 ? 'invisible' : ''}`}>

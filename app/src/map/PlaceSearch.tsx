@@ -45,7 +45,7 @@ export function PlaceSearch({ inputRef }: { inputRef: React.RefObject<HTMLInputE
   }
   const hits = res?.hits ?? []
   return (
-    <div className="relative min-w-[200px] flex-1 sm:max-w-[320px]">
+    <div className="relative min-w-[200px] flex-1 max-sm:order-last max-sm:basis-full sm:max-w-[320px]">
       <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a country, city or town" aria-label="Find a place (press /)"
         className="num w-full rounded-md border border-rule bg-transparent px-2 py-1 text-[12.5px] text-ink placeholder:text-faint focus:border-ember/60 focus:outline-none"
         onKeyDown={(e) => { if (e.key === 'Enter' && hits[0]) go(hits[0]); if (e.key === 'Escape') setQ('') }} />

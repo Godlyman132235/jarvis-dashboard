@@ -136,10 +136,10 @@ export default function MapView({
       maxZoom: 9,
     })
     map.current = m
-    // MapLibre opens the compact credit box on load, which covers the small home panel.
-    // Keep it as the small (i) button; the licence text is one tap away.
+    // MapLibre opens the compact credit box on load, which covers the small home panel (and a
+    // phone-width map). Keep it as the small (i) button; the licence text is one tap away.
     const collapseAttribution = () => {
-      if (compact) box.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
+      if (compact || (box.current?.clientWidth ?? 0) < 640) box.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
     }
     m.on('load', collapseAttribution)
     m.on('resize', collapseAttribution)

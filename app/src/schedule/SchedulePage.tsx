@@ -402,7 +402,7 @@ export function SchedulePage() {
         <AnimatePresence mode="wait">
           {draft ? (
             <motion.div key="ed" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
-              className="rounded-xl border border-rule bg-slate-2/80 p-4 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-[55] max-lg:max-h-[78dvh] max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:bg-[#14151e] max-lg:pb-[max(16px,env(safe-area-inset-bottom))] max-lg:shadow-[0_-20px_60px_rgb(0_0_0/0.6)]">
+              className="rounded-xl border border-rule bg-slate-2/80 p-4 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-[55] max-lg:max-h-[78dvh] max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:bg-[#14151e] max-lg:pb-[calc(var(--ask-space)+8px)] max-lg:shadow-[0_-20px_60px_rgb(0_0_0/0.6)]">
               <BlockEditor draft={draft} onClose={() => setDraft(null)} />
             </motion.div>
           ) : (

@@ -228,7 +228,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className={`sky relative isolate flex min-h-dvh flex-col xl:h-dvh ${firstVisit ? '' : 'seen'}`}>
+      <div className={`sky relative isolate flex min-h-dvh flex-col overflow-x-clip xl:h-dvh ${firstVisit ? '' : 'seen'}`}>
         <TopBar />
         <LayoutGroup>
           <motion.main

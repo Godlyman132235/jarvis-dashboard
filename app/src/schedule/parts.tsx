@@ -155,7 +155,7 @@ function RepeatField({ date, rule, onChange }: { date: string; rule: RepeatRule 
   const until = ends.type === 'until' ? ends.date : addDays(date, 56)
   const count = ends.type === 'count' ? ends.n : 10
   return (
-    <fieldset className="m-0 grid gap-2 border-0 p-0">
+    <fieldset className="mx-0 grid gap-2 border-0 p-0">
       <legend className="mb-1.5 p-0 text-[12px] text-mute">Repeat</legend>
       <div className="flex flex-wrap gap-1.5">
         {PRESETS.map((p) => (
@@ -317,20 +317,21 @@ export function BlockEditor({ draft, onClose }: { draft: Draft; onClose: () => v
       )}
 
       <div className="grid gap-2">
-        <div className={`grid gap-2 ${d.allDay ? 'grid-cols-[minmax(0,1fr)]' : 'grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]'}`}>
-          <label className="grid gap-1 text-[12px] text-mute">
+        {/* Day on its own row: three date/time pickers don't fit side by side in the 320px side panel */}
+        <div className="grid grid-cols-2 gap-2">
+          <label className="col-span-2 grid gap-1 text-[12px] text-mute">
             Day
-            <input type="date" className="field num px-2! text-[13px]" value={d.date} onChange={(e) => e.target.value && set({ date: e.target.value })} />
+            <input type="date" className="field num min-w-0 px-2! text-[13px]" value={d.date} onChange={(e) => e.target.value && set({ date: e.target.value })} />
           </label>
           {!d.allDay && (
             <>
               <label className="grid gap-1 text-[12px] text-mute">
                 From
-                <input type="time" step={900} className="field num px-2! text-[13px]" value={d.start} onChange={(e) => e.target.value && set({ start: e.target.value })} />
+                <input type="time" step={900} className="field num min-w-0 px-2! text-[13px]" value={d.start} onChange={(e) => e.target.value && set({ start: e.target.value })} />
               </label>
               <label className="grid gap-1 text-[12px] text-mute">
                 To
-                <input type="time" step={900} className="field num px-2! text-[13px]" value={d.end} onChange={(e) => e.target.value && set({ end: e.target.value })} />
+                <input type="time" step={900} className="field num min-w-0 px-2! text-[13px]" value={d.end} onChange={(e) => e.target.value && set({ end: e.target.value })} />
               </label>
             </>
           )}

@@ -84,7 +84,7 @@ export function NewsPage({ initial = 'IN' }: { initial?: SectionId }) {
         </p>
       ) : (
         <>
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <StoryCard story={lead} outlets={outlets} onOpen={openStory} lead />
             <div className="flex flex-col gap-4">{rest.slice(0, 2).map((s) => <StoryCard key={s.id} story={s} outlets={outlets} onOpen={openStory} />)}</div>
           </div>
@@ -131,7 +131,7 @@ export function WorldNewsPanel() {
         {list.map((s) => <StoryCard key={s.id} story={s} outlets={outlets} onOpen={openStory} compact />)}
         {!list.length && <p className="empty m-0 py-4">{pin ? 'No stories placed near this pin in the last two days.' : 'Nothing in the last two days.'}</p>}
       </div>
-      <Status />
+      <div className="border-t border-rule/70 pt-1.5"><Status /></div>
     </div>
   )
 }
@@ -160,7 +160,7 @@ export function FinanceNewsPanel() {
         {list.map((s) => <StoryCard key={s.id} story={s} outlets={outlets} onOpen={openStory} compact />)}
         {!list.length && <p className="empty m-0 py-4">{picked ? `No news about ${picked} in the last two days.` : 'No finance news in the last two days.'}</p>}
       </div>
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex items-baseline justify-between gap-2 border-t border-rule/70 pt-1.5">
         <Status />
         <span className="text-[10.5px] text-faint">Research only. Not financial advice.</span>
       </div>

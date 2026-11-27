@@ -125,6 +125,7 @@ test('amounts, assets and dates', () => {
   assert.deepEqual(parseAsset('Apple Inc. - Common Stock (AAPL) [ST]'), { name: 'Apple Inc. - Common Stock', ticker: 'AAPL', assetType: 'ST' })
   assert.deepEqual(parseAsset('US Treasury Bill [GS]'), { name: 'US Treasury Bill', ticker: null, assetType: 'GS' })
   assert.deepEqual(parseAsset('Berkshire Hathaway Inc. Class B (BRK.B) [ST]').ticker, 'BRK.B')
+  assert.equal(parseAsset('Ameriprise Financial , Inc . Common Stock (AMP) [ST]').name, 'Ameriprise Financial, Inc. Common Stock')
   assert.equal(usDate('05/08/2023'), '2023-05-08')
   assert.equal(usDate('2023-05-08'), null)
   assert.equal(usDate('13/01/2023'), null)

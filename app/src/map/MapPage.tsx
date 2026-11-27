@@ -19,10 +19,10 @@ const SEV = ['low', 'moderate', 'high', 'severe']
 
 function Head({ title, children, right }: { title: string; children?: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <div className="flex min-h-8 items-center gap-2 border-b border-rule px-3 py-1.5">
-      <h3 className="m-0 text-[11px] font-semibold tracking-[0.08em] text-mute uppercase">{title}</h3>
+    <div className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-rule px-3 py-1.5">
+      <h3 className="m-0 shrink-0 text-[11px] font-semibold tracking-[0.08em] text-mute uppercase">{title}</h3>
       {children}
-      {right && <span className="ml-auto text-[10.5px] text-faint">{right}</span>}
+      {right && <span className="ml-auto text-right text-[10.5px] text-faint">{right}</span>}
     </div>
   )
 }
@@ -295,7 +295,7 @@ export default function MapPage() {
             <MapView layers={data.layers} on={prefs.on} window={prefs.window} onPick={onPick} view={prefs.view} onView={(v) => setPrefs({ view: v })} focus={focus} globe={prefs.globe} selectedId={sel?.props.id ?? null} />
           </Suspense>
         </div>
-        <div className="order-3 flex min-w-0 flex-col gap-3 xl:max-h-[calc(100dvh-210px)] xl:overflow-y-auto scroll-quiet">
+        <div className="order-3 flex min-w-0 flex-col gap-3 xl:max-h-[calc(100dvh-210px)] xl:overflow-y-auto scroll-quiet [&>*]:shrink-0">
           {sel && <PinCard pin={sel} />}
           <WhatChanged layers={data.layers} />
           <Hotspots pins={data.layers.hotspots ?? []} />

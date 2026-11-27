@@ -48,7 +48,8 @@ export function parseAmount(text) {
 
 /** "Alphabet Inc. - Class A Common Stock (GOOGL) [OP]" → {name, ticker, assetType}; unreadable parts → null. */
 export function parseAsset(raw) {
-  let s = (raw ?? '').replace(/\s+/g, ' ').trim()
+  // the PDF text layer splits "Financial, Inc." into "Financial , Inc ." — close those gaps
+  let s = (raw ?? '').replace(/\s+/g, ' ').replace(/ ([,.])(?= |$)/g, '$1').trim()
   if (!s) return { name: null, ticker: null, assetType: null }
   let assetType = null
   const code = /\s*\[([A-Z]{2})\]\s*$/.exec(s)

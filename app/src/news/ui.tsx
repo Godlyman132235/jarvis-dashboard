@@ -147,7 +147,7 @@ export function StoryCard({ story, outlets, onOpen, lead = false, compact = fals
         <h3 className={`m-0 font-medium tracking-[-0.01em] text-ink group-hover:text-white ${lead ? 'text-[20px] leading-[1.25]' : compact ? 'text-[13.5px] leading-snug' : 'text-[15px] leading-snug'}`}>{story.title}</h3>
       </button>
       {desc && !compact && <p className={`m-0 text-mute ${lead ? 'text-[14px] leading-relaxed' : 'line-clamp-3 text-[12.5px] leading-relaxed'}`}>{desc}{!sum && <span className="text-faint"> · from the feed</span>}</p>}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-faint">
+      <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-faint ${lead ? 'mt-auto pt-2' : ''}`}>
         <span>{ago(story.last)}</span>
         <span aria-hidden>·</span>
         <span>{n} outlet{n === 1 ? '' : 's'}</span>
