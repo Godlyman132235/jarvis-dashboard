@@ -1,7 +1,9 @@
-// Password lock for the whole site (replaces Cloudflare Access, which needs a card).
-// Runs in front of every request, static files included.
+// Password lock for the whole site. Runs in front of every request, static files and /api
+// included, from the root middleware.js (Vercel Routing Middleware). Plain Web APIs only, so the
+// same code is tested in Node (tests/lock.test.mjs). Moved from Cloudflare Pages on 27 Nov 2026
+// with the same password check and the same cookie.
 //
-// Secrets (Cloudflare Pages → Variables and Secrets; never in the repo):
+// Environment variables (Vercel → Project → Settings → Environment Variables; never in the repo):
 //   SITE_PASSWORD  Sahaj's password. Changing it logs out every device.
 //   SESSION_KEY    long random key that signs the device cookie. Changing it also logs out every device.
 // If either is missing, the site stays shut (503) rather than open.
@@ -96,10 +98,13 @@ button{margin-top:12px;width:100%;padding:12px;border:0;border-radius:10px;backg
   });
 }
 
-export async function onRequest(context) {
-  const { request, env, next } = context;
+/**
+ * The lock for one request. Returns a Response to send instead of the site (login page,
+ * redirect, 503), or `{ pass: true, setCookie }` to let it through; `setCookie` renews the
+ * device cookie once a month while in use (null otherwise).
+ */
+export async function lock(request, env, now = Math.floor(Date.now() / 1000)) {
   const url = new URL(request.url);
-  const now = Math.floor(Date.now() / 1000);
 
   if (!env.SITE_PASSWORD || !env.SESSION_KEY) {
     return new Response("Locked: password not set up yet.", { status: 503, headers: { "Cache-Control": "no-store" } });
@@ -129,9 +134,6 @@ export async function onRequest(context) {
   }
   if (url.pathname === LOGIN_PATH) return Response.redirect(new URL("/", url), 303);
 
-  const response = await next();
-  if (now - issuedAt < RENEW_AFTER) return response;
-  const renewed = new Response(response.body, response);
-  renewed.headers.append("Set-Cookie", cookieHeader(await makeToken(env, now), MAX_AGE));
-  return renewed;
+  if (now - issuedAt < RENEW_AFTER) return { pass: true, setCookie: null };
+  return { pass: true, setCookie: cookieHeader(await makeToken(env, now), MAX_AGE) };
 }

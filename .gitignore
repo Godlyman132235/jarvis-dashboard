@@ -11,8 +11,8 @@ target/
 !.env.example
 *.token
 secrets/
-.dev.vars
-.wrangler/
+.vercel/
+.env*.local
 
 # OS / editor
 .DS_Store

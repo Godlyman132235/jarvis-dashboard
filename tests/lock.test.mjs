@@ -1,22 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { onRequest, makeToken, checkToken, safeNext, COOKIE, MAX_AGE, RENEW_AFTER } from "../functions/_middleware.js";
+import { lock, makeToken, checkToken, safeNext, COOKIE, MAX_AGE, RENEW_AFTER } from "../api/_lib/lock.js";
+import middleware from "../middleware.js";
 
 const env = { SITE_PASSWORD: "correct horse battery staple", SESSION_KEY: "k".repeat(64), WRONG_PASSWORD_DELAY_MS: 0 };
-const BASE = "https://jarvis-dashboard-bew.pages.dev";
+const BASE = "https://jarvis-site.invalid"; // placeholder until the Vercel address is known
 const now = () => Math.floor(Date.now() / 1000);
 
-function call(path, { method = "GET", cookie, form, envOverride } = {}) {
+// One request through the lock; "the app" answers 200 when the lock lets it through.
+async function call(path, { method = "GET", cookie, form, envOverride } = {}) {
   const headers = new Headers();
   if (cookie) headers.set("Cookie", cookie);
   const body = form ? new URLSearchParams(form) : undefined;
-  let reachedApp = false;
-  const ctx = {
-    request: new Request(BASE + path, { method, headers, body }),
-    env: envOverride ?? env,
-    next: async () => { reachedApp = true; return new Response("APP", { status: 200 }); },
-  };
-  return onRequest(ctx).then((res) => ({ res, reachedApp }));
+  const r = await lock(new Request(BASE + path, { method, headers, body }), envOverride ?? env);
+  if (r instanceof Response) return { res: r, reachedApp: false };
+  const out = new Headers();
+  if (r.setCookie) out.set("Set-Cookie", r.setCookie);
+  return { res: new Response("APP", { status: 200, headers: out }), reachedApp: true };
 }
 
 test("no cookie → login page, app not reached", async () => {
@@ -87,4 +87,26 @@ test("logout clears the cookie", async () => {
   const { res } = await call("/__logout");
   assert.equal(res.status, 303);
   assert.match(res.headers.get("Set-Cookie"), /Max-Age=0/);
+});
+
+test("Vercel middleware: locked → login page; unlocked → continue (x-middleware-next) with renewal cookie", async () => {
+  const saved = { ...process.env };
+  Object.assign(process.env, { SITE_PASSWORD: env.SITE_PASSWORD, SESSION_KEY: env.SESSION_KEY });
+  try {
+    const locked = await middleware(new Request(BASE + "/api/fx?base=USD&to=AUD"));
+    assert.equal(locked.status, 401);
+    assert.equal(locked.headers.get("x-middleware-next"), null);
+    const fresh = await makeToken(env, now());
+    const ok = await middleware(new Request(BASE + "/", { headers: { Cookie: `${COOKIE}=${fresh}` } }));
+    assert.equal(ok.headers.get("x-middleware-next"), "1");
+    assert.equal(ok.headers.get("Set-Cookie"), null);
+    const old = await makeToken(env, now() - RENEW_AFTER - 10);
+    const renewed = await middleware(new Request(BASE + "/", { headers: { Cookie: `${COOKIE}=${old}` } }));
+    assert.equal(renewed.headers.get("x-middleware-next"), "1");
+    assert.match(renewed.headers.get("Set-Cookie") ?? "", new RegExp(`^${COOKIE}=`));
+    delete process.env.SITE_PASSWORD;
+    assert.equal((await middleware(new Request(BASE + "/"))).status, 503);
+  } finally {
+    for (const k of ["SITE_PASSWORD", "SESSION_KEY"]) if (k in saved) process.env[k] = saved[k]; else delete process.env[k];
+  }
 });

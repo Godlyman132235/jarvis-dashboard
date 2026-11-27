@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { handle } from '../worker/src/proxy.js'
+import { handle } from '../api/_lib/proxy.js'
 import { collect } from './src/news/collect'
 import type { Outlet } from './src/news/core'
 import seedOutlets from '../jobs/news-outlets.json'
@@ -95,7 +95,7 @@ function liveNews(): Plugin {
   }
 }
 
-/** On the Mac, /api/* runs the same proxy code the live site runs as a Pages Function. */
+/** On the Mac, /api/* runs the same proxy code the live site runs as the Vercel function api/price.js. */
 function priceProxy(): Plugin {
   return {
     name: 'jarvis-price-proxy',

@@ -6,6 +6,10 @@ Sub-steps: before-7a (merge to main, secrets, first job runs), 7a foundation, 7b
 7c alerts, 7d reminders timer, 7e settings + Jarvis + health, 7f optional extras.
 
 ## Where things run (decided by Sahaj)
+> **Re-check before 7a (27 Nov 2026):** the site moved to **Vercel Hobby**. Vercel Hobby cron
+> jobs run at most **once a day** (its "Schedules" at most every 15 min), so the 5-minute
+> reminders timer below cannot move to Vercel for free. A standalone free Cloudflare Worker
+> (no card) still works for it, separate from the site. Decide with Sahaj at the start of 7a.
 - **Alerts** (price-driven): GitHub Actions `prices.yml` every 30 min while ASX or US is
   open → `jobs/prices.ts` (fills `market/quotes.json`, fx, history: the missing 4e) →
   `jobs/alerts.ts` → Discord **#alerts** via secret `DISCORD_WEBHOOK_URL`.

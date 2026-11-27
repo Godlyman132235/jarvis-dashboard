@@ -3,18 +3,17 @@
 use serde::Deserialize;
 use tauri::Url;
 
-pub const SITE: &str = "https://jarvis-dashboard-bew.pages.dev/";
-pub const SITE_HOST: &str = "jarvis-dashboard-bew.pages.dev";
-/// Cloudflare Access login for the site (seen live on 27 Nov 2026, although docs/deploy.md says
-/// Access was dropped). Allowed so the window can still log in if Access stays switched on.
-pub const ACCESS_HOST: &str = "jarvis-dashboard-bew-pages.cloudflareaccess.com";
+/// PLACEHOLDER until Sahaj gives the Vercel address (hosting moved from Cloudflare on 27 Nov 2026).
+/// `.invalid` can never be anyone's real site, so a build made before the swap opens nothing.
+pub const SITE: &str = "https://jarvis-site.invalid/";
+pub const SITE_HOST: &str = "jarvis-site.invalid";
 
 /// May the window go to this URL? Only our own site, the bundled start page, blank frames,
 /// and downloads the site itself makes (blob: URLs from our origin). Everything else opens in
 /// the default browser instead.
 pub fn allowed(url: &Url) -> bool {
     match url.scheme() {
-        "https" => matches!(url.host_str(), Some(SITE_HOST) | Some(ACCESS_HOST)) && url.port().is_none(),
+        "https" => url.host_str() == Some(SITE_HOST) && url.port().is_none(),
         "tauri" => url.host_str() == Some("localhost"),
         "about" => matches!(url.path(), "blank" | "srcdoc"),
         "blob" => url.path().starts_with(SITE) || url.path() == SITE.trim_end_matches('/'),
@@ -276,19 +275,21 @@ mod tests {
 
     #[test]
     fn navigation_allow_list() {
-        assert!(allowed(&u("https://jarvis-dashboard-bew.pages.dev/")));
-        assert!(allowed(&u("https://jarvis-dashboard-bew.pages.dev/#/todo")));
+        let site = |p: &str| u(&format!("https://{SITE_HOST}{p}"));
+        assert!(allowed(&site("/")));
+        assert!(allowed(&site("/#/todo")));
         assert!(allowed(&u("tauri://localhost/index.html")));
         assert!(allowed(&u("about:blank")));
-        assert!(allowed(&u("blob:https://jarvis-dashboard-bew.pages.dev/5d1c-11")));
-        assert!(allowed(&u("https://jarvis-dashboard-bew-pages.cloudflareaccess.com/cdn-cgi/access/login/x")));
-        assert!(!allowed(&u("https://evil.cloudflareaccess.com/")));
+        assert!(allowed(&u(&format!("blob:https://{SITE_HOST}/5d1c-11"))));
         // look-alikes and everything else go to the browser (or nowhere)
-        assert!(!allowed(&u("https://jarvis-dashboard-bew.pages.dev.evil.com/")));
-        assert!(!allowed(&u("https://evil.com/?jarvis-dashboard-bew.pages.dev")));
-        assert!(!allowed(&u("http://jarvis-dashboard-bew.pages.dev/")));
-        assert!(!allowed(&u("https://jarvis-dashboard-bew.pages.dev:8443/")));
-        assert!(!allowed(&u("https://preview.jarvis-dashboard-bew.pages.dev/")));
+        assert!(!allowed(&u(&format!("https://{SITE_HOST}.evil.com/"))));
+        assert!(!allowed(&u(&format!("https://evil.com/?{SITE_HOST}"))));
+        assert!(!allowed(&u(&format!("http://{SITE_HOST}/"))));
+        assert!(!allowed(&u(&format!("https://{SITE_HOST}:8443/"))));
+        assert!(!allowed(&u(&format!("https://preview.{SITE_HOST}/"))));
+        // the old Cloudflare addresses are no longer the app
+        assert!(!allowed(&u("https://jarvis-dashboard-bew.pages.dev/")));
+        assert!(!allowed(&u("https://jarvis-dashboard-bew-pages.cloudflareaccess.com/")));
         assert!(!allowed(&u("https://www.bbc.co.uk/news")));
         assert!(!allowed(&u("file:///etc/passwd")));
         assert!(!allowed(&u("blob:https://evil.com/1")));

@@ -11,13 +11,11 @@ Research only. Not financial advice.
 
 These have to be true first. Steps 1–3 are "8a" in the plan and are done together with Claude.
 
-1. **The live site shows the real app.** Open https://jarvis-dashboard-bew.pages.dev in Safari.
-   You should see the password page, then your Jarvis home after the password.
-   If you see a plain "hello" page, the real app is not deployed yet: ask Claude to "do 8a".
-   If you first see a **Cloudflare** sign-in page (it asks for your email and sends a code),
-   that is Cloudflare Access, an old lock that was meant to be removed on 24 Nov. The app
-   still works with it (you sign in once in the Jarvis window), but the plan is to remove it
-   in 8a so only your Jarvis password remains.
+1. **The live site shows the real app.** Jarvis now lives on **Vercel** (see `docs/deploy.md`).
+   Open your Vercel address (it ends in `.vercel.app`) in Safari. You should see the Jarvis
+   password page, then your Jarvis home after the password.
+   **Give Claude that address** before building the Mac app: the app still holds a
+   placeholder (`jarvis-site.invalid`) and opens nothing until Claude swaps it in.
 2. **Rust is installed** (the language the Mac app is built with). In Claude Code type:
    ```
    ! ~/.cargo/bin/rustc --version
@@ -110,7 +108,8 @@ Applications to the Bin. The token stays in your Keychain for Jarvis in Claude.
 
 ## For Claude (technical notes)
 
-- Project: `tauri/` (Tauri 2). The window opens `https://jarvis-dashboard-bew.pages.dev`
+- Project: `tauri/` (Tauri 2). The window opens the live Vercel site (`SITE` in `summary.rs`,
+  placeholder `https://jarvis-site.invalid/` until the address is known)
   via the bundled `tauri/fallback/` start page. No remote IPC (`capabilities/default.json`
   lists only `core:default`, no `remote`); the token is read only in Rust
   (`src/lib.rs`, Keychain `jarvis-mcp`/`github`) and only sent to api.github.com.

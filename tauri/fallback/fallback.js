@@ -1,7 +1,8 @@
 // The Mac app's first page: check that the live site answers, then open it. Offline → Retry.
 // A "no-cors" request succeeds for any answer from the site (even the password page) and fails
 // only when the site can't be reached at all.
-const SITE = 'https://jarvis-dashboard-bew.pages.dev/'
+// PLACEHOLDER until the Vercel address is known (same value as SITE in src-tauri/src/summary.rs)
+const SITE = 'https://jarvis-site.invalid/'
 const title = document.getElementById('title')
 const why = document.getElementById('why')
 const retry = document.getElementById('retry')

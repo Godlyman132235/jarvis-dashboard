@@ -8,7 +8,9 @@ Sub-steps: **8a** deploy + Rust (with Sahaj), **8b** widget data + Status board,
 app shell, **8d** menu-bar item + Glance window, **8e** iPhone widget + guide, 8f optional.
 
 ## Decisions
-- **Mac app = Tauri 2 window that opens the live site** `https://jarvis-dashboard-bew.pages.dev`
+- **Mac app = Tauri 2 window that opens the live site** (Vercel; placeholder
+  `https://jarvis-site.invalid/` in `summary.rs`, `fallback.js`, `fallback/index.html` and
+  `widgets/jarvis.js` until Sahaj gives the address)
   (relative `/api/*` calls, the `__Host-jarvis` https cookie and the password lock only work
   there). Start page is a bundled `tauri/fallback/index.html` (checks connection; offline
   shows "Can't reach Jarvis" + Retry). Do NOT bundle `app/dist`. **The live site is not
