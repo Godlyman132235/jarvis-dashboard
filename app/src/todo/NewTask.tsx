@@ -5,6 +5,7 @@ import { createTodo, useStore, type NewTask as Draft } from '../lib/store'
 import { dueInfo, parseQuickAdd } from '../lib/todo'
 import { CloseButton } from '../ui/CloseButton'
 import { Plus } from '../ui/icons'
+import { useReducedMotionSafe } from '../ui/motion'
 import { closeOnEsc, usePopupOpen } from '../ui/popup'
 import { toast } from '../ui/Toast'
 import { CategoryPicker, Field, PriorityPicker, RepeatPicker } from './fields'
@@ -28,6 +29,7 @@ export function NewTask() {
   const root = useRef<HTMLElement>(null)
   const cats = useStore((s) => s.settings.categories)
   const today = todayPerth()
+  const m = useReducedMotionSafe()
 
   useEffect(() => {
     const on = () => {
@@ -113,10 +115,7 @@ export function NewTask() {
         {open && (
           <motion.form
             key="form"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            {...m.drawer}
             className="overflow-hidden"
             onSubmit={(e) => {
               e.preventDefault()

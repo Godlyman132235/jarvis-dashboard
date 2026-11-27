@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { addRequest, markAnswersSeen, useStore, type Req } from '../lib/store'
 import { getToken, useSyncStatus } from '../lib/sync'
 import { Close } from '../ui/icons'
+import { useReducedMotionSafe } from '../ui/motion'
 import { usePopupOpen } from '../ui/popup'
 import { toast } from '../ui/Toast'
 
@@ -68,6 +69,7 @@ function RequestRow({ r, fresh }: { r: Req; fresh: boolean }) {
 export function AskJarvis() {
   useKeyboardLift()
   const reduce = useReducedMotion()
+  const m = useReducedMotionSafe()
   const requests = useStore((s) => s.requests)
   const seen = useStore((s) => s.seen)
   const sync = useSyncStatus()
@@ -139,18 +141,15 @@ export function AskJarvis() {
             <motion.section
               id="ask-list"
               aria-label="Your requests"
-              initial={{ opacity: 0, y: 8, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 6, transition: { duration: 0.15 } }}
-              transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-              className="absolute inset-x-0 bottom-full mb-2 origin-bottom overflow-hidden rounded-2xl border border-rule-2 bg-[#14151e]/95 shadow-[0_20px_60px_rgb(0_0_0/0.55)] backdrop-blur-md max-md:backdrop-blur-none"
+              {...m.popup}
+              className="sheet absolute inset-x-0 bottom-full mb-2 origin-bottom overflow-hidden rounded-2xl border bg-sheet/95 backdrop-blur-md max-md:bg-sheet max-md:backdrop-blur-none"
             >
               <header className="flex items-center gap-2 border-b border-rule px-4 py-2.5">
                 <h2 className="m-0 text-[14px] font-medium">Your requests</h2>
                 <span className="text-[12px] text-faint">
                   {waiting ? `${waiting} waiting` : 'none waiting'}
                 </span>
-                <button className="btn btn-quiet ml-auto min-h-8! px-2!" aria-label="Close requests" onClick={() => setOpen(false)}>
+                <button className="btn btn-quiet btn-icon -my-1.5 ml-auto -mr-2" aria-label="Close requests" onClick={() => setOpen(false)}>
                   <Close className="h-3.5 w-3.5" />
                 </button>
               </header>
@@ -159,7 +158,7 @@ export function AskJarvis() {
                   <RequestRow key={r.id} r={r} fresh={r.status === 'done' && !seen.includes(r.id)} />
                 ))}
                 {!recent.length && (
-                  <li className="list-none px-3 py-4 text-[13.5px] text-mute">
+                  <li className="empty list-none px-3 py-4">
                     Nothing asked yet. Type below, e.g. “add back up photos to AI”. Jarvis picks it up when you say “check my requests” on the Mac.
                   </li>
                 )}

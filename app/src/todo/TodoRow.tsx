@@ -5,6 +5,7 @@ import { getState, restoreTodo, toggleTodo, updateTodo, useStore } from '../lib/
 import { dueInfo, needsYou, PRIORITY_COLOR, type Todo } from '../lib/todo'
 import { Flag, Pencil, Repeat } from '../ui/icons'
 import { toast } from '../ui/Toast'
+import { useReducedMotionSafe } from '../ui/motion'
 
 const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
 
@@ -114,6 +115,7 @@ export function TodoRow({ todo, today, big = false, selected = false, onEdit }: 
   const pnames = useStore((s) => s.settings.priorityNames)
   const glow = needsYou(todo, today)
   const subDone = todo.subtasks.filter((s) => s.done).length
+  const m = useReducedMotionSafe()
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
     if (info.offset.x > 90) tick(todo)
@@ -122,11 +124,7 @@ export function TodoRow({ todo, today, big = false, selected = false, onEdit }: 
 
   return (
     <motion.li
-      layout="position"
-      initial={{ opacity: 0, height: 0 }}
-      animate={{ opacity: 1, height: 'auto' }}
-      exit={{ opacity: 0, height: 0, transition: { duration: 0.22 } }}
-      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+      {...m.listItem}
       className="list-none overflow-hidden"
     >
       <motion.div

@@ -1,8 +1,9 @@
-import { AnimatePresence } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { todayPerth } from '../lib/dates'
 import { useStore } from '../lib/store'
 import { tabItems, type TabId } from '../lib/todo'
+import { useReducedMotionSafe } from '../ui/motion'
 import { Panel } from '../ui/Panel'
 import type { PageId } from '../ui/nav'
 import { NewTask } from './NewTask'
@@ -22,6 +23,7 @@ export function TodoSection({ onOpen, openTask }: { onOpen: (p: PageId) => void;
     const filters = useStore((s) => s.settings.filters)
     const today = todayPerth()
     const items = tabItems(todos, tab, today, filters)
+    const m = useReducedMotionSafe()
     return (
       <Panel id="todo" title="To-do" onOpen={onOpen} variant="rail" className="min-h-0 flex-1">
         <ImportBanner />
@@ -35,10 +37,12 @@ export function TodoSection({ onOpen, openTask }: { onOpen: (p: PageId) => void;
             {items.map((t) => (
               <TodoRow key={t.id} todo={t} today={today} onEdit={() => openTask(t.id)} />
             ))}
+            {!items.length && (
+              <motion.li key={`empty-${tab}`} {...m.listItem} layout={false} className="empty list-none overflow-hidden px-2 py-4">
+                {EMPTY[tab] ?? 'Nothing matches this filter.'}
+              </motion.li>
+            )}
           </AnimatePresence>
-          {!items.length && (
-            <li className="list-none px-2 py-4 text-[13px] text-mute">{EMPTY[tab] ?? 'Nothing matches this filter.'}</li>
-          )}
         </ul>
       </Panel>
     )

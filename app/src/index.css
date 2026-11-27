@@ -20,6 +20,11 @@
   --color-faint: #83849a; /* 4.96:1 on the bubble, 4.67:1 on cards (WCAG AA) */
   --color-up: #2bb673;
   --color-down: #e5484d;
+  --color-sheet: #11121a; /* popups, stories, full pages: one step under the cards */
+
+  /* Depth: a 1px top highlight (light from above) plus a soft drop. Cards sit low, popups float. */
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.035), 0 1px 0 rgb(0 0 0 / 0.35), 0 18px 36px -24px rgb(0 0 0 / 0.8);
+  --shadow-pop: inset 0 1px 0 rgb(255 255 255 / 0.045), 0 0 0 1px rgb(0 0 0 / 0.35), 0 28px 70px -16px rgb(0 0 0 / 0.75);
 
   --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
   --font-serif: 'Newsreader', Georgia, serif;
@@ -35,6 +40,13 @@
 }
 :root[data-glow='calm'] { --glow: 0.5; }
 :root[data-glow='bold'] { --glow: 1.25; }
+
+/* Card edge light (ui/Panel.tsx eases these toward the pointer in requestAnimationFrame).
+   Registered and non-inherited, so a change repaints only the card's ::after, not every child,
+   and --glow-on can transition (fade in on enter, out on leave). */
+@property --mx { syntax: '<length-percentage>'; inherits: false; initial-value: 50%; }
+@property --my { syntax: '<length-percentage>'; inherits: false; initial-value: 0%; }
+@property --glow-on { syntax: '<number>'; inherits: false; initial-value: 0; }
 
 html { background: var(--color-night); }
 body {
@@ -77,29 +89,35 @@ body {
 .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .subtitle { font-family: var(--font-serif); font-style: italic; color: var(--color-mute); }
 
-/* Cards (middle columns). Edge glow follows the cursor on desktop. */
+/* Cards (middle columns). The edge light follows the cursor on desktop: the one signature move. */
 .card {
   position: relative;
   background: linear-gradient(180deg, rgb(26 27 38 / 0.92), rgb(20 21 30 / 0.92));
   border: 1px solid var(--color-rule);
   border-radius: 12px;
+  box-shadow: var(--shadow-card);
+  transition: --glow-on 0.45s var(--ease-out-soft), border-color 0.3s;
 }
+/* keyboard focus inside a card lights its edge too, so the signature is not mouse-only */
+.card:has(:focus-visible) { --glow-on: 1; }
 .card::after {
+  --mx: inherit;
+  --my: inherit;
+  --glow-on: inherit;
   content: '';
   position: absolute;
   inset: -1px;
   border-radius: inherit;
   padding: 1px;
   pointer-events: none;
-  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0%), rgb(242 107 43 / calc(0.6 * var(--glow))), transparent 65%);
+  background: radial-gradient(280px circle at var(--mx) var(--my), rgb(255 138 61 / calc(0.75 * var(--glow))), rgb(242 107 43 / calc(0.25 * var(--glow))) 45%, transparent 70%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  opacity: 0;
-  transition: opacity 0.35s;
+  opacity: var(--glow-on);
 }
-@media (hover: hover) and (pointer: fine) and (min-width: 768px) {
-  .card:hover::after { opacity: 1; }
+@media (hover: none), (pointer: coarse), (max-width: 767px) {
+  .card::after { display: none; }
 }
 
 /* "Needs you": overdue / due today / unticked habit. The only place ember glows at rest. */
@@ -112,12 +130,17 @@ body {
 /* Ghost shapes for sections that arrive in later phases. */
 .ghost { background: rgb(255 255 255 / 0.045); border-radius: 6px; }
 
-/* Focus: always visible for keyboard users. */
-:focus-visible { outline: 2px solid var(--color-ember-hot); outline-offset: 2px; border-radius: 6px; }
-button { cursor: pointer; }
+/* Focus: always visible for keyboard users; the outline follows each element's own corners. */
+:focus-visible { outline: 2px solid var(--color-ember-hot); outline-offset: 2px; }
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: not-allowed; }
 input, textarea, select { font: inherit; color: inherit; }
+select { background-color: var(--color-slate-2); }
 ::placeholder { color: var(--color-faint); }
 ::selection { background: rgb(242 107 43 / 0.35); }
+
+/* Keyboard hints (Q, /, l): a flat key cap with a 1px bottom lip. */
+kbd { box-shadow: inset 0 -1px 0 var(--color-rule-2); border-radius: 4px; line-height: 1.6; }
 
 .scroll-quiet { scrollbar-width: thin; scrollbar-color: var(--color-rule) transparent; }
 .scroll-quiet::-webkit-scrollbar { width: 6px; }
@@ -130,31 +153,62 @@ input, textarea, select { font: inherit; color: inherit; }
   border-radius: 8px;
   padding: 8px 10px;
   outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: border-color 0.16s, box-shadow 0.16s, background-color 0.16s;
 }
-.field:focus { border-color: rgb(242 107 43 / 0.6); box-shadow: 0 0 0 3px rgb(242 107 43 / 0.12); }
+.field:hover { border-color: var(--color-rule-2); }
+.field:focus { border-color: rgb(242 107 43 / 0.6); box-shadow: 0 0 0 3px rgb(242 107 43 / 0.14); background-color: rgb(11 11 16 / 0.85); }
+.field[aria-invalid='true'] { border-color: rgb(229 72 77 / 0.7); }
+.field[aria-invalid='true']:focus { box-shadow: 0 0 0 3px rgb(229 72 77 / 0.16); }
 
+/* Buttons: pill, three weights. Rest → hover lifts the surface → press sinks 3%. */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 36px; padding: 0 14px; border-radius: 999px;
-  border: 1px solid var(--color-rule-2); color: var(--color-ink); background: transparent;
-  transition: border-color 0.2s, background 0.2s, color 0.2s;
+  border: 1px solid var(--color-rule-2); color: var(--color-ink); background: rgb(255 255 255 / 0.02);
+  font-weight: 500; letter-spacing: -0.005em; white-space: nowrap; user-select: none;
+  transition: border-color 0.16s, background-color 0.16s, color 0.16s, box-shadow 0.16s, scale 0.12s var(--ease-out-soft);
 }
-.btn:hover { border-color: var(--color-mute); }
-.btn-ember { background: var(--color-ember); border-color: var(--color-ember); color: #160a04; font-weight: 600; }
-.btn-ember:hover { background: var(--color-ember-hot); border-color: var(--color-ember-hot); }
-.btn-quiet { border-color: transparent; color: var(--color-mute); }
-.btn-quiet:hover { color: var(--color-ink); border-color: var(--color-rule); }
+.btn:hover { border-color: #4a4c63; background: rgb(255 255 255 / 0.055); }
+.btn:active { scale: 0.97; background: rgb(255 255 255 / 0.08); }
+.btn:disabled, .btn[aria-disabled='true'] { opacity: 0.4; scale: 1; pointer-events: none; }
+.btn[aria-pressed='true'] { border-color: rgb(242 107 43 / 0.55); background: rgb(242 107 43 / 0.12); color: var(--color-ember-hot); }
+
+.btn-ember {
+  background: var(--color-ember); border-color: var(--color-ember); color: #160a04; font-weight: 600;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28);
+}
+.btn-ember:hover {
+  background: var(--color-ember-hot); border-color: var(--color-ember-hot);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.32), 0 6px 20px -6px rgb(242 107 43 / 0.6);
+}
+.btn-ember:active { background: #e35f22; border-color: #e35f22; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.25); }
+
+.btn-quiet { border-color: transparent; background: transparent; color: var(--color-mute); }
+.btn-quiet:hover { color: var(--color-ink); border-color: transparent; background: rgb(255 255 255 / 0.06); }
+.btn-quiet:active { background: rgb(255 255 255 / 0.09); }
+
+/* Square icon button (close X and friends): 36 px desktop, 44 px on touch. */
+.btn-icon { padding: 0; min-width: 36px; }
 
 @media (pointer: coarse) {
   .btn { min-height: 44px; }
+  .btn-icon { min-width: 44px; }
 }
+
+/* Popups, stories and full pages: one surface, floating above the cards. */
+.sheet { background-color: var(--color-sheet); border-color: var(--color-rule-2); box-shadow: var(--shadow-pop); }
+.scrim { background: rgb(11 11 16 / 0.78); }
+
+/* Empty states: a quiet serif note (same voice as the date under "Jarvis"), never a grey box. */
+.empty { font-family: var(--font-serif); font-style: italic; font-size: 14.5px; line-height: 1.5; color: var(--color-mute); }
 
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sky::after { animation: none; }
-  .card::after { transition: none; }
+  .card { transition: border-color 0.3s; }
+  .card::after { display: none; } /* the edge light is motion: off entirely */
+  .btn, .btn:active { scale: 1; }
 }
 
 /* Ask Jarvis bubble. Sits above the home indicator; lifts above the iPhone keyboard (--kb, set in AskJarvis). */
