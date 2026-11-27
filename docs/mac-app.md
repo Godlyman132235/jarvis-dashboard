@@ -21,16 +21,32 @@ These have to be true first. Steps 1–3 are done together with Claude.
    ! ~/.cargo/bin/rustc --version
    ```
    You should see `rustc 1.9x…`. If you see "no such file", ask Claude to install Rust.
-3. **The Jarvis token is in your Mac's Keychain** (the same one Jarvis uses in Claude). Type:
+3. **The Jarvis token is in your Mac's Keychain** (one token for the Mac app, Jarvis in Claude
+   and the GitHub jobs that fill news and the map). Check first:
    ```
    ! security find-generic-password -s jarvis-mcp -a github >/dev/null && echo "token found"
    ```
-   You should see `token found`. If not: make a GitHub token as in **Settings → Sync** in the
-   app, then type the line below and paste the token when it asks (nothing shows while you
-   paste — that is normal), then press Return:
-   ```
-   ! security add-generic-password -s jarvis-mcp -a github -w
-   ```
+   If you see `token found`, skip to e. If you see nothing, make one:
+   a. In Safari open **github.com** → your photo (top right) → **Settings** → **Developer
+      settings** (bottom of the left list) → **Personal access tokens** → **Fine-grained
+      tokens** → **Generate new token**.
+   b. Name: `jarvis-data`. Expiration: **1 year**. Repository access: **Only select
+      repositories** → **jarvis-data**. Permissions → Repository permissions → **Contents** →
+      **Read and write**. Click **Generate token**, then the copy button next to the token
+      (it starts with `github_pat_`).
+   c. Type the line below, press Return, paste the token when it asks (nothing shows while you
+      paste — that is normal), press Return, paste again when it asks to retype, press Return:
+      ```
+      ! security add-generic-password -s jarvis-mcp -a github -w
+      ```
+   d. Run the check line above again. You should see `token found`.
+   e. Give the same token to the GitHub jobs (news every hour, map every 3 hours):
+      ```
+      ! npm run token:actions
+      ```
+      You should see **Saved as the JARVIS_GITHUB_TOKEN secret on GitHub (not shown)**. If it
+      says **No jarvis-data token in the Keychain yet**, do a–d first; nothing was sent.
+   f. Add a to-do "Renew jarvis-data token" for 11 months from today.
 
 ## Build and install Jarvis.app
 

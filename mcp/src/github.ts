@@ -30,6 +30,17 @@ export const NO_TOKEN =
   'No GitHub token found for jarvis-data. On the Mac, run: security add-generic-password -s jarvis-mcp -a github -w ' +
   '(paste a fine-grained token with Contents read/write on jarvis-data only), then restart Jarvis.'
 
+/** What a job should say when it has no token: GitHub Actions needs the repo secret, the Mac the Keychain. */
+export function noTokenHelp(env: Record<string, string | undefined> = process.env): string {
+  if (env.GITHUB_ACTIONS === 'true')
+    return (
+      'No GitHub token in this run: the JARVIS_GITHUB_TOKEN secret is missing or empty. Add it once on GitHub: ' +
+      'jarvis-dashboard → Settings → Secrets and variables → Actions → New repository secret, name JARVIS_GITHUB_TOKEN, ' +
+      'value a fine-grained token with Contents read/write on jarvis-data only.'
+    )
+  return NO_TOKEN
+}
+
 export interface DataClientOptions {
   token: string | null
   repo?: string

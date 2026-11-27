@@ -5,7 +5,7 @@ import { collect } from '../app/src/news/collect'
 import type { Outlet, Story } from '../app/src/news/core'
 import type { Lot } from '../app/src/lib/market'
 import type { WatchItem } from '../app/src/lib/watchlist'
-import { DataClient, readToken, NO_TOKEN } from '../mcp/src/github'
+import { DataClient, noTokenHelp, readToken } from '../mcp/src/github'
 import { validate } from '../mcp/src/validate'
 import seed from './news-outlets.json'
 import { todayPerth } from '../app/src/lib/dates'
@@ -91,7 +91,7 @@ export async function runNews(data: DataClient, o: { avKey?: string | null; now?
 if (process.argv[1] && /news\.(m?js|ts)$/.test(process.argv[1])) {
   const token = readToken()
   if (!token) {
-    console.error(NO_TOKEN)
+    console.error(noTokenHelp())
     process.exit(1)
   }
   runNews(new DataClient({ token, repo: process.env.JARVIS_DATA_REPO }), { avKey: process.env.ALPHAVANTAGE_API_KEY || null })

@@ -85,6 +85,7 @@ Nothing to do. Merging into `main` publishes a new version within a couple of mi
 - Preview deployments (pull requests) sit behind Vercel's own login by default (Standard
   Deployment Protection). Leave that on.
 - GitHub Actions jobs (news, map) don't use Vercel. They still need the `JARVIS_GITHUB_TOKEN`
-  Actions secret (8a).
+  Actions secret: `! npm run token:actions` copies it from the Mac Keychain (docs/mac-app.md
+  step 3; refuses to save an empty value).
 - Jarvis never handles passwords (B1.7). The lock is for Sahaj only, and the values live only
   in Vercel.
