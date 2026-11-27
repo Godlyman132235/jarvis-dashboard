@@ -10,7 +10,8 @@ he must type start with `!`. Research only; never invent numbers; secrets never 
 logs or screenshots; free only; no model calls.
 
 ## Decisions (see docs/spec/phase-8.md)
-- Mac app = Tauri 2 window loading `https://jarvis-dashboard-bew.pages.dev` (the app's
+- Mac app = Tauri 2 window loading the live Vercel site (placeholder `https://jarvis-site.invalid/`
+  until Sahaj gives the address; same value in summary.rs, fallback page, widgets/jarvis.js) (the app's
   `/api/*` calls are relative, the cookie `__Host-jarvis` needs https). Start page is
   `tauri/fallback/index.html` (offline → Retry). **Deploy the real app first (8a).**
 - Project in `tauri/src-tauri/`; unsigned local app: `signingIdentity "-"`,

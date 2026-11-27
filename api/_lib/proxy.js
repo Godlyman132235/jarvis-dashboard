@@ -1,6 +1,8 @@
-// Jarvis price + filings proxy (00-core B2 "Cloudflare Worker proxying Yahoo Finance, 60 s cache").
-// Runs as a Cloudflare Pages Function at /api/* (behind the site password lock, so it is not an
-// open proxy), and inside the Vite dev server on the Mac. Plain code, no model.
+// Jarvis price + filings proxy (00-core B2 "live prices: Yahoo Finance via our own function, 60 s cache").
+// Runs as the Vercel function api/price.js at /api/* (behind the site password lock in
+// middleware.js, so it is not an open proxy), inside the Vite dev server on the Mac, and inside
+// jarvis-mcp. Plain code, no model. Caching: the in-memory memo below plus Vercel's CDN
+// (api/price.js copies each answer's max-age); `ttl` on fetches is kept as the intended lifetime.
 //
 // Rules (skill market-data-integrity): every figure carries source + asOf; a bad quote is
 // rejected, never patched; nothing is interpolated. Upstreams are fixed hosts only.
@@ -46,13 +48,13 @@ class Upstream extends Error {
 }
 
 async function getJson(url, { ua = BROWSER_UA, ttl = 60 } = {}) {
-  const res = await fetch(url, { headers: { 'User-Agent': ua, Accept: 'application/json' }, cf: { cacheTtl: ttl, cacheEverything: true } })
+  const res = await fetch(url, { headers: { 'User-Agent': ua, Accept: 'application/json' } })
   if (res.status === 404) throw new Upstream('not found', 404)
   if (!res.ok) throw new Upstream(`upstream ${res.status}`)
   return res.json()
 }
 async function getText(url, { ua = SEC_UA, ttl = 3600 } = {}) {
-  const res = await fetch(url, { headers: { 'User-Agent': ua }, cf: { cacheTtl: ttl, cacheEverything: true } })
+  const res = await fetch(url, { headers: { 'User-Agent': ua } })
   if (!res.ok) throw new Upstream(`upstream ${res.status}`, res.status === 404 ? 404 : 502)
   return res.text()
 }
@@ -341,7 +343,7 @@ export async function handle(request) {
       // Passed through as bytes: the app unzips and reads it, so the Worker does no heavy work.
       const year = Number(p('year'))
       if (!(year >= 2012 && year <= new Date().getUTCFullYear())) return json({ error: 'bad year' }, 400)
-      const res = await fetch(`${HOUSE}${year}FD.zip`, { cf: { cacheTtl: 6 * 3600, cacheEverything: true } })
+      const res = await fetch(`${HOUSE}${year}FD.zip`)
       if (!res.ok) return json({ error: `upstream ${res.status}` }, 502)
       return new Response(res.body, { headers: { 'Content-Type': 'application/zip', 'Cache-Control': 'private, max-age=3600', 'X-Source': 'US House Clerk financial disclosures' } })
     }

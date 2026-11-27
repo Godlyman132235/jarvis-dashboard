@@ -108,3 +108,16 @@ One line per session: date, phase, what changed, anything learnt.
   (21 tools), screenshots 390/1440 and Glance 330 (writes blocked). Not done (needs Sahaj): 8a (merge/push, JARVIS_GITHUB_TOKEN, deploy,
   remove Access), OK for @tauri-apps/cli then `npm run mac:install`, iPhone setup. Overview of the whole
   project: vault note "overview.md".
+- 2026-11-27 — Hosting moved from Cloudflare Pages to Vercel Hobby (free, no card): password lock
+  ported to root `middleware.js` + `api/_lib/lock.js` (same HMAC check, same `__Host-jarvis` 400-day
+  cookie, renewal, 1.5 s wrong-password wait, /__logout, fails shut); price proxy moved unchanged to
+  `api/_lib/proxy.js` (Cloudflare `cf` fetch hints dropped) behind `api/price.js`, with `/api/:path*`
+  rewritten to it so the app's calls are unchanged and good answers cached on Vercel's CDN for their
+  own max-age; `vercel.json` (build app/, output app/dist, SPA fallback, CSP/security headers from the
+  old `_headers`). Removed wrangler.toml, functions/, worker/, app/public/_headers. Live address is a
+  placeholder `https://jarvis-site.invalid/` (Mac app, fallback page, iPhone widget, docs) until Sahaj
+  gives the Vercel address; the Cloudflare Access exception is gone from the Mac app. docs/deploy.md is
+  now the click-by-click Vercel setup (SITE_PASSWORD, SESSION_KEY). Flag: Vercel Hobby crons run once a
+  day, so Phase 7's 5-minute reminders need a decision (note in phase-7.md). Verified: 38 root (lock,
+  proxy, api/price, vercel.json) + 117 app + 47 mcp + 6 Rust + 6 widget tests, both typechecks, build.
+  Not done: first Vercel deploy (Sahaj, after merging the PR), real address swap.

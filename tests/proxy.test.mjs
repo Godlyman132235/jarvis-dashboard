@@ -1,7 +1,7 @@
 // Price/filings proxy: fixed fixtures, no live calls.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { normaliseChart, parseForm4, slimFilings, handle, clearCache } from '../worker/src/proxy.js'
+import { normaliseChart, parseForm4, slimFilings, handle, clearCache } from '../api/_lib/proxy.js'
 
 const chart = (meta, close = [10, null, 11], ts = [1, 2, 3]) => ({
   chart: { result: [{ meta, timestamp: ts, indicators: { quote: [{ close, open: close, high: close, low: close, volume: [5, 6, 7] }] } }] },
@@ -90,4 +90,26 @@ test('map live route: allow-list only, aircraft trimmed to known fields', async 
   } finally {
     globalThis.fetch = real
   }
+})
+
+// ---------- Vercel: api/price.js (every /api/* path is rewritten to it) ----------
+import price, { originalRequest } from '../api/price.js'
+
+test('the rewrite keeps the app\'s own /api paths and query', () => {
+  const u = new URL(originalRequest(new Request('https://jarvis-site.invalid/api/price?route=fx&base=USD&to=AUD&date=latest')).url)
+  assert.equal(u.pathname, '/api/fx')
+  assert.equal(u.search, '?base=USD&to=AUD&date=latest')
+  assert.equal(new URL(originalRequest(new Request('https://x.invalid/api/price?route=map/live&layer=quakes')).url).pathname, '/api/map/live')
+  // already the original path (no route parameter): left alone
+  assert.equal(new URL(originalRequest(new Request('https://x.invalid/api/quotes?s=AAPL')).url).pathname, '/api/quotes')
+})
+
+test('a good answer is shared on Vercel\'s CDN for its own max-age; errors are not', async () => {
+  const ok = await price.fetch(new Request('https://jarvis-site.invalid/api/price?route=fx&base=AUD&to=AUD&date=latest'))
+  assert.equal(ok.status, 200)
+  assert.equal((await ok.json()).source, 'same currency')
+  assert.match(ok.headers.get('Vercel-CDN-Cache-Control') ?? '', /^max-age=\d+$/)
+  const bad = await price.fetch(new Request('https://jarvis-site.invalid/api/price?route=fx&base=U5D&to=AUD'))
+  assert.equal(bad.status, 400)
+  assert.equal(bad.headers.get('Vercel-CDN-Cache-Control'), null)
 })

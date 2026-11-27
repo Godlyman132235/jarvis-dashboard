@@ -1,7 +1,7 @@
 // Phase 4 Jarvis tools: get_quote, get_stats, watch_ticker, add_lot, and the portfolio lines in
 // the snapshot. Prices and filings come through the same proxy code the app uses
-// (worker/src/proxy.js), so Jarvis and the app always agree. Research only, never advice.
-import { handle } from '../../worker/src/proxy.js'
+// (api/_lib/proxy.js), so Jarvis and the app always agree. Research only, never advice.
+import { handle } from '../../api/_lib/proxy.js'
 import { todayPerth } from '../../app/src/lib/dates'
 import { asOfLabel, compact, currencyOf, exchangeOf, lotResult, money, pct, totals, type Lot, type Quote } from '../../app/src/lib/market'
 import { stats, type Company } from '../../app/src/finance/fundamentals'
