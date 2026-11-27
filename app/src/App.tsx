@@ -10,6 +10,8 @@ import { useStore } from './lib/store'
 import { startSync, useSyncStatus } from './lib/sync'
 import { LinkThread } from './sections/Placeholders'
 const MapPage = lazy(() => import('./map/MapPage'))
+const Glance = lazy(() => import('./status/Glance'))
+const WidgetWriter = lazy(() => import('./status/WidgetWriter'))
 const MapPanel = lazy(() => import('./map/MapPanel').then((m) => ({ default: m.MapPanel })))
 // Pages and chart/news panels load in their own chunks (the main bundle stays small)
 const FinancePage = lazy(() => import('./finance/FinancePage'))
@@ -37,6 +39,7 @@ const TITLES: Record<PageId, string> = {
   world: 'Politics, war & world news',
   schedule: 'Schedule',
   settings: 'Settings',
+  glance: 'Glance',
 }
 
 const firstVisit = typeof sessionStorage !== 'undefined' && !sessionStorage.getItem('jarvis.seen')
@@ -182,8 +185,9 @@ export default function App() {
       const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
       if (e.key === 'Escape') {
         if (typing) el!.blur()
-        else if (page) go(null)
-      } else if (e.key === 'q' && !typing && !e.metaKey && !e.ctrlKey) {
+        // the Glance window has nothing to close back to
+        else if (page && page !== 'glance') go(null)
+      } else if (e.key === 'q' && !typing && !e.metaKey && !e.ctrlKey && page !== 'glance') {
         e.preventDefault()
         newTask()
       }
@@ -207,6 +211,16 @@ export default function App() {
     setTask(id)
     go('todo')
   }
+
+  // the Mac app's Glance window: the compact board only (no home screen behind it)
+  if (page === 'glance')
+    return (
+      <ErrorBoundary label="Glance">
+        <Suspense fallback={<div className="min-h-dvh bg-night" />}>
+          <Glance />
+        </Suspense>
+      </ErrorBoundary>
+    )
 
   return (
     <MotionConfig reducedMotion="user">
@@ -278,6 +292,8 @@ export default function App() {
         </LayoutGroup>
         <AskJarvis />
         <ErrorBoundary label="Story" compact><Suspense fallback={null}><StoryHost /></Suspense></ErrorBoundary>
+        {/* keeps widget.json fresh for the phone widget and the Mac menu bar (only when connected) */}
+        <ErrorBoundary label="Widget" compact><Suspense fallback={null}><WidgetWriter /></Suspense></ErrorBoundary>
         <ToastHost />
       </div>
     </MotionConfig>

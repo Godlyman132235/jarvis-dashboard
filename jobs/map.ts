@@ -10,6 +10,7 @@ import type { Story } from '../app/src/news/core'
 import { DataClient, NO_TOKEN, readToken } from '../mcp/src/github'
 import { validate } from '../mcp/src/validate'
 import gazetteer from './gazetteer.json'
+import { writeWidget } from './widget-write'
 
 const UA = { 'User-Agent': 'jarvis-dashboard personal-research-tool (map job)', Accept: 'application/json, application/geo+json, */*' }
 const places = gazetteer.places as Place[]
@@ -339,6 +340,8 @@ export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string
   const problem = validate('map/meta.json', meta)
   if (problem) throw new Error(problem)
   await data.writeText('map/meta.json', JSON.stringify(meta, null, 1) + '\n', 'map: meta')
+  // widget.json carries the map's health too (best effort)
+  if (!o.only) await writeWidget(data, { now }).then((r) => log(`widget: ${r}`)).catch((e) => log(`widget: not written (${(e as Error).message})`))
   return meta
 }
 

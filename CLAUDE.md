@@ -11,7 +11,8 @@ before any payment or any message/email sent to someone.
 Secrets: never in the repo. GitHub token per device (macOS Keychain); Discord webhook
 in GitHub Actions secrets.
 Folders: app/ (React PWA), worker/ (Cloudflare price proxy), mcp/ (jarvis-mcp),
-jobs/ (GitHub Actions scripts), tauri/ (Mac wrapper), docs/spec/ (the spec).
+jobs/ (GitHub Actions scripts), tauri/ (Mac app, menu bar), widgets/ (iPhone Scriptable
+widget), docs/spec/ (the spec), docs/mac-app.md + docs/widget-setup.md (Sahaj's guides).
 Data lives in the separate private repo jarvis-data (shapes in 00-core B3).
 Phase order: 0 set-up, 1 look+home+todo+habits, 2 Jarvis connection, 3 schedule,
 4 finance, 5 news, 6 map, 7 alerts, 8 Mac app+widget, 9 Roamies fork.
@@ -48,6 +49,9 @@ when the task matches. Quick map:
 | Written research for Sahaj | earnings-preview, earnings-analysis, thesis-tracker, catalyst-calendar, competitive-analysis, sector-overview |
 | To-do, habits, schedule (pins, colours), Today strip | schedule-todo-ui |
 | jarvis-mcp (phase 2+) | mcp-builder |
+| World map (phase 6) | world-map + maplibre-* skills |
+| Discord alerts and reminders (phase 7) | discord-pings + workers-best-practices, wrangler |
+| Mac app, menu bar, widgets, status board (phase 8) | tauri-v2 + mac-app-widgets; guides in docs/ for Sahaj |
 | Testing the app in a browser | webapp-testing |
 | Start a session / end a sub-step | /start-phase, /finish-step |
 - Library code (React, Vite, Tailwind, Tauri 2, Lightweight Charts, FullCalendar,
@@ -57,6 +61,10 @@ when the task matches. Quick map:
   the spec, fix, done. No screenshot loops.
 - Plugins on: security-guidance, typescript-lsp, commit-commands (/commit), skill-creator.
 - Phase end: /finish-step (webapp-testing -> /code-review -> /security-review -> commit).
-- Never add MCPs, plugins or packages from GitHub without asking Sahaj.
+- Never add MCPs, plugins or packages from GitHub without asking Sahaj (say why in one line).
+- Anything Sahaj must type or click goes in a numbered, click-by-click step with what he
+  should see next; commands he runs start with `!`. He is never asked a technical question
+  without a plain-English explanation and one recommendation.
+- Phase plans with the how: vault folder "Phase plans/" (named in the kickoff prompt only).
 - Big tasks: plan mode first. Suggest /clear when switching to unrelated work.
 - Once app/ has a typecheck or lint script, run it after edits (only changed code).

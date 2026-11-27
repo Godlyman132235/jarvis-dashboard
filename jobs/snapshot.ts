@@ -41,6 +41,7 @@ export function buildSnapshot(
   const out: string[] = [
     '# Jarvis snapshot',
     `${DAY_SHORT[weekday(today)]} ${today}, ${clockPerth(now)} Perth time. Source: jarvis-data.`,
+    `written: ${now.toISOString()}`,
   ]
   if (data.blocks) {
     const t = now.getTime()

@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { todayPerth } from '../lib/dates'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   deleteCategory,
   deleteLabel,
@@ -18,12 +18,19 @@ import { Close, Flag, Plus, Trash } from '../ui/icons'
 import { deletePin, deleteSchedCategory, upsertPin, upsertSchedCategory } from '../lib/store'
 import { toast } from '../ui/Toast'
 import { HoldingsEditor } from '../finance/HoldingsEditor'
+import { StatusBoard } from '../status/StatusBoard'
 
-export type Tab = 'todo' | 'schedule' | 'holdings' | 'look' | 'sync' | 'data'
+export type Tab = 'todo' | 'schedule' | 'holdings' | 'status' | 'look' | 'sync' | 'data'
 let nextTab: Tab | null = null
 /** Open Settings on a given tab next time it mounts (e.g. "Add holdings" from the Portfolio page). */
 export function settingsTabNext(t: Tab): void {
   nextTab = t
+}
+const TABS: Tab[] = ['todo', 'schedule', 'holdings', 'status', 'look', 'sync', 'data']
+/** `#/settings/status` (the Mac menu bar's "Open Status") picks the tab. */
+function tabFromHash(): Tab | null {
+  const t = location.hash.match(/^#\/settings\/(\w+)/)?.[1] as Tab | undefined
+  return t && TABS.includes(t) ? t : null
 }
 
 function Group({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
@@ -292,7 +299,8 @@ function Sync() {
       </Group>
       <Group title="Where the token lives">
         <p className="m-0 max-w-lg text-[13px] text-mute">
-          Only in this browser on this device. It's never sent anywhere except GitHub and never saved in the code. Type it once on each device. To remove it, clear the box and press Save.
+          Only in this browser (or the Jarvis Mac app) on this device. It's never sent anywhere except GitHub and never saved in the code. Type it once on each device. To remove it, clear the box and press Save.
+          The Mac menu bar and Jarvis's tools read their own copy from the Mac Keychain (item "jarvis-mcp"), and the iPhone widget keeps a read-only token in Scriptable. None of them see this one.
         </p>
       </Group>
     </>
@@ -325,6 +333,21 @@ function Data() {
         >
           Download a backup
         </button>
+        <button
+          className="btn btn-quiet ml-2"
+          onClick={async () => {
+            const s = getState()
+            const text = JSON.stringify({ todos: s.todos, settings: s.settings, habits: s.habits, log: s.log, blocks: s.blocks, schedCats: s.schedCats, pins: s.pins, marks: s.marks, template: s.template, lots: s.lots, watch: s.watch, requests: s.requests }, null, 2)
+            try {
+              await navigator.clipboard.writeText(text)
+              toast('Backup copied. Paste it into a note or a text file to keep it.')
+            } catch {
+              toast('Couldn’t copy: use Download a backup instead.')
+            }
+          }}
+        >
+          Copy backup
+        </button>
       </Group>
     </>
   )
@@ -332,14 +355,23 @@ function Data() {
 
 export function SettingsPage() {
   const [tab, setTab] = useState<Tab>(() => {
-    const t = nextTab ?? 'todo'
+    const t = nextTab ?? tabFromHash() ?? 'todo'
     nextTab = null
     return t
   })
+  useEffect(() => {
+    const on = () => {
+      const t = tabFromHash()
+      if (t) setTab(t)
+    }
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
   const tabs: { id: Tab; label: string }[] = [
     { id: 'todo', label: 'To-do' },
     { id: 'schedule', label: 'Schedule' },
     { id: 'holdings', label: 'Holdings' },
+    { id: 'status', label: 'Status' },
     { id: 'look', label: 'Look' },
     { id: 'sync', label: 'Sync' },
     { id: 'data', label: 'Data' },
@@ -372,6 +404,11 @@ export function SettingsPage() {
         )}
         {tab === 'holdings' && (
           <Group title="Holdings" note="One row for each buy. Your Portfolio page and the home chart use these. Research only. Not financial advice."><HoldingsEditor /></Group>
+        )}
+        {tab === 'status' && (
+          <Group title="Status" note="Is every part of Jarvis working? The same board the phone widget and the Mac menu bar show.">
+            <StatusBoard />
+          </Group>
         )}
         {tab === 'look' && <Look />}
         {tab === 'sync' && <Sync />}

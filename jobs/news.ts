@@ -10,6 +10,7 @@ import { validate } from '../mcp/src/validate'
 import seed from './news-outlets.json'
 import { todayPerth } from '../app/src/lib/dates'
 import { geocode, type Place } from '../app/src/map/core'
+import { writeWidget } from './widget-write'
 import gazetteer from './gazetteer.json'
 
 interface Meta {
@@ -81,6 +82,8 @@ export async function runNews(data: DataClient, o: { avKey?: string | null; now?
   }
   const old = prevMeta ? now.getTime() - Date.parse(prevMeta.tried ?? prevMeta.built) > 2 * 3600_000 : true
   if (!prevMeta || old || partial !== !!prevMeta.stale || failing !== prevFailing || meta.avDate !== prevMeta.avDate) await save(data, 'news/meta.json', meta, 'news: meta')
+  // 6. widget.json (iPhone widget, Mac menu bar, Status board): best effort, never fails the job
+  await writeWidget(data, { now, stories: partial ? undefined : c.stories }).then((r) => log(`widget: ${r}`)).catch((e) => log(`widget: not written (${(e as Error).message})`))
   return { ...c, partial }
 }
 

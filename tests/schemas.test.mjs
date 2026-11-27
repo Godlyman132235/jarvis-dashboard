@@ -110,6 +110,12 @@ const CASES = {
     good: { portfolio: { aud: 1000, usd: 650, pctToday: 0.4 }, now: { block: 'Study', until: '19:00' }, todos: [{ title: 'Essay', due: 'due Fri' }], headline: 'RBA holds', written: T },
     bad:  { portfolio: { aud: 1000 } },
   },
+  'widget (Phase 8 shape)': {
+    schema: 'widget',
+    good: { v: 1, written: T, portfolio: { aud: 1512.4, usd: 993.6, pctToday: 0.4, asOf: T, stale: false }, blocks: [{ title: 'Study', start: '2026-11-26T15:00:00+08:00', end: '2026-11-26T16:00:00+08:00', category: 'Study', routine: false }], now: { block: 'Study', until: '16:00' }, next: { block: 'Gym', at: '2026-11-26T16:30:00+08:00' }, todos: [{ title: 'Essay', due: 'due Fri', p: 1 }], headline: { title: 'RBA holds', outlet: 'ABC News', section: 'finance' }, health: { news: { status: 'ok', label: 'Updated 20 min ago', at: T }, alerts: { status: 'off', label: 'Not set up yet (Phase 7)' } } },
+    bad:  { v: 1, health: { news: { status: 'great', label: 'x' } } },
+  },
+
 }
 
 test('every schema compiles', () => {

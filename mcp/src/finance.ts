@@ -8,6 +8,7 @@ import { stats, type Company } from '../../app/src/finance/fundamentals'
 import { INDUSTRIES, watchId, type WatchItem } from '../../app/src/lib/watchlist'
 import { newId } from '../../app/src/lib/todo'
 import { DataClient, DataError } from './github'
+import { lotsKey, portfolioFrom, type PortfolioOffer } from '../../jobs/widget'
 import { validate } from './validate'
 
 const LOTS = 'holdings/lots.json'
@@ -136,6 +137,27 @@ export class Finance {
     await this.data.update<Lot[]>(LOTS, [], (cur) => [...cur, lot], validate, `jarvis: add lot ${ticker}`)
     const cost = Math.round((lot.units * lot.price + lot.fees) * 100)
     return `Added lot: ${lot.units} × ${ticker} at ${money(Math.round(lot.price * 100), currency)} on ${lot.date}, fees ${money(Math.round(lot.fees * 100), currency)} → cost ${money(cost, currency)} [${lot.id}]. ${FOOT}`
+  }
+
+  /**
+   * Portfolio for widget.json: AUD value and today's %, USD = AUD ÷ USD→AUD rate, asOf = oldest price
+   * used. 'none' when there are no holdings. If any holding has no price or rate the total would be
+   * incomplete, so undefined (keep what is stored; never a partial total shown as the whole).
+   */
+  async portfolioForWidget(): Promise<PortfolioOffer> {
+    const lots = (await this.data.readJson<Lot[]>(LOTS)).data ?? []
+    if (!lots.length) return 'none'
+    const tickers = [...new Set(lots.map((l) => l.ticker.toUpperCase()))]
+    const q = await this.quotes(tickers)
+    if (tickers.some((t) => !q[t] || q[t].error || q[t].suspect)) return undefined
+    const ccys = [...new Set(['USD', ...lots.map((l) => l.currency).filter((c) => c !== 'AUD')])]
+    const fx: Record<string, number | null> = { AUD: 1 }
+    for (const c of ccys) fx[c] = (await this.api<{ rate: number }>(`/api/fx?base=${c}&to=AUD&date=latest`).catch(() => null))?.rate ?? null
+    const rows = lots.map((l) => lotResult(l, q[l.ticker.toUpperCase()], fx[l.currency] ?? null, fx[l.currency] ?? null)) // value and day only: cost isn't shown
+    const t = totals(rows)
+    if (t.excluded.length) return undefined
+    const asOf = tickers.map((tk) => q[tk].asOf).sort()[0]
+    return portfolioFrom(t, fx.USD, asOf, false, lotsKey(lots)) ?? undefined
   }
 
   /** Snapshot lines: value, today's move and since-bought, plus each holding's day move. */

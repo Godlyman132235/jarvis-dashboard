@@ -17,11 +17,12 @@ import summary from '../../schemas/news.summary.schema.json'
 import summaryDay from '../../schemas/news.summaries.day.schema.json'
 import mapLayer from '../../schemas/map.layer.schema.json'
 import mapMeta from '../../schemas/map.meta.schema.json'
+import widget from '../../schemas/widget.schema.json'
 import type { Validator } from './github'
 
 const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true })
 addFormats(ajv)
-for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, mapLayer, mapMeta]) ajv.addSchema(s)
+for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, mapLayer, mapMeta, widget]) ajv.addSchema(s)
 
 const BY_PATH: Record<string, string> = {
   'todos/items.json': 'todos.items',
@@ -35,6 +36,7 @@ const BY_PATH: Record<string, string> = {
   'news/stories.json': 'news.stories',
   'news/meta.json': 'news.meta',
   'map/meta.json': 'map.meta',
+  'widget.json': 'widget',
 }
 
 export const validate: Validator = (path, data) => {

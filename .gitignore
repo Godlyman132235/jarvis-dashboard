@@ -28,3 +28,7 @@ reports/
 
 # built job bundles
 .jobs/
+
+# Mac app (Tauri) generated files
+tauri/src-tauri/gen/
+*.tsbuildinfo

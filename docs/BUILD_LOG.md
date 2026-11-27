@@ -85,3 +85,20 @@ One line per session: date, phase, what changed, anything learnt.
   get_hotspots + snapshot lines. Verified: 25 root + 105 app + 37 mcp tests, smoke (21 tools), builds,
   data check, live dry run of the map job (10/11 layers; bases over 900 KB → capped), browser 390/1440.
   Needs Sahaj: merge to main + JARVIS_GITHUB_TOKEN secret, first runs. 6f waits for AISStream/FIRMS keys.
+- 2026-11-27 — Phase 8 (8b–8e, finished after a usage cut-off on 26 Nov): widget.json (schema widened, pure
+  buildWidget/fit/pickPortfolio in jobs/widget.ts, writeWidget at the end of the news and map jobs and in
+  Jarvis's refreshSnapshot, the app's WidgetWriter), Status board (healthOf in app/src/lib/health.ts,
+  Settings → Status, `written:` line in snapshot.md), Glance page `#/glance`, Tauri 2 Mac app in tauri/
+  (opens the live site, fallback page, hide-on-close, window memory, single instance, links to the
+  browser, menus, Cmd+1…6, menu-bar item reading widget.json with the Keychain token in Rust, Glance
+  window, open at login), Scriptable widget widgets/jarvis.js, guides docs/mac-app.md and
+  docs/widget-setup.md. Audit fixes: widget writer timer never fired while open, old portfolio kept after
+  lot changes (now a lots fingerprint; no holdings clears), GitHub errors shown as "not set up yet", asks
+  past 25 files not counted, Glance partial totals, news "Stopped" every morning, "tomorrow" for blocks
+  days away, Esc/Q in Glance, no retry, writes from a not-yet-synced device, price-only writes every
+  minute (now 15 min), tray menu rebuilt every minute. Found live: the site redirects to Cloudflare
+  Access although the docs say it was dropped; the Mac app now allows that one login host. Verified:
+  31 root + 117 app + 46 mcp + 5 Rust tests, both typechecks, Scriptable test, screenshots 390/1440 and
+  Glance 330 (writes blocked). Not done (needs Sahaj): 8a (merge/push, JARVIS_GITHUB_TOKEN, deploy,
+  remove Access), OK for @tauri-apps/cli then `npm run mac:install`, iPhone setup. Overview of the whole
+  project: vault note "overview.md".

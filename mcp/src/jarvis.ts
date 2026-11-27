@@ -40,6 +40,7 @@ import { DataClient, DataError } from './github'
 import { validate } from './validate'
 import { Finance, localApi, type Api } from './finance'
 import { MapTools } from './map'
+import { writeWidget } from '../../jobs/widget-write'
 
 const ITEMS = 'todos/items.json'
 const SETTINGS = 'todos/settings.json'
@@ -554,6 +555,12 @@ ${uniq.join('\n')}`
   async refreshSnapshot(): Promise<void> {
     try {
       await this.data.writeText('snapshot.md', await this.snapshot(), 'jarvis: refresh snapshot')
+    } catch {
+      /* the change itself already succeeded */
+    }
+    // widget.json too (iPhone widget, Mac menu bar, Status board); best effort
+    try {
+      await writeWidget(this.data, { now: this.now(), portfolio: await this.finance.portfolioForWidget().catch(() => undefined) })
     } catch {
       /* the change itself already succeeded */
     }

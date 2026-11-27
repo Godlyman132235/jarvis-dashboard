@@ -126,12 +126,12 @@ export async function listDir(path: string): Promise<string[]> {
   return Array.isArray(body) ? body.filter((x) => x.type === 'file').map((x) => x.name) : []
 }
 
-async function writeFile(path: string, data: unknown, sha: string | null): Promise<void> {
+async function writeFile(path: string, data: unknown, sha: string | null, compact = false): Promise<void> {
   const res = await gh(path, {
     method: 'PUT',
     body: JSON.stringify({
       message: `app: update ${path}`,
-      content: b64encode(JSON.stringify(data, null, 2) + '\n'),
+      content: b64encode((compact ? JSON.stringify(data) : JSON.stringify(data, null, 2)) + '\n'),
       ...(sha ? { sha } : {}),
     }),
   })
@@ -141,6 +141,33 @@ async function writeFile(path: string, data: unknown, sha: string | null): Promi
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+/** A text file, read raw (snapshot.md). Missing → null. */
+export async function readText(path: string): Promise<string | null> {
+  const res = await gh(path, { headers: { Accept: 'application/vnd.github.raw' } })
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`Couldn't read ${path} (GitHub ${res.status}).`)
+  return res.text()
+}
+
+/**
+ * Whole-file write with a fresh read first (widget.json). `next(current)` returns the file to
+ * write, or null to leave it alone (e.g. only the time changed). Retries a write race twice.
+ */
+export async function writeWhole<T>(path: string, next: (current: T | null) => T | null): Promise<'written' | 'unchanged'> {
+  for (let attempt = 0; ; attempt++) {
+    const { data, sha } = await readFile<T>(path)
+    const out = next(data)
+    if (out === null) return 'unchanged'
+    try {
+      await writeFile(path, out, sha, true)
+      return 'written'
+    } catch (e) {
+      if (e instanceof Conflict && attempt < 2) continue
+      throw e
+    }
+  }
+}
 
 /** Read, merge, write back if changed. Retries once on a write race. */
 async function syncFile<T>(path: string, merge: (remote: T | null) => T): Promise<T> {

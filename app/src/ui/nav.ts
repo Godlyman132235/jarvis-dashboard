@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 
-export type PageId = 'todo' | 'portfolio' | 'finance' | 'map' | 'world' | 'schedule' | 'settings'
-const PAGES: PageId[] = ['todo', 'portfolio', 'finance', 'map', 'world', 'schedule', 'settings']
+export type PageId = 'todo' | 'portfolio' | 'finance' | 'map' | 'world' | 'schedule' | 'settings' | 'glance'
+const PAGES: PageId[] = ['todo', 'portfolio', 'finance', 'map', 'world', 'schedule', 'settings', 'glance']
 
 function fromHash(): PageId | null {
-  const h = location.hash.replace(/^#\/?/, '') as PageId
+  const h = location.hash.replace(/^#\/?/, '').split('/')[0] as PageId
   return PAGES.includes(h) ? h : null
 }
 
