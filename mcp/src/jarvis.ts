@@ -49,6 +49,7 @@ import { validate } from './validate'
 import { Finance, localApi, type Api } from './finance'
 import { MapTools } from './map'
 import { writeWidget } from '../../jobs/widget-write'
+import { writeQueue } from '../../jobs/reminders-write'
 
 const ITEMS = 'todos/items.json'
 const SETTINGS = 'todos/settings.json'
@@ -592,6 +593,29 @@ ${uniq.join('\n')}`
     return out.join('\n')
   }
 
+  // ---------- pause alerts and reminders ----------
+
+  /** Pause every Discord ping (alerts and reminders) until `until`, or resume. Words: off, 90m, 2h, tomorrow (07:45 Perth), or a date-time. */
+  async snoozeAlerts(i: { until: string }): Promise<string> {
+    const text = i.until.trim().toLowerCase()
+    const now = this.now().getTime()
+    let to: number | null
+    if (['off', 'resume', 'none', 'cancel'].includes(text)) to = null
+    else if (text === 'tomorrow') to = ms(isoAt(addDays(this.today(), 1), '07:45'))
+    else {
+      const m = /^(\d{1,4})\s*(m|min|mins|minutes?|h|hr|hrs|hours?)$/.exec(text)
+      if (m) to = now + Number(m[1]) * (m[2].startsWith('m') ? 60_000 : 3600_000)
+      else {
+        to = Date.parse(/^\d{4}-\d{2}-\d{2}[t ]\d{2}:\d{2}$/.test(text) ? `${text.replace(/[t ]/, 'T')}:00+08:00` : text)
+        if (!Number.isFinite(to)) throw new DataError('Say when to resume: "off", "2h", "90m", "tomorrow" or a date-time like 2026-12-01T07:45 (Perth time).')
+      }
+    }
+    if (to !== null && (to <= now || to > now + 14 * 86400_000)) throw new DataError('Pick a time between now and 14 days away.')
+    const stamp = new Date(now).toISOString()
+    await this.data.update<Record<string, unknown>>('alerts/settings.json', {}, (cur) => ({ ...cur, snoozeUntil: to === null ? null : new Date(to).toISOString(), updated: stamp }), validate, 'jarvis: pause alerts')
+    return to === null ? 'Alerts and reminders are back on.' : `All Discord pings are paused until ${toPerthIso(to).slice(0, 16).replace('T', ' ')} Perth time.`
+  }
+
   // ---------- snapshot ----------
 
   async snapshot(): Promise<string> {
@@ -620,6 +644,12 @@ ${uniq.join('\n')}`
     // widget.json too (iPhone widget, Mac menu bar, Status board); best effort
     try {
       await writeWidget(this.data, { now: this.now(), portfolio: await this.finance.portfolioForWidget().catch(() => undefined) })
+    } catch {
+      /* the change itself already succeeded */
+    }
+    // reminders/queue.json (the timer reads it); best effort
+    try {
+      await writeQueue(this.data, { now: this.now() })
     } catch {
       /* the change itself already succeeded */
     }

@@ -20,6 +20,8 @@ import {
 } from './schedule'
 import { addDays } from './dates'
 import type { Lot } from './market'
+import type { AlertSettings } from './alerts'
+import type { Term } from './quiet'
 import type { WatchItem } from './watchlist'
 import {
   DEFAULT_SETTINGS,
@@ -55,7 +57,7 @@ export interface State {
   log: HabitLog
   glow: Glow
   /** ids present at the last successful sync (for the three-way merge) */
-  base: { todos: string[]; habits: string[]; log: string[]; blocks: string[]; schedCats: string[]; pins: string[]; marks: string[]; template: string[]; lots: string[]; watch: string[] }
+  base: { todos: string[]; habits: string[]; log: string[]; blocks: string[]; schedCats: string[]; pins: string[]; marks: string[]; template: string[]; lots: string[]; watch: string[]; terms: string[] }
   lastSync: string | null
   /** true once the one-off Todoist import has been accepted or declined */
   importDone: boolean
@@ -78,6 +80,10 @@ export interface State {
   lots: Lot[]
   /** watchlist.json */
   watch: WatchItem[]
+  /** alerts/settings.json: pause (snooze), reminder lead time, health address of the reminders timer */
+  alertSettings: AlertSettings
+  /** schedule/terms.json: school term dates */
+  terms: Term[]
 }
 
 const KEY = 'jarvis.v1'
@@ -95,7 +101,7 @@ function initial(): State {
     habits: [],
     log: {},
     glow: 'default',
-    base: { todos: [], habits: [], log: [], blocks: [], schedCats: [], pins: [], marks: [], template: [], lots: [], watch: [] },
+    base: { todos: [], habits: [], log: [], blocks: [], schedCats: [], pins: [], marks: [], template: [], lots: [], watch: [], terms: [] },
     lastSync: null,
     importDone: false,
     rev: 0,
@@ -111,6 +117,8 @@ function initial(): State {
     schedHours: DEFAULT_SCHED_HOURS,
     lots: [],
     watch: [],
+    alertSettings: { updated: new Date(0).toISOString() },
+    terms: [],
   }
 }
 
@@ -348,6 +356,32 @@ export function deleteHabit(id: string): void {
 
 export function toggleHabit(id: string, date = todayPerth()): void {
   setState((s) => ({ log: toggleLog(s.log, date, id) }))
+}
+
+// ---------- alerts, reminders and school terms (Settings → Alerts) ----------
+
+/** Change alerts/settings.json. A key set to undefined is removed. */
+export function updateAlertSettings(patch: Partial<AlertSettings>): void {
+  setState((s) => {
+    const next: AlertSettings = { ...s.alertSettings, ...patch, updated: now() }
+    for (const k of Object.keys(next) as (keyof AlertSettings)[]) if (next[k] === undefined) delete next[k]
+    return { alertSettings: next }
+  })
+}
+
+/** Pause every ping until `until` (ISO), or resume with null. */
+export function setSnooze(until: string | null): void {
+  updateAlertSettings({ snoozeUntil: until })
+}
+
+export function upsertTerm(t: Omit<Term, 'id' | 'updated'> & { id?: string }): Term {
+  const term: Term = { ...t, id: t.id ?? newId('term'), updated: now() }
+  setState((s) => ({ terms: s.terms.some((x) => x.id === term.id) ? s.terms.map((x) => (x.id === term.id ? term : x)) : [...s.terms, term] }))
+  return term
+}
+
+export function deleteTerm(id: string): void {
+  setState((s) => ({ terms: s.terms.filter((t) => t.id !== id) }))
 }
 
 // ---------- look ----------

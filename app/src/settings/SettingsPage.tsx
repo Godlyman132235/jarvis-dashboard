@@ -19,14 +19,15 @@ import { DEFAULT_SCHED_HOURS, deletePin, deleteSchedCategory, setSchedHours, ups
 import { toast } from '../ui/Toast'
 import { HoldingsEditor } from '../finance/HoldingsEditor'
 import { StatusBoard } from '../status/StatusBoard'
+import { AlertsTab } from './AlertsTab'
 
-export type Tab = 'todo' | 'schedule' | 'holdings' | 'status' | 'look' | 'sync' | 'data'
+export type Tab = 'todo' | 'schedule' | 'holdings' | 'alerts' | 'status' | 'look' | 'sync' | 'data'
 let nextTab: Tab | null = null
 /** Open Settings on a given tab next time it mounts (e.g. "Add holdings" from the Portfolio page). */
 export function settingsTabNext(t: Tab): void {
   nextTab = t
 }
-const TABS: Tab[] = ['todo', 'schedule', 'holdings', 'status', 'look', 'sync', 'data']
+const TABS: Tab[] = ['todo', 'schedule', 'holdings', 'alerts', 'status', 'look', 'sync', 'data']
 /** `#/settings/status` (the Mac menu bar's "Open Status") picks the tab. */
 function tabFromHash(): Tab | null {
   const t = location.hash.match(/^#\/settings\/(\w+)/)?.[1] as Tab | undefined
@@ -371,6 +372,7 @@ export function SettingsPage() {
     { id: 'todo', label: 'To-do' },
     { id: 'schedule', label: 'Schedule' },
     { id: 'holdings', label: 'Holdings' },
+    { id: 'alerts', label: 'Alerts' },
     { id: 'status', label: 'Status' },
     { id: 'look', label: 'Look' },
     { id: 'sync', label: 'Sync' },
@@ -406,6 +408,7 @@ export function SettingsPage() {
         {tab === 'holdings' && (
           <Group title="Holdings" note="One row for each buy. Your Portfolio page and the home chart use these. Research only. Not financial advice."><HoldingsEditor /></Group>
         )}
+        {tab === 'alerts' && <AlertsTab />}
         {tab === 'status' && (
           <Group title="Status" note="Is every part of Jarvis working? The same board the phone widget and the Mac menu bar show.">
             <StatusBoard />

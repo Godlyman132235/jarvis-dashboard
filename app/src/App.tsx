@@ -8,6 +8,7 @@ import { Habits } from './habits/Habits'
 import { clockPerth, longDatePerth } from './lib/dates'
 import { useStore } from './lib/store'
 import { startSync, useSyncStatus } from './lib/sync'
+import { startReminderSync } from './lib/remindersync'
 import { LinkThread } from './sections/Placeholders'
 const MapPage = lazy(() => import('./map/MapPage'))
 const Glance = lazy(() => import('./status/Glance'))
@@ -174,6 +175,7 @@ export default function App() {
     document.documentElement.dataset.glow = glow
   }, [glow])
   useEffect(() => startSync(), [])
+  useEffect(() => startReminderSync(), [])
   useEffect(() => topUpRoutine(todayPerth()), [])
   useEffect(() => {
     sessionStorage.setItem('jarvis.seen', '1')

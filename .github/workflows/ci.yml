@@ -22,3 +22,5 @@ jobs:
       - run: npm ci --prefix mcp --no-audit --no-fund
       - run: npm run typecheck --prefix mcp
       - run: npm test --prefix mcp
+      - run: npm ci --prefix worker-cron --no-audit --no-fund
+      - run: npm run typecheck --prefix worker-cron

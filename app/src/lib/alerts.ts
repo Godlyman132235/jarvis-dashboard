@@ -81,6 +81,8 @@ export interface AlertSettings {
   wakePct?: number
   leadMinutes?: number
   habitTime?: string
+  /** address of the reminders timer's /health page (Settings → Alerts); empty = timer not set up */
+  remindersUrl?: string | null
   updated?: string
 }
 

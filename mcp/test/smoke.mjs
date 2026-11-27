@@ -11,7 +11,7 @@ await client.connect(new StdioClientTransport({ command: 'node', args: [new URL(
 
 const { tools } = await client.listTools()
 const names = tools.map((t) => t.name).sort()
-assert.deepEqual(names, ['add_block', 'add_card', 'add_habit', 'add_lot', 'add_todo', 'complete_request', 'complete_todo', 'delete_block', 'find_free_time', 'get_hotspots', 'get_map_events', 'get_quote', 'get_snapshot', 'get_stats', 'list_blocks', 'list_requests', 'list_todos', 'move_block', 'tick_habit', 'update_todo', 'watch_ticker'])
+assert.deepEqual(names, ['add_block', 'add_card', 'add_habit', 'add_lot', 'add_todo', 'complete_request', 'complete_todo', 'delete_block', 'find_free_time', 'get_hotspots', 'get_map_events', 'get_quote', 'get_snapshot', 'get_stats', 'list_blocks', 'list_requests', 'list_todos', 'move_block', 'snooze_alerts', 'tick_habit', 'update_todo', 'watch_ticker'])
 const ro = tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort()
 assert.deepEqual(ro, ['find_free_time', 'get_hotspots', 'get_map_events', 'get_quote', 'get_snapshot', 'get_stats', 'list_blocks', 'list_requests', 'list_todos'], 'only the readers are read-only')
 const risky = /(?:^|_)(send|delete|remove|destroy|erase|wipe|drop|purge|truncate|pay|purchase|buy|charge|transfer|withdraw|refund|publish|post|tweet|reply|forward|invite|share|cancel|revoke|unsubscribe|deploy|kill|terminate)(?:_|$)/

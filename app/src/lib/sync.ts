@@ -10,6 +10,8 @@ import type { Todo, TodoSettings } from './todo'
 import { migrateSeries, type Block, type Mark, type Pin, type SchedCategory, type TemplateItem } from './schedule'
 import type { Lot } from './market'
 import { normWatch, type WatchItem } from './watchlist'
+import type { AlertSettings } from './alerts'
+import type { Term } from './quiet'
 
 const EPOCH = new Date(0).toISOString()
 /** Old files had categories without id/updated: give them stable ones so they merge item by item. */
@@ -142,6 +144,12 @@ async function writeFile(path: string, data: unknown, sha: string | null, compac
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
+/** alerts/settings.json is whole-file newest-wins. A device that never changed it does not create the file. */
+const mergeAlertSettings = (local: AlertSettings, remote: AlertSettings | null): AlertSettings | null => {
+  if (!remote) return Date.parse(local.updated ?? '') > 0 ? local : null
+  return (remote.updated ?? '') > (local.updated ?? '') ? remote : local
+}
+
 /** A text file, read raw (snapshot.md). Missing → null. */
 export async function readText(path: string): Promise<string | null> {
   const res = await gh(path, { headers: { Accept: 'application/vnd.github.raw' } })
@@ -170,7 +178,9 @@ export async function writeWhole<T>(path: string, next: (current: T | null) => T
 }
 
 /** Read, merge, write back if changed. Retries once on a write race. */
-async function syncFile<T>(path: string, merge: (remote: T | null) => T): Promise<T> {
+async function syncFile<T>(path: string, merge: (remote: T | null) => T): Promise<T>
+async function syncFile<T>(path: string, merge: (remote: T | null) => T | null): Promise<T | null>
+async function syncFile<T>(path: string, merge: (remote: T | null) => T | null): Promise<T | null> {
   for (let attempt = 0; ; attempt++) {
     const { data, sha } = await readFile<T>(path)
     const merged = merge(data)
@@ -240,7 +250,7 @@ export function syncNow(): Promise<void> {
     const s = getState()
     try {
       // independent files: read/merge/write them side by side, not one after another
-      const [todos, settings, habits, log, blocks, schedCats, pins, marks, template, lots, watch] = await Promise.all([
+      const [todos, settings, habits, log, blocks, schedCats, pins, marks, template, lots, watch, alertSettings, terms] = await Promise.all([
         syncFile<Todo[]>('todos/items.json', (r) => mergeItems(s.todos, r ?? [], s.base.todos)),
         syncFile<TodoSettings>('todos/settings.json', (r) => newest(s.settings, r)),
         syncFile<Habit[]>('habits/habits.json', (r) => mergeItems(s.habits, r ?? [], s.base.habits)),
@@ -255,6 +265,8 @@ export function syncNow(): Promise<void> {
         syncFile<TemplateItem[]>('schedule/template.json', (r) => mergeItems(normTpl(s.template), normTpl(r), s.base.template)),
         syncFile<Lot[]>('holdings/lots.json', (r) => mergeItems(s.lots, r ?? [], s.base.lots)),
         syncFile<WatchItem[]>('watchlist.json', (r) => mergeItems(s.watch, normWatch(r), s.base.watch)),
+        syncFile<AlertSettings>('alerts/settings.json', (r) => mergeAlertSettings(s.alertSettings, r)),
+        syncFile<(Term & { id: string })[]>('schedule/terms.json', (r) => mergeItems(s.terms as (Term & { id: string })[], r ?? [], s.base.terms)),
       ])
       await syncRequests()
       const at = new Date().toISOString()
@@ -274,6 +286,8 @@ export function syncNow(): Promise<void> {
           template,
           lots,
           watch,
+          alertSettings: alertSettings ?? cur.alertSettings,
+          terms,
           base: {
             todos: todos.map((t) => t.id),
             habits: habits.map((h) => h.id),
@@ -285,6 +299,7 @@ export function syncNow(): Promise<void> {
             template: template.map((t) => t.id),
             lots: lots.map((l) => l.id),
             watch: watch.map((w) => w.id),
+            terms: terms.map((t) => t.id),
           },
           lastSync: at,
           syncedRev: cur.rev,

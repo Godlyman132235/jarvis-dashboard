@@ -136,6 +136,17 @@ export function createServer(jarvis: Jarvis): McpServer {
   )
 
   server.registerTool(
+    'snooze_alerts',
+    {
+      title: 'Pause Discord pings',
+      description: 'Pause every Discord ping (price alerts and reminders) until a time, or turn them back on. until: "off" to resume, "2h", "90m", "tomorrow" (07:45 Perth) or a Perth date-time like 2026-12-01T07:45. Held pings are not sent afterwards.',
+      inputSchema: z.object({ until: z.string().min(2).max(40) }),
+      annotations: WRITE,
+    },
+    wrap((a) => jarvis.snoozeAlerts(a), refresh),
+  )
+
+  server.registerTool(
     'tick_habit',
     {
       title: 'Tick a habit',

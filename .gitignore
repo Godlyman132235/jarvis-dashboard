@@ -35,3 +35,8 @@ tauri/src-tauri/gen/
 
 # Mac app price helper bundle (built by npm --prefix tauri run proxy)
 tauri/src-tauri/resources/
+
+# Reminders timer (Cloudflare Worker): local secrets and build output
+.dev.vars
+.wrangler/
+worker-cron/.dryrun/

@@ -91,8 +91,8 @@ const CASES = {
     bad:  [{ ticker: 'BRK-B', name: 'Berkshire Hathaway', index: 'FTSE 100', rank: 10, asOf: T }], // unknown index, no source
   },
   'alerts.settings': {
-    good: { snoozeUntil: null, alertPct: 5, wakePct: 15, leadMinutes: 5, habitTime: '18:00', updated: T },
-    bad:  { snoozeUntil: 'tomorrow', habitTime: '6pm' },
+    good: { snoozeUntil: null, alertPct: 5, wakePct: 15, leadMinutes: 5, habitTime: '18:00', remindersUrl: 'https://jarvis-reminders.example.workers.dev/health', updated: T },
+    bad:  { snoozeUntil: 'tomorrow', habitTime: '6pm', remindersUrl: 'http://not-https' },
   },
   'alerts.state': {
     good: { lastRun: T, sent: { 'NVDA|up|5|2026-11-26': T }, held: [{ key: 'BHP.AX|down|5|2026-11-27', ticker: 'BHP.AX', name: 'BHP Group', dir: 'down', tier: 5, tradingDate: '2026-11-27', pct: -5.27, price: 43.1, prevClose: 45.5, currency: 'AUD', asOf: T, market: 'ASX', delayed: true, source: 'Yahoo Finance', relation: 'holding', index: null, wake: false, heldAt: T, heldFor: 'quiet' }], updated: T },
@@ -101,6 +101,14 @@ const CASES = {
   'schedule.terms': {
     good: [{ id: 'term-1-2027', name: 'Term 1 2027', start: '2027-02-02', end: '2027-04-09', updated: T }],
     bad:  [{ id: 'term-1-2027', name: 'Term 1 2027', start: '2/2/2027', end: '2027-04-09' }],
+  },
+  'reminders.queue': {
+    good: { v: 1, built: T, until: T, snoozeUntil: null, items: [
+      { id: 'block|b1|2026-11-27T16:00:00+08:00', kind: 'block', at: T, send: T, expire: T, title: 'Gym', start: T },
+      { id: 'todo|t1|2026-11-27T10:00', kind: 'todo', at: T, send: T, expire: T, title: 'Essay', was: '10:00' },
+      { id: 'habit|2026-11-27', kind: 'habit', at: T, send: T, expire: T, title: '', date: '2026-11-27', habits: [{ id: 'h1', name: 'Read' }] },
+    ] },
+    bad:  { v: 1, built: T, until: T, snoozeUntil: null, items: [{ id: 'x', kind: 'email', at: T, send: T, expire: T, title: 'Hello' }] },
   },
   'market.history': {
     good: [{ time: '2026-11-20', open: 1, high: 2, low: 0.5, close: 1.5, volume: 100 }],
@@ -187,7 +195,7 @@ test('empty objects and arrays are valid (the Phase 0 skeleton)', () => {
   for (const id of schemaIds()) {
     const validate = ajv.getSchema(id)
     const empty = Array.isArray(CASES[id].good) ? [] : {}
-    if (id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer') continue // one-item files, and meta written only by the news job
+    if (id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer' || id === 'reminders.queue') continue // one-item files, meta written only by the news job, and the queue (always has a header)
     assert.ok(validate(empty), `${id} rejected the empty skeleton:\n${ajv.errorsText(validate.errors)}`)
   }
 })

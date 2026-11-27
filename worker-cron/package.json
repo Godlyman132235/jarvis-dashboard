@@ -1,0 +1,18 @@
+{
+  "name": "jarvis-worker-cron",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Reminders timer: a free Cloudflare Worker that runs every 5 minutes and posts due reminders to Discord #reminders",
+  "scripts": {
+    "types": "wrangler types",
+    "test": "../mcp/node_modules/.bin/vitest run --root ../mcp test/worker-cron.test.ts",
+    "typecheck": "tsc --noEmit",
+    "deploy": "wrangler deploy",
+    "dry-run": "wrangler deploy --dry-run --outdir .dryrun"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "wrangler": "^4.0.0"
+  }
+}
