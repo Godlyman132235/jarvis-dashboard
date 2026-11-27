@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "market.quotes",
-  "title": "market/quotes.json — ticker -> last quote",
+  "title": "market/quotes.json — ticker -> last quote (prices job, every 30 min while ASX or US is open)",
   "type": "object",
   "additionalProperties": false,
   "patternProperties": {
@@ -14,9 +14,15 @@
         "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
         "change": { "type": ["number","null"] },
         "changePct": { "type": ["number","null"] },
-        "asOf": { "type": "string", "format": "date-time" },
+        "prevClose": { "type": ["number","null"], "description": "previous close; day move = price vs this, never vs the open" },
+        "name": { "type": ["string","null"] },
+        "exchange": { "type": ["string","null"] },
+        "asOf": { "type": "string", "format": "date-time", "description": "quote time (UTC)" },
+        "fetched": { "type": "string", "format": "date-time", "description": "when the job fetched it (UTC)" },
         "source": { "type": "string", "minLength": 1 },
-        "stale": { "type": "boolean" }
+        "delayed": { "type": "boolean", "description": "ASX quotes are about 20 minutes delayed" },
+        "suspect": { "type": "boolean", "description": "moved over 60% in a day: never alerted" },
+        "stale": { "type": "boolean", "description": "the last fetch failed; this is the last good value" }
       }
     }
   }

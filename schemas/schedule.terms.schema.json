@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "schedule.terms",
+  "title": "schedule/terms.json — school terms (dates inclusive, Perth calendar days). School hours are quiet only inside a term, never before 2027-02-02",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id","name","start","end"],
+    "properties": {
+      "id": { "type": "string", "minLength": 1 },
+      "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+      "start": { "type": "string", "format": "date" },
+      "end": { "type": "string", "format": "date" },
+      "updated": { "type": "string", "format": "date-time" }
+    }
+  }
+}

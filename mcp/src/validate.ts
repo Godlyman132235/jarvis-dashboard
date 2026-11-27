@@ -18,11 +18,18 @@ import summaryDay from '../../schemas/news.summaries.day.schema.json'
 import mapLayer from '../../schemas/map.layer.schema.json'
 import mapMeta from '../../schemas/map.meta.schema.json'
 import widget from '../../schemas/widget.schema.json'
+import quotes from '../../schemas/market.quotes.schema.json'
+import fx from '../../schemas/market.fx.schema.json'
+import history from '../../schemas/market.history.schema.json'
+import top20 from '../../schemas/market.top20.schema.json'
+import alertSettings from '../../schemas/alerts.settings.schema.json'
+import alertState from '../../schemas/alerts.state.schema.json'
+import terms from '../../schemas/schedule.terms.schema.json'
 import type { Validator } from './github'
 
 const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true })
 addFormats(ajv)
-for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, mapLayer, mapMeta, widget]) ajv.addSchema(s)
+for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, mapLayer, mapMeta, widget, quotes, fx, history, top20, alertSettings, alertState, terms]) ajv.addSchema(s)
 
 const BY_PATH: Record<string, string> = {
   'todos/items.json': 'todos.items',
@@ -37,10 +44,16 @@ const BY_PATH: Record<string, string> = {
   'news/meta.json': 'news.meta',
   'map/meta.json': 'map.meta',
   'widget.json': 'widget',
+  'market/quotes.json': 'market.quotes',
+  'market/fx.json': 'market.fx',
+  'market/top20.json': 'market.top20',
+  'alerts/settings.json': 'alerts.settings',
+  'alerts/state.json': 'alerts.state',
+  'schedule/terms.json': 'schedule.terms',
 }
 
 export const validate: Validator = (path, data) => {
-  const id = BY_PATH[path] ?? (path.startsWith('requests/') ? 'requests.request' : path.startsWith('news/summaries/') ? 'news.summaries.day' : /^map\/layers\/[a-z]+\.geojson$/.test(path) ? 'map.layer' : null)
+  const id = BY_PATH[path] ?? (path.startsWith('requests/') ? 'requests.request' : path.startsWith('news/summaries/') ? 'news.summaries.day' : /^map\/layers\/[a-z]+\.geojson$/.test(path) ? 'map.layer' : path.startsWith('market/history/') ? 'market.history' : null)
   if (!id) return null
   const v = ajv.getSchema(id)!
   return v(data) ? null : `${path} would break its format (${ajv.errorsText(v.errors, { separator: '; ' })}).`

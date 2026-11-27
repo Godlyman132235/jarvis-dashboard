@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "alerts.settings",
+  "title": "alerts/settings.json — alert and reminder settings (synced from the app; every key optional, defaults in code)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "snoozeUntil": { "type": ["string","null"], "format": "date-time", "description": "pause all pings until this time (UTC)" },
+    "alertPct": { "type": "number", "exclusiveMinimum": 0, "maximum": 100, "description": "day move that starts an alert for holdings + watchlist (default 5)" },
+    "wakePct": { "type": "number", "exclusiveMinimum": 0, "maximum": 100, "description": "day move that may break sleep / Muay Thai / work, and covers the top-20 (default 15)" },
+    "leadMinutes": { "type": "integer", "minimum": 0, "maximum": 120, "description": "block reminder lead time (default 5)" },
+    "habitTime": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$", "description": "one daily habit message (default 18:00)" },
+    "updated": { "type": "string", "format": "date-time" }
+  }
+}

@@ -11,7 +11,9 @@
     "mac:install": "npm --prefix tauri run install-app",
     "mac:test": "npm --prefix tauri run prepare-app && cd tauri/src-tauri && $HOME/.cargo/bin/cargo test --lib",
     "news": "mcp/node_modules/.bin/esbuild jobs/news.ts --bundle --platform=node --format=esm --outfile=.jobs/news.mjs --log-level=warning && node .jobs/news.mjs",
-    "map": "mcp/node_modules/.bin/esbuild jobs/map.ts --bundle --platform=node --format=esm --outfile=.jobs/map.mjs --log-level=warning && node .jobs/map.mjs"
+    "map": "mcp/node_modules/.bin/esbuild jobs/map.ts --bundle --platform=node --format=esm --outfile=.jobs/map.mjs --log-level=warning && node .jobs/map.mjs",
+    "prices": "mcp/node_modules/.bin/esbuild jobs/prices.ts --bundle --platform=node --format=esm --outfile=.jobs/prices.mjs --log-level=warning && node .jobs/prices.mjs",
+    "alerts": "mcp/node_modules/.bin/esbuild jobs/alerts.ts --bundle --platform=node --format=esm --outfile=.jobs/alerts.mjs --log-level=warning && node .jobs/alerts.mjs"
   },
   "devDependencies": {
     "ajv": "8.17.1",

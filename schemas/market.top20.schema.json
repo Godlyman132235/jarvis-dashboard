@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "market.top20",
+  "title": "market/top20.json — the 20 largest companies by market cap in the S&P 500 and the ASX 200 (research run every 3 months, source + date on every row)",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["ticker","name","index","rank","source","asOf"],
+    "properties": {
+      "ticker": { "type": "string", "pattern": "^[A-Z0-9.^=-]{1,20}$", "description": "Yahoo Finance symbol, e.g. AAPL, BRK-B, BHP.AX" },
+      "name": { "type": "string", "minLength": 1 },
+      "index": { "enum": ["S&P 500","ASX 200"] },
+      "rank": { "type": "integer", "minimum": 1, "maximum": 20 },
+      "marketCap": { "type": ["number","null"], "exclusiveMinimum": 0, "description": "in `currency`; null when no dated figure could be verified (never invented)" },
+      "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+      "source": { "type": "string", "minLength": 1 },
+      "sourceUrl": { "type": ["string","null"] },
+      "asOf": { "type": "string", "format": "date-time", "description": "when the ranking was read" },
+      "note": { "type": ["string","null"] },
+      "reviewBy": { "type": "string", "format": "date", "description": "next 3-month review" }
+    }
+  }
+}

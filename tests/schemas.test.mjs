@@ -70,6 +70,27 @@ const CASES = {
     good: { 'VAS.AX': { price: 98.5, currency: 'AUD', change: 0.2, changePct: 0.2, asOf: T, source: 'Yahoo Finance', stale: false } },
     bad:  { 'VAS.AX': { price: 98.5, currency: 'AUD', asOf: T } },
   },
+  'market.quotes (phase 7 fields)': {
+    schema: 'market.quotes',
+    good: { 'BHP.AX': { price: 43.1, currency: 'AUD', change: -2.4, changePct: -5.27, prevClose: 45.5, name: 'BHP Group', exchange: 'ASX', asOf: T, fetched: T, source: 'Yahoo Finance', delayed: true, suspect: false, stale: false } },
+    bad:  { 'BHP.AX': { price: 43.1, currency: 'aud', prevClose: 45.5, asOf: T, source: 'Yahoo Finance' } },
+  },
+  'market.top20': {
+    good: [{ ticker: 'BRK-B', name: 'Berkshire Hathaway', index: 'S&P 500', rank: 10, marketCap: null, source: 'companiesmarketcap.com ranking, S&P 500 members only', sourceUrl: null, asOf: T, reviewBy: '2027-02-27' }],
+    bad:  [{ ticker: 'BRK-B', name: 'Berkshire Hathaway', index: 'FTSE 100', rank: 10, asOf: T }], // unknown index, no source
+  },
+  'alerts.settings': {
+    good: { snoozeUntil: null, alertPct: 5, wakePct: 15, leadMinutes: 5, habitTime: '18:00', updated: T },
+    bad:  { snoozeUntil: 'tomorrow', habitTime: '6pm' },
+  },
+  'alerts.state': {
+    good: { lastRun: T, sent: { 'NVDA|up|5|2026-11-26': T }, held: [{ key: 'BHP.AX|down|5|2026-11-27', ticker: 'BHP.AX', name: 'BHP Group', dir: 'down', tier: 5, tradingDate: '2026-11-27', pct: -5.27, price: 43.1, prevClose: 45.5, currency: 'AUD', asOf: T, market: 'ASX', delayed: true, source: 'Yahoo Finance', relation: 'holding', index: null, wake: false, heldAt: T, heldFor: 'quiet' }], updated: T },
+    bad:  { sent: { 'nvda up 5': T }, held: [{ key: 'x', ticker: 'NVDA' }] },
+  },
+  'schedule.terms': {
+    good: [{ id: 'term-1-2027', name: 'Term 1 2027', start: '2027-02-02', end: '2027-04-09', updated: T }],
+    bad:  [{ id: 'term-1-2027', name: 'Term 1 2027', start: '2/2/2027', end: '2027-04-09' }],
+  },
   'market.history': {
     good: [{ time: '2026-11-20', open: 1, high: 2, low: 0.5, close: 1.5, volume: 100 }],
     bad:  [{ time: '20/11/2026', open: 1, high: 2, low: 0.5, close: 1.5 }],

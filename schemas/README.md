@@ -28,3 +28,10 @@ run and feed health. `news.summary` adds `framing {left,right}` and `sentiment` 
 ("Claude's read", only when Alpha Vantage gave no score).
 
 `widget.json` keys are all optional: the Phase 0 skeleton is `{}` and jobs fill it in.
+
+**Phase 7 (alerts):** `market.quotes` is widened (`prevClose`, `name`, `exchange`, `fetched`, `delayed`,
+`suspect`). `market.top20` is a list of `{ticker, name, index, rank, marketCap|null, source, asOf}`, one row
+per company, source + date on every row (re-researched every 3 months). `alerts.settings` (synced; all keys
+optional): `snoozeUntil`, `alertPct`, `wakePct`, `leadMinutes`, `habitTime`. `alerts.state` (written only by
+the alerts job): `lastRun`, `sent` (dedupe keys), `held` (queue for quiet hours). `schedule.terms`: school
+terms `{id, name, start, end}`. `reminders/queue.json` comes with step 7d.
