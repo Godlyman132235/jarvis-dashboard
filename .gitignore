@@ -32,3 +32,6 @@ reports/
 # Mac app (Tauri) generated files
 tauri/src-tauri/gen/
 *.tsbuildinfo
+
+# Mac app price helper bundle (built by npm --prefix tauri run proxy)
+tauri/src-tauri/resources/

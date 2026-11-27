@@ -2,6 +2,7 @@
 // re-renders only the rows showing that symbol). Last good values are kept in this browser
 // and shown with a "stale" pill when a fetch fails (B1.2). Nothing here invents a number.
 import { useEffect, useSyncExternalStore } from 'react'
+import { apiUrl } from './api'
 import type { Quote } from './market'
 
 const QKEY = 'jarvis.quotes.v1'
@@ -43,7 +44,7 @@ export async function refreshQuotes(symbols = [...wanted.keys()]): Promise<void>
   lastRun = Date.now()
   const next = { ...quotes }
   try {
-    const res = await fetch(`/api/quotes?s=${symbols.map(encodeURIComponent).join(',')}`, { cache: 'no-store' })
+    const res = await fetch(apiUrl(`/api/quotes?s=${symbols.map(encodeURIComponent).join(',')}`), { cache: 'no-store' })
     if (!res.ok) throw new Error(`price service ${res.status}`)
     const body = (await res.json()) as Record<string, Quote & { error?: string }>
     for (const s of symbols) {
@@ -168,7 +169,7 @@ export function fetchApi(url: string, maxAgeMs: number): Promise<void> {
   setApi(url, { ...(cur ?? EMPTY), loading: true })
   const p = (async () => {
     try {
-      const res = await fetch(url, { cache: 'no-store' })
+      const res = await fetch(apiUrl(url), { cache: 'no-store' })
       const body = await res.json().catch(() => ({ error: `service ${res.status}` }))
       if (!res.ok || body?.error) throw new Error(body?.error ?? `service ${res.status}`)
       const at = new Date().toISOString()

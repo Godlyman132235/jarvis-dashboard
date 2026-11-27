@@ -1,6 +1,6 @@
 ---
 name: mac-app-widgets
-description: Build the Mac app, menu-bar item, Glance window, iPhone Scriptable widget, widget.json and the Status (health) board of the Jarvis dashboard (Phase 8). Covers the Tauri decisions (open the live site, no remote IPC, Keychain only in Rust), the widget.json shape and health rules, Scriptable API facts, and how to write click-by-click guides for a non-technical owner. Use for tauri/, widgets/, jobs/widget.ts, app/src/lib/health.ts, the Status tab, docs/mac-app.md or docs/widget-setup.md.
+description: Build the Mac app, menu-bar item, Glance window, iPhone Scriptable widget, widget.json and the Status (health) board of the Jarvis dashboard (Phase 8). Covers the Tauri decisions (bundled app/dist + local price helper, no IPC for the page, Keychain only in Rust), the widget.json shape and health rules, Scriptable API facts, and how to write click-by-click guides for a non-technical owner. Use for tauri/, widgets/, jobs/widget.ts, app/src/lib/health.ts, the Status tab, docs/mac-app.md or docs/widget-setup.md.
 ---
 
 # Mac app and widgets (Phase 8)
@@ -10,17 +10,20 @@ he must type start with `!`. Research only; never invent numbers; secrets never 
 logs or screenshots; free only; no model calls.
 
 ## Decisions (see docs/spec/phase-8.md)
-- Mac app = Tauri 2 window loading the live Vercel site (placeholder `https://jarvis-site.invalid/`
-  until Sahaj gives the address; same value in summary.rs, fallback page, widgets/jarvis.js) (the app's
-  `/api/*` calls are relative, the cookie `__Host-jarvis` needs https). Start page is
-  `tauri/fallback/index.html` (offline → Retry). **Deploy the real app first (8a).**
+- Mac app = Tauri 2 window showing the **bundled** `app/dist` (`tauri://localhost`; changed
+  27 Nov 2026, was "open the live site"). `/api/*` → local Node price helper
+  `tauri/proxy/server.mjs` on 127.0.0.1:47321 (same `api/_lib/proxy.js` code; Origin
+  `tauri://localhost` + exact Host only; started/stopped by `src/helper.rs`), chosen by
+  `apiUrl()` in `app/src/lib/api.ts`. No Cloudflare, no paid service, no password lock in the
+  app. App changes reach the Mac only after `npm run mac:install`.
 - Project in `tauri/src-tauri/`; unsigned local app: `signingIdentity "-"`,
   `tauri build --bundles app`; no updater. Check Tauri docs with Context7
   (`/tauri-apps/tauri-docs`, `/websites/rs_tauri`) before coding; skill `tauri-v2` is a
   community aid, not authority. Plugins need capability permissions (denied by default).
 - Close = hide window; tray keeps app alive; Dock click reopens. Navigation allow-list:
-  our origin only, other URLs open in the default browser from Rust. **Do not give the
-  remote page IPC powers** (capabilities `remote.urls`) unless a feature truly needs it.
+  `tauri://localhost` only, other URLs open in the default browser from Rust. **The page
+  gets no IPC permissions** (capabilities `permissions: []`); add one only if a feature
+  truly needs it, with Sahaj's OK.
 - Tray text: `TrayIcon::set_title(Some("A$1,512 ▲0.4%"))` (macOS menu bar). Menu via
   `MenuItem`/`Menu`; handlers `on_menu_event`, `on_tray_icon_event`.
 - Token: Rust reads Keychain service `jarvis-mcp`, account `github` (same as

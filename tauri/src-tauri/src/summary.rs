@@ -3,20 +3,22 @@
 use serde::Deserialize;
 use tauri::Url;
 
-/// PLACEHOLDER until Sahaj gives the Vercel address (hosting moved from Cloudflare on 27 Nov 2026).
-/// `.invalid` can never be anyone's real site, so a build made before the swap opens nothing.
-pub const SITE: &str = "https://jarvis-site.invalid/";
-pub const SITE_HOST: &str = "jarvis-site.invalid";
+/// Where the bundled app lives inside the Mac app's window (Tauri serves app/dist here on macOS).
+/// The window never opens a website: everything it shows comes from inside Jarvis.app.
+pub const APP_ORIGIN: &str = "tauri://localhost";
 
-/// May the window go to this URL? Only our own site, the bundled start page, blank frames,
-/// and downloads the site itself makes (blob: URLs from our origin). Everything else opens in
-/// the default browser instead.
+/// A page of the bundled app, e.g. `app_url("#/glance")`.
+pub fn app_url(hash: &str) -> String {
+    format!("{APP_ORIGIN}/{hash}")
+}
+
+/// May the window go to this URL? Only the bundled app, blank frames, and downloads the app
+/// itself makes (blob: URLs from its own origin). Everything else opens in the default browser.
 pub fn allowed(url: &Url) -> bool {
     match url.scheme() {
-        "https" => url.host_str() == Some(SITE_HOST) && url.port().is_none(),
-        "tauri" => url.host_str() == Some("localhost"),
+        "tauri" => url.host_str() == Some("localhost") && url.port().is_none(),
         "about" => matches!(url.path(), "blank" | "srcdoc"),
-        "blob" => url.path().starts_with(SITE) || url.path() == SITE.trim_end_matches('/'),
+        "blob" => url.path().starts_with(&format!("{APP_ORIGIN}/")),
         _ => false,
     }
 }
@@ -275,25 +277,24 @@ mod tests {
 
     #[test]
     fn navigation_allow_list() {
-        let site = |p: &str| u(&format!("https://{SITE_HOST}{p}"));
-        assert!(allowed(&site("/")));
-        assert!(allowed(&site("/#/todo")));
+        assert!(allowed(&u("tauri://localhost")));
         assert!(allowed(&u("tauri://localhost/index.html")));
+        assert!(allowed(&u("tauri://localhost/#/todo")));
+        assert!(allowed(&u(&app_url("#/glance"))));
+        assert_eq!(app_url("#/glance"), "tauri://localhost/#/glance");
         assert!(allowed(&u("about:blank")));
-        assert!(allowed(&u(&format!("blob:https://{SITE_HOST}/5d1c-11"))));
-        // look-alikes and everything else go to the browser (or nowhere)
-        assert!(!allowed(&u(&format!("https://{SITE_HOST}.evil.com/"))));
-        assert!(!allowed(&u(&format!("https://evil.com/?{SITE_HOST}"))));
-        assert!(!allowed(&u(&format!("http://{SITE_HOST}/"))));
-        assert!(!allowed(&u(&format!("https://{SITE_HOST}:8443/"))));
-        assert!(!allowed(&u(&format!("https://preview.{SITE_HOST}/"))));
-        // the old Cloudflare addresses are no longer the app
+        assert!(allowed(&u("blob:tauri://localhost/5d1c-11")));
+        // look-alikes, websites (even the old live-site addresses) and everything else don't
+        assert!(!allowed(&u("tauri://localhost.evil.com/")));
+        assert!(!allowed(&u("tauri://evil/")));
+        assert!(!allowed(&u("tauri://localhost:8443/")));
+        assert!(!allowed(&u("https://jarvis-site.invalid/")));
         assert!(!allowed(&u("https://jarvis-dashboard-bew.pages.dev/")));
-        assert!(!allowed(&u("https://jarvis-dashboard-bew-pages.cloudflareaccess.com/")));
+        assert!(!allowed(&u("http://127.0.0.1:47321/api/quotes?s=AAPL")));
         assert!(!allowed(&u("https://www.bbc.co.uk/news")));
         assert!(!allowed(&u("file:///etc/passwd")));
         assert!(!allowed(&u("blob:https://evil.com/1")));
-        assert!(!allowed(&u("tauri://evil/")));
+        assert!(!allowed(&u("blob:tauri://localhost.evil.com/1")));
         assert!(external_ok(&u("https://www.bbc.co.uk/news")));
         assert!(!external_ok(&u("file:///etc/passwd")));
         assert!(!external_ok(&u("javascript:alert(1)")));

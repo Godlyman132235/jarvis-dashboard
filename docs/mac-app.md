@@ -1,7 +1,7 @@
 # Jarvis on your Mac
 
-What you get: a **Jarvis** app in Applications and the Dock. It opens your live Jarvis site in
-its own window, puts your portfolio in the **menu bar** (top-right of the screen, e.g.
+What you get: a **Jarvis** app in Applications and the Dock. The whole Jarvis app is inside it
+(it does not need the website), it puts your portfolio in the **menu bar** (top-right of the screen, e.g.
 `A$1,512 ▲0.4%`), and has a small **Glance** window. Closing the window keeps Jarvis in the
 menu bar; clicking the Dock icon brings it back; **Jarvis → Quit Jarvis** (or Cmd+Q) ends it.
 
@@ -9,13 +9,13 @@ Research only. Not financial advice.
 
 ## Before you start (one time)
 
-These have to be true first. Steps 1–3 are "8a" in the plan and are done together with Claude.
+These have to be true first. Steps 1–3 are done together with Claude.
 
-1. **The live site shows the real app.** Jarvis now lives on **Vercel** (see `docs/deploy.md`).
-   Open your Vercel address (it ends in `.vercel.app`) in Safari. You should see the Jarvis
-   password page, then your Jarvis home after the password.
-   **Give Claude that address** before building the Mac app: the app still holds a
-   placeholder (`jarvis-site.invalid`) and opens nothing until Claude swaps it in.
+1. **Node is installed** (it runs Jarvis's small price helper). In Claude Code type:
+   ```
+   ! node --version
+   ```
+   You should see `v2x…`. (It is already there if `npm` commands work.)
 2. **Rust is installed** (the language the Mac app is built with). In Claude Code type:
    ```
    ! ~/.cargo/bin/rustc --version
@@ -45,7 +45,7 @@ These have to be true first. Steps 1–3 are "8a" in the plan and are done toget
    ! npm run mac:install
    ```
    This takes 2–5 minutes the first time. At the end Jarvis opens by itself and you should
-   see your password page or your home page in a window called **Jarvis**.
+   see your Jarvis home in a window called **Jarvis**, with the market chart filled in.
    - If it says `cargo: command not found`, do step 2 again.
    - If macOS says **"Jarvis" can't be opened because Apple cannot check it**: open
      **System Settings → Privacy & Security**, scroll down, click **Open Anyway**, then
@@ -56,8 +56,14 @@ These have to be true first. Steps 1–3 are "8a" in the plan and are done toget
    **Always Allow**. (If you click Deny, the menu bar shows **Connect Jarvis**; choose
    **Check Again** in that menu to be asked again.) After each new build macOS may ask
    once more: click **Always Allow** again.
-7. **Log in once.** Enter your Jarvis password in the window. You should stay logged in after
-   quitting and opening again.
+7. **Connect your data once.** The Mac app keeps its own copy of your to-dos, habits and
+   schedule, so it needs your GitHub token once (no website password here). Type:
+   ```
+   ! security find-generic-password -s jarvis-mcp -a github -w | pbcopy
+   ```
+   Nothing shows: the token is now copied. In the Jarvis window open **Settings → Sync**,
+   click in the token box, press **Cmd+V**, then **Save and sync**. You should see your to-dos and
+   **Synced** at the top right. It stays connected after quitting and opening again.
 
 <!-- screenshot: docs/images/mac-window.png (the Jarvis window after login) -->
 
@@ -75,7 +81,7 @@ These have to be true first. Steps 1–3 are "8a" in the plan and are done toget
 - **Shortcuts in the window:** Cmd+1 Home, Cmd+2 To-do, Cmd+3 Schedule, Cmd+4 Finance,
   Cmd+5 Map, Cmd+6 World, Cmd+, Settings, Cmd+R reload, Cmd+0 bring the window back,
   Cmd+Shift+G Glance.
-- **Links** to news, filings or maps open in your normal browser. Only your Jarvis site opens
+- **Links** to news, filings or maps open in your normal browser. Only Jarvis itself opens
   inside the app.
 - **Downloads** (like a backup) go to your **Downloads** folder. **Settings → Data → Copy
   backup** also works.
@@ -87,14 +93,17 @@ These have to be true first. Steps 1–3 are "8a" in the plan and are done toget
 
 ## Updating Jarvis.app
 
-Most changes need nothing: the app shows the live site, so a new deploy appears after
-**Cmd+R**. Only when Claude says "the Mac app changed", type `! npm run mac:install` again.
+The app carries its own copy of Jarvis, so a website update does **not** reach it by itself.
+When Claude says "the app changed" (any change to Jarvis's screens or the Mac app), type
+`! npm run mac:install` again. Your data is kept.
 
 ## If something is wrong
 
 | You see | Do this |
 |---|---|
-| **Can't reach Jarvis** with a **Try again** button | Check Wi-Fi, then click **Try again**. It also retries by itself when the Mac is back online. |
+| Prices show **[NO DATA]** or a **stale** pill | Check Wi-Fi (prices come from the internet), then Cmd+R. |
+| Menu bar says **Prices off: prices need Node…** | Do step 1, then `! npm run mac:install` again. |
+| Menu bar says **Prices off: price helper missing…** | Type `! npm run mac:install` again. |
 | Menu bar says **Connect Jarvis** | Do step 3, then menu bar → **Check Again**. |
 | Menu says **token rejected (401)** | The GitHub token expired. Make a new one (step 3: delete the old one first with `! security delete-generic-password -s jarvis-mcp -a github`). |
 | Menu says **widget.json not written yet** | Open the Jarvis app once with Sync connected and wait a minute; it writes the file. |
@@ -108,12 +117,19 @@ Applications to the Bin. The token stays in your Keychain for Jarvis in Claude.
 
 ## For Claude (technical notes)
 
-- Project: `tauri/` (Tauri 2). The window opens the live Vercel site (`SITE` in `summary.rs`,
-  placeholder `https://jarvis-site.invalid/` until the address is known)
-  via the bundled `tauri/fallback/` start page. No remote IPC (`capabilities/default.json`
-  lists only `core:default`, no `remote`); the token is read only in Rust
+- Project: `tauri/` (Tauri 2). The window shows the bundled build of `app/` (`frontendDist`
+  `../../app/dist`, served at `tauri://localhost`; `npm --prefix tauri run prepare-app` builds
+  it). `/api/*` goes to the local price helper (`tauri/proxy/server.mjs`, bundled by esbuild
+  to `resources/jarvis-proxy.mjs`, started by `src/helper.rs` with the Node found at build
+  time (`JARVIS_NODE`) or Homebrew's; listens on 127.0.0.1:47321; only Origin
+  `tauri://localhost` + that exact Host; exits when the app's stdin pipe closes). The app
+  picks the address with `apiUrl()` in `app/src/lib/api.ts`. CSP lives in `tauri.conf.json`
+  (same as vercel.json plus the helper). The page gets no IPC (`capabilities/default.json`
+  has no permissions); the token is read only in Rust
   (`src/lib.rs`, Keychain `jarvis-mcp`/`github`) and only sent to api.github.com.
 - Navigation allow-list and menu text are pure functions in `src/summary.rs`, tested by
   `npm run mac:test`. Debug runs can skip the Keychain with `JARVIS_SKIP_KEYCHAIN=1`.
-- The user agent contains `JarvisMac` so the site skips its service worker in the app.
+- The user agent contains `JarvisMac` so the app skips its service worker in the window.
+- The window's storage is its own (`tauri://localhost`), separate from Safari: Sync is
+  connected once in the app (step 7).
 - Unsigned (ad-hoc `signingIdentity "-"`), `--bundles app`, no updater.

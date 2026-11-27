@@ -1,13 +1,17 @@
-// Jarvis on the Mac (Phase 8): a window that opens the live site, a menu-bar item that reads
-// widget.json with the Keychain token, and a small Glance window. The web page gets no Tauri
-// powers (no remote IPC) and never sees the token.
+// Jarvis on the Mac (Phase 8): a window that shows the built app (app/dist, bundled inside
+// Jarvis.app), a small local price helper for its /api calls, a menu-bar item that reads
+// widget.json with the Keychain token, and a small Glance window. The page gets no Tauri
+// powers (no IPC permissions) and never sees the token.
+pub mod helper;
 pub mod summary;
 
+use std::process::Child;
 use std::sync::{mpsc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use summary::{allowed, external_ok, is_old, now_next, one_line, prices_line, status_lines, tray_title, Widget, SITE};
+use summary::{allowed, app_url, external_ok, is_old, now_next, one_line, prices_line, status_lines, tray_title, Widget};
 use tauri::image::Image;
+use tauri::path::BaseDirectory;
 use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
 use tauri::webview::{DownloadEvent, NewWindowResponse};
@@ -19,7 +23,7 @@ use tauri_plugin_window_state::StateFlags;
 const DATA_REPO: &str = "Godlyman132235/jarvis-data";
 const KEYCHAIN_SERVICE: &str = "jarvis-mcp";
 const KEYCHAIN_ACCOUNT: &str = "github";
-/// The site skips its service worker when it sees this in the user agent (see app/src/main.tsx).
+/// The app skips its service worker when it sees this in the user agent (see app/src/main.tsx).
 const USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15 JarvisMac/0.1";
 const POLL: Duration = Duration::from_secs(5 * 60);
 /// The menu bar marks numbers "(old)" when widget.json could not be read for this long.
@@ -43,6 +47,8 @@ struct Shared {
     last_ok: Option<u64>,
     error: Option<String>,
     has_token: bool,
+    /// why the price helper isn't running (shown in the menu bar), None when it started
+    helper_error: Option<String>,
 }
 
 struct AppState {
@@ -51,6 +57,8 @@ struct AppState {
     glance_on_top: Mutex<bool>,
     /// what the menu-bar item last showed: it is only rebuilt when this changes
     tray_sig: Mutex<String>,
+    /// the price helper; killed when the app exits (it also stops by itself if the app dies)
+    helper: Mutex<Option<Child>>,
 }
 
 fn unix_now() -> u64 {
@@ -59,8 +67,8 @@ fn unix_now() -> u64 {
 
 // ---------- windows ----------
 
-/// Shared rules for both windows: our site only, other links to the browser, downloads to
-/// ~/Downloads, the JarvisMac user agent.
+/// Shared rules for both windows: the bundled app only, other links to the browser, downloads
+/// to ~/Downloads, the JarvisMac user agent.
 fn guard<'a>(b: WebviewWindowBuilder<'a, Wry, AppHandle>, app: &AppHandle) -> WebviewWindowBuilder<'a, Wry, AppHandle> {
     let nav_app = app.clone();
     let new_app = app.clone();
@@ -75,12 +83,7 @@ fn guard<'a>(b: WebviewWindowBuilder<'a, Wry, AppHandle>, app: &AppHandle) -> We
             false
         })
         .on_new_window(move |url, _features| {
-            if allowed(&url) && url.scheme() == "https" && url.host_str() == Some(summary::SITE_HOST) {
-                if let Some(w) = new_app.get_webview_window("main") {
-                    let _ = w.navigate(url);
-                    show(&w);
-                }
-            } else if external_ok(&url) {
+            if external_ok(&url) {
                 let _ = new_app.opener().open_url(url.as_str(), None::<&str>);
             }
             NewWindowResponse::Deny
@@ -118,9 +121,9 @@ fn open_glance(app: &AppHandle) {
         show(&w);
         return;
     }
-    let Ok(url) = Url::parse(&format!("{SITE}#/glance")) else { return };
+    let Ok(url) = Url::parse(&app_url("#/glance")) else { return };
     let on_top = app.state::<AppState>().glance_on_top.lock().map(|g| *g).unwrap_or(false);
-    let b = WebviewWindowBuilder::new(app, "glance", WebviewUrl::External(url))
+    let b = WebviewWindowBuilder::new(app, "glance", WebviewUrl::CustomProtocol(url))
         .title("Jarvis Glance")
         .inner_size(330.0, 480.0)
         .min_inner_size(300.0, 380.0)
@@ -253,6 +256,11 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         menu.append(&status)?;
     } else {
         menu.append(&info(sh.error.as_deref().unwrap_or("Reading widget.json…"))?)?;
+    }
+
+    if let Some(e) = sh.helper_error.as_deref() {
+        menu.append(&PredefinedMenuItem::separator(app)?)?;
+        menu.append(&info(&format!("Prices off: {e}"))?)?;
     }
 
     menu.append(&PredefinedMenuItem::separator(app)?)?;
@@ -475,7 +483,13 @@ pub fn run() {
         )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
-        .manage(AppState { shared: Mutex::new(Shared::default()), wake: Mutex::new(None), glance_on_top: Mutex::new(false), tray_sig: Mutex::new(String::new()) })
+        .manage(AppState {
+            shared: Mutex::new(Shared::default()),
+            wake: Mutex::new(None),
+            glance_on_top: Mutex::new(false),
+            tray_sig: Mutex::new(String::new()),
+            helper: Mutex::new(None),
+        })
         .on_menu_event(on_menu)
         .on_window_event(|window, event| {
             // closing the main window hides it: Jarvis keeps living in the menu bar
@@ -489,6 +503,17 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             *app.state::<AppState>().glance_on_top.lock().unwrap() = load_glance_on_top(&handle);
+
+            // the price helper first, so the page's first /api calls find it
+            let started = app
+                .path()
+                .resolve("proxy/jarvis-proxy.mjs", BaseDirectory::Resource)
+                .map_err(|_| "price helper missing from the app: rebuild with npm run mac:install".to_string())
+                .and_then(|p| helper::start(&p));
+            match started {
+                Ok(child) => *app.state::<AppState>().helper.lock().unwrap() = Some(child),
+                Err(e) => app.state::<AppState>().shared.lock().unwrap().helper_error = Some(e),
+            }
 
             let cfg = app.config().app.windows.first().cloned().ok_or("no main window in tauri.conf.json")?;
             guard(WebviewWindowBuilder::from_config(&handle, &cfg)?, &handle).build()?;
@@ -512,6 +537,12 @@ pub fn run() {
         .expect("Jarvis could not start");
 
     app.run(|app, event| {
+        if let RunEvent::Exit = event {
+            if let Some(mut child) = app.state::<AppState>().helper.lock().unwrap().take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
         #[cfg(target_os = "macos")]
         if let RunEvent::Reopen { has_visible_windows, .. } = event {
             // Dock click brings the window back

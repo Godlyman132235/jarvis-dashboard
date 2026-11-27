@@ -121,3 +121,4 @@ One line per session: date, phase, what changed, anything learnt.
   day, so Phase 7's 5-minute reminders need a decision (note in phase-7.md). Verified: 38 root (lock,
   proxy, api/price, vercel.json) + 117 app + 47 mcp + 6 Rust + 6 widget tests, both typechecks, build.
   Not done: first Vercel deploy (Sahaj, after merging the PR), real address swap.
+- 27 Nov 2026 · Mac app bundles the built app (app/dist at tauri://localhost) instead of opening the live site; `/api/*` goes to a local Node price helper (tauri/proxy/server.mjs, same proxy code, 127.0.0.1:47321, Jarvis window only, stops with the app); page gets no IPC permissions; fallback page removed; spec/skill/guide updated. Verified: 48 root (5 new helper) + 120 app (3 new) + 8 Rust (2 new) tests, typecheck, `npm run mac:install`, real window's chart loaded through the helper (Origin tauri://localhost), helper exits when the app quits.
