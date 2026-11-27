@@ -194,7 +194,7 @@ export function TodoRow({ todo, today, big = false, selected = false, onEdit }: 
           <button
             onClick={onEdit}
             aria-label={`Edit ${todo.title}`}
-            className={`absolute top-2 right-2 inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-medium shadow-[0_0_0_4px_#0f1017] transition-[opacity,color,border-color,background-color] duration-150 pointer-coarse:static pointer-coarse:self-center pointer-coarse:shadow-none ${
+            className={`absolute top-2 right-2 inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-medium shadow-[0_0_0_4px_#0f1017] transition-[opacity,color,border-color,background-color] duration-150 pointer-coarse:static pointer-coarse:self-center pointer-coarse:shadow-none ${
               selected
                 ? 'border-ember/70 bg-[#2a170f] text-ember-hot opacity-100'
                 : 'border-rule-2 bg-[#14151e] text-mute opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:border-ember/70 hover:text-ember-hot focus-visible:opacity-100 pointer-coarse:opacity-100'

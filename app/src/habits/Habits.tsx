@@ -210,7 +210,7 @@ export function Habits({ wide = false }: { wide?: boolean }) {
           ))}
         </AnimatePresence>
         {!habits.length && !adding && (
-          <li className="list-none px-2 py-2 text-[13px] text-mute">
+          <li className="empty list-none px-2 py-2">
             No habits yet. Make one and pick the days it counts.
           </li>
         )}

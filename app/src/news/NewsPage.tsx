@@ -79,7 +79,7 @@ export function NewsPage({ initial = 'IN' }: { initial?: SectionId }) {
         </div>
       )}
       {!lead ? (
-        <p className="m-0 py-10 text-center text-[14px] text-mute">
+        <p className="empty m-0 py-10 text-center">
           {!stories.length ? (loading ? 'Loading news…' : `No news yet: ${error ?? 'the news job has not run'}.`) : sec === 'mine' ? 'No news about your holdings or watchlist in the last two days.' : 'Nothing here in the last two days.'}
         </p>
       ) : (
@@ -129,7 +129,7 @@ export function WorldNewsPanel() {
       </div>
       <div className="scroll-quiet min-h-0 flex-1 divide-y divide-rule/70 overflow-y-auto">
         {list.map((s) => <StoryCard key={s.id} story={s} outlets={outlets} onOpen={openStory} compact />)}
-        {!list.length && <p className="m-0 py-4 text-[13px] text-faint">{pin ? 'No stories placed near this pin in the last two days.' : 'Nothing in the last two days.'}</p>}
+        {!list.length && <p className="empty m-0 py-4">{pin ? 'No stories placed near this pin in the last two days.' : 'Nothing in the last two days.'}</p>}
       </div>
       <Status />
     </div>
@@ -158,7 +158,7 @@ export function FinanceNewsPanel() {
       )}
       <div className="scroll-quiet min-h-0 flex-1 divide-y divide-rule/70 overflow-y-auto">
         {list.map((s) => <StoryCard key={s.id} story={s} outlets={outlets} onOpen={openStory} compact />)}
-        {!list.length && <p className="m-0 py-4 text-[13px] text-faint">{picked ? `No news about ${picked} in the last two days.` : 'No finance news in the last two days.'}</p>}
+        {!list.length && <p className="empty m-0 py-4">{picked ? `No news about ${picked} in the last two days.` : 'No finance news in the last two days.'}</p>}
       </div>
       <div className="flex items-baseline justify-between gap-2">
         <Status />
