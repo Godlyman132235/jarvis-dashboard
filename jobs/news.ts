@@ -11,6 +11,7 @@ import seed from './news-outlets.json'
 import { todayPerth } from '../app/src/lib/dates'
 import { geocode, type Place } from '../app/src/map/core'
 import { writeWidget } from './widget-write'
+import { writeQueue } from './reminders-write'
 import gazetteer from './gazetteer.json'
 
 interface Meta {
@@ -84,6 +85,8 @@ export async function runNews(data: DataClient, o: { avKey?: string | null; now?
   if (!prevMeta || old || partial !== !!prevMeta.stale || failing !== prevFailing || meta.avDate !== prevMeta.avDate) await save(data, 'news/meta.json', meta, 'news: meta')
   // 6. widget.json (iPhone widget, Mac menu bar, Status board): best effort, never fails the job
   await writeWidget(data, { now, stories: partial ? undefined : c.stories }).then((r) => log(`widget: ${r}`)).catch((e) => log(`widget: not written (${(e as Error).message})`))
+  // 7. reminders/queue.json: replanned every run, so the timer's file is never more than ~2 h old (best effort)
+  await writeQueue(data, { now }).then((r) => log(`reminders queue: ${r}`)).catch((e) => log(`reminders queue: not written (${(e as Error).message})`))
   return { ...c, partial }
 }
 

@@ -6,7 +6,7 @@ import { addDays, todayPerth } from '../lib/dates'
 import { useApi } from '../lib/live'
 import { asOfLabel, money, pct, tone, type Fx } from '../lib/market'
 import { PART_NAME, PARTS } from '../lib/health'
-import { currentBlock, nextBlock, routineBlocks, wall } from '../lib/schedule'
+import { blocksForDays, currentBlock, nextBlock, wall } from '../lib/schedule'
 import { useStore } from '../lib/store'
 import { compareTodos, dueInfo } from '../lib/todo'
 import { GLYPH } from './StatusBoard'
@@ -36,8 +36,7 @@ export default function Glance() {
   const todos = useStore((s) => s.todos)
   const { health, error } = useHealth()
   const today = todayPerth()
-  const ids = new Set(blocksSaved.map((b) => b.id))
-  const blocks = [...blocksSaved, ...routineBlocks(addDays(today, -1), 3).filter((b) => !ids.has(b.id))]
+  const blocks = blocksForDays(blocksSaved, addDays(today, -1), 3) // repeats expanded + routine
   const t = Date.now()
   const cur = currentBlock(blocks, t)
   const nxt = nextBlock(blocks.filter((b) => !(b.source === 'routine' && b.category === 'Rest')), t)

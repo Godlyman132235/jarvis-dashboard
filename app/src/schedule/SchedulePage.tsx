@@ -7,9 +7,10 @@ import timeGridPlugin from '@fullcalendar/react/timegrid'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addDays, DAY_SHORT, todayPerth, weekday } from '../lib/dates'
-import { iso, minToHm, ms, startOfWeek, toPerthIso, wall } from '../lib/schedule'
-import { addMark, applyStandardWeek, deleteBlock, deleteMark, restoreBlocks, saveStandardWeek, topUpRoutine, updateBlock, useStore, type Scope } from '../lib/store'
+import { expandRepeats, hmToMin, iso, minToHm, ms, occurrenceRef, startOfWeek, toPerthIso, wall } from '../lib/schedule'
+import { addMark, applyStandardWeek, deleteBlock, deleteMark, isSeriesOccurrence, restoreBlocks, saveStandardWeek, topUpRoutine, updateBlock, useStore, type Scope } from '../lib/store'
 import { Chevron } from '../ui/icons'
+import { usePopupOpen } from '../ui/popup'
 import { toast } from '../ui/Toast'
 import { BlockEditor, catColor, draftFrom, HoursChart, PinChips, remember, runUndo, type Draft } from './parts'
 import './blocks.css'
@@ -37,7 +38,17 @@ interface PendingMove {
   id: string
   start: string
   end: string
+  allDay: boolean
   revert: () => void
+}
+
+const DAY = 86400_000
+/** "24:00" -> FullCalendar duration; also clamps a bad saved range back to the default. */
+export function shownHours(h: { start: string; end: string }): { min: string; max: string; hours: number } {
+  const a = hmToMin(h.start)
+  const z = h.end === '24:00' ? 1440 : hmToMin(h.end)
+  if (!(z > a)) return { min: '06:00', max: '24:00', hours: 18 }
+  return { min: minToHm(a), max: z === 1440 ? '24:00' : minToHm(z), hours: (z - a) / 60 }
 }
 
 export function SchedulePage() {
@@ -46,6 +57,7 @@ export function SchedulePage() {
   const pins = useStore((s) => s.pins)
   const marks = useStore((s) => s.marks)
   const template = useStore((s) => s.template)
+  const hours = shownHours(useStore((s) => s.schedHours))
   const narrow = useNarrow()
   const cal = useRef<CalendarRef>(null)
   const api = (): CalendarApi | undefined => cal.current?.getApi()
@@ -53,6 +65,8 @@ export function SchedulePage() {
   const [view, setView] = useState<ViewKind>(narrow ? 'timeGrid3' : 'timeGridWeek')
   const [title, setTitle] = useState('')
   const [rangeStart, setRangeStart] = useState(startOfWeek(todayPerth()))
+  // what FullCalendar has on screen (month view shows parts of other months too)
+  const [range, setRange] = useState(() => ({ a: ms(iso(startOfWeek(todayPerth()), '00:00')) - 7 * DAY, z: ms(iso(startOfWeek(todayPerth()), '00:00')) + 42 * DAY }))
   const [draft, setDraft] = useState<Draft | null>(null)
   const [pending, setPending] = useState<PendingMove | null>(null)
   const [armed, setArmed] = useState<string | null>(null)
@@ -69,22 +83,27 @@ export function SchedulePage() {
   const weekStart = view === 'dayGridMonth' ? startOfWeek(todayPerth()) : startOfWeek(rangeStart)
   const pinById = useMemo(() => new Map(pins.map((p) => [p.id, p])), [pins])
   // FullCalendar keeps the first version of its callbacks, so they read the latest state from here
-  const live = useRef({ armed, blocks, pinById })
-  live.current = { armed, blocks, pinById }
+  // repeats are one stored block with a rule: expand only what is on screen (plus a day each side)
+  const shown = useMemo(() => expandRepeats(blocks, range.a - DAY, range.z + DAY), [blocks, range])
+  const live = useRef({ armed, blocks: shown, raw: blocks, pinById })
+  live.current = { armed, blocks: shown, raw: blocks, pinById }
+  const hasAllDay = shown.some((b) => b.allDay)
 
   const events = useMemo(() => {
     const month = view === 'dayGridMonth'
-    const ev = blocks.filter((b) => !(month && b.source === 'routine' && b.category === 'Rest')).map((b) => {
+    const ev = shown.filter((b) => !(month && b.source === 'routine' && b.category === 'Rest')).map((b) => {
       const routine = b.source === 'routine'
       const dim = filter ? !(b.pins ?? []).includes(filter) : false
+      const sd = wall(b.start).date
+      const ed = wall(b.end).date
+      const day = b.allDay ? { allDay: true, start: sd, end: ed > sd ? ed : addDays(sd, 1) } : { start: b.start, end: b.end }
       return {
         id: b.id,
         title: b.title,
-        start: b.start,
-        end: b.end,
+        ...day,
         startEditable: !routine,
         durationEditable: !routine,
-        extendedProps: { kind: 'block', routine, dim, color: catColor(cats, b), pins: (b.pins ?? []).map((p) => pinById.get(p)?.icon ?? '').join('') },
+        extendedProps: { kind: 'block', routine, dim, color: catColor(cats, b), pins: (b.pins ?? []).map((p) => pinById.get(p)?.icon ?? '').join(''), repeats: !!b.recurrenceId, location: b.location ?? null },
       }
     })
     const mk = marks
@@ -101,8 +120,9 @@ export function SchedulePage() {
         }
       })
     return [...ev, ...mk]
-  }, [blocks, marks, cats, pinById, filter, view])
+  }, [shown, marks, cats, pinById, filter, view])
 
+  usePopupOpen(!!(armed || pending || draft))
   // Esc first stops placing a pin, then closes the editor, before it can close the page
   useEffect(() => {
     const onEsc = (e: KeyboardEvent) => {
@@ -136,8 +156,8 @@ export function SchedulePage() {
       else if (k === 'c') newAt(todayPerth(), nextHalfHour())
       else if (k === 'z') runUndo()
       else if ((k === 'delete' || k === 'backspace') && draft?.id) {
-        const b = blocks.find((x) => x.id === draft.id)
-        if (b && !b.seriesId) {
+        const b = shown.find((x) => x.id === draft.id)
+        if (b && !isSeriesOccurrence(b.id)) {
           const gone = deleteBlock(b.id)
           remember(`Deleted ${b.title}`, () => restoreBlocks(gone))
           setDraft(null)
@@ -157,24 +177,31 @@ export function SchedulePage() {
     const m = wall(Date.now()).min
     return minToHm(Math.min(23 * 60, Math.ceil((m + 1) / 30) * 30))
   }
-  function newAt(date: string, start: string, end?: string) {
+  function newAt(date: string, start: string, end?: string, allDay = false) {
     const cat = cats[0]?.name ?? 'Study'
-    setDraft({ id: null, title: '', category: cat, date, start, end: end ?? minToHm(Math.min(1439, (Number(start.slice(0, 2)) + 1) * 60 + Number(start.slice(3)))), color: null, note: '', pins: [] })
+    setDraft({ id: null, title: '', category: cat, date, start, end: end ?? minToHm(Math.min(1439, (Number(start.slice(0, 2)) + 1) * 60 + Number(start.slice(3)))), color: null, note: '', pins: [], allDay, location: '', remindMin: 5, repeat: null })
   }
 
   const commitMove = (p: PendingMove, scope: Scope) => {
     const b = live.current.blocks.find((x) => x.id === p.id)
-    const prev = updateBlock(p.id, { start: p.start, end: p.end }, scope)
-    remember(`Moved ${b?.title ?? 'block'}${prev.length > 1 ? ` and ${prev.length - 1} more` : ''}`, () => restoreBlocks(prev))
+    const ch = updateBlock(p.id, { start: p.start, end: p.end, allDay: p.allDay }, scope)
+    const more = scope === 'all' ? ' and the whole series' : scope === 'following' && isSeriesOccurrence(p.id) ? ' and the ones after it' : ''
+    remember(`Moved ${b?.title ?? 'block'}${more}`, () => restoreBlocks(ch))
     setPending(null)
   }
 
-  const onChange = (info: { event: { id: string; startStr: string; endStr: string }; revert: () => void }) => {
+  const onChange = (info: { event: { id: string; startStr: string; endStr: string; allDay: boolean }; revert: () => void }) => {
     const id = info.event.id
     const b = live.current.blocks.find((x) => x.id === id)
     if (!b) return info.revert()
-    const p = { id, start: fcIso(info.event.startStr), end: fcIso(info.event.endStr || info.event.startStr), revert: info.revert }
-    if (b.seriesId) setPending(p)
+    const allDay = info.event.allDay
+    // all-day: FullCalendar gives dates; store midnight to midnight (end exclusive)
+    const start = allDay ? iso(info.event.startStr.slice(0, 10), '00:00') : fcIso(info.event.startStr)
+    const end = allDay
+      ? iso(info.event.endStr ? info.event.endStr.slice(0, 10) : addDays(info.event.startStr.slice(0, 10), 1), '00:00')
+      : info.event.endStr ? fcIso(info.event.endStr) : toPerthIso(ms(start) + (b.allDay ? 3600_000 : ms(b.end) - ms(b.start)))
+    const p = { id, start, end, allDay, revert: info.revert }
+    if (isSeriesOccurrence(id)) setPending(p)
     else commitMove(p, 'one')
   }
 
@@ -183,8 +210,9 @@ export function SchedulePage() {
   const today = todayPerth()
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="min-w-0">
+    // lg+: fill the page height exactly (no page scroll, no dead space); smaller screens scroll as before
+    <div className="grid gap-6 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[minmax(0,1fr)]">
+      <div className="min-w-0 lg:flex lg:min-h-0 lg:flex-col">
         {/* toolbar */}
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <button className="btn min-h-9! text-[13px]" onClick={() => api()?.today()} aria-keyshortcuts="t">Today</button>
@@ -233,7 +261,7 @@ export function SchedulePage() {
             filter={filter}
           />
         )}
-        <div className={`jarvis-cal h-[min(66dvh,760px)] min-h-[440px] ${armed ? 'cursor-crosshair' : ''}`} data-color-scheme="dark">
+        <div className={`jarvis-cal h-[min(72dvh,760px)] min-h-[440px] lg:h-auto lg:min-h-[420px] lg:flex-1 ${armed ? 'cursor-crosshair' : ''}`} data-color-scheme="dark">
           {ready ? (
             <FullCalendar
               ref={cal}
@@ -244,10 +272,14 @@ export function SchedulePage() {
               timeZone="Australia/Perth"
               firstDay={1}
               height="100%"
-              allDaySlot={false}
+              allDaySlot={hasAllDay}
+              allDayText="All day"
+              slotMinTime={hours.min}
+              slotMaxTime={hours.max}
+              expandRows
               nowIndicator
-              scrollTime={minToHm(Math.max(0, wall(Date.now()).min - 120))}
-              slotDuration="00:30:00"
+              scrollTime={minToHm(Math.max(hmToMin(hours.min), wall(Date.now()).min - 120))}
+              slotDuration={narrow ? '00:30:00' : '01:00:00'}
               snapDuration="00:15:00"
               editable
               selectable
@@ -261,9 +293,14 @@ export function SchedulePage() {
               eventContrastColor="#F2F2F2"
               slotHeaderFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
               events={events}
-              datesSet={(info: { view: { title: string; currentStart: Date } }) => {
+              datesSet={(info: { view: { title: string; currentStart: Date; activeStart: Date; activeEnd: Date } }) => {
                 setTitle(info.view.title)
                 setRangeStart(wall(info.view.currentStart).date)
+                setRange((r) => {
+                  const a = info.view.activeStart.getTime()
+                  const z = info.view.activeEnd.getTime()
+                  return r.a === a && r.z === z ? r : { a, z }
+                })
               }}
               dayHeaderContent={(arg: { date: Date; isToday?: boolean; weekdayText?: string; dayNumberText?: string; text: string }) => {
                 const date = wall(arg.date).date
@@ -275,10 +312,12 @@ export function SchedulePage() {
                   </div>
                 )
               }}
-              eventContent={(arg: { event: { id: string; title: string; startStr: string; endStr: string; extendedProps: Record<string, unknown> } }) => {
+              eventContent={(arg: { event: { id: string; title: string; startStr: string; endStr: string; allDay: boolean; extendedProps: Record<string, unknown> } }) => {
                 const x = arg.event.extendedProps
                 const style = { ['--c' as string]: x.color as string }
                 if (x.kind === 'mark') return <div className="jb mark" style={style}>{arg.event.title}</div>
+                const rep = x.repeats ? <span className="jb-rep" aria-label="repeats">↻</span> : null
+                if (arg.event.allDay) return <div className={`jb allday ${x.dim ? 'dim' : ''} ${draft?.id === arg.event.id ? 'selected' : ''}`} style={style}><span className="jb-title">{arg.event.title}</span>{rep}{x.pins ? <span className="jb-pins">{x.pins as string}</span> : null}</div>
                 const s = fcIso(arg.event.startStr)
                 const e = fcIso(arg.event.endStr || arg.event.startStr)
                 const short = ms(e) - ms(s) <= 45 * 60000
@@ -286,30 +325,40 @@ export function SchedulePage() {
                 return (
                   <div className={cls} style={style}>
                     {short ? (
-                      <span className="jb-title">{arg.event.title}<span className="jb-time"> {wall(s).hm}</span>{x.pins ? <span className="jb-pins">{x.pins as string}</span> : null}</span>
+                      <span className="jb-title">{arg.event.title}<span className="jb-time"> {wall(s).hm}</span>{rep}{x.pins ? <span className="jb-pins">{x.pins as string}</span> : null}</span>
                     ) : (
                       <>
-                        <div className="jb-title">{arg.event.title}{x.pins ? <span className="jb-pins">{x.pins as string}</span> : null}</div>
-                        <div className="jb-time">{wall(s).hm}–{wall(e).hm}</div>
+                        <div className="jb-title">{arg.event.title}{rep}{x.pins ? <span className="jb-pins">{x.pins as string}</span> : null}</div>
+                        <div className="jb-time">{wall(s).hm}–{wall(e).hm}{x.location ? <span className="jb-loc"> · {x.location as string}</span> : null}</div>
                       </>
                     )}
                   </div>
                 )
               }}
-              select={(info: { startStr: string; endStr: string; view: { calendar: { unselect: () => void } } }) => {
-                const s = wall(fcIso(info.startStr))
+              select={(info: { startStr: string; endStr: string; allDay: boolean; view: { calendar: { unselect: () => void } } }) => {
+                const s = wall(fcIso(info.allDay ? `${info.startStr.slice(0, 10)}T00:00:00` : info.startStr))
                 const e = wall(fcIso(info.endStr))
                 const { armed: a, pinById: pins } = live.current
+                if (info.allDay && !a) {
+                  newAt(s.date, '09:00', '10:00', true)
+                  info.view.calendar.unselect()
+                  return
+                }
                 if (a) {
                   addMark(a, s.date, s.hm)
                   toast(`Pinned ${pins.get(a)?.name} at ${s.hm}`)
                 } else newAt(s.date, s.hm, e.hm)
                 info.view.calendar.unselect()
               }}
-              dateClick={(info: { dateStr: string }) => {
-                const w = wall(fcIso(info.dateStr))
+              dateClick={(info: { dateStr: string; allDay: boolean }) => {
+                const dateOnly = info.dateStr.length === 10 // month view and the all-day row give a date
+                const w = wall(fcIso(dateOnly ? `${info.dateStr}T09:00:00` : info.dateStr))
                 const { armed: a, pinById: pins } = live.current
-                if (a) {
+                if (dateOnly && !a) return newAt(w.date, '09:00', '10:00', info.allDay && view !== 'dayGridMonth')
+                if (a && dateOnly) {
+                  addMark(a, w.date, null)
+                  toast(`Pinned ${pins.get(a)?.name} to ${DAY_SHORT[weekday(w.date)]} ${Number(w.date.slice(8))}`)
+                } else if (a) {
                   addMark(a, w.date, w.hm)
                   toast(`Pinned ${pins.get(a)?.name} at ${w.hm}`)
                 } else newAt(w.date, w.hm)
@@ -326,12 +375,14 @@ export function SchedulePage() {
                 if (a) {
                   // placing a pin + clicking a block = pin that block
                   if (!(b.pins ?? []).includes(a)) {
-                    const prev = updateBlock(b.id, { pins: [...(b.pins ?? []), a] })
+                    const prev = updateBlock(b.id, { pins: [...(b.pins ?? []), a] }, 'one')
                     remember(`Pinned ${live.current.pinById.get(a)?.name} to ${b.title}`, () => restoreBlocks(prev))
                   }
                   return
                 }
-                setDraft(draftFrom(b))
+                // one occurrence of a series: the editor shows (and can change) the series' rule
+                const ref = occurrenceRef(b.id)
+                setDraft(draftFrom(b, ref ? (live.current.raw.find((m) => m.id === ref.masterId)?.repeat ?? null) : (b.repeat ?? null)))
               }}
               eventDrop={onChange}
               eventResize={onChange}
@@ -347,11 +398,11 @@ export function SchedulePage() {
       </div>
 
       {/* side panel: editor when a block is open, otherwise the week at a glance */}
-      <aside className="min-w-0 space-y-6 lg:sticky lg:top-0 lg:self-start">
+      <aside className="scroll-quiet min-w-0 space-y-6 lg:max-h-full lg:self-start lg:overflow-y-auto">
         <AnimatePresence mode="wait">
           {draft ? (
             <motion.div key="ed" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
-              className="rounded-xl border border-rule bg-slate-2/80 p-4 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-[55] max-lg:max-h-[78dvh] max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:bg-[#14151e] max-lg:pb-[max(16px,env(safe-area-inset-bottom))] max-lg:shadow-[0_-20px_60px_rgb(0_0_0/0.6)]">
+              className="rounded-xl border border-rule bg-slate-2/80 p-4 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-[55] max-lg:max-h-[78dvh] max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:bg-[#14151e] max-lg:pb-[calc(var(--ask-space)+8px)] max-lg:shadow-[0_-20px_60px_rgb(0_0_0/0.6)]">
               <BlockEditor draft={draft} onClose={() => setDraft(null)} />
             </motion.div>
           ) : (

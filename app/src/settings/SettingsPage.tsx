@@ -15,18 +15,19 @@ import {
 import { DEFAULT_REPO, getRepo, getToken, saveConnection, syncNow, useSyncStatus } from '../lib/sync'
 import { newId, PRIORITY_COLOR, type SavedFilter } from '../lib/todo'
 import { Close, Flag, Plus, Trash } from '../ui/icons'
-import { deletePin, deleteSchedCategory, upsertPin, upsertSchedCategory } from '../lib/store'
+import { DEFAULT_SCHED_HOURS, deletePin, deleteSchedCategory, setSchedHours, upsertPin, upsertSchedCategory } from '../lib/store'
 import { toast } from '../ui/Toast'
 import { HoldingsEditor } from '../finance/HoldingsEditor'
 import { StatusBoard } from '../status/StatusBoard'
+import { AlertsTab } from './AlertsTab'
 
-export type Tab = 'todo' | 'schedule' | 'holdings' | 'status' | 'look' | 'sync' | 'data'
+export type Tab = 'todo' | 'schedule' | 'holdings' | 'alerts' | 'status' | 'look' | 'sync' | 'data'
 let nextTab: Tab | null = null
 /** Open Settings on a given tab next time it mounts (e.g. "Add holdings" from the Portfolio page). */
 export function settingsTabNext(t: Tab): void {
   nextTab = t
 }
-const TABS: Tab[] = ['todo', 'schedule', 'holdings', 'status', 'look', 'sync', 'data']
+const TABS: Tab[] = ['todo', 'schedule', 'holdings', 'alerts', 'status', 'look', 'sync', 'data']
 /** `#/settings/status` (the Mac menu bar's "Open Status") picks the tab. */
 function tabFromHash(): Tab | null {
   const t = location.hash.match(/^#\/settings\/(\w+)/)?.[1] as Tab | undefined
@@ -371,6 +372,7 @@ export function SettingsPage() {
     { id: 'todo', label: 'To-do' },
     { id: 'schedule', label: 'Schedule' },
     { id: 'holdings', label: 'Holdings' },
+    { id: 'alerts', label: 'Alerts' },
     { id: 'status', label: 'Status' },
     { id: 'look', label: 'Look' },
     { id: 'sync', label: 'Sync' },
@@ -398,6 +400,7 @@ export function SettingsPage() {
         )}
         {tab === 'schedule' && (
           <>
+            <Group title="Hours shown" note="The part of the day the week grid and the home Today strip show. Blocks outside it still count and still remind you. Saved on this device."><SchedHoursPicker /></Group>
             <Group title="Schedule categories" note="Each block has one. The colour fills its edge on the week grid and its bar in Hours this week."><SchedCategories /></Group>
             <Group title="Pins" note="A pin marks a block, a time or a whole day: an exam, a fight night, a deadline. Place them from the Schedule page."><Pins /></Group>
           </>
@@ -405,6 +408,7 @@ export function SettingsPage() {
         {tab === 'holdings' && (
           <Group title="Holdings" note="One row for each buy. Your Portfolio page and the home chart use these. Research only. Not financial advice."><HoldingsEditor /></Group>
         )}
+        {tab === 'alerts' && <AlertsTab />}
         {tab === 'status' && (
           <Group title="Status" note="Is every part of Jarvis working? The same board the phone widget and the Mac menu bar show.">
             <StatusBoard />
@@ -414,6 +418,32 @@ export function SettingsPage() {
         {tab === 'sync' && <Sync />}
         {tab === 'data' && <Data />}
       </div>
+    </div>
+  )
+}
+
+function SchedHoursPicker() {
+  const h = useStore((s) => s.schedHours) ?? DEFAULT_SCHED_HOURS
+  const hours = Array.from({ length: 25 }, (_, i) => `${String(i).padStart(2, '0')}:00`)
+  const startH = Number(h.start.slice(0, 2))
+  const endH = Number(h.end.slice(0, 2))
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="grid gap-1 text-[12px] text-mute">
+        From
+        <select className="field num w-auto! py-1.5! text-[13px]" value={h.start} onChange={(e) => setSchedHours({ ...h, start: e.target.value })}>
+          {hours.slice(0, 24).filter((x) => Number(x.slice(0, 2)) < endH).map((x) => <option key={x} value={x}>{x}</option>)}
+        </select>
+      </label>
+      <label className="grid gap-1 text-[12px] text-mute">
+        To
+        <select className="field num w-auto! py-1.5! text-[13px]" value={h.end} onChange={(e) => setSchedHours({ ...h, end: e.target.value })}>
+          {hours.slice(1).filter((x) => Number(x.slice(0, 2)) > startH).map((x) => <option key={x} value={x}>{x === '24:00' ? '24:00 (midnight)' : x}</option>)}
+        </select>
+      </label>
+      {(h.start !== DEFAULT_SCHED_HOURS.start || h.end !== DEFAULT_SCHED_HOURS.end) && (
+        <button type="button" className="btn btn-quiet text-[12.5px]" onClick={() => setSchedHours(DEFAULT_SCHED_HOURS)}>Back to 06:00–24:00</button>
+      )}
     </div>
   )
 }

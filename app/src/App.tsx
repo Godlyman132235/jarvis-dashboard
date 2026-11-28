@@ -8,6 +8,7 @@ import { Habits } from './habits/Habits'
 import { clockPerth, longDatePerth } from './lib/dates'
 import { useStore } from './lib/store'
 import { startSync, useSyncStatus } from './lib/sync'
+import { startReminderSync } from './lib/remindersync'
 import { LinkThread } from './sections/Placeholders'
 const MapPage = lazy(() => import('./map/MapPage'))
 const Glance = lazy(() => import('./status/Glance'))
@@ -23,12 +24,14 @@ const StoryHost = lazy(() => import('./news/StoryView').then((m) => ({ default: 
 const SettingsPage = lazy(() => import('./settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const TodoPage = lazy(() => import('./todo/TodoPage').then((m) => ({ default: m.TodoPage })))
 import { ErrorBoundary } from './ui/ErrorBoundary'
+import { appEscAction, popupOpen } from './ui/popup'
 import { openNewTask } from './todo/NewTask'
 import { TodoSection } from './todo/TodoSection'
 import { Close, Gear } from './ui/icons'
 import { usePage, type PageId } from './ui/nav'
 import { Panel, rise } from './ui/Panel'
 import { ToastHost } from './ui/Toast'
+import { useReducedMotionSafe } from './ui/motion'
 import { AskJarvis } from './ask/AskJarvis'
 
 const TITLES: Record<PageId, string> = {
@@ -110,10 +113,11 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
   const onDragEnd = (_: unknown, info: PanInfo) => info.offset.x > 120 && onClose()
   // swipe-to-close starts only on the header, so charts, the calendar and the map can pan freely
   const drag = useDragControls()
+  const m = useReducedMotionSafe()
   return (
     <motion.div className="fixed inset-0 z-40" initial={{ opacity: 1 }} exit={{ opacity: 1 }}>
       <motion.div
-        className="absolute inset-0 bg-night/75"
+        className="scrim absolute inset-0"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -124,7 +128,7 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
         role="dialog"
         aria-modal="true"
         aria-labelledby="page-title"
-        className="absolute inset-0 flex flex-col overflow-hidden border border-rule bg-[#11121a] shadow-[0_30px_80px_rgb(0_0_0/0.6)] sm:inset-3 lg:inset-5"
+        className="sheet absolute inset-0 flex flex-col overflow-hidden border sm:inset-3 lg:inset-5"
         style={{ borderRadius: 16 }}
         transition={{ type: 'spring', stiffness: 260, damping: 32 }}
       >
@@ -135,7 +139,7 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
             </motion.span>
           </h2>
           <span className="ml-auto hidden text-[12px] text-faint sm:inline">Esc to close</span>
-          <button className="btn btn-quiet ml-auto px-2.5! sm:ml-2" onClick={onClose} aria-label="Close" autoFocus>
+          <button className="btn btn-quiet btn-icon ml-auto sm:ml-2" onClick={onClose} aria-label="Close" autoFocus>
             <Close />
           </button>
         </header>
@@ -147,9 +151,7 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
           dragElastic={{ left: 0, right: 0.5 }}
           onDragEnd={onDragEnd}
           className="scroll-quiet min-h-0 flex-1 overflow-y-auto px-5 pt-6 pb-[var(--ask-space)] lg:px-8"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0, transition: { delay: 0.12, duration: 0.3 } }}
-          exit={{ opacity: 0, transition: { duration: 0.1 } }}
+          {...m.page}
         >
           {id === 'todo' && <Part label="To-do" tall><TodoPage initialTask={initialTask} onNewTask={onNewTask} /></Part>}
           {id === 'settings' && <Part label="Settings" tall><SettingsPage /></Part>}
@@ -173,6 +175,7 @@ export default function App() {
     document.documentElement.dataset.glow = glow
   }, [glow])
   useEffect(() => startSync(), [])
+  useEffect(() => startReminderSync(), [])
   useEffect(() => topUpRoutine(todayPerth()), [])
   useEffect(() => {
     sessionStorage.setItem('jarvis.seen', '1')
@@ -184,9 +187,10 @@ export default function App() {
       const el = document.activeElement as HTMLElement | null
       const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
       if (e.key === 'Escape') {
-        if (typing) el!.blur()
-        // the Glance window has nothing to close back to
-        else if (page && page !== 'glance') go(null)
+        // a popup (New task, editor, story...) owns Esc while it is open
+        const act = appEscAction({ typing, page, popup: popupOpen() })
+        if (act === 'blur') el!.blur()
+        else if (act === 'close-page') go(null)
       } else if (e.key === 'q' && !typing && !e.metaKey && !e.ctrlKey && page !== 'glance') {
         e.preventDefault()
         newTask()
@@ -224,7 +228,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className={`sky relative isolate flex min-h-dvh flex-col xl:h-dvh ${firstVisit ? '' : 'seen'}`}>
+      <div className={`sky relative isolate flex min-h-dvh flex-col overflow-x-clip xl:h-dvh ${firstVisit ? '' : 'seen'}`}>
         <TopBar />
         <LayoutGroup>
           <motion.main
@@ -244,7 +248,7 @@ export default function App() {
               <motion.button
                 layoutId="panel-settings"
                 onClick={() => open('settings')}
-                className="group -mx-1.5 mt-auto flex items-center gap-2 self-start rounded-md px-1.5 py-1.5 text-[13.5px] text-mute hover:text-ink"
+                className="group -mx-2 mt-auto flex min-h-8 items-center gap-2 self-start rounded-lg px-2 text-[13.5px] text-mute transition-colors hover:bg-white/[0.04] hover:text-ink"
               >
                 <Gear className="transition-transform duration-500 group-hover:rotate-90" />
                 <motion.span layoutId="title-settings" className="inline-block">Settings</motion.span>

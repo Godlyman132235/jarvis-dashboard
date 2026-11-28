@@ -1,4 +1,4 @@
-# Hourly news job, 06:00–23:00 Perth (00-core B2). Plain code: fetch feeds, group, badge, rank,
+# News job every 2 hours, 06:07–22:07 Perth (Actions budget, phase-7.md; 00-core B2 said hourly). Plain code: fetch feeds, group, badge, rank,
 # write news/stories.json + news/meta.json to jarvis-data. No model runs here.
 # Secrets (repo Settings → Secrets and variables → Actions):
 #   JARVIS_GITHUB_TOKEN    fine-grained token, Contents read/write on jarvis-data only (required)
@@ -6,7 +6,7 @@
 name: news
 on:
   schedule:
-    - cron: '7 22,23,0-15 * * *' # :07 past each hour, 06:07–23:07 Perth (UTC+8)
+    - cron: '7 22,0,2,4,6,8,10,12,14 * * *' # every 2 h at :07, 06:07–22:07 Perth (UTC+8)
   workflow_dispatch: {}
 permissions:
   contents: read

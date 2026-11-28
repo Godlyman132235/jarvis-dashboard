@@ -2,11 +2,12 @@
 // data layers sit under the place labels; severity is size + colour (never colour alone);
 // a click picks a pin and the app shows its details as plain text (no HTML from outside data).
 import * as maplibregl from 'maplibre-gl'
-import type { GeoJSONSource, Map as MLMap, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl'
+import type { ExpressionSpecification, GeoJSONSource, Map as MLMap, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 // MapLibre 6 with Vite 8: point it at the bundled worker (docs: "Bundler examples")
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { useEffect, useRef } from 'react'
+import { planRestyle, ENGLISH_NAME } from './style'
 import { inWindow, LAYERS, type LayerId, type Pin, type PinProps, type Window } from './core'
 
 maplibregl.setWorkerUrl(workerUrl)
@@ -14,8 +15,8 @@ maplibregl.setWorkerUrl(workerUrl)
 const STYLE = 'https://tiles.openfreemap.org/styles/dark'
 const FONT = ['Noto Sans Bold']
 
-/** The dark basemap in the app's colours (phase-6 spec look). */
-function restyle(map: MLMap) {
+/** The dark basemap in the app's colours (phase-6 spec look). Returns the layer our data goes under. */
+function restyle(map: MLMap): string | undefined {
   const set = (id: string, prop: string, v: string | number) => map.getLayer(id) && map.setPaintProperty(id, prop as Parameters<MLMap['setPaintProperty']>[1], v)
   set('background', 'background-color', '#0b0b10')
   set('water', 'fill-color', '#0d0e15')
@@ -23,22 +24,24 @@ function restyle(map: MLMap) {
   for (const id of ['landcover_wood', 'landuse_park', 'landuse_residential', 'landcover_glacier', 'landcover_ice_shelf']) set(id, 'fill-color', '#14151e')
   set('building', 'fill-color', '#1a1b26')
   for (const id of ['boundary_country_z0-4', 'boundary_country_z5-']) set(id, 'line-color', '#333548')
-  set('boundary_state', 'line-color', '#262838')
   for (const l of map.getStyle().layers ?? []) {
     if (l.type !== 'symbol' || !l.id.startsWith('place_')) continue
     set(l.id, 'text-color', l.id.startsWith('place_country') ? '#9a9aa8' : '#83849a')
     set(l.id, 'text-halo-color', 'rgba(11,11,16,0.85)')
     set(l.id, 'text-halo-width', 1.2)
   }
-  for (const l of map.getStyle().layers ?? []) if (l.id.startsWith('highway') || l.id.startsWith('railway') || l.id.startsWith('road_')) map.setLayoutProperty(l.id, 'visibility', 'none')
+  // only country borders and bigger places; every label in English (rules + tests in style.ts)
+  const plan = planRestyle((map.getStyle().layers ?? []) as Parameters<typeof planRestyle>[0])
+  for (const id of plan.hide) map.setLayoutProperty(id, 'visibility', 'none')
+  for (const id of plan.englishText) map.setLayoutProperty(id, 'text-field', ENGLISH_NAME as unknown as ExpressionSpecification)
+  return plan.before
 }
 
 const radius = (base: number) => ['match', ['get', 'severity'], 3, base + 6, 2, base + 3, 1, base + 1, base] as unknown as number
 const colorOf = (id: LayerId) => LAYERS.find((l) => l.id === id)!.color
 
 /** Add one source + style layers per map layer, all below the place labels. */
-function addLayers(map: MLMap) {
-  const before = map.getLayer('place_other') ? 'place_other' : undefined
+function addLayers(map: MLMap, before: string | undefined) {
   for (const { id } of LAYERS) {
     if (map.getSource(id)) continue
     map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, promoteId: 'id' })
@@ -90,7 +93,7 @@ export default function MapView({
   onPick?: (p: PickedPin | null) => void
   view?: { lon: number; lat: number; zoom: number } | null
   onView?: (v: { lon: number; lat: number; zoom: number }) => void
-  focus?: { lon: number; lat: number; zoom: number; at: number } | null
+  focus?: { lon: number; lat: number; zoom: number; at: number; bbox?: [number, number, number, number] } | null
   globe?: boolean
   compact?: boolean
   selectedId?: string | null
@@ -133,11 +136,19 @@ export default function MapView({
       maxZoom: 9,
     })
     map.current = m
+    // MapLibre opens the compact credit box on load, which covers the small home panel (and a
+    // phone-width map). Keep it as the small (i) button; the licence text is one tap away.
+    const collapseAttribution = () => {
+      if (compact || (box.current?.clientWidth ?? 0) < 640) box.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
+    }
+    m.on('load', collapseAttribution)
+    m.on('resize', collapseAttribution)
     m.touchZoomRotate.disableRotation()
     if (!compact) m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
     m.on('style.load', () => {
-      restyle(m)
-      addLayers(m)
+      const before = restyle(m)
+      addLayers(m, before && m.getLayer(before) ? before : undefined)
+      collapseAttribution()
       ready.current = true
       push()
       if (globe) m.setProjection({ type: 'globe' })
@@ -178,7 +189,10 @@ export default function MapView({
     if (m && ready.current) m.setProjection({ type: globe ? 'globe' : 'mercator' })
   }, [globe])
   useEffect(() => {
-    if (focus && map.current) map.current.flyTo({ center: [focus.lon, focus.lat], zoom: Math.max(map.current.getZoom(), focus.zoom), speed: 1.4 })
+    const m = map.current
+    if (!focus || !m) return
+    if (focus.bbox) m.fitBounds([[focus.bbox[0], focus.bbox[1]], [focus.bbox[2], focus.bbox[3]]], { padding: 40, maxZoom: 9, speed: 1.4 })
+    else m.flyTo({ center: [focus.lon, focus.lat], zoom: Math.max(m.getZoom(), focus.zoom), speed: 1.4 })
   }, [focus?.at]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // highlight the selected pin

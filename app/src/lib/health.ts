@@ -24,7 +24,7 @@ export const T = {
   newsOkH: 4, newsWarnH: 7,
   mapOkShare: 0.8, mapWarnShare: 0.5, mapOkH: 8, mapWarnH: 16,
   pricesOkMin: 45, pricesWarnMin: 90,
-  alertsOkMin: 90,
+  alertsOkMin: 90, alertsBadMin: 180,
   remindersOkMin: 15, remindersWarnMin: 30,
   summariesAfter: '07:15',
   jarvisOkH: 24, jarvisWarnH: 72,
@@ -37,7 +37,8 @@ export interface HealthInputs {
   /** newest price time from market/quotes.json (Phase 7 prices job) */
   prices: { newest: string } | null
   alerts: { lastRun: string; held?: number } | null
-  reminders: { lastRun: string } | null
+  /** the reminders timer's heartbeat (its /health page). null = no address saved yet; lastRun null = it did not answer */
+  reminders: { lastRun: string | null; problem?: string } | null
   /** newest summaries day file: its Perth date and when it was written */
   summaries: { day: string; written: string } | null
   /** `written:` line of snapshot.md */
@@ -141,19 +142,24 @@ export function healthOf(i: HealthInputs, now: Date = new Date()): Health {
     const held = i.alerts.held ? `, ${i.alerts.held} held for quiet hours` : ''
     alerts = !marketOpen(now).open || a < T.alertsOkMin * 60000
       ? { status: 'ok', label: `Checked ${ageText(a)}${held}`, at: i.alerts.lastRun }
-      : { status: 'bad', label: `Last check ${ageText(a)}${held}`, at: i.alerts.lastRun, detail: 'Alert checks stopped while a market is open.' }
+      : a < T.alertsBadMin * 60000
+        ? { status: 'warn', label: `Last check ${ageText(a)}${held}`, at: i.alerts.lastRun, detail: 'The alert check is running late while a market is open.' }
+        : { status: 'bad', label: `Last check ${ageText(a)}${held}`, at: i.alerts.lastRun, detail: 'Alert checks stopped while a market is open.' }
   }
 
-  // reminders (Phase 7)
+  // reminders (Phase 7): the Cloudflare timer saves a heartbeat every 5 minutes
   let reminders: HealthItem
-  if (!i.reminders) reminders = off('Not set up yet (Phase 7)')
-  else {
+  if (!i.reminders) reminders = off('Not set up yet: the reminders timer (see docs/reminders-setup.md)')
+  else if (!i.reminders.lastRun) {
+    reminders = { status: 'bad', label: 'Reminders timer not answering', at: null, detail: i.reminders.problem ?? 'Its health page did not answer. Check the address in Settings → Alerts and that the Worker is deployed.' }
+  } else {
     const a = age(i.reminders.lastRun)
+    const stopped = 'No heartbeat from the 5-minute timer. In Cloudflare, check the Worker "jarvis-reminders" is deployed and its secrets are set (JARVIS_READ_TOKEN may have expired).'
     reminders = a < T.remindersOkMin * 60000
       ? { status: 'ok', label: `Checked ${ageText(a)}`, at: i.reminders.lastRun }
       : a < T.remindersWarnMin * 60000
-        ? { status: 'warn', label: `Last check ${ageText(a)}`, at: i.reminders.lastRun, detail: 'The 5-minute reminder timer is late.' }
-        : { status: 'bad', label: `Last check ${ageText(a)}`, at: i.reminders.lastRun, detail: 'Reminders have stopped.' }
+        ? { status: 'warn', label: `Reminders timer stopped (last check ${ageText(a)})`, at: i.reminders.lastRun, detail: stopped }
+        : { status: 'bad', label: `Reminders timer stopped (last check ${ageText(a)})`, at: i.reminders.lastRun, detail: stopped }
   }
 
   // summaries: written once a day at 07:00 Perth
@@ -193,6 +199,22 @@ export function healthOf(i: HealthInputs, now: Date = new Date()): Health {
   return { news, map, prices, alerts, reminders, summaries, jarvis, requests }
 }
 
+/** Ask the reminders Worker's /health page. No address saved = null (not set up). Never throws. */
+export async function heartbeat(url: string | null | undefined, f: typeof fetch = globalThis.fetch): Promise<HealthInputs['reminders']> {
+  const u = (url ?? '').trim()
+  if (!u) return null
+  if (!/^https:\/\/\S{4,300}$/.test(u)) return { lastRun: null, problem: 'The reminders address in Settings → Alerts must start with https://.' }
+  try {
+    const res = await f(u, { cache: 'no-store', signal: AbortSignal.timeout(8000) })
+    if (!res.ok) return { lastRun: null, problem: `Its health page answered HTTP ${res.status}. Check the address in Settings → Alerts.` }
+    const body = (await res.json()) as { lastRun?: unknown }
+    const t = typeof body.lastRun === 'string' ? Date.parse(body.lastRun) : NaN
+    return Number.isFinite(t) ? { lastRun: new Date(t).toISOString() } : { lastRun: null, problem: 'The timer is deployed but has not saved a heartbeat yet. Wait 5 minutes, then check again.' }
+  } catch {
+    return { lastRun: null, problem: 'Its health page did not answer. Check the address in Settings → Alerts and that the Worker is deployed.' }
+  }
+}
+
 // ---------- gathering the inputs (same code for the app, the jobs and Jarvis) ----------
 export interface Reader {
   json<T>(path: string): Promise<T | null>
@@ -205,19 +227,19 @@ export interface Reader {
  * (token refused, GitHub's hourly limit, offline, a broken file) throws "Couldn't check…", so a
  * GitHub problem is never shown as "not set up yet".
  */
-export async function gatherHealth(read: Reader): Promise<HealthInputs> {
+export async function gatherHealth(read: Reader, o: { fetch?: typeof fetch } = {}): Promise<HealthInputs> {
   let failed: string | null = null
   const safe = async <T>(p: Promise<T>, fallback: T): Promise<T> =>
     p.catch((e: unknown) => {
       failed ??= e instanceof Error ? e.message : String(e)
       return fallback
     })
-  const [newsMeta, mapMeta, quotes, alerts, reminders, sumNames, snapshot, reqNames] = await Promise.all([
+  const [newsMeta, mapMeta, quotes, alerts, alertSettings, sumNames, snapshot, reqNames] = await Promise.all([
     safe(read.json<HealthInputs['news']>('news/meta.json'), null),
     safe(read.json<HealthInputs['map']>('map/meta.json'), null),
     safe(read.json<Record<string, { asOf?: string }>>('market/quotes.json'), null),
     safe(read.json<{ lastRun?: string; held?: unknown[] | number }>('alerts/state.json'), null),
-    safe(read.json<{ lastRun?: string }>('reminders/state.json'), null),
+    safe(read.json<{ remindersUrl?: string | null }>('alerts/settings.json'), null),
     safe(read.list('news/summaries'), [] as string[]),
     safe(read.text('snapshot.md'), null),
     safe(read.list('requests'), [] as string[]),
@@ -231,13 +253,15 @@ export async function gatherHealth(read: Reader): Promise<HealthInputs> {
   const recent = reqNames.filter((n) => /^r[0-9a-z]+\.json$/.test(n)).sort((a, b) => b.length - a.length || (a < b ? 1 : -1)).slice(0, 40)
   const reqs = (await Promise.all(recent.map((n) => safe(read.json<{ status?: string; created?: string }>(`requests/${n}`), null))))
     .filter((x): x is { status?: string; created?: string } => !!x && x.status === 'pending')
+  // the reminders timer's own heartbeat: a tiny open page that answers {lastRun} and nothing else
+  const timer = await heartbeat(alertSettings?.remindersUrl, o.fetch)
   if (failed) throw new Error(`Couldn't check every part: ${failed}`)
   return {
     news: newsMeta?.built ? newsMeta : null,
     map: mapMeta?.layers ? mapMeta : null,
     prices: quoteTimes.length ? { newest: quoteTimes.at(-1)! } : null,
     alerts: alerts?.lastRun ? { lastRun: alerts.lastRun, held: Array.isArray(alerts.held) ? alerts.held.length : typeof alerts.held === 'number' ? alerts.held : 0 } : null,
-    reminders: reminders?.lastRun ? { lastRun: reminders.lastRun } : null,
+    reminders: timer,
     summaries: day ? { day, written: dayFile?.written ?? `${day}T00:00:00.000Z` } : null,
     jarvis: written && Number.isFinite(Date.parse(written)) ? { written } : null,
     requests: { pending: reqs.length, oldest: reqs.map((r) => r.created).filter((x): x is string => !!x).sort()[0] ?? null },

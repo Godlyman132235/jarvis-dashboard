@@ -46,6 +46,17 @@ const CASES = {
     good: [{ id: 'b2', title: 'Gym', category: 'Gym', start: T, end: T, source: 'app', templateId: null, seriesId: 's1', color: '#2BB673', note: 'legs', pins: ['p1'], updated: T }],
     bad:  [{ id: 'b2', title: 'Gym', category: 'Gym', start: T, end: T, source: 'app', color: 'green', updated: T }],
   },
+  'schedule.blocks (repeat rule + exception)': {
+    schema: 'schedule.blocks',
+    good: [
+      { id: 'b3', title: 'Gym', category: 'Gym', start: T, end: T, source: 'app', allDay: false, location: 'PCYC', remindMin: 5, updated: T,
+        repeat: { freq: 'weekly', interval: 2, byDay: [1, 3], ends: { type: 'never' }, exdates: ['2026-12-07'], tz: 'Australia/Perth' } },
+      { id: 'b4', title: 'Gym (late)', category: 'Gym', start: T, end: T, source: 'app', seriesId: 'b3', recurrenceId: '2026-12-07', repeat: null, remindMin: null, updated: T },
+      { id: 'b5', title: 'Run', category: 'Gym', start: T, end: T, source: 'jarvis', repeat: { freq: 'daily', interval: 1, ends: { type: 'count', n: 10 }, tz: 'Australia/Perth' }, updated: T },
+      { id: 'b6', title: 'Camp', category: 'Rest', start: T, end: T, source: 'app', allDay: true, repeat: { freq: 'weekly', interval: 1, byDay: [6], ends: { type: 'until', date: '2027-03-01' }, tz: 'Australia/Perth' }, updated: T },
+    ],
+    bad: [{ id: 'b3', title: 'Gym', category: 'Gym', start: T, end: T, source: 'app', updated: T, repeat: { freq: 'monthly', interval: 0, byDay: [7], ends: { type: 'sometime' }, tz: 'Australia/Perth' } }],
+  },
   'schedule.pins': {
     good: [{ id: 'p1', name: 'Exam', icon: '📝', color: '#F26B2B', note: null, updated: T }],
     bad:  [{ id: 'p1', name: 'Exam', icon: '📝', color: 'orange', updated: T }],
@@ -69,6 +80,35 @@ const CASES = {
   'market.quotes': {
     good: { 'VAS.AX': { price: 98.5, currency: 'AUD', change: 0.2, changePct: 0.2, asOf: T, source: 'Yahoo Finance', stale: false } },
     bad:  { 'VAS.AX': { price: 98.5, currency: 'AUD', asOf: T } },
+  },
+  'market.quotes (phase 7 fields)': {
+    schema: 'market.quotes',
+    good: { 'BHP.AX': { price: 43.1, currency: 'AUD', change: -2.4, changePct: -5.27, prevClose: 45.5, name: 'BHP Group', exchange: 'ASX', asOf: T, fetched: T, source: 'Yahoo Finance', delayed: true, suspect: false, stale: false } },
+    bad:  { 'BHP.AX': { price: 43.1, currency: 'aud', prevClose: 45.5, asOf: T, source: 'Yahoo Finance' } },
+  },
+  'market.top20': {
+    good: [{ ticker: 'BRK-B', name: 'Berkshire Hathaway', index: 'S&P 500', rank: 10, marketCap: null, source: 'companiesmarketcap.com ranking, S&P 500 members only', sourceUrl: null, asOf: T, reviewBy: '2027-02-27' }],
+    bad:  [{ ticker: 'BRK-B', name: 'Berkshire Hathaway', index: 'FTSE 100', rank: 10, asOf: T }], // unknown index, no source
+  },
+  'alerts.settings': {
+    good: { snoozeUntil: null, alertPct: 5, wakePct: 15, leadMinutes: 5, habitTime: '18:00', remindersUrl: 'https://jarvis-reminders.example.workers.dev/health', updated: T },
+    bad:  { snoozeUntil: 'tomorrow', habitTime: '6pm', remindersUrl: 'http://not-https' },
+  },
+  'alerts.state': {
+    good: { lastRun: T, sent: { 'NVDA|up|5|2026-11-26': T }, held: [{ key: 'BHP.AX|down|5|2026-11-27', ticker: 'BHP.AX', name: 'BHP Group', dir: 'down', tier: 5, tradingDate: '2026-11-27', pct: -5.27, price: 43.1, prevClose: 45.5, currency: 'AUD', asOf: T, market: 'ASX', delayed: true, source: 'Yahoo Finance', relation: 'holding', index: null, wake: false, heldAt: T, heldFor: 'quiet' }], updated: T },
+    bad:  { sent: { 'nvda up 5': T }, held: [{ key: 'x', ticker: 'NVDA' }] },
+  },
+  'schedule.terms': {
+    good: [{ id: 'term-1-2027', name: 'Term 1 2027', start: '2027-02-02', end: '2027-04-09', updated: T }],
+    bad:  [{ id: 'term-1-2027', name: 'Term 1 2027', start: '2/2/2027', end: '2027-04-09' }],
+  },
+  'reminders.queue': {
+    good: { v: 1, built: T, until: T, snoozeUntil: null, items: [
+      { id: 'block|b1|2026-11-27T16:00:00+08:00', kind: 'block', at: T, send: T, expire: T, title: 'Gym', start: T },
+      { id: 'todo|t1|2026-11-27T10:00', kind: 'todo', at: T, send: T, expire: T, title: 'Essay', was: '10:00' },
+      { id: 'habit|2026-11-27', kind: 'habit', at: T, send: T, expire: T, title: '', date: '2026-11-27', habits: [{ id: 'h1', name: 'Read' }] },
+    ] },
+    bad:  { v: 1, built: T, until: T, snoozeUntil: null, items: [{ id: 'x', kind: 'email', at: T, send: T, expire: T, title: 'Hello' }] },
   },
   'market.history': {
     good: [{ time: '2026-11-20', open: 1, high: 2, low: 0.5, close: 1.5, volume: 100 }],
@@ -155,7 +195,7 @@ test('empty objects and arrays are valid (the Phase 0 skeleton)', () => {
   for (const id of schemaIds()) {
     const validate = ajv.getSchema(id)
     const empty = Array.isArray(CASES[id].good) ? [] : {}
-    if (id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer') continue // one-item files, and meta written only by the news job
+    if (id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer' || id === 'reminders.queue') continue // one-item files, meta written only by the news job, and the queue (always has a header)
     assert.ok(validate(empty), `${id} rejected the empty skeleton:\n${ajv.errorsText(validate.errors)}`)
   }
 })

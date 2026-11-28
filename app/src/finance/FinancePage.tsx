@@ -8,6 +8,7 @@ import { useHoldings } from './data'
 import { Performance } from './Performance'
 import { Box, DelayedPill, Footer, Head, LivePrice, Move, QuoteCell, StalePill } from './ui'
 import { Watchlist } from './Watchlist'
+import { usePopupOpen } from '../ui/popup'
 const StockPage = lazy(() => import('./StockPage'))
 const Congress = lazy(() => import('./Congress'))
 
@@ -158,7 +159,7 @@ function Holdings({ onOpen, onEdit }: { onOpen: (s: string) => void; onEdit: () 
   return (
     <Box label="Holdings" className="flex flex-col">
       <Head title="Holdings" source={h.rows.length ? 'Prices: Yahoo Finance · FX: Frankfurter (ECB)' : undefined}>
-        <button className="text-[11.5px] text-ember-hot hover:underline" onClick={onEdit}>{h.lots.length ? 'Edit lots' : 'Add holdings'}</button>
+        {h.lots.length > 0 && <button className="text-[11.5px] text-ember-hot hover:underline" onClick={onEdit}>Edit lots</button>}
       </Head>
       {h.lots.length ? (
         <>
@@ -177,8 +178,9 @@ function Holdings({ onOpen, onEdit }: { onOpen: (s: string) => void; onEdit: () 
           </div>
         </>
       ) : (
-        <div className="space-y-2 px-3 py-4">
-          <p className="m-0 text-[13.5px] text-ink">Add your holdings to see your value, gains and how you compare with the Nasdaq, S&P 500 and ASX 200.</p>
+        <div className="max-w-[46ch] space-y-3 px-3 py-4">
+          <p className="m-0 text-[14px] font-medium text-ink">No holdings yet</p>
+          <p className="m-0 text-[13px] leading-relaxed text-mute">Add each time you bought: ticker, units, price and date. Your value in A$, your gains and how you compare with the Nasdaq, S&P 500 and ASX 200 then show here.</p>
           <button className="btn btn-ember" onClick={onEdit}>Add holdings</button>
         </div>
       )}
@@ -194,6 +196,7 @@ function PageFooter() {
 export default function FinancePage({ onSettings }: { onSettings: () => void }) {
   const [range, setRange] = useState<RangeId>('1D')
   const [stock, setStock] = useState<string | null>(null)
+  usePopupOpen(!!stock)
   const search = useRef<HTMLInputElement>(null)
   const editHoldings = () => { settingsTabNext('holdings'); onSettings() }
 

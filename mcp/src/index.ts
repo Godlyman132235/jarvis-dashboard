@@ -136,6 +136,17 @@ export function createServer(jarvis: Jarvis): McpServer {
   )
 
   server.registerTool(
+    'snooze_alerts',
+    {
+      title: 'Pause Discord pings',
+      description: 'Pause every Discord ping (price alerts and reminders) until a time, or turn them back on. until: "off" to resume, "2h", "90m", "tomorrow" (07:45 Perth) or a Perth date-time like 2026-12-01T07:45. Held pings are not sent afterwards.',
+      inputSchema: z.object({ until: z.string().min(2).max(40) }),
+      annotations: WRITE,
+    },
+    wrap((a) => jarvis.snoozeAlerts(a), refresh),
+  )
+
+  server.registerTool(
     'tick_habit',
     {
       title: 'Tick a habit',
@@ -216,7 +227,7 @@ export function createServer(jarvis: Jarvis): McpServer {
     {
       title: 'List schedule blocks',
       description:
-        "Sahaj's schedule blocks with ids, for one day or a few. date: YYYY-MM-DD or words (today, tomorrow, fri). Routine (sleep, school, Muay Thai, Saturday work) is left out unless include_routine is true. Read-only.",
+        "Sahaj's schedule blocks with ids, for one day or a few. date: YYYY-MM-DD or words (today, tomorrow, fri). Routine (sleep, school, Muay Thai, Saturday work) is left out unless include_routine is true. Repeating blocks are listed once per day with ids like b123@2026-12-02 (one occurrence of series b123). Read-only.",
       inputSchema: z.object({
         date: dayOrDate.optional(),
         days: z.number().int().min(1).max(14).default(1),
@@ -232,7 +243,7 @@ export function createServer(jarvis: Jarvis): McpServer {
     {
       title: 'Add a schedule block',
       description:
-        'Put a block of time on the schedule. Give end or minutes (default 60). Categories: School, Study, Training, Work, Gym, Projects, Social, Rest (Sahaj can add more). repeat: daily | weekdays | weekly | fortnightly, until a date (default 8 weeks). Says if it overlaps something.',
+        'Put a block of time on the schedule. Give end or minutes (default 60). Categories: School, Study, Training, Work, Gym, Projects, Social, Rest (Sahaj can add more). repeat: daily | weekdays | weekly | fortnightly | custom (custom: every N weeks on on_days, e.g. every:2, on_days:["mon","wed"]). A repeat goes on forever unless you give until (a last day) or times (how many). It is saved once as a rule. remind_min: minutes before start for the reminder (default 5; null = none). Says if it overlaps something.',
       inputSchema: z.object({
         title: z.string().min(1).max(120),
         category: z.string().min(1).max(40),
@@ -241,8 +252,13 @@ export function createServer(jarvis: Jarvis): McpServer {
         end: hm.optional(),
         minutes: z.number().int().min(15).max(960).optional(),
         note: z.string().max(2000).optional(),
-        repeat: z.enum(['daily', 'weekdays', 'weekly', 'fortnightly']).optional(),
+        location: z.string().max(200).optional(),
+        remind_min: z.number().int().min(0).max(1440).nullable().optional(),
+        repeat: z.enum(['daily', 'weekdays', 'weekly', 'fortnightly', 'custom']).optional(),
+        every: z.number().int().min(1).max(52).optional().describe('custom: every N weeks'),
+        on_days: z.array(z.string().min(2).max(9)).min(1).max(7).optional().describe('custom: weekdays, e.g. ["mon","wed"]'),
         until: dayOrDate.optional(),
+        times: z.number().int().min(1).max(999).optional(),
       }),
       annotations: WRITE,
     },
@@ -254,7 +270,7 @@ export function createServer(jarvis: Jarvis): McpServer {
     {
       title: 'Move a schedule block',
       description:
-        'Move or resize one block. block = its id (best) or title; "on" = the day it is on now when using a title. Give a new date and/or start; the length stays the same unless you give end or minutes.',
+        'Move or resize one block. block = its id (best) or title; "on" = the day it is on now when using a title. Give a new date and/or start; the length stays the same unless you give end or minutes. For a repeating block (id like b123@2026-12-02): scope one (default) = only that day, following = that day and every later one, all = the whole series.',
       inputSchema: z.object({
         block: z.string().min(1).max(120),
         on: dayOrDate.optional(),
@@ -262,6 +278,7 @@ export function createServer(jarvis: Jarvis): McpServer {
         start: hm.optional(),
         end: hm.optional(),
         minutes: z.number().int().min(15).max(960).optional(),
+        scope: z.enum(['one', 'following', 'all']).optional(),
       }),
       annotations: WRITE,
     },
@@ -272,8 +289,8 @@ export function createServer(jarvis: Jarvis): McpServer {
     'delete_block',
     {
       title: 'Delete a schedule block',
-      description: 'Remove one block. block = id (best) or title; "on" = its day when using a title. Sahaj can undo in the app.',
-      inputSchema: z.object({ block: z.string().min(1).max(120), on: dayOrDate.optional() }),
+      description: 'Remove one block. block = id (best) or title; "on" = its day when using a title. For a repeating block: scope one (default) = only that day, following = that day and every later one, all = the whole series. Sahaj can undo in the app.',
+      inputSchema: z.object({ block: z.string().min(1).max(120), on: dayOrDate.optional(), scope: z.enum(['one', 'following', 'all']).optional() }),
       annotations: { ...WRITE, destructiveHint: true },
     },
     wrap((a) => jarvis.deleteBlock(a), refresh),

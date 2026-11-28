@@ -25,6 +25,11 @@ export const MAP = [
   { file: 'holdings/lots.json',       schema: 'holdings.lots' },
   { file: 'watchlist.json',           schema: 'watchlist' },
   { file: 'market/quotes.json',       schema: 'market.quotes' },
+  { file: 'market/top20.json',        schema: 'market.top20', optional: true },    // researched every 3 months (Phase 7)
+  { file: 'alerts/settings.json',     schema: 'alerts.settings', optional: true }, // app creates on first sync
+  { file: 'alerts/state.json',        schema: 'alerts.state', optional: true },    // written by the alerts job
+  { file: 'schedule/terms.json',      schema: 'schedule.terms', optional: true },  // Sahaj enters his term dates
+  { file: 'reminders/queue.json',     schema: 'reminders.queue', optional: true }, // built by the app, Jarvis and the news job
   { file: 'market/fx.json',           schema: 'market.fx' },
   { file: 'news/outlets.json',        schema: 'news.outlets' },
   { file: 'news/stories.json',        schema: 'news.stories' },

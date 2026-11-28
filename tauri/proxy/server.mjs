@@ -1,7 +1,7 @@
 // The Mac app's price helper. The Mac app shows the built app from inside itself
 // (tauri://localhost), so there is no website to answer /api/*. The app starts this small Node
 // process instead: it runs the same plain proxy code as the Vercel function (api/_lib/proxy.js)
-// on this Mac only, at http://127.0.0.1:47321, and stops when the app quits.
+// (plus the House PDF reader, api/_lib/ptr.js) on this Mac only, at http://127.0.0.1:47321, and stops when the app quits.
 //
 // Only the Jarvis window may use it: the request must come from the app's own page (Origin
 // tauri://localhost), name this exact address (Host, so other websites can't reach it through a
@@ -9,7 +9,7 @@
 // Built into one file for the app by `npm --prefix tauri run proxy` (esbuild).
 import http from 'node:http'
 import { pathToFileURL } from 'node:url'
-import { handle } from '../../api/_lib/proxy.js'
+import { handleApi } from '../../api/_lib/router.js'
 
 export const HOST = '127.0.0.1'
 // Same number in app/src/lib/api.ts and the CSP in tauri/src-tauri/tauri.conf.json (a test checks).
@@ -29,7 +29,7 @@ export function refuse({ method, host, origin, url }) {
 const CORS = { 'Access-Control-Allow-Origin': APP_ORIGIN, Vary: 'Origin' }
 
 /** Answer one request (Node http). Exported for the tests. */
-export async function serve(req, res, proxy = handle) {
+export async function serve(req, res, proxy = handleApi) {
   const no = refuse({ method: req.method, host: req.headers.host, origin: req.headers.origin, url: req.url })
   if (no) {
     // no CORS header on refusals: other pages can't even read why

@@ -3,6 +3,8 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useSyncExternalStore } from 'react'
 import { Close } from '../ui/icons'
+import { useReducedMotionSafe } from '../ui/motion'
+import { usePopupOpen } from '../ui/popup'
 import { sentimentLabel, type Outlet, type Story } from './core'
 import { useNews, useSummary } from './data'
 import { ago, Badges, LeanBar, outletCount, raterLine, SentimentBar, TOPIC_LABEL } from './ui'
@@ -136,6 +138,8 @@ export function StoryHost() {
   const id = useOpen()
   const { stories, outlets } = useNews()
   const story = id ? stories.find((s) => s.id === id) : null
+  const m = useReducedMotionSafe()
+  usePopupOpen(!!story)
   useEffect(() => {
     if (!id) return
     // everything behind the story is inert (no focus, no clicks, no "q" shortcut); focus returns after
@@ -158,13 +162,13 @@ export function StoryHost() {
   return (
     <AnimatePresence>
       {story && (
-        <motion.div data-story className="fixed inset-0 z-[60]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="absolute inset-0 bg-night/80" onClick={() => openStory(null)} />
+        <motion.div data-story className="fixed inset-0 z-[60]">
+          <motion.div className="scrim absolute inset-0" {...m.scrim} onClick={() => openStory(null)} />
           <motion.section role="dialog" aria-modal="true" aria-labelledby="story-title"
-            className="scroll-quiet absolute inset-x-0 top-0 bottom-0 overflow-y-auto border-rule bg-[#11121a] sm:inset-x-[max(12px,calc(50%-440px))] sm:top-6 sm:bottom-6 sm:rounded-[16px] sm:border"
-            initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 34 }}>
-            <div className="sticky top-0 z-10 flex justify-end bg-gradient-to-b from-[#11121a] to-transparent px-3 pt-[max(10px,env(safe-area-inset-top))] pb-2">
-              <button className="btn btn-quiet px-2.5!" onClick={() => openStory(null)} aria-label="Close story" autoFocus><Close /></button>
+            className="sheet scroll-quiet absolute inset-x-0 top-0 bottom-0 overflow-y-auto overscroll-contain sm:inset-x-[max(12px,calc(50%-440px))] sm:top-6 sm:bottom-6 sm:rounded-[16px] sm:border"
+            {...m.popup}>
+            <div className="sticky top-0 z-10 flex justify-end bg-gradient-to-b from-sheet via-sheet/80 to-transparent px-3 pt-[max(10px,env(safe-area-inset-top))] pb-2">
+              <button className="btn btn-quiet btn-icon" onClick={() => openStory(null)} aria-label="Close story" autoFocus><Close /></button>
             </div>
             <Body story={story} outlets={outlets} />
           </motion.section>

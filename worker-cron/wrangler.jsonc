@@ -1,0 +1,16 @@
+// Reminders timer (Phase 7d). Free plan: 10 ms CPU, 50 subrequests per run. Setup steps: docs/reminders-setup.md
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jarvis-reminders",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-27",
+  // every 5 minutes (UTC; the code works in Perth time itself)
+  "triggers": { "crons": ["*/5 * * * *"] },
+  // the GitHub repo that holds reminders/queue.json (not a secret)
+  "vars": { "JARVIS_DATA_REPO": "Godlyman132235/jarvis-data" },
+  // remembers which reminders were sent (3 days) and the last-run time. No id: wrangler makes it on first deploy.
+  "kv_namespaces": [{ "binding": "REMINDERS_KV" }],
+  // Secrets (DISCORD_WEBHOOK_URL_2, JARVIS_READ_TOKEN) are set once with `npx wrangler secret put <NAME>` after the
+  // first deploy; never written in this file. Their types are in src/secrets.d.ts.
+  "observability": { "enabled": true, "traces": { "enabled": true } }
+}

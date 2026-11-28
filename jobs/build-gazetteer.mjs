@@ -1,6 +1,9 @@
-// One-off: build jobs/gazetteer.json from Natural Earth (public domain) + hand lists below.
+// One-off: build the gazetteers from Natural Earth (public domain) + hand lists below.
+//  - jobs/gazetteer.json        1:110m, small: used to tag stories with a place (news job, geocode())
+//  - jobs/gazetteer-search.json 1:10m populated places, trimmed: used only by the map search box
+//    (more towns/cities; kept out of the news job so headline tagging does not change)
 // Run: node jobs/build-gazetteer.mjs   (re-run only to refresh; output is committed)
-import { writeFileSync } from 'node:fs'
+import { statSync, writeFileSync } from 'node:fs'
 
 const NE = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson'
 const get = async (f) => (await fetch(`${NE}/${f}`)).json()
@@ -61,3 +64,24 @@ for (const f of places.features) {
 for (const [n, lat, lon, portid, a] of CHOKEPOINTS) out.push({ n, a, t: 'chokepoint', iso2: null, lat, lon, portid })
 writeFileSync(new URL('./gazetteer.json', import.meta.url), JSON.stringify({ source: 'Natural Earth 1:110m (public domain) + hand lists in jobs/build-gazetteer.mjs', built: new Date().toISOString().slice(0, 10), places: out }) + '\n')
 console.log(`gazetteer: ${out.length} places`)
+
+// ---- search gazetteer: 1:10m populated places (trimmed to stay well under 1.5 MB) ----
+const MIN_POP = 15000 // the map search wants towns; smaller places fall through to Photon online
+const big = await get('ne_10m_populated_places_simple.geojson')
+const searchOut = out.filter((p) => p.t !== 'city')
+const seen = new Set()
+for (const f of big.features) {
+  const p = f.properties
+  const iso2 = p.iso_a2 && p.iso_a2 !== '-99' ? p.iso_a2 : null
+  const pop = Math.max(p.pop_max ?? 0, p.pop_min ?? 0)
+  if (!iso2 || pop < MIN_POP || typeof p.latitude !== 'number' || typeof p.longitude !== 'number') continue
+  const n = p.nameascii || p.name
+  const adm1 = p.adm1name || undefined
+  const key = `${n}|${iso2}|${adm1 ?? ''}`
+  if (seen.has(key)) continue
+  seen.add(key)
+  searchOut.push({ n, a: p.name && p.name !== n ? [p.name] : [], t: 'city', iso2, ...(adm1 ? { adm1 } : {}), lat: r4(p.latitude), lon: r4(p.longitude), pop })
+}
+const searchPath = new URL('./gazetteer-search.json', import.meta.url)
+writeFileSync(searchPath, JSON.stringify({ source: 'Natural Earth 1:10m populated places (public domain, pop >= 15,000) + countries + chokepoints; built by jobs/build-gazetteer.mjs', built: new Date().toISOString().slice(0, 10), places: searchOut }) + '\n')
+console.log(`search gazetteer: ${searchOut.length} places, ${Math.round(statSync(searchPath).size / 1024)} KB`)

@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { handle } from '../api/_lib/proxy.js'
+import { handleApi } from '../api/_lib/router.js'
 import { collect } from './src/news/collect'
 import type { Outlet } from './src/news/core'
 import seedOutlets from '../jobs/news-outlets.json'
@@ -103,7 +103,7 @@ function priceProxy(): Plugin {
       server.middlewares.use('/api', async (req, res) => {
         const url = (req as unknown as { url?: string }).url ?? ''
         try {
-          const r: Response = await handle(new Request(`http://localhost/api${url}`))
+          const r: Response = await handleApi(new Request(`http://localhost/api${url}`))
           res.statusCode = r.status
           r.headers.forEach((v, k) => res.setHeader(k, v))
           res.end(new Uint8Array(await r.arrayBuffer()) as unknown as string) // bytes, so ZIPs pass through intact

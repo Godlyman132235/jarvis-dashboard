@@ -5,6 +5,7 @@ import { getState, restoreTodo, toggleTodo, updateTodo, useStore } from '../lib/
 import { dueInfo, needsYou, PRIORITY_COLOR, type Todo } from '../lib/todo'
 import { Flag, Pencil, Repeat } from '../ui/icons'
 import { toast } from '../ui/Toast'
+import { useReducedMotionSafe } from '../ui/motion'
 
 const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
 
@@ -114,6 +115,7 @@ export function TodoRow({ todo, today, big = false, selected = false, onEdit }: 
   const pnames = useStore((s) => s.settings.priorityNames)
   const glow = needsYou(todo, today)
   const subDone = todo.subtasks.filter((s) => s.done).length
+  const m = useReducedMotionSafe()
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
     if (info.offset.x > 90) tick(todo)
@@ -122,11 +124,7 @@ export function TodoRow({ todo, today, big = false, selected = false, onEdit }: 
 
   return (
     <motion.li
-      layout="position"
-      initial={{ opacity: 0, height: 0 }}
-      animate={{ opacity: 1, height: 'auto' }}
-      exit={{ opacity: 0, height: 0, transition: { duration: 0.22 } }}
-      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+      {...m.listItem}
       className="list-none overflow-hidden"
     >
       <motion.div
@@ -196,7 +194,7 @@ export function TodoRow({ todo, today, big = false, selected = false, onEdit }: 
           <button
             onClick={onEdit}
             aria-label={`Edit ${todo.title}`}
-            className={`absolute top-2 right-2 inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-medium shadow-[0_0_0_4px_#0f1017] transition-[opacity,color,border-color,background-color] duration-150 pointer-coarse:static pointer-coarse:self-center pointer-coarse:shadow-none ${
+            className={`absolute top-2 right-2 inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-medium shadow-[0_0_0_4px_#0f1017] transition-[opacity,color,border-color,background-color] duration-150 pointer-coarse:static pointer-coarse:self-center pointer-coarse:shadow-none ${
               selected
                 ? 'border-ember/70 bg-[#2a170f] text-ember-hot opacity-100'
                 : 'border-rule-2 bg-[#14151e] text-mute opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:border-ember/70 hover:text-ember-hot focus-visible:opacity-100 pointer-coarse:opacity-100'

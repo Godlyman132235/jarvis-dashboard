@@ -33,6 +33,8 @@ describe('news job', () => {
     const meta = gh.json<{ feeds: { ok: boolean }[]; sentiment: string }>('news/meta.json')
     expect(meta.feeds.filter((f) => !f.ok).length).toBe(47)
     expect(meta.sentiment).toBe('none')
+    // every run also replans reminders/queue.json (so the timer's file is never ~2 h stale)
+    expect(gh.json<{ v: number; items: unknown[] }>('reminders/queue.json')).toMatchObject({ v: 1, items: [] })
     // second run with most feeds down: the last good stories are kept, and meta says stale
     const before = gh.files.get('news/stories.json')
     const r = await runNews(data, { now: NOW, fetch: feeds, log: () => {} })

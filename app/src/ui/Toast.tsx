@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useSyncExternalStore } from 'react'
+import { useReducedMotionSafe } from './motion'
 
 interface ToastData {
   id: number
@@ -35,6 +36,7 @@ export function ToastHost() {
     },
     () => current,
   )
+  const m = useReducedMotionSafe()
   useEffect(() => {
     if (!t) return
     const timer = window.setTimeout(() => dismiss(t.id), 5000)
@@ -47,16 +49,13 @@ export function ToastHost() {
         {t && (
           <motion.div
             key={t.id}
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8, transition: { duration: 0.15 } }}
-            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-            className="pointer-events-auto relative flex max-w-[min(92vw,440px)] items-center gap-4 overflow-hidden rounded-xl border border-rule-2 bg-slate px-4 py-3 shadow-[0_12px_40px_rgb(0_0_0/0.5)]"
+            {...m.popup}
+            className="sheet pointer-events-auto relative flex min-h-12 max-w-[min(92vw,440px)] origin-bottom items-center gap-3 overflow-hidden rounded-xl border py-2 pr-2 pl-4"
           >
-            <span className="min-w-0 line-clamp-2">{t.text}</span>
+            <span className="min-w-0 py-1 text-[13.5px] leading-snug text-ink line-clamp-2">{t.text}</span>
             {t.action && (
               <button
-                className="shrink-0 font-semibold text-ember hover:text-ember-hot"
+                className="btn btn-quiet min-h-8! shrink-0 px-3! font-semibold text-ember! hover:text-ember-hot!"
                 onClick={() => {
                   t.action!.run()
                   dismiss(t.id)
@@ -65,13 +64,13 @@ export function ToastHost() {
                 {t.action.label}
               </button>
             )}
-            <motion.span
+            {m.level !== 'none' && <motion.span
               aria-hidden
               className="absolute bottom-0 left-0 h-[2px] w-full origin-left bg-ember/70"
               initial={{ scaleX: 1 }}
               animate={{ scaleX: 0 }}
               transition={{ duration: 5, ease: 'linear' }}
-            />
+            />}
           </motion.div>
         )}
       </AnimatePresence>

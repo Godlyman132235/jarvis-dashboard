@@ -1,13 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "npm ci --prefix app --no-audit --no-fund",
+  "installCommand": "npm ci --omit=dev --no-audit --no-fund && npm ci --prefix app --no-audit --no-fund",
   "buildCommand": "npm run build --prefix app",
   "outputDirectory": "app/dist",
   "functions": {
-    "api/price.js": { "maxDuration": 30 }
+    "api/price.js": { "maxDuration": 30 },
+    "api/house/ptr.js": { "maxDuration": 30 }
   },
   "rewrites": [
+    { "source": "/api/house/ptr", "destination": "/api/house/ptr" },
     { "source": "/api/:path*", "destination": "/api/price?route=:path*" },
     { "source": "/:path*", "destination": "/index.html" }
   ],
@@ -17,7 +19,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' https://api.github.com https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' https://api.github.com https://tiles.openfreemap.org https://photon.komoot.io https://*.workers.dev; worker-src 'self' blob:; child-src blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
         },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "no-referrer" },

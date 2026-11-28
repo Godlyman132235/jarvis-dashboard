@@ -197,6 +197,55 @@ describe('schedule tools', () => {
     expect(blocks()).toEqual([])
   })
 
+  it('add_block with repeat saves ONE block with a rule; list_blocks shows it far ahead', async () => {
+    const out = await j.addBlock({ title: 'Gym', category: 'Gym', date: 'today', start: '17:00', minutes: 60, repeat: 'custom', every: 2, on_days: ['mon', 'wed'], location: 'PCYC' })
+    expect(out).toMatch(/every 2 weeks on mon, wed · forever/)
+    const saved = gh.json<(B & { repeat?: unknown; location?: string })[]>('schedule/blocks.json')
+    expect(saved).toHaveLength(1)
+    expect(saved[0]).toMatchObject({ location: 'PCYC', repeat: { freq: 'weekly', interval: 2, byDay: [1, 3], ends: { type: 'never' }, tz: 'Australia/Perth' } })
+    // 2028-03-01 (Wed) is 66 weeks after Wed 25 Nov 2026: an even week, so it is on
+    const far = await j.listBlocks({ date: '2028-03-01', days: 1, include_routine: false })
+    expect(far).toMatch(new RegExp(`${saved[0].id}@2028-03-01 \\| Wed 1 Mar 17:00–18:00 \\| Gym`))
+    await expect(j.addBlock({ title: 'x', category: 'Gym', date: 'today', start: '10:00', until: 'fri' })).rejects.toThrow(/Give repeat/)
+    await expect(j.addBlock({ title: 'x', category: 'Gym', date: 'today', start: '10:00', repeat: 'weekly', until: 'fri', times: 3 })).rejects.toThrow(/not both/)
+  })
+
+  it('add_block repeat ends after N times or on a date', async () => {
+    await j.addBlock({ title: 'Run', category: 'Gym', date: 'today', start: '06:30', repeat: 'daily', times: 3 })
+    expect(await j.listBlocks({ date: 'today', days: 5, include_routine: false })).toMatch(/Run[^]*Run[^]*Run/)
+    expect((await j.listBlocks({ date: 'today', days: 5, include_routine: false })).match(/\| Run /g)).toHaveLength(3)
+    await j.addBlock({ title: 'Swim', category: 'Gym', date: 'today', start: '07:30', repeat: 'weekly', until: '2026-12-09' })
+    expect((await j.listBlocks({ date: 'today', days: 21, include_routine: false })).match(/\| Swim /g)).toHaveLength(3)
+  })
+
+  it('move_block / delete_block on a series: one day, following, all', async () => {
+    await j.addBlock({ title: 'Gym', category: 'Gym', date: 'today', start: '17:00', minutes: 60, repeat: 'weekly' })
+    const id = blocks()[0].id
+    expect(await j.moveBlock({ block: `${id}@2026-12-02`, start: '18:00' })).toMatch(/this one only/)
+    const after = gh.json<(B & { repeat?: { exdates?: string[] }; recurrenceId?: string; seriesId?: string })[]>('schedule/blocks.json')
+    expect(after).toHaveLength(2)
+    expect(after[0].repeat!.exdates).toEqual(['2026-12-02'])
+    expect(after[1]).toMatchObject({ seriesId: id, recurrenceId: '2026-12-02', start: '2026-12-02T18:00:00+08:00' })
+    expect(await j.deleteBlock({ block: `${id}@2026-12-09`, scope: 'following' })).toMatch(/every later one/)
+    expect((await j.listBlocks({ date: 'today', days: 28, include_routine: false })).match(/\| Gym \| Gym/g)).toHaveLength(2) // 25 Nov + the moved 2 Dec
+    expect(await j.deleteBlock({ block: `${id}@2026-11-25`, scope: 'all' })).toMatch(/whole series/)
+    expect(blocks()).toEqual([])
+  })
+
+  it('older copied-out repeats are read as one series', async () => {
+    gh.set('schedule/blocks.json', [0, 7, 14, 21].map((d, n) => ({
+      id: n ? `c${n}` : 'first', title: 'Piano', category: 'Study', source: 'app', seriesId: 'sfirst', updated: T0,
+      start: `2026-${d < 7 ? '11-25' : d < 14 ? '12-02' : d < 21 ? '12-09' : '12-16'}T16:00:00+08:00`,
+      end: `2026-${d < 7 ? '11-25' : d < 14 ? '12-02' : d < 21 ? '12-09' : '12-16'}T17:00:00+08:00`,
+    })))
+    const list = await j.listBlocks({ date: 'today', days: 28, include_routine: false })
+    expect(list.match(/first@2026-1\d-\d\d \| \w+ \d+ \w+ 16:00–17:00 \| Piano/g)).toHaveLength(4)
+    await j.deleteBlock({ block: 'first@2026-12-09' })
+    const saved = gh.json<(B & { repeat?: unknown })[]>('schedule/blocks.json')
+    expect(saved).toHaveLength(1) // collapsed on write, with that day skipped
+    expect(saved[0]).toMatchObject({ id: 'first', repeat: { exdates: ['2026-12-09'] } })
+  })
+
   it('list_blocks includes routine the app has not saved yet', async () => {
     expect(await j.listBlocks({ date: 'thu', days: 1, include_routine: true })).toMatch(/routine-muaythai-2026-11-26 \| Thu 26 Nov 19:00–21:00 \| Muay Thai \| Training \| routine/)
   })
