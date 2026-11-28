@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "npm ci --omit=dev --no-audit --no-fund && npm ci --prefix app --no-audit --no-fund",
-  "buildCommand": "npm run build --prefix app",
+  "installCommand": "npm ci --omit=dev --no-audit --no-fund && cd app && npm ci --no-audit --no-fund",
+  "buildCommand": "cd app && npm run build",
   "outputDirectory": "app/dist",
   "functions": {
     "api/price.js": { "maxDuration": 30 },
