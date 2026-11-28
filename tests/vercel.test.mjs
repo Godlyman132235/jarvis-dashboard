@@ -8,8 +8,8 @@ const cfg = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 
 
 test('builds app/ into app/dist', () => {
   assert.equal(cfg.outputDirectory, 'app/dist')
-  assert.match(cfg.buildCommand, /--prefix app/)
-  assert.match(cfg.installCommand, /--prefix app/)
+  assert.match(cfg.buildCommand, /^cd app && npm run build$/)
+  assert.match(cfg.installCommand, /&& cd app && npm ci/)
 })
 
 test('/api/* goes to api/price before the single-page fallback', () => {
@@ -27,7 +27,7 @@ test('/api/house/ptr has its own function, listed before the /api/* catch-all', 
 })
 
 test('the root install brings pdfjs-dist (the function resolves it from the repo root)', () => {
-  assert.match(cfg.installCommand, /npm ci --omit=dev[^&]*&&[^&]*--prefix app/)
+  assert.match(cfg.installCommand, /^npm ci --omit=dev[^&]*&& cd app && npm ci/)
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   assert.match(pkg.dependencies['pdfjs-dist'], /^\d+\.\d+\.\d+$/) // exact version, runtime dependency
 })
