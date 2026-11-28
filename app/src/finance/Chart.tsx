@@ -8,19 +8,26 @@ import {
   CrosshairMode,
   HistogramSeries,
   LineSeries,
+  LineStyle,
   type IChartApi,
+  type IPriceLine,
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
+  type MouseEventParams,
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
+import { pointAt } from './hover'
 
 export interface Line {
   id: string
   label: string
   color: string
-  data: { time: number; value: number }[]
+  /** value = % change (drawn); price = the real price/value at that moment (shown on hover) */
+  data: { time: number; value: number; price?: number }[]
+  /** currency of `price` (none for index levels) */
+  ccy?: string
   width?: 1 | 2 | 3
   muted?: boolean
 }
@@ -30,6 +37,7 @@ const fTime = perth({ hour: 'numeric', minute: '2-digit', hour12: true })
 const fDay = perth({ day: 'numeric', month: 'short' })
 const fMonth = perth({ month: 'short', year: '2-digit' })
 const fYear = perth({ year: 'numeric' })
+const fDayFull = perth({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 const fFull = perth({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })
 
 const toDate = (t: Time) => new Date((t as number) * 1000)
@@ -43,6 +51,7 @@ export function Chart({
   onPick,
   endLabels = true,
   markers,
+  onHover,
 }: {
   lines: Line[]
   /** 'percent' = every line already in % change; 'price' = raw prices */
@@ -55,6 +64,8 @@ export function Chart({
   endLabels?: boolean
   /** small marks on a line (e.g. news about that ticker), snapped to the line's nearest earlier point */
   markers?: Record<string, { time: number; text: string }[]>
+  /** the time (UTC seconds) under the crosshair, or null when it leaves the chart */
+  onHover?: (time: number | null) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
   const chart = useRef<IChartApi | null>(null)
@@ -62,6 +73,16 @@ export function Chart({
   const vol = useRef<ISeriesApi<'Histogram'> | null>(null)
   const marks = useRef(new Map<string, ISeriesMarkersPluginApi<Time>>())
   const fitted = useRef('')
+  const guides = useRef(new Map<string, IPriceLine>()) // one gray guide per line, at that line's level under the cursor
+  const labels = useRef(new Map<string, string>())
+  const cur = useRef({ lines, intraday }) // latest data for the crosshair handler
+  useEffect(() => {
+    cur.current = { lines, intraday }
+  }, [lines, intraday])
+  const hover = useRef(onHover)
+  useEffect(() => {
+    hover.current = onHover
+  }, [onHover])
 
   useEffect(() => {
     const el = box.current!
@@ -75,9 +96,32 @@ export function Chart({
       localization: { locale: 'en-AU', timeFormatter: (t: Time) => fFull.format(toDate(t)) },
     })
     chart.current = c
+    const move = (p: MouseEventParams<Time>) => {
+      const t = p.time === undefined || !p.point ? null : (p.time as number)
+      hover.current?.(t)
+      // a gray guide on every line at its own value at the hovered time (not at the cursor's height);
+      // a line with no point at that time gets none (never filled from a neighbour)
+      for (const [id, s] of series.current) {
+        const line = cur.current.lines.find((l) => l.id === id)
+        const d = t === null || !line ? undefined : pointAt(line.data, t, cur.current.intraday)
+        const g = guides.current.get(id)
+        if (d?.value === undefined) {
+          if (g) {
+            s.removePriceLine(g)
+            guides.current.delete(id)
+          }
+        } else if (g) g.applyOptions({ price: d.value })
+        else
+          guides.current.set(id, s.createPriceLine({ price: d.value, color: '#8A8B99', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, axisLabelColor: '#3A3C4E', axisLabelTextColor: '#E6E6EE', title: labels.current.get(id) ?? '' }))
+      }
+    }
+    c.subscribeCrosshairMove(move)
     const s = series.current
     return () => {
+      c.unsubscribeCrosshairMove(move)
       c.remove()
+      guides.current.clear()
+      labels.current.clear()
       chart.current = null
       s.clear()
       vol.current = null
@@ -87,6 +131,8 @@ export function Chart({
   // axis labels: times for intraday, days/months/years otherwise
   useEffect(() => {
     chart.current?.applyOptions({
+      // daily bars are stamped at an exchange's open, so show the date only, never a misleading clock time
+      localization: { timeFormatter: (t: Time) => (intraday ? fFull : fDayFull).format(toDate(t)) },
       timeScale: {
         timeVisible: intraday,
         tickMarkFormatter: (t: Time, type: number) => {
@@ -115,9 +161,11 @@ export function Chart({
         c.removeSeries(s)
         series.current.delete(id)
         marks.current.delete(id)
+        guides.current.delete(id)
       }
     for (const l of lines) {
       let s = series.current.get(l.id)
+      labels.current.set(l.id, l.label)
       const opts = {
         color: l.color,
         lineWidth: (l.width ?? 2) as 1 | 2 | 3,

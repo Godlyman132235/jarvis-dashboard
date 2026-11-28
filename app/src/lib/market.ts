@@ -167,10 +167,11 @@ export interface Pt {
 }
 
 /** % change from a base value (the first point, or the previous close for 1D). */
-export function rebase(points: Pt[], base?: number | null): { time: number; value: number }[] {
+export function rebase(points: Pt[], base?: number | null): { time: number; value: number; price: number }[] {
   const b = base ?? points[0]?.c
   if (!b) return []
-  return points.map((p) => ({ time: p.t, value: ((p.c - b) / b) * 100 }))
+  // value = % change (the chart axis); price = the real price at that moment (hover readout)
+  return points.map((p) => ({ time: p.t, value: ((p.c - b) / b) * 100, price: p.c }))
 }
 
 export interface FxDay {
@@ -188,7 +189,7 @@ export function portfolioSeries(
   prices: Record<string, Pt[]>,
   fxFor: (currency: string, date: string) => number | null,
   dayOf: (t: number) => string,
-): { time: number; value: number }[] {
+): { time: number; value: number; price: number }[] {
   const times = [...new Set(Object.values(prices).flatMap((s) => s.map((p) => p.t)))].sort((a, b) => a - b)
   if (!times.length || !lots.length) return []
   const idx: Record<string, number> = {}
@@ -203,7 +204,7 @@ export function portfolioSeries(
     }
     return v
   }
-  const out: { time: number; value: number }[] = []
+  const out: { time: number; value: number; price: number }[] = []
   let growth = 1
   let prevHeld: Lot[] = []
   let prevValue: number | null = null // value of prevHeld at the previous point
@@ -221,7 +222,7 @@ export function portfolioSeries(
     const held = lots.filter((l) => l.date <= dayOf(t))
     if (held.length) {
       const v = valueAt(t, held)
-      if (v !== null) out.push({ time: t, value: (growth - 1) * 100 })
+      if (v !== null) out.push({ time: t, value: (growth - 1) * 100, price: v }) // price = AUD value of the lots held
       prevValue = v
     } else prevValue = null
     prevHeld = held

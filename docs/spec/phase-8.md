@@ -8,13 +8,14 @@ Sub-steps: **8a** deploy + Rust (with Sahaj), **8b** widget data + Status board,
 app shell, **8d** menu-bar item + Glance window, **8e** iPhone widget + guide, 8f optional.
 
 ## Decisions
-- **Mac app = Tauri 2 window that opens the live site** (Vercel; placeholder
-  `https://jarvis-site.invalid/` in `summary.rs`, `fallback.js`, `fallback/index.html` and
-  `widgets/jarvis.js` until Sahaj gives the address)
-  (relative `/api/*` calls, the `__Host-jarvis` https cookie and the password lock only work
-  there). Start page is a bundled `tauri/fallback/index.html` (checks connection; offline
-  shows "Can't reach Jarvis" + Retry). Do NOT bundle `app/dist`. **The live site is not
-  deployed with the real app yet: 8a deploys it first.**
+- **Mac app = Tauri 2 window that shows the bundled `app/dist`** (changed 27 Nov 2026 at
+  Sahaj's request; it used to open the live site). Page at `tauri://localhost`; `/api/*`
+  goes to a small local Node price helper (`tauri/proxy/server.mjs`, the same
+  `api/_lib/proxy.js` code, 127.0.0.1:47321, Jarvis window only), started and stopped by the
+  app; `apiUrl()` in `app/src/lib/api.ts` picks it only inside the app. No Cloudflare, no paid
+  service. Sync is connected once in the app (its own storage). App changes reach the Mac
+  only after `npm run mac:install`. `widgets/jarvis.js` still opens the website
+  (placeholder `https://jarvis-site.invalid/` until Sahaj gives the address).
 - Project in `tauri/` (`tauri/src-tauri/`, own `tauri/package.json`). Unsigned, local use:
   `signingIdentity "-"`, `tauri build --bundles app`, `npm run mac:install` copies to
   `/Applications/Jarvis.app`. No updater.
@@ -25,8 +26,8 @@ app shell, **8d** menu-bar item + Glance window, **8e** iPhone widget + guide, 8
   window (app lives in the menu bar); Dock click reopens; Cmd+Q/Quit exits. Remember size
   and place. Cmd+1…6 set `#/…` hashes (home, todo, schedule, finance, map, world), Cmd+,
   settings, Cmd+R reload.
-- Links: allow navigation only to our own origin; everything else opens in the default
-  browser from the Rust side. **No remote IPC capability for the web page.**
+- Links: allow navigation only to the bundled app (`tauri://localhost`); everything else
+  opens in the default browser from the Rust side. **The page gets no IPC permissions.**
 - Menu-bar item (Rust): reads the macOS Keychain item service `jarvis-mcp`, account
   `github` (same as `mcp/src/github.ts`), polls `widget.json` every 5 min with a read-only
   token via GitHub's API (raw media type), sets the tray title (`TrayIcon::set_title`,
@@ -81,7 +82,8 @@ config validates, `cargo check`, navigation allow-list test.
 
 **Checks (Sahaj):**
 - [ ] live site shows the real app after the password
-- [ ] Jarvis is in Applications and the Dock; remembers size/place; stays logged in
+- [ ] Jarvis is in Applications and the Dock; shows the app with no internet page; remembers
+  size/place; stays connected to Sync; market chart loads through the helper
 - [ ] closing keeps the menu-bar item; Dock click reopens; news links open the browser
 - [ ] menu bar shows portfolio and % matching the app; Status tab shows each part with a reason
 - [ ] Glance window opens where he left it

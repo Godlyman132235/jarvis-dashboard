@@ -1,5 +1,6 @@
 // Politicians' trades: US House members' periodic transaction reports, from the House Clerk.
 import { useEffect, useMemo, useState } from 'react'
+import { apiUrl } from '../lib/api'
 import { todayPerth } from '../lib/dates'
 import { asOfLabel } from '../lib/market'
 import { mostActive, parseHouseIndex, unzipXml, type Filing } from './houseIndex'
@@ -10,7 +11,7 @@ const KEY = 'jarvis.house.v1'
 let memo: { filings: Filing[]; at: string } | null = null
 
 async function loadYear(year: number): Promise<Filing[]> {
-  const res = await fetch(`/api/house/fd?year=${year}`, { cache: 'no-store' })
+  const res = await fetch(apiUrl(`/api/house/fd?year=${year}`), { cache: 'no-store' })
   if (!res.ok) throw new Error(`House index ${res.status}`)
   return parseHouseIndex(await unzipXml(new Uint8Array(await res.arrayBuffer())))
 }

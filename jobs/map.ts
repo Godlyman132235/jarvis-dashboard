@@ -7,7 +7,7 @@ import {
   baselineDays, hotspotScore, layerJson, parseGdelt, pruneCells, webUrl, type Cells, type LayerId, type Pin, type Place,
 } from '../app/src/map/core'
 import type { Story } from '../app/src/news/core'
-import { DataClient, NO_TOKEN, readToken } from '../mcp/src/github'
+import { DataClient, noTokenHelp, readToken } from '../mcp/src/github'
 import { validate } from '../mcp/src/validate'
 import gazetteer from './gazetteer.json'
 import { writeWidget } from './widget-write'
@@ -349,7 +349,7 @@ export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string
 if (process.argv[1] && /map\.(m?js|ts)$/.test(process.argv[1])) {
   const token = readToken()
   if (!token) {
-    console.error(NO_TOKEN)
+    console.error(noTokenHelp())
     process.exit(1)
   }
   runMap(new DataClient({ token, repo: process.env.JARVIS_DATA_REPO }))

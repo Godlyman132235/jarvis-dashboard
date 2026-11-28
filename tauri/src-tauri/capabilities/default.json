@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Local pages only (the offline page). The live site gets no access to the app: no remote URLs here, no custom commands.",
+  "description": "The bundled app gets no app powers: no permissions at all, no remote URLs, no custom commands. Everything the app does (menu bar, Keychain, price helper) happens in Rust.",
   "windows": ["main", "glance"],
-  "permissions": ["core:default"]
+  "permissions": []
 }

@@ -2,6 +2,7 @@
 // quakes and military aircraft from /api/map/live while the map is open, device-only choices
 // (layers, time range, last view), and the pin ↔ story link.
 import { useEffect, useSyncExternalStore } from 'react'
+import { apiUrl } from '../lib/api'
 import { getToken, readFile } from '../lib/sync'
 import { dedupeQuakes, fromAdsb, fromUsgs, LAYERS, type Layer, type LayerId, type Pin, type Window } from './core'
 
@@ -116,7 +117,7 @@ function mergeLive(layers: MapState['layers']): MapState['layers'] {
 async function pollLive() {
   const live: MapState['live'] = { ...state.live }
   try {
-    const [q, m] = await Promise.all(['quakes', 'mil'].map((l) => fetch(`/api/map/live?layer=${l}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`live ${l} ${r.status}`))))))
+    const [q, m] = await Promise.all(['quakes', 'mil'].map((l) => fetch(apiUrl(`/api/map/live?layer=${l}`), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`live ${l} ${r.status}`))))))
     liveQuakes = fromUsgs(q, q.asOf)
     liveMil = fromAdsb(m, m.asOf)
     live.quakes = q.asOf
