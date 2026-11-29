@@ -22,5 +22,7 @@ Output: ONE file for today (Perth date), news/summaries/YYYY-MM-DD.json, compact
 - sources: only articles you actually used, from the story itself.
 - No repetition between short and long; no filler; plain words.
 
+Build each SUMMARY as an object with those named keys (never a list or positional values): sentiment is the number, sentimentReason the text, sources the outlet name + url of the story's own articles.
+Before committing, run: node ../jarvis-dashboard/jobs/check-summaries.mjs news/summaries/YYYY-MM-DD.json news/stories.json (path to the jarvis-dashboard checkout may differ). It must print "ok"; if it lists problems, fix them and run it again. Never push a file that fails it.
 Delete day files in news/summaries/ older than 7 days. Then commit in one commit "summaries: {date} ({n} long, {m} short)" and push. If a push is rejected, pull and retry once.
 Finish with one line: how many long and short summaries you wrote, and any story you skipped with the reason.
