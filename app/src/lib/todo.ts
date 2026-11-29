@@ -228,6 +228,8 @@ export interface QuickAdd {
   due: string | null
   dueTime: string | null
   repeat: string | null
+  /** from "remind 5pm" / "remind 17:30" / "remind 1h before"; absent when not typed */
+  remind?: TodoRemind
 }
 
 function parseClock(s: string): string | null {
@@ -289,6 +291,23 @@ export function parseQuickAdd(input: string, today: string, categories: string[]
     return ' '
   })
 
+  // remind: "remind 5pm", "remind 17:30", "remind 1h before". Before the plain time rule below,
+  // so the 5pm after "remind" is a reminder time, not the due time.
+  text = text.replace(/\sremind(?:\s+me)?\s+(\d{1,3})\s*(h|hrs?|hours?|m|mins?|minutes?)\s+before(?=\s)/i, (whole, n: string, u: string) => {
+    const min = Number(n) * (u.toLowerCase().startsWith('h') ? 60 : 1)
+    if (min < 1 || min > 1440) return whole
+    out.remind = { before: min }
+    return ' '
+  })
+  if (!out.remind) {
+    text = text.replace(/\sremind(?:\s+me)?(?:\s+at)?\s+(\d{1,2}(?::\d{2})?(?:\s?(?:am|pm))?)(?=\s)/i, (whole, t: string) => {
+      const c = parseClock(t.replace(/\s/g, ''))
+      if (!c) return whole
+      out.remind = { time: c }
+      return ' '
+    })
+  }
+
   // time: "at 5pm", "5:30pm", "17:00"
   text = text.replace(/\s(?:at\s+)?(\d{1,2}(?::\d{2})?(?:am|pm)?)(?=\s)/i, (whole, t: string) => {
     const c = parseClock(t)
@@ -329,6 +348,7 @@ export function parseQuickAdd(input: string, today: string, categories: string[]
 
   if (out.dueTime && !out.due) out.due = today
   if (out.repeat && !out.due) out.due = firstDue(parseRepeat(out.repeat)!, today)
+  if (out.remind && !out.due) out.due = today
   out.title = text.replace(/\s+/g, ' ').trim()
   return out
 }

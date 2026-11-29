@@ -1,14 +1,16 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { todayPerth } from '../lib/dates'
-import { createTodo, useStore, type NewTask as Draft } from '../lib/store'
-import { dueInfo, parseQuickAdd } from '../lib/todo'
+import { remindTimesOf } from '../lib/alerts'
+import { createTodo, updateTodo, useStore, type NewTask as Draft } from '../lib/store'
+import { dueInfo, parseQuickAdd, type TodoRemind } from '../lib/todo'
 import { CloseButton } from '../ui/CloseButton'
 import { Plus } from '../ui/icons'
 import { useReducedMotionSafe } from '../ui/motion'
 import { closeOnEsc, usePopupOpen } from '../ui/popup'
 import { toast } from '../ui/Toast'
 import { CategoryPicker, Field, PriorityPicker, RepeatPicker } from './fields'
+import { clock12, RemindField, remindText } from './RemindField'
 
 const EVENT = 'jarvis:new-task'
 
@@ -19,12 +21,53 @@ export function openNewTask(): void {
 
 const blank = (): Draft => ({ title: '', desc: '', due: null, dueTime: null, priority: 4, categories: [], labels: [], repeat: null })
 
+/** Asked once, right after a dated task with no time and no reminder is added. Never asked again for that task. */
+function RemindAsk({ id, title, onDone }: { id: string; title: string; onDone: () => void }) {
+  const [t1] = remindTimesOf(useStore((s) => s.alertSettings))
+  const [custom, setCustom] = useState(false)
+  const [hm, setHm] = useState('')
+  const answer = (remind: TodoRemind | null) => {
+    updateTodo(id, { remind })
+    if (remind) toast(`Reminder set for ${remindText(remind)}`)
+    onDone()
+  }
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-1.5 border-t border-rule px-3 py-2.5">
+      <span className="mr-auto min-w-0 max-w-full truncate text-[12.5px] text-mute">Add a Discord reminder to “{title}”?</span>
+      <button type="button" className="btn min-h-8! px-3! text-[12px]" onClick={() => answer({ time: t1 })}>
+        {clock12(t1)}
+      </button>
+      <button type="button" className="btn min-h-8! px-3! text-[12px]" aria-expanded={custom} onClick={() => setCustom((c) => !c)}>
+        Custom
+      </button>
+      <button type="button" className="btn btn-quiet min-h-8! px-3! text-[12px]" onClick={() => answer(null)}>
+        No thanks
+      </button>
+      {custom && (
+        <form
+          className="flex basis-full items-center gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (hm) answer({ time: hm })
+          }}
+        >
+          <input type="time" aria-label="Reminder time (Perth)" className="field num w-auto! py-1.5! text-[13px]" value={hm} onChange={(e) => setHm(e.target.value)} autoFocus />
+          <button className="btn btn-ember min-h-8! px-3! text-[12px]" disabled={!hm}>
+            Set
+          </button>
+        </form>
+      )}
+    </div>
+  )
+}
+
 /** The one place tasks are created. Every field can be set before the task exists. */
 export function NewTask() {
   const [open, setOpen] = useState(false)
   const [d, setD] = useState<Draft>(blank)
   const [labels, setLabels] = useState('')
   const [error, setError] = useState('')
+  const [ask, setAsk] = useState<{ id: string; title: string } | null>(null)
   const title = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLElement>(null)
   const cats = useStore((s) => s.settings.categories)
@@ -70,6 +113,7 @@ export function NewTask() {
     else if (!d.dueTime && q.dueTime) hints.push(`at ${q.dueTime}`)
     if (!d.repeat && q.repeat) hints.push(q.repeat)
     if (d.priority === 4 && q.priority < 4) hints.push(`P${q.priority}`)
+    if (d.remind === undefined && q.remind) hints.push(`remind ${remindText(q.remind)}`)
     hints.push(...q.categories.filter((c) => !d.categories.includes(c)).map((c) => `#${c}`))
     hints.push(...q.labels.map((l) => `@${l}`))
   }
@@ -87,6 +131,7 @@ export function NewTask() {
       return
     }
     toast(`Added: ${t.title}${t.due ? ` (${dueInfo(t, today).label.replace(/^due /, '')})` : ''}`)
+    setAsk(t.due && !t.dueTime && t.remind === undefined ? { id: t.id, title: t.title } : null)
     setD(blank())
     setLabels('')
     setError('')
@@ -192,6 +237,13 @@ export function NewTask() {
                 </Field>
               </div>
 
+              <RemindField
+                id="nt-remind"
+                value={d.remind}
+                onChange={(remind) => set({ remind })}
+                todo={{ due: d.due ?? q?.due ?? null, dueTime: d.dueTime ?? q?.dueTime ?? null }}
+              />
+
               <Field label="Priority">
                 <PriorityPicker compact value={d.priority} onChange={(priority) => set({ priority })} />
               </Field>
@@ -228,6 +280,7 @@ export function NewTask() {
           </motion.form>
         )}
       </AnimatePresence>
+      {ask && <RemindAsk key={ask.id} {...ask} onDone={() => setAsk(null)} />}
     </section>
   )
 }

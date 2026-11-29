@@ -6,6 +6,7 @@ import { newId, type Todo } from '../lib/todo'
 import { Close, Plus, Trash } from '../ui/icons'
 import { toast } from '../ui/Toast'
 import { CategoryPicker, Field, PriorityPicker, RepeatPicker } from './fields'
+import { RemindField } from './RemindField'
 import { Check, tick } from './TodoRow'
 
 /** Text field that saves on blur / Enter, so typing doesn't spam sync. */
@@ -105,6 +106,13 @@ export function TodoEditor({ todo, onClose }: { todo: Todo; onClose: () => void 
           />
         </Field>
       </div>
+
+      <RemindField
+        id={`rm-${todo.id}`}
+        value={todo.remind}
+        todo={todo}
+        onChange={(remind) => set({ remind, ...(!todo.due && remind && 'time' in remind ? { due: todayPerth() } : {}) })}
+      />
 
       <Field label="Repeat">
         <RepeatPicker id={`rp-${todo.id}`} value={todo.repeat} onChange={(repeat) => set({ repeat })} />

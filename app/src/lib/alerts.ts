@@ -81,12 +81,23 @@ export interface AlertSettings {
   wakePct?: number
   leadMinutes?: number
   habitTime?: string
+  /** the two quick reminder times offered on a to-do or habit (default 17:00 and 20:00) */
+  remindTimes?: [string, string]
   /** address of the reminders timer's /health page (Settings → Alerts); empty = timer not set up */
   remindersUrl?: string | null
   updated?: string
 }
 
 export const DEFAULTS = { alertPct: 5, wakePct: 15 }
+
+export const DEFAULT_REMIND_TIMES: [string, string] = ['17:00', '20:00']
+const HM_OK = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/** The two quick reminder times (chips on a to-do or habit), falling back to 5 pm and 8 pm. */
+export function remindTimesOf(s?: AlertSettings | null): [string, string] {
+  const t = s?.remindTimes
+  return Array.isArray(t) && t.length === 2 && t.every((x) => typeof x === 'string' && HM_OK.test(x)) ? [t[0], t[1]] : DEFAULT_REMIND_TIMES
+}
 
 export const isSnoozed = (s: AlertSettings | null | undefined, now: number | Date): boolean => {
   const until = s?.snoozeUntil ? Date.parse(s.snoozeUntil) : NaN

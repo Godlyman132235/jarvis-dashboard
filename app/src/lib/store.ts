@@ -22,6 +22,7 @@ import { addDays } from './dates'
 import type { Lot } from './market'
 import type { AlertSettings } from './alerts'
 import type { Term } from './quiet'
+import { DEFAULT_HABIT_TIME } from './reminders'
 import type { WatchItem } from './watchlist'
 import {
   DEFAULT_SETTINGS,
@@ -31,7 +32,9 @@ import {
   parseQuickAdd,
   parseRepeat,
   type Priority,
+  type RepeatEvery,
   type Todo,
+  type TodoRemind,
   type TodoSettings,
 } from './todo'
 
@@ -199,6 +202,8 @@ export interface NewTask {
   categories: string[]
   labels: string[]
   repeat: string | null
+  /** Discord reminder; leave out when the user did not touch it, null = "No" */
+  remind?: TodoRemind | null
 }
 
 /**
@@ -216,12 +221,15 @@ export function createTodo(input: NewTask): Todo | null {
     if (r) due = firstDue(r, today)
   }
   const dueTime = input.dueTime ?? q.dueTime
+  const remind = input.remind !== undefined ? input.remind : q.remind
+  // a reminder time or a due time with no day means today
+  if (!due && (dueTime || (remind && 'time' in remind))) due = today
   const labels = [...new Set([...input.labels, ...q.labels])]
   const t: Todo = {
     id: newId('t'),
     title: q.title,
     desc: input.desc.trim() ? input.desc : null,
-    due: dueTime && !due ? today : due,
+    due,
     dueTime,
     priority: input.priority !== 4 ? input.priority : q.priority,
     categories: [...new Set([...input.categories, ...q.categories])],
@@ -233,6 +241,7 @@ export function createTodo(input: NewTask): Todo | null {
     doneAt: null,
     created: now(),
     updated: now(),
+    ...(remind !== undefined ? { remind } : {}),
   }
   const newLabels = labels.filter((l) => !state.settings.labels.includes(l))
   setState((s) => ({
@@ -332,10 +341,20 @@ export function deleteLabel(name: string): void {
 
 // ---------- habits ----------
 
-export function addHabit(name: string, days: number[]): void {
+/** `remind` left out = the Settings default time (habitTime, 18:00); remindAt null = no reminder. */
+export function addHabit(name: string, days: number[], remind?: { remindAt: string | null; remindEvery?: RepeatEvery | null }): void {
   const n = name.trim()
   if (!n) return
-  const h: Habit = { id: newId('h'), name: n, days: [...days].sort(), remindAt: '18:00', created: now(), updated: now() }
+  const remindAt = remind ? remind.remindAt : (state.alertSettings.habitTime ?? DEFAULT_HABIT_TIME)
+  const h: Habit = {
+    id: newId('h'),
+    name: n,
+    days: [...days].sort(),
+    remindAt,
+    ...(remindAt && remind?.remindEvery ? { remindEvery: remind.remindEvery } : {}),
+    created: now(),
+    updated: now(),
+  }
   setState((s) => ({ habits: [...s.habits, h] }))
 }
 
