@@ -199,7 +199,7 @@ function RepeatField({ date, rule, onChange }: { date: string; rule: RepeatRule 
             <legend className="mb-1 p-0 text-[12px] text-mute">Ends</legend>
             <label className="flex min-h-8 items-center gap-2 text-[13px]">
               <input type="radio" name="blk-ends" className="accent-[#F26B2B]" checked={ends.type === 'never'} onChange={() => set({ ends: { type: 'never' } })} />
-              Never
+              Forever
             </label>
             <div className="flex min-h-8 items-center gap-2 text-[13px]">
               <input id="blk-ends-until" type="radio" name="blk-ends" className="accent-[#F26B2B]" checked={ends.type === 'until'} onChange={() => set({ ends: { type: 'until', date: until } })} />
@@ -427,6 +427,7 @@ export function BlockEditor({ draft, onClose }: { draft: Draft; onClose: () => v
 
       <div className="flex items-center gap-2 border-t border-rule pt-4">
         <button type="submit" className="btn btn-ember flex-1">{d.id ? 'Save' : 'Add block'}</button>
+        <button type="button" className="btn btn-quiet" onClick={onClose}>Cancel</button>
         {d.id && (
           <button type="button" className="btn btn-quiet hover:text-down!" onClick={() => (series ? setAsk('delete') : del())}>
             <Trash className="h-3.5 w-3.5" /> Delete

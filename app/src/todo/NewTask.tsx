@@ -94,7 +94,7 @@ export function NewTask() {
   }
 
   return (
-    <section ref={root} aria-labelledby="new-task-h" className="rounded-xl border border-rule bg-slate-2/70">
+    <section ref={root} aria-labelledby="new-task-h" className="rounded-xl border border-rule bg-slate-2/70 xl:flex xl:min-h-0 xl:flex-col">
       <h3 id="new-task-h" className="sr-only">New task</h3>
       {!open ? (
         <button
@@ -116,13 +116,13 @@ export function NewTask() {
           <motion.form
             key="form"
             {...m.drawer}
-            className="overflow-hidden"
+            className="overflow-hidden xl:flex xl:min-h-0 xl:flex-col"
             onSubmit={(e) => {
               e.preventDefault()
               submit()
             }}
           >
-            <div className="scroll-quiet space-y-4 p-3 xl:max-h-[56vh] xl:overflow-y-auto">
+            <div className="scroll-quiet space-y-4 p-3 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
               <div className="flex items-center">
                 <span className="text-[14px] font-medium">New task</span>
                 <span className="ml-auto mr-1 hidden text-[11px] text-faint sm:inline">Esc to close</span>
@@ -169,13 +169,13 @@ export function NewTask() {
                 />
               </Field>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
                 <Field label="Due date" htmlFor="nt-due">
                   <input
                     id="nt-due"
                     name="due"
                     type="date"
-                    className="field num px-2! text-[12.5px]"
+                    className="field num min-w-0 px-2! text-[12.5px]"
                     value={d.due ?? ''}
                     onChange={(e) => set({ due: e.target.value || null })}
                   />
@@ -185,7 +185,7 @@ export function NewTask() {
                     id="nt-time"
                     name="time"
                     type="time"
-                    className="field num px-2! text-[12.5px]"
+                    className="field num min-w-0 px-2! text-[12.5px]"
                     value={d.dueTime ?? ''}
                     onChange={(e) => set({ dueTime: e.target.value || null })}
                   />
@@ -221,7 +221,7 @@ export function NewTask() {
                   Add task
                 </button>
                 <button type="button" className="btn btn-quiet" onClick={close}>
-                  Close
+                  Cancel
                 </button>
               </div>
             </div>
