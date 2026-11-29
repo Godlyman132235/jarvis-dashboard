@@ -1,83 +1,173 @@
-# Plan to fix Jarvis
+# Plan to fix Jarvis, round 2 (updated 29 Nov 2026 with Sahaj's decisions)
 
-## Context
-Phases 0–6 are built. Phase 8 (iPhone widget) is skipped and Phase 9 is a separate project.
-Next comes Phase 7 (Discord pings), then the issues Sahaj found. His screenshots are in
-`~/Desktop/Context for Jarvis fix up`. Once approved, this file is copied to the repo as
-`plan to fix Jarvis.md`.
+Replaces the earlier two-part plan (still in git history: `git show HEAD:"plan to fix Jarvis.md"`).
+Sources: Sahaj's lists, `~/Desktop/Context for Jarvis fix up` (8 screenshots, all dated 27 Nov, plus a 4.9 s recording of a
+blue "Jarvis demo" HUD; 12 frames were read), and the code/data checked on 29 Nov. **Planning only; nothing below is built yet.**
 
-**Decisions made (27 Nov):**
-- Reminders timer runs on a free Cloudflare Worker.
-- The schedule shows 06:00–24:00 and fits on one screen.
-- pdf.js (Mozilla) is added to read the House trade PDFs.
-- The token-efficiency skill is not installed.
+**Every step (unchanged):** plan of 8 lines or fewer -> wait for "go" -> build one sub-step ->
+test only changed code -> commit -> one line in `docs/BUILD_LOG.md` -> click-by-click checks.
 
-**Every step:** plan of 8 lines or fewer, wait for "go", build, test the changed code,
-commit, add one line to `docs/BUILD_LOG.md`, then click-by-click checks for Sahaj.
+## 0. Before you start (Sahaj, once, about 10 minutes)
+1. **Install the two design skills (D1).** In Claude Code type `! npx impeccable install` and press Enter (accept the defaults), then
+   `! npx skills@latest add emilkowalski/skills`. Then type `! git status --short` and send me the output. You should see only new
+   skill/config files, no changes to app code. (Why: they stop the "default AI look" and give animation timing rules. Both are
+   open-source: Apache-2.0 and MIT.) Do **not** run `/impeccable init` yet; Part 6 does that.
+2. **Get the site address working (no domain purchase needed).** The address you sent is a one-off build link behind a Vercel login, so
+   nothing can use it and it goes stale after every update. Your free permanent address is almost certainly
+   `https://jarvis-dashboard-1389.vercel.app` (it answers today with "Locked: password not set up yet."). Confirm it under vercel.com ->
+   Jarvis project -> **Settings** -> **Domains**, then set the two variables `SITE_PASSWORD` and `SESSION_KEY` and **Redeploy**
+   (click-by-click in `docs/deploy.md`, "If something is wrong"). Send me the confirmed address; Part 1 puts it into the app everywhere.
+3. **Pick the model per part** (shown in each part title) with `/model`. Cheaper model + `medium` effort for mechanical work saves the most tokens.
+4. **Start every part with `/clear`**, then paste its "Kickoff" line. I answer with an 8-line plan; you reply `go`.
 
-## What's wrong and why (from reading the code)
+## 1. What I found (facts, checked 29 Nov)
+- **Most of the old frontend list is already in the code.** Commits 91e2e32 (chart cursor line, New-task X button, Esc), d1ba767 (country
+  borders), 57a9088 (schedule fills screen, repeat "never"), f495b19 (smoother glow) landed 28 Nov. The Mac app here was built
+  28 Nov 20:07, before `fix-jarvis` merged (21:05); all screenshots are from 27 Nov. So some "still broken" items may be an
+  **old Mac build**. Part 1 proves which, before anything is rebuilt.
+- **Live now:** Vercel production deployed 28 Nov from main; news (29 Nov) and map (28 Nov) jobs succeed; secrets `DISCORD_WEBHOOK_URL`,
+  `DISCORD_WEBHOOK_URL_2`, `JARVIS_GITHUB_TOKEN` exist. The live address is still a placeholder (`jarvis-site.invalid`) in 9 files.
+- **Not proven:** the `prices` workflow has never run; `news/summaries/` is empty (daily summary task not set up); reminders Worker
+  deploy and `/health` unconfirmed; map layer `outages` fails (`ok:false`).
+- **Why a laundry reminder is impossible today:** to-dos only fire at their *due time* (a task with just a date never reminds), and habits
+  get one shared 18:00 message because each habit's own `remindAt` is ignored (phase-7.md line 54).
+- **Map data is thin:** aircraft dots carry callsign, type code (e.g. "B350"), registration, altitude, speed, heading, but no operator
+  or take-off airport (ADS-B doesn't broadcast it). `conflicts` is 1,191 GDELT cells of any media-reported violence (Gaza, US...), not wars,
+  and the **hotspot score uses those same events** (the US ranks #1 from 1,495 "conflict" events). No dot has an importance value.
+- **Theme:** orange lives in 37 files (~39 hard-coded values): a token swap plus clean-up, not a rewrite. `motion` v14 and MapLibre 6 are installed.
 
-| # | Issue | Root cause | Fix (how) |
+## 2. The "what" and the "how"
+
+| # | What Sahaj wants | How (no technical input needed) | Part |
 |---|---|---|---|
-| A | News and map show "NO DATA" / "layer not built yet" | The GitHub secret `JARVIS_GITHUB_TOKEN` doesn't exist, so the news and map jobs fail on start (runs 45943273789, 45943277959). All 11 map layers and the 50-outlet news job are already written. | Sahaj makes the token (see "Sahaj does"). Then `npm run token:actions`, rerun both jobs, and check that `news/stories.json` and `map/meta.json` appear in jarvis-data. Also connect Sync in the Mac app so it reads them. |
-| B | To-do "New task" has no close button, and Esc closes too much | `todo/NewTask.tsx:110-122` only shows the "Esc to close" text. If focus isn't in the form, Esc reaches `App.tsx:178-195`, which blurs the field and then closes the page. | Add an X button (the same one `schedule/parts.tsx` BlockEditor uses) to NewTask and to any other popup that only has Esc. Make the App-level Esc ignore presses while any popup is open (a shared "popup open" flag in `ui/`). |
-| C | Schedule scrolls and leaves dead space on the monitor | In `schedule/SchedulePage.tsx:236` the wrapper is fixed at `h-[min(66dvh,760px)]` and shows all 24 hours. On the home page, `TodayStrip.tsx` uses a fixed 48 px per hour. | Make the week view fill the page height (flex-1, `height="100%"`) with `slotMinTime 06:00`, `slotMaxTime 24:00` and `expandRows` (check FullCalendar v7 docs with Context7). Size TodayStrip's `hourPx` from its container height (ResizeObserver) so 06–23 fills the panel. Put the hour range in Settings → Schedule. |
-| D | Block editor options are weak, and you can't repeat forever | Repeats are copied out as up to 400 single blocks with a required "Until" date (`lib/schedule.ts:150-153`, `parts.tsx:230`). | Redesign the editor (schedule-todo-ui + frontend-design, following Google Calendar's ideas): pick weekdays, every N weeks, and **Ends: never / on date / after N times**, plus all-day, location, pin and reminder lead time. Store a repeat **rule** on the series and expand it only for the weeks on screen. This needs a data shape update in 00-core B3, a schema, the validator, a migration for existing `seriesId` blocks, and an mcp `add_block` update. "Edit this one / all future" works through exception dates. |
-| E | The dotted chart line shows the cursor's %, not the stocks' % | `finance/Chart.tsx:95` still shows the crosshair's horizontal line and its label. | Set `horzLine: {visible:false, labelVisible:false}`. Keep the per-line gray guides from 4156e17. Check that the Mac app is rebuilt (`npm run mac:install`). |
-| F | Pelosi trades show only a PDF link | `finance/Congress.tsx:103` hard-codes `[NO DATA: inside the PDF]`. There's no PDF parsing. | A new `api/house/ptr` route (also in the Mac helper) fetches the PTR PDF and pulls out the text with pdfjs-dist. A pure parser (`houseTrades.ts`, with tests on 3 real PTRs) reads ticker, asset, buy/sell, date and amount range. The table expands each filing into trades, and the link stays as the source. Scanned paper reports say `[NO DATA: scanned report]`. Senate comes later. |
-| G | The map shows state lines and labels in several scripts | `map/MapView.tsx:26-32` restyles `boundary_state` and `place_state` but never hides them. | In `restyle()`, set `boundary_state`, `place_state` and the suburb/village/other layers to `visibility:none`, keeping a valid "before" layer id for `addLayers`. Use English names only (`name:en`, falling back to `name`). |
-| H | Map search misses towns, cities and states (e.g. Perth) | The local gazetteer is Natural Earth 1:110m, with only 241 cities. | Try the gazetteer first. If nothing matches, call **Photon** (photon.komoot.io, free, no key), which finds cities, towns and states. Debounce at 300 ms, show at most 6 results, cache them, and add it to the CSP `connect-src` in `vercel.json` and to the Tauri CSP. Also rebuild the gazetteer at 1:10m so offline search covers more places. |
-| I | Animations feel rough | The card glow updates `--mx/--my` on every pointermove (`ui/Panel.tsx:11-34`, `index.css:80-94`) with no smoothing, and popups have no shared motion. | Batch glow updates with requestAnimationFrame and ease toward the pointer (lerp). Use `@property` so the glow fades in and out smoothly. Add shared `motion/react` presets (spring for popups, fade-scale for hover cards, layout animation for lists). Respect reduced motion and target 60 fps. Load frontend-design + web-design-guidelines first. |
+| 1 | Pick **Forever** for a repeating block | Rename "Never" to **Forever** in "Ends: Forever / On date / After N times" | 1 |
+| 2 | Whole day on one screen, no dead space (esp. monitor) | Week/Day fills the window (`height:100%`, `expandRows`); hours setting 06-24 default or full 00-24, both fit with no scroll; Today strip sizes to its panel | 1 |
+| 3 | Real **Cancel** button; Esc must not close the app | Visible Cancel beside Add (New task, Block editor); Esc closes only the open popup (shared flag + test) | 1 |
+| 4 | Cursor must not look like a stock % | Crosshair price line/label hidden; only per-stock guides remain | 1 |
+| 5 | Discord alerts, reminders, prices, summaries working | Run `prices` once; test alert; Worker `/health`; test reminder; daily 07:00 Perth summary task (D4: yes) | 2 |
+| 6 | **Ask me when a Discord reminder should go out if a task/habit isn't done** (e.g. laundry due today, remind 5 pm) | Per-task and per-habit "remind me if not done" with time chips; engine and Discord message updated (section 3 detail) | 3 |
+| 7 | Jarvis agent | **Parked** (Sahaj does it later). Nothing built now | - |
+| 8 | **Only current wars** on the conflict layer | Auto-detected current wars (rule below), everything else dropped from that layer; hotspot score fixed to match | 4 |
+| 9 | Richer description per dot | Per-layer detail rows (below); unknown facts say `[NO DATA: reason]`, never guessed | 4 |
+| 10 | Dot size = importance, every layer | One `importance` 1-5 per feature from a tested formula (economic + social + other); popup shows "Importance 4/5, because ..." | 4, 5 |
+| 11 | Disasters vs severe weather in clearly different colours | One distinct hue per layer (11), colour-blind safe, legend matches | 5 |
+| 12 | State borders only for Australia and the US | Hide all basemap state lines; small public-domain (Natural Earth) states file for AU + US only | 5 |
+| 13 | **Light ice blue** Jarvis look, igloo.inc / activetheory smoothness, no sound | Part 6-7 (section 5) | 6, 7 |
 
-## Order of work (sub-steps) and who does it
+**Current-war rule (D2: his named wars were examples; only what is current shows).** A war is listed only while the last 14 days of
+GDELT show sustained fighting events (CAMEO fight / mass-violence groups) involving at least one state's forces and another party, in several
+distinct outlets. The numeric thresholds are set in 4a from real data, not guessed. A war drops off after 14 quiet days; a new one appears
+automatically with an "auto-detected" badge. Each war shows name, parties, first seen, last event, events in 24 h, linked stories. Part 4a
+first checks that GDELT's files carry the actor-country fields; if not, it falls back to named theatre areas in `map/wars.json` and says so.
+Sahaj sees the first detected list as a table and OKs it before any dot is removed.
 
-Model use to save tokens: **Haiku** for searches and simple edits, **Sonnet** for normal
-builds and tests, **Opus** (me) for design, data-shape changes, reviews and the final check.
-Use one subagent per sub-step, give it the exact files, and don't let it explore freely.
+**Detail rows planned per layer (free data only):**
+- Military aircraft: full type name ("B350" -> "Beechcraft King Air 350", free type table), operator/country, registration, callsign,
+  altitude, speed, heading, climb rate. "Took off from" = `[NO DATA: not broadcast]` unless the free adsbdb route lookup knows it.
+- Natural disasters: magnitude, depth, tsunami flag, PAGER alert (USGS impact estimate), nearest populated place, GDACS level.
+- Severe weather: warning type, area, start/end, severity, official advice text. Chokepoints: ships a day, change vs baseline, share of world trade only if a source states it.
+- Bases/nuclear: type, operator, capacity. Wars: as above. Every dot: source and time.
 
-0. **Set-up (me):** merge `claude/mac-bundled` to main. Add the `tauri/package-lock.json` decision.
-1. **Data on (Sahaj + Haiku):** fix A. Rerun the jobs and confirm the files exist.
-2. **Phase 7 (Sonnet builds, Opus reviews; skill: discord-pings).** Follow `docs/spec/phase-7.md`:
-   - 7a foundation: `lib/discord.ts`, `quietState`, schemas.
-   - 7b `jobs/prices.ts` + `prices.yml`.
-   - 7c `jobs/alerts.ts` → `DISCORD_WEBHOOK_URL`.
-   - 7d `worker-cron/` Cloudflare Worker → `DISCORD_WEBHOOK_URL_2`, reading `reminders/queue.json`.
-   - 7e Alerts settings tab + health.
-   - Use every quiet-hours and alert test time listed in the spec.
-3. **Quick fixes (Haiku/Sonnet):** E (chart), B (close buttons), G (country borders).
-4. **Schedule (Opus designs, Sonnet builds):** C then D.
-5. **Map search (Sonnet):** H.
-6. **Insider trades (Sonnet, Opus checks the parser):** F.
-7. **Polish (Opus):** I.
-8. **Audit (Opus + webapp-testing):** open every page at 390 px and 1440 px and note any new issues found. Already spotted:
-   - map labels in Cyrillic and Arabic (fixed in G);
-   - the map attribution box covers the home map;
-   - "Add holdings" prompt (Sahaj has no holdings yet).
+**Importance (design choice in `app/src/map/importance.ts`, tested, shown in popups):** economic (trade or markets exposed, e.g. chokepoint traffic,
+tie to your holdings) + social (people exposed: PAGER, nearby population, outage size) + other (source severity, recency). Weights are our rules, not facts, and are labelled so.
 
-   Add any new issues to this file as step 9 and fix them.
-9. **Wrap-up:** `/finish-step` (webapp-testing → /code-review → /security-review → commit).
+**Discord reminders for tasks and habits (Part 3 detail):**
+- To-do gets `remind: {time:"17:00"} | null` (fires that day at that time on its due date); if a task has a due time and no explicit reminder it behaves as today.
+  Habits: the per-habit `remindAt` is honoured; habits sharing a time arrive in one message.
+- **"Asks me":** New task, Edit task and New habit show a row "Remind me on Discord if not done" with chips **No · 5 pm · 8 pm · 1 h before · Custom**
+  (default times editable in Settings -> Alerts). After saving a task that has a due date but no reminder, one inline line asks once:
+  "Add a Discord reminder? [5 pm] [Custom] [No thanks]". Quick-add shortcut `remind 5pm`. If the chosen time is a busy time
+  (school, Muay Thai, sleep), the row says where it will land ("held to 3:05 pm") using the existing quiet-hours rules.
+- Ticking the task or habit before the time removes the message (checked on all devices). Text: "⏰ Laundry, not done yet (due today)"; never pings anyone.
+- Touches: 00-core B3 shape + schema + validator, `todo.ts`, `habits.ts`, `reminders.ts` (+tests), New task / Habits UI, jarvis-mcp `add_todo`/`update_todo`/`add_habit`,
+  phase-7.md line 54, `docs/reminders-setup.md`. The Cloudflare Worker is unchanged (it only reads `reminders/queue.json`).
 
-## What Sahaj does (Claude will give click-by-click steps at the time)
-- **Step 1:** make the jarvis-data token (docs/mac-app.md step 3), then type `! npm run token:actions`.
-- **Step 2:** make a free Cloudflare account. Paste the reminders webhook once (`wrangler secret put`). Enter school term dates.
-- **Optional:** get a free Alpha Vantage key so the finance news bullish/bearish bar works.
+## 3. Resources (efficient, high quality, low token)
+**Models/effort:** mechanical builds (Parts 1, 2, 3 build, 5): Sonnet at **medium**. Design and scoring decisions (3a, 4a-4b, 6a) and the final audit: Opus at **high**
+(or Sonnet `xhigh`), one session each. Lookups/greps: Haiku subagent given exact file paths.
+**Skills (in repo):** frontend-design, web-design-guidelines, schedule-todo-ui, world-map + maplibre-* (4), discord-pings, webapp-testing, market-data-integrity.
+**Skills (installed in section 0):** impeccable (/polish /critique /audit /bolder), emilkowalski/skills (easing, timing, animation taste). Used in Parts 6-7.
+**Tools:** Playwright MCP (one screenshot pair per UI change), Context7 for MapLibre/FullCalendar/motion (one concept per query), `gh` for Actions runs.
+**Free data:** USGS, GDACS, NASA EONET, NWS, adsb.lol, IMF PortWatch, GDELT, Wikidata, Natural Earth, adsbdb. No paid keys (ACLED not used: needs registration).
+**Token rules:** (1) one sub-step per session, `/clear` between; (2) read only CLAUDE.md, `00-core.md`, the phase file and this plan's one part, never the vault or old plans;
+(3) Part 6a writes a <=80-line design brief `docs/spec/design-jarvis.md`, so later sessions read one small file; (4) grep then Read with offset/limit, tests `| tail -20`,
+`browser_snapshot` before images, no screenshot loops; (5) commit after every sub-step.
+**Size (pace your usage):** P1 small (1 session) · P2 small + clicks (1) · P3 medium (1-2) · P4 medium (2) · P5 medium (1) · P6 large (2) · P7 large (2-3).
 
-## Verification
-- Unit tests for every changed module:
-  - quiet-hours times
-  - alert thresholds 4.99/5/14.99/15
-  - repeat-rule expansion (forever, after N, exceptions)
-  - PTR parser on real PDFs
-  - search fallback
-  - Esc handling
-- Run with `npm test` (root) and `npm --prefix app test` + typecheck.
-- After each UI change, take one Playwright screenshot at 390 px and one at 1440 px.
-- Never add test data in the Playwright browser, because it syncs real data.
-- Live checks:
-  - news and map panels full;
-  - a test Discord alert and a reminder arrive (the quiet-hours checks in phase-7.md);
-  - Pelosi rows show trades;
-  - "Perth" search flies to Perth;
-  - only country borders show;
-  - the week schedule fits a 1440 px screen with no scroll;
-  - a weekly block with "Ends: never" still shows in 2028.
+## 4. Execution: seven separate parts (each starts with `/clear`, then its Kickoff line)
+
+### Part 1: Triage, quick fixes, real address (small; Sonnet medium)
+Kickoff: `Part 1 of "plan to fix Jarvis.md". Plan in 8 lines, wait for go.` Reads: CLAUDE.md, phase-1.md, schedule/todo files.
+- 1a Rebuild the Mac app from main (`npm run mac:install`), open the live site (production address from section 0), one 1440 px shot each of: week schedule, New task, block repeat, chart hover, map. 12-line table: fixed / still broken, issues 1-4 and borders.
+- 1b Fix only what is still broken, plus always-on changes: **Forever** wording, visible **Cancel** buttons, Esc test, schedule hours setting with fit-one-screen.
+- 1c Swap `jarvis-site.invalid` for the real address in the 9 files (docs, Rust summary, widget script, tests); one commit.
+- Done when: repeat offers Forever and shows in 2028; Cancel closes New task; Esc closes only the popup; week fits a 1440 px monitor with no scroll; chart hover shows no cursor %.
+- Sahaj does: the checks only (click-by-click given at the end).
+
+### Part 2: Backend go-live: prices, Discord alerts and reminders, summaries (small; Sonnet medium)
+Kickoff: `Part 2 of the plan. Plan in 8 lines, wait for go.` Reads: phase-7.md, docs/reminders-setup.md; skill discord-pings.
+- 2a Run the `prices` workflow by hand; `market/quotes.json` gets a fresh time; closed markets say `[NO DATA: market closed]`.
+- 2b Test alert to Discord; run the 4.99/5/14.99/15 and quiet-hours checks from phase-7.md.
+- 2c Confirm the Cloudflare Worker is deployed (`/health` ok; if not, click-by-click `wrangler login` + deploy), enter school terms, receive a test reminder.
+- 2d Set the daily 07:00 Perth summary task from `jobs/summaries-prompt.md` (D4: yes); `news/summaries/` fills and story pages show it.
+- Done when: test alert and test reminder arrive on Discord; `/health` ok; quotes fresh; one summary visible.
+- Sahaj does: Discord and Cloudflare clicks. Jarvis agent stays parked.
+
+### Part 3: Discord reminders for tasks and habits (medium; 3a Opus high, build Sonnet medium)
+Kickoff: `Part 3 of the plan (task and habit Discord reminders). Plan in 8 lines, wait for go.` Reads: reminders.ts, todo.ts, habits.ts, phase-7.md "Reminders", 00-core B3.
+- 3a Data shape and rules (section 2 detail) written into 00-core B3 and phase-7.md first; Sahaj OKs the 8-line plan.
+- 3b Engine: `planReminders` for date-only to-dos, done-before-time, per-habit times, one message per shared time; tests for: date-only task, ticked on another device, held by school, snooze, edited after due, two habits one time.
+- 3c UI: reminder chips in New task / Edit task / New habit, the one-time inline "Add a Discord reminder?" line, `remind 5pm` shortcut, busy-time landing note.
+- 3d jarvis-mcp `add_todo`/`update_todo`/`add_habit` accept `remind`; schema, validator, docs updated.
+- Done when: "Laundry" due today with 5 pm sends to Discord at 17:00 Perth; the same task ticked at 16:55 sends nothing; a habit with its own time sends at that time.
+- Sahaj does: create the laundry test task and wait for the Discord message (click-by-click given).
+
+### Part 4: World map data: current wars, importance, richer descriptions (medium; 4a-4b Opus high, rest Sonnet medium; 2 sessions)
+Kickoff: `Part 4 of the plan (map data). Plan in 8 lines, wait for go.` Reads: phase-6.md, jobs/map.ts; skill world-map.
+- 4a Current wars: check GDELT actor fields, write the rule + tests, run it on real data, show Sahaj the table to OK, then filter `conflicts`; hotspot score uses war-theatre events only.
+- 4b Importance: `importance.ts` + tests for every layer; add `importance` and `why` to each feature in `jobs/map.ts`.
+- 4c Descriptions: aircraft, quakes, weather, chokepoints, bases per section 2; unknown = `[NO DATA: reason]`.
+- 4d Fix the failing `outages` layer; rerun the map job; every layer has data or a clear reason.
+- Done when: `conflicts` shows only current wars (table OK'd); every dot has importance + why; an aircraft popup shows full type, operator, speed, altitude.
+
+### Part 5: World map look (medium; Sonnet medium)
+Kickoff: `Part 5 of the plan (map look). Plan in 8 lines, wait for go.` Reads: map/style.ts, MapView.tsx; skills maplibre-cartography + world-map. One screenshot pair at the end.
+- 5a Borders: country borders everywhere; state borders for Australia and the US only; English labels.
+- 5b Colours: 11 distinct layer hues (disasters vs weather clearly different); legend and panel dots match.
+- 5c Dot size from `importance` (min/max pixels, zoom-aware), richer popup, "why this size" line.
+- Done when: no other state lines; no two layers share a hue; big events visibly larger; popups show the new detail.
+
+### Part 6: Light-ice-blue Jarvis look: brief, colours, Home (large; 6a Opus high, rest Sonnet high; 2 sessions)
+Kickoff: `Part 6 of the plan (blue look). Run /impeccable init once, then plan in 8 lines, wait for go.` Reads: phase-1.md tokens, ui/, index.css. Skills: frontend-design, impeccable, web-design-guidelines.
+- 6a Design brief (decision session): dark navy surfaces with a **light ice-blue accent** (D3; value set in the brief, contrast-checked), small mono labels with codes (e.g. FIN.03), corner brackets,
+  hairline panels, faint grid, status pills, a central **arc-reactor ring** on Home driven by real numbers (day progress, to-dos and habits done, data freshness), live-ticking numbers.
+  Not copied: igloo/activetheory themes, sound. Ember stays as a Settings -> Look option. Writes `docs/spec/design-jarvis.md`; Sahaj approves **one static preview**.
+- 6b Tokens and shell: new colour tokens in `index.css`, remove the ~39 hard-coded oranges, new panel frame, type scale, grid background, WCAG AA check.
+- 6c Home: reactor ring, today strip, portfolio panel restyled. Done when Home matches the approved preview at 390 and 1440 px.
+
+### Part 7: Motion, every page, final audit (large; Sonnet high, audit Opus high; 2-3 sessions)
+Kickoff: `Part 7 of the plan (motion and audit). Plan in 8 lines, wait for go.` Skills: emilkowalski/skills, impeccable (/polish, /audit), webapp-testing.
+- 7a Motion rules (D5: add animation, and packages, wherever it improves the UI). Animate only when it (1) explains a change, (2) gives feedback, (3) shows where something came from or went,
+  or (4) adds ambient life on Home and Map only. Builds: spring popups, staggered panel entrance, number tween on change, chart draw-in, hover depth, page transitions, MapLibre eased fly-to
+  and marker transitions, ambient layer (slow drifting grid/particles, paused when hidden, off for reduced motion or low-power mode). **Package rule:** the 8-line plan lists each new package
+  with one line of why; each must be free (MIT/Apache), maintained, lazy-loaded if not needed for first paint, and the added weight stays about 100 KB gzipped unless Sahaj OKs more.
+  Must hold 60 fps in the Mac app and on the iPhone; no sound.
+- 7b Roll out per page group, one session each: Schedule + To-do + Habits, then Finance + News, then Map + Settings + Ask Jarvis.
+- 7c Final audit: every page at 390 and 1440 px, then `/finish-step` (webapp-testing -> /code-review -> /security-review -> commit). New issues become Part 8.
+- Done when: transitions are smooth in the Mac app and on the phone, nothing stutters on the map, the reduced-motion setting turns motion off.
+
+## 5. What "igloo.inc / activetheory level" means here
+Continuous physical easing (springs, no snaps), depth (layers move slightly differently), ambient life (the screen is never perfectly still), choreographed entrances.
+In Jarvis: the HUD vocabulary of Part 6 plus the motion system of Part 7. No sound, no scroll-jacking, nothing that delays an action.
+
+## 6. Decisions made (29 Nov)
+D1 install both skills before execution: **yes (section 0)** · D2 only current wars, his examples not kept: **yes (rule in section 2)** · D3 **light ice blue**, Ember kept as an option ·
+D4 daily summary task: **yes** · D5 animation and packages where they improve the UI: **yes** (package rule in 7a) · New: task/habit Discord reminders: **Part 3**.
+
+## 7. Status of earlier issues A-I
+A data on: done · B Esc/X: committed, verify (P1) · C schedule fit: committed, verify (P1) · D repeat rules: committed, wording (P1) · E chart cursor: committed, verify (P1) ·
+F House PDFs: committed · G country borders: committed, now AU+US states (P5) · H Photon search: committed · I glow: committed, deeper motion (P7) · Phase 7a-7e: built, go-live in P2.
+
+## Verification (per step)
+Unit tests for changed modules (importance, wars rule, Esc, repeat Forever, planReminders cases, quiet hours, alert thresholds); `npm test` + `npm --prefix app test` + typecheck;
+one Playwright pair (390/1440) per UI change; never add test data in the Playwright browser (it syncs real data).
