@@ -2,8 +2,9 @@
 // against a fake GitHub). Reuses the app's own to-do and habit logic so Jarvis and the
 // app agree on dates, repeats and streaks.
 import { buildSnapshot, type RequestLite } from '../../jobs/snapshot'
-import { DAY_SHORT, todayPerth } from '../../app/src/lib/dates'
+import { clockPerth, DAY_SHORT, todayPerth } from '../../app/src/lib/dates'
 import { isDone, streak, toggleLog, type Habit, type HabitLog } from '../../app/src/lib/habits'
+import { todoRemind } from '../../app/src/lib/reminders'
 import {
   compareTodos,
   DEFAULT_SETTINGS,
@@ -15,7 +16,9 @@ import {
   parseRepeat,
   tabItems,
   type Priority,
+  type RepeatEvery,
   type Todo,
+  type TodoRemind,
   type TodoSettings,
 } from '../../app/src/lib/todo'
 import {
@@ -57,6 +60,74 @@ const HABITS = 'habits/habits.json'
 const LOG = 'habits/log.json'
 const BLOCKS = 'schedule/blocks.json'
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/
+
+// ---------- reminder inputs (to-dos and habits) ----------
+
+/** What the to-do tools accept for a Discord reminder; null (update only) = back to the default. */
+export interface RemindInput {
+  remind_at?: string | null
+  remind_before_min?: number | null
+  remind_none?: boolean
+  repeat_every_min?: number | null
+}
+
+/** "17:00", "9:00" -> "17:00", "09:00". Anything else is refused in plain words. */
+function parseHm(raw: string, name: string): string {
+  const m = /^(\d{1,2}):([0-5]\d)$/.exec(raw.trim())
+  if (!m || Number(m[1]) > 23) throw new DataError(`${name} "${raw}" isn't a time. Use 24-hour HH:MM, like 17:00 for 5 pm.`)
+  return `${m[1].padStart(2, '0')}:${m[2]}`
+}
+
+function parseBefore(n: number): number {
+  if (!Number.isInteger(n) || n < 0 || n > 720) throw new DataError(`remind_before_min must be a whole number of minutes from 0 to 720 (12 hours), not ${n}.`)
+  return n
+}
+
+function parseEvery(n: number): RepeatEvery {
+  if (n !== 15 && n !== 30 && n !== 60) throw new DataError(`repeat_every_min must be 15, 30 or 60 (minutes between repeat pings), not ${n}.`)
+  return n
+}
+
+/**
+ * Work out a to-do's new `remind` from the tool inputs and what it has now (`cur`; undefined = default).
+ * Returns { touched: false } when no reminder input was given. `remind: undefined` = back to the
+ * default (ping at the due time, if it has one).
+ */
+export function resolveRemind(cur: Todo['remind'], i: RemindInput): { touched: boolean; remind: Todo['remind'] } {
+  const at = typeof i.remind_at === 'string' ? i.remind_at : null
+  const before = typeof i.remind_before_min === 'number' ? i.remind_before_min : null
+  const every = i.repeat_every_min === undefined ? undefined : i.repeat_every_min === null ? null : parseEvery(i.repeat_every_min)
+  const touched = i.remind_at !== undefined || i.remind_before_min !== undefined || i.remind_none !== undefined || every !== undefined
+  if (!touched) return { touched, remind: cur }
+  if (at !== null && before !== null) throw new DataError('Give either remind_at (a clock time) or remind_before_min (minutes before the due time), not both.')
+  if (i.remind_none === true) {
+    if (at !== null || before !== null || typeof every === 'number') throw new DataError('remind_none means "no reminder", so it can\'t go with remind_at, remind_before_min or repeat_every_min. Pass only remind_none, or leave it out.')
+    return { touched, remind: null }
+  }
+  const base: 'keep' | 'default' | { time: string } | { before: number } =
+    at !== null ? { time: parseHm(at, 'remind_at') } : before !== null ? { before: parseBefore(before) } : i.remind_at === null || i.remind_before_min === null || i.remind_none === false ? 'default' : 'keep'
+  if (typeof base === 'object') {
+    const e = every !== undefined ? every : cur?.every ?? null
+    return { touched, remind: e ? { ...base, every: e } : base }
+  }
+  const start = base === 'default' ? undefined : cur
+  if (start === null) {
+    if (typeof every === 'number') throw new DataError('This task has no reminder, so there is nothing to repeat. Give remind_at or remind_before_min as well.')
+    return { touched, remind: null }
+  }
+  if (start === undefined) return { touched, remind: typeof every === 'number' ? { before: 0, every } : undefined } // "at the due time", repeating
+  const { every: _old, ...rest } = start
+  return { touched, remind: every === undefined ? start : every === null ? (rest as TodoRemind) : ({ ...rest, every } as TodoRemind) }
+}
+
+/** One plain sentence part about a to-do's reminder, e.g. "reminder 17:00 on Discord, repeats every 30 min until done". */
+export function remindText(t: Pick<Todo, 'due' | 'dueTime' | 'remind'>): string {
+  if (t.remind === null) return 'no reminder'
+  const r = todoRemind(t)
+  if (!r) return t.remind === undefined ? 'no reminder (no due time)' : "reminder can't fire (no due time)"
+  const how = t.remind && 'before' in t.remind ? (t.remind.before === 0 ? ' (at its due time)' : ` (${t.remind.before} min before its due time)`) : t.remind === undefined ? ' (its due time)' : ''
+  return `reminder ${r.hm} on Discord${how}${r.every ? `, repeats every ${r.every} min until done` : ''}${t.due ? '' : ', starts once it has a due date'}`
+}
 
 export interface Request {
   id: string
@@ -110,7 +181,8 @@ export class Jarvis {
     return out.sort((a, b) => (a.created < b.created ? -1 : 1))
   }
 
-  row(t: Todo): string {
+  /** One line per task. The reminder is shown when set on purpose; `withReminder` also explains the default (at its due time). */
+  row(t: Todo, withReminder = false): string {
     const today = this.today()
     const bits = [
       dueInfo(t, today).label,
@@ -120,6 +192,7 @@ export class Jarvis {
       t.repeat ? `repeats ${t.repeat}` : '',
       t.subtasks.length ? `${t.subtasks.filter((s) => s.done).length}/${t.subtasks.length} subtasks` : '',
       t.done ? 'done' : '',
+      t.remind !== undefined || (withReminder && t.dueTime) ? remindText(t) : '',
     ].filter(Boolean)
     return `${t.id} | ${t.title} | ${bits.join(', ')}`
   }
@@ -197,13 +270,14 @@ export class Jarvis {
     categories?: string[]
     labels?: string[]
     repeat?: string
-  }): Promise<string> {
+  } & RemindInput): Promise<string> {
     const valid = await this.categoryNames()
     const categories = this.matchCategories(i.categories ?? [], valid)
     const repeat = this.checkRepeat(i.repeat)
+    const { remind } = resolveRemind(undefined, i)
     let due = i.due ? this.parseDue(i.due) : null
     if (repeat && !due) due = firstDue(parseRepeat(repeat)!, this.today())
-    if (i.due_time && !due) due = this.today()
+    if ((i.due_time || (remind && 'time' in remind)) && !due) due = this.today() // a time of day needs a day: today
     const t: Todo = {
       id: newId('t'),
       title: i.title.trim(),
@@ -221,8 +295,24 @@ export class Jarvis {
       created: iso(),
       updated: iso(),
     }
+    if (remind !== undefined) t.remind = remind
+    this.checkRemindWorks(t)
     await this.data.update<Todo[]>(ITEMS, [], (cur) => [...cur, t], validate, `jarvis: add "${t.title}"`)
-    return `Added: ${this.row(t)}`
+    return `Added: ${this.row(t, true)}${this.lateNote(t)}`
+  }
+
+  /** Refuse a reminder that could never fire (counts back from a due time the task doesn't have). */
+  private checkRemindWorks(t: Todo): void {
+    if (t.remind && !todoRemind(t))
+      throw new DataError(
+        `That reminder can't work: it counts back from the due time, and this task has no due_time (or ${'before' in t.remind ? `${t.remind.before} min before it would land on the day before` : 'the time is not valid'}). Add a due_time, or use remind_at for a fixed time of day.`,
+      )
+  }
+
+  /** A plain heads-up when today's reminder time has already gone (no ping would come). */
+  private lateNote(t: Todo): string {
+    const r = t.done ? null : todoRemind(t)
+    return r && t.due === this.today() && r.hm <= clockPerth(this.now()) ? ` Note: ${r.hm} has already passed today, so no ping will come for the first one.` : ''
   }
 
   async updateTodo(i: {
@@ -237,7 +327,7 @@ export class Jarvis {
     repeat?: string | null
     section?: string | null
     add_subtasks?: string[]
-  }): Promise<string> {
+  } & RemindInput): Promise<string> {
     const valid = await this.categoryNames()
     const cats = i.categories ? this.matchCategories(i.categories, valid) : undefined
     const repeat = i.repeat === undefined ? undefined : this.checkRepeat(i.repeat)
@@ -260,16 +350,23 @@ export class Jarvis {
         if (i.labels) next.labels = [...new Set(i.labels.map((l) => l.replace(/^@/, '').trim()).filter(Boolean))]
         if (repeat !== undefined) next.repeat = repeat
         if (next.repeat && !next.due) next.due = firstDue(parseRepeat(next.repeat)!, this.today())
+        const r = resolveRemind(t.remind, i)
+        if (r.touched) {
+          if (r.remind === undefined) delete next.remind
+          else next.remind = r.remind
+          if (next.remind && 'time' in next.remind && !next.due) next.due = this.today() // a time of day needs a day: today
+        }
         if (i.section !== undefined) next.section = i.section?.trim() || null
         if (i.add_subtasks?.length)
           next.subtasks = [...next.subtasks, ...i.add_subtasks.filter((s) => s.trim()).map((s) => ({ id: newId('s'), title: s.trim(), done: false }))]
+        if (r.touched || i.due !== undefined || i.due_time !== undefined) this.checkRemindWorks(next) // e.g. clearing the due time under a "60 min before" reminder
         changed = next
         return cur.map((x) => (x.id === t.id ? next : x))
       },
       validate,
       `jarvis: update task`,
     )
-    return `Updated: ${this.row(changed!)}`
+    return `Updated: ${this.row(changed!, true)}${this.lateNote(changed!)}`
   }
 
   /** Same as ticking in the app: repeating tasks move to their next date. */
@@ -299,7 +396,18 @@ export class Jarvis {
 
   // ---------- habits ----------
 
-  async addHabit(i: { name: string; days?: (string | number)[]; remind_at?: string }): Promise<string> {
+  /** The reminder time a new habit gets when none is given: Settings -> Alerts "habitTime", else 18:00. */
+  private async defaultHabitTime(): Promise<string> {
+    const t = (await this.data.readJson<{ habitTime?: string }>('alerts/settings.json').catch(() => ({ data: null }))).data?.habitTime
+    return t && HM.test(t) ? t : '18:00'
+  }
+
+  async addHabit(i: { name: string; days?: (string | number)[]; remind_at?: string; repeat_every_min?: number }): Promise<string> {
+    // reminder: a time, "none" for no reminder, or left out for the Settings default
+    const none = i.remind_at !== undefined && ['none', 'off'].includes(i.remind_at.trim().toLowerCase())
+    const remindAt = none ? null : i.remind_at !== undefined ? parseHm(i.remind_at, 'remind_at') : await this.defaultHabitTime()
+    const every = i.repeat_every_min === undefined ? null : parseEvery(i.repeat_every_min)
+    if (every && remindAt === null) throw new DataError('repeat_every_min needs a reminder time. Give remind_at (like 18:00) or leave repeat_every_min out.')
     const days = (i.days?.length ? i.days : ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']).map((d) => {
       if (typeof d === 'number') return d
       const n = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].findIndex((x) => d.trim().toLowerCase().startsWith(x))
@@ -310,7 +418,8 @@ export class Jarvis {
       id: newId('h'),
       name: i.name.trim(),
       days: [...new Set(days)].sort(),
-      remindAt: i.remind_at ?? '18:00',
+      remindAt,
+      ...(every ? { remindEvery: every } : {}),
       created: iso(),
       updated: iso(),
     }
@@ -324,7 +433,7 @@ export class Jarvis {
       validate,
       `jarvis: add habit "${h.name}"`,
     )
-    return `Added habit: ${h.name} (${h.days.map((d) => DAY_SHORT[d]).join(', ')}), reminder ${h.remindAt} [${h.id}]`
+    return `Added habit: ${h.name} (${h.days.map((d) => DAY_SHORT[d]).join(', ')}), ${h.remindAt ? `reminder ${h.remindAt} on Discord${every ? `, repeats every ${every} min until done` : ''}` : 'no reminder'} [${h.id}]`
   }
 
   async tickHabit(i: { habit: string; date?: string; untick?: boolean }): Promise<string> {

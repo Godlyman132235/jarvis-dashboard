@@ -32,8 +32,25 @@
         "uniqueItems": true
       },
       "remindAt": {
-        "type": "string",
+        "description": "this habit's own Discord reminder time (HH:MM); null = no reminder",
+        "type": [
+          "string",
+          "null"
+        ],
         "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      },
+      "remindEvery": {
+        "description": "ping again every 15/30/60 min until the habit is ticked (null or missing = no repeats; needs a remindAt)",
+        "type": [
+          "integer",
+          "null"
+        ],
+        "enum": [
+          15,
+          30,
+          60,
+          null
+        ]
       },
       "created": {
         "type": "string",

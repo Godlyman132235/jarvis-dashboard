@@ -123,6 +123,65 @@
           "null"
         ],
         "pattern": "^every( [0-9]+)? [a-z, ]+$"
+      },
+      "remind": {
+        "description": "Discord reminder. Missing = ping at dueTime if it has one; null = no reminder; {time} = ping at that time on the due date (works without a dueTime); {before} = ping that many minutes before dueTime (needs a dueTime). every = ping again every 15/30/60 min until the task is done (null or missing = no repeats).",
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "time"
+            ],
+            "properties": {
+              "time": {
+                "type": "string",
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
+              "every": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "enum": [
+                  15,
+                  30,
+                  60,
+                  null
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "before"
+            ],
+            "properties": {
+              "before": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 720
+              },
+              "every": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "enum": [
+                  15,
+                  30,
+                  60,
+                  null
+                ]
+              }
+            }
+          }
+        ]
       }
     }
   }

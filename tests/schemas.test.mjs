@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import { buildAjv, schemaIds, validateDataDir, MAP, DATA_DIR } from './validate.mjs'
 
 const T = '2026-11-23T01:00:00Z'
+// a minimal valid to-do; reminder cases spread it and change only `remind`
+const R = { id: 'r0', title: 'Laundry', priority: 4, categories: [], due: '2026-11-30', done: false, created: T, updated: T }
 
 // good = must validate; bad = must be rejected.
 const CASES = {
@@ -17,6 +19,32 @@ const CASES = {
     good: [{ id: 't2', title: 'Gloves', priority: 4, categories: ['Gear'], labels: ['shop'], section: 'Kit', repeat: 'every 2 weeks', done: false, created: T, updated: T }],
     bad:  [{ id: 't2', title: 'Gloves', priority: 4, categories: ['Gear'], repeat: 'sometimes', done: false, created: T, updated: T }],
   },
+  'todos.items (reminders)': {
+    schema: 'todos.items',
+    good: [
+      { ...R, id: 'r1', remind: { time: '17:00' } },
+      { ...R, id: 'r2', dueTime: '10:00', remind: { before: 60, every: 30 } },
+      { ...R, id: 'r3', remind: { time: '20:00', every: null } },
+      { ...R, id: 'r4', dueTime: '09:00', remind: null },
+      { ...R, id: 'r5', dueTime: '09:00', remind: { before: 0, every: 15 } },
+      { ...R, id: 'r6', dueTime: '23:00', remind: { before: 720 } },
+    ],
+    bad: [{ ...R, remind: { time: '5pm' } }], // not HH:MM
+    // each of these must be refused on its own (one file per sample)
+    more: [
+      [{ ...R, remind: { time: '17:00', before: 30 } }], // both forms at once
+      [{ ...R, remind: { before: -5 } }], // negative
+      [{ ...R, remind: { before: 721 } }], // over 12 hours
+      [{ ...R, remind: { before: 30.5 } }], // not whole minutes
+      [{ ...R, remind: { time: '17:00', every: 10 } }], // repeat not 15/30/60
+      [{ ...R, remind: { before: 30, every: '30' } }], // repeat as text
+      [{ ...R, remind: {} }], // neither form
+      [{ ...R, remind: { every: 30 } }], // repeat with no time
+      [{ ...R, remind: 'tomorrow' }], // not an object
+      [{ ...R, remind: { time: '17:00', note: 'hi' } }], // extra key
+      [{ ...R, remind: { time: '24:00' } }], // not a real time
+    ],
+  },
   'requests.request': {
     good: { id: 'rmabc123', text: 'Move gym to 6pm tomorrow', created: T, device: 'iPhone', status: 'pending', doneAt: null, result: null },
     bad:  { id: 'rmabc123', text: 'x', created: T, device: 'iPhone', status: 'maybe' },
@@ -28,6 +56,21 @@ const CASES = {
   'habits.habits': {
     good: [{ id: 'h1', name: 'Read', days: [1, 3, 5], remindAt: '18:00', created: T }],
     bad:  [{ id: 'h1', name: 'Read', days: [1], remindAt: '6pm', created: T }],
+  },
+  'habits.habits (reminders)': {
+    schema: 'habits.habits',
+    good: [
+      { id: 'h2', name: 'Gym', days: [1, 3], remindAt: null, created: T }, // no reminder
+      { id: 'h3', name: 'Read', days: [0, 1, 2, 3, 4, 5, 6], remindAt: '20:00', remindEvery: 30, created: T },
+      { id: 'h4', name: 'Stretch', days: [1], remindAt: '07:30', remindEvery: null, created: T },
+    ],
+    bad: [{ id: 'h2', name: 'Read', days: [1], remindAt: '18:00', remindEvery: 20, created: T }], // repeat not 15/30/60
+    more: [
+      [{ id: 'h3', name: 'Read', days: [1], remindAt: '18:00', remindEvery: '30', created: T }], // repeat as text
+      [{ id: 'h4', name: 'Read', days: [1], remindAt: '', created: T }], // empty is not null
+      [{ id: 'h5', name: 'Read', days: [1], remindAt: '25:00', created: T }], // not a real time
+      [{ id: 'h6', name: 'Read', days: [1], created: T }], // remindAt is still required (a time, or null)
+    ],
   },
   'habits.log': {
     good: { '2026-11-23': ['h1'] },
@@ -93,6 +136,16 @@ const CASES = {
   'alerts.settings': {
     good: { snoozeUntil: null, alertPct: 5, wakePct: 15, leadMinutes: 5, habitTime: '18:00', remindersUrl: 'https://jarvis-reminders.example.workers.dev/health', updated: T },
     bad:  { snoozeUntil: 'tomorrow', habitTime: '6pm', remindersUrl: 'http://not-https' },
+  },
+  'alerts.settings (remindTimes)': {
+    schema: 'alerts.settings',
+    good: { remindTimes: ['17:00', '20:00'], updated: T },
+    bad: { remindTimes: ['17:00'] }, // only one
+    more: [
+      { remindTimes: ['17:00', '20:00', '21:00'] }, // three
+      { remindTimes: ['5pm', '20:00'] }, // not times
+      { remindTimes: '17:00,20:00' }, // not a list
+    ],
   },
   'alerts.state': {
     good: { lastRun: T, sent: { 'NVDA|up|5|2026-11-26': T }, held: [{ key: 'BHP.AX|down|5|2026-11-27', ticker: 'BHP.AX', name: 'BHP Group', dir: 'down', tier: 5, tradingDate: '2026-11-27', pct: -5.27, price: 43.1, prevClose: 45.5, currency: 'AUD', asOf: T, market: 'ASX', delayed: true, source: 'Yahoo Finance', relation: 'holding', index: null, wake: false, heldAt: T, heldFor: 'quiet' }], updated: T },
@@ -188,6 +241,19 @@ test('malformed samples are rejected', () => {
     const validate = ajv.getSchema(c.schema ?? id)
     assert.equal(validate(c.bad), false, `${id} accepted a malformed sample — it must fail loudly`)
   }
+})
+
+test('every extra malformed sample (the more lists) is refused on its own', () => {
+  const ajv = buildAjv()
+  let n = 0
+  for (const [id, c] of Object.entries(CASES)) {
+    const validate = ajv.getSchema(c.schema ?? id)
+    for (const bad of c.more ?? []) {
+      n++
+      assert.equal(validate(bad), false, `${id} accepted ${JSON.stringify(bad)}`)
+    }
+  }
+  assert.ok(n >= 15, `only ${n} extra samples checked`)
 })
 
 test('empty objects and arrays are valid (the Phase 0 skeleton)', () => {

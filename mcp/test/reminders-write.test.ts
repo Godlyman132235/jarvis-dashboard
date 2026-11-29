@@ -60,6 +60,44 @@ describe('jarvis-mcp keeps the queue fresh', () => {
     await j.refreshSnapshot()
     expect(gh.json<Queue>('reminders/queue.json').items.find((i) => i.id === 'habit|2026-12-01')).toBeUndefined() // all ticked today
   })
+  it('a to-do reminder set through the tools reaches the queue (time, repeats, before, none)', async () => {
+    const { gh, data } = setup()
+    gh.set('schedule/blocks.json', [])
+    const j = new Jarvis(data, () => NOW)
+    const queue = () => gh.json<Queue>('reminders/queue.json').items
+    // 17:00 Perth = 09:00Z, repeating every 30 min until done
+    await j.addTodo({ title: 'Laundry', due: 'today', remind_at: '17:00', repeat_every_min: 30 })
+    await j.refreshSnapshot()
+    const laundry = queue().filter((i) => i.kind === 'todo' && i.title === 'Laundry')
+    expect(laundry[0]).toMatchObject({ at: '2026-12-01T09:00:00.000Z', send: '2026-12-01T09:00:00.000Z', n: 0 })
+    expect(laundry.length).toBeGreaterThan(2)
+    expect(laundry[1]).toMatchObject({ send: '2026-12-01T09:30:00.000Z', n: 1, chain: laundry[0].id })
+    // 60 min before a 19:00 due time = 18:00 Perth = 10:00Z
+    await j.addTodo({ title: 'Report', due: 'today', due_time: '19:00', remind_before_min: 60 })
+    await j.refreshSnapshot()
+    expect(queue().find((i) => i.kind === 'todo' && i.title === 'Report')).toMatchObject({ at: '2026-12-01T10:00:00.000Z' })
+    // remind_none: a due time but no ping
+    await j.addTodo({ title: 'Silent', due: 'today', due_time: '19:30', remind_none: true })
+    await j.refreshSnapshot()
+    expect(queue().some((i) => i.title === 'Silent')).toBe(false)
+    // and back to the default (ping at the due time) puts it back
+    await j.updateTodo({ task: 'Silent', remind_at: null })
+    await j.refreshSnapshot()
+    expect(queue().find((i) => i.title === 'Silent')).toMatchObject({ at: '2026-12-01T11:30:00.000Z' })
+    expect(validate('reminders/queue.json', gh.json<Queue>('reminders/queue.json'))).toBeNull()
+  })
+  it('a habit with its own time and repeats reaches the queue; "none" keeps it out', async () => {
+    const { gh, data } = setup()
+    gh.set('schedule/blocks.json', [])
+    const j = new Jarvis(data, () => NOW)
+    await j.addHabit({ name: 'Read', remind_at: '19:00', repeat_every_min: 60 })
+    await j.addHabit({ name: 'Gym', remind_at: 'none' })
+    await j.refreshSnapshot()
+    const habit = gh.json<Queue>('reminders/queue.json').items.filter((i) => i.kind === 'habit')
+    expect(habit.map((i) => i.id)).toContain('habit|2026-12-01|19:00')
+    expect(habit.flatMap((i) => i.habits?.map((h) => h.name) ?? [])).not.toContain('Gym')
+    expect(habit.find((i) => i.id === 'habit|2026-12-01|19:00')?.habits?.map((h) => h.name)).toEqual(['Read'])
+  })
   it('snooze_alerts: 2h, tomorrow, a date-time, and off', async () => {
     const { gh, data } = setup()
     const j = new Jarvis(data, () => NOW)

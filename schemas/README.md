@@ -32,6 +32,14 @@ run and feed health. `news.summary` adds `framing {left,right}` and `sentiment` 
 **Phase 7 (alerts):** `market.quotes` is widened (`prevClose`, `name`, `exchange`, `fetched`, `delayed`,
 `suspect`). `market.top20` is a list of `{ticker, name, index, rank, marketCap|null, source, asOf}`, one row
 per company, source + date on every row (re-researched every 3 months). `alerts.settings` (synced; all keys
-optional): `snoozeUntil`, `alertPct`, `wakePct`, `leadMinutes`, `habitTime`. `alerts.state` (written only by
+optional): `snoozeUntil`, `alertPct`, `wakePct`, `leadMinutes`, `habitTime` (default time for new habits),
+`remindTimes` (the two quick-pick reminder times, default 17:00 and 20:00). `alerts.state` (written only by
 the alerts job): `lastRun`, `sent` (dedupe keys), `held` (queue for quiet hours). `schedule.terms`: school
 terms `{id, name, start, end}`. `reminders/queue.json` comes with step 7d.
+
+**Reminders (Part 3):** `todos.items` gains optional `remind`: missing = ping at `dueTime` if it has one
+(the old behaviour); `null` = no reminder; `{time:"HH:MM"}` = that time on the due date (works with no
+`dueTime`); `{before: 0-720}` = that many minutes before `dueTime`. Either form takes optional
+`every` (15, 30 or 60, or null) = ping again every N minutes until the task is done. Any other shape is
+refused (for example `{time, before}` together, `every: 10`). `habits.habits` `remindAt` may now be `null`
+(no reminder) and gains optional `remindEvery` (15, 30, 60 or null).
