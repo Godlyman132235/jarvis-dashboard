@@ -288,7 +288,7 @@ mod tests {
         assert!(!allowed(&u("tauri://localhost.evil.com/")));
         assert!(!allowed(&u("tauri://evil/")));
         assert!(!allowed(&u("tauri://localhost:8443/")));
-        assert!(!allowed(&u("https://jarvis-site.invalid/")));
+        assert!(!allowed(&u("https://jarvis-dashboard-1389.vercel.app/")));
         assert!(!allowed(&u("https://jarvis-dashboard-bew.pages.dev/")));
         assert!(!allowed(&u("http://127.0.0.1:47321/api/quotes?s=AAPL")));
         assert!(!allowed(&u("https://www.bbc.co.uk/news")));

@@ -4,7 +4,7 @@ import { lock, makeToken, checkToken, safeNext, COOKIE, MAX_AGE, RENEW_AFTER } f
 import middleware from "../middleware.js";
 
 const env = { SITE_PASSWORD: "correct horse battery staple", SESSION_KEY: "k".repeat(64), WRONG_PASSWORD_DELAY_MS: 0 };
-const BASE = "https://jarvis-site.invalid"; // placeholder until the Vercel address is known
+const BASE = "https://jarvis-dashboard-1389.vercel.app"; // the live Vercel address
 const now = () => Math.floor(Date.now() / 1000);
 
 // One request through the lock; "the app" answers 200 when the lock lets it through.

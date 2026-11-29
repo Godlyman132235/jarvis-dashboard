@@ -15,7 +15,7 @@ app shell, **8d** menu-bar item + Glance window, **8e** iPhone widget + guide, 8
   app; `apiUrl()` in `app/src/lib/api.ts` picks it only inside the app. No Cloudflare, no paid
   service. Sync is connected once in the app (its own storage). App changes reach the Mac
   only after `npm run mac:install`. `widgets/jarvis.js` still opens the website
-  (placeholder `https://jarvis-site.invalid/` until Sahaj gives the address).
+  (live address `https://jarvis-dashboard-1389.vercel.app/`).
 - Project in `tauri/` (`tauri/src-tauri/`, own `tauri/package.json`). Unsigned, local use:
   `signingIdentity "-"`, `tauri build --bundles app`, `npm run mac:install` copies to
   `/Applications/Jarvis.app`. No updater.

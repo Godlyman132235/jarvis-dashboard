@@ -96,7 +96,7 @@ test('map live route: allow-list only, aircraft trimmed to known fields', async 
 import price, { originalRequest } from '../api/price.js'
 
 test('the rewrite keeps the app\'s own /api paths and query', () => {
-  const u = new URL(originalRequest(new Request('https://jarvis-site.invalid/api/price?route=fx&base=USD&to=AUD&date=latest')).url)
+  const u = new URL(originalRequest(new Request('https://jarvis-dashboard-1389.vercel.app/api/price?route=fx&base=USD&to=AUD&date=latest')).url)
   assert.equal(u.pathname, '/api/fx')
   assert.equal(u.search, '?base=USD&to=AUD&date=latest')
   assert.equal(new URL(originalRequest(new Request('https://x.invalid/api/price?route=map/live&layer=quakes')).url).pathname, '/api/map/live')
@@ -105,11 +105,11 @@ test('the rewrite keeps the app\'s own /api paths and query', () => {
 })
 
 test('a good answer is shared on Vercel\'s CDN for its own max-age; errors are not', async () => {
-  const ok = await price.fetch(new Request('https://jarvis-site.invalid/api/price?route=fx&base=AUD&to=AUD&date=latest'))
+  const ok = await price.fetch(new Request('https://jarvis-dashboard-1389.vercel.app/api/price?route=fx&base=AUD&to=AUD&date=latest'))
   assert.equal(ok.status, 200)
   assert.equal((await ok.json()).source, 'same currency')
   assert.match(ok.headers.get('Vercel-CDN-Cache-Control') ?? '', /^max-age=\d+$/)
-  const bad = await price.fetch(new Request('https://jarvis-site.invalid/api/price?route=fx&base=U5D&to=AUD'))
+  const bad = await price.fetch(new Request('https://jarvis-dashboard-1389.vercel.app/api/price?route=fx&base=U5D&to=AUD'))
   assert.equal(bad.status, 400)
   assert.equal(bad.headers.get('Vercel-CDN-Cache-Control'), null)
 })

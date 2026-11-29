@@ -57,8 +57,8 @@ when the task matches. Quick map:
 | Start a session / end a sub-step | /start-phase, /finish-step |
 - Library code (React, Vite, Tailwind, Tauri 2, Lightweight Charts, FullCalendar,
   MapLibre, Framer Motion): check current docs with the Context7 MCP first.
-- Hosting is Vercel Hobby (free, no card; moved from Cloudflare 27 Nov 2026; live address is a
-  placeholder `jarvis-site.invalid` until Sahaj gives it): check Vercel docs with Context7
+- Hosting is Vercel Hobby (free, no card; moved from Cloudflare 27 Nov 2026; live address
+  `https://jarvis-dashboard-1389.vercel.app`): check Vercel docs with Context7
   (`/websites/vercel`). Cloudflare docs MCP only if Phase 7 keeps a Cloudflare Worker timer.
 - After UI changes: ONE Playwright screenshot at 390px and one at 1440px, compare with
   the spec, fix, done. No screenshot loops.

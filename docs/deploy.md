@@ -1,7 +1,7 @@
 # Deploy (Vercel Hobby)
 
-**Live:** your Vercel address, `https://<something>.vercel.app`. Until Sahaj gives it, the
-code uses the placeholder `https://jarvis-site.invalid/` (Mac app, iPhone widget, docs).
+**Live:** `https://jarvis-dashboard-1389.vercel.app/`. The code already uses this live
+address (Mac app summary test, iPhone widget, docs).
 Hosting moved from Cloudflare Pages to **Vercel Hobby** on 27 Nov 2026: free, no card, no
 paid features. Vercel builds and publishes by itself every time `main` changes on GitHub.
 
@@ -31,8 +31,8 @@ publishes `main`, and before the merge `main` has no app in it yet.
      value again).
 6. Click **Deploy**. Wait 1–2 minutes until you see **Congratulations!**
 7. Click **Continue to Dashboard**. Under **Domains** you'll see your address, ending in
-   `.vercel.app`. **Send that address to Claude.** It isn't secret. Claude replaces the
-   placeholder in the Mac app, the iPhone widget and the docs with it.
+   `.vercel.app` (Jarvis: `https://jarvis-dashboard-1389.vercel.app`). It isn't secret;
+   the iPhone widget and the docs already use it.
 8. Open the address in Safari. You should see the dark **Jarvis. Locked** page. Type your
    password and click **Unlock**. Your Jarvis home appears, and this device is remembered
    for 400 days.
