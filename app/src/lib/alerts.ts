@@ -432,3 +432,21 @@ export function buildMessage(post: Post, o: { story: (a: Alert) => StoryRef | nu
   }
   return { message: { content: lines.join('\n'), embeds }, wake: post.wake }
 }
+
+/**
+ * The "Send test alert" message (Part 2b): proves the #alerts webhook works without a real move.
+ * No ticker and no price, so it can never be mistaken for a real alert; never pings anyone.
+ */
+export function testAlertMessage(now: number | Date): WebhookMessage {
+  const t = typeof now === 'number' ? now : now.getTime()
+  return {
+    content: 'TEST alert from Jarvis (not a real price move)',
+    embeds: [
+      {
+        title: 'TEST: #alerts is connected',
+        description: `Sent by hand from the prices job at ${perthLabel(t)} AWST.\nReal alerts look like "▲ TICKER +5.2%" with price, previous close, quote time and source.`,
+        footer: { text: FOOTER },
+      },
+    ],
+  }
+}

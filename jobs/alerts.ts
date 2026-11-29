@@ -3,7 +3,7 @@
 // to send or hold (app/src/lib/alerts.ts, quiet hours in quiet.ts), posts ONE message to Discord #alerts
 // through the secret DISCORD_WEBHOOK_URL, and writes alerts/state.json (sent keys + held queue).
 // Run in GitHub Actions or on the Mac: `npm run alerts`. Research only: no advice words.
-import { buildMessage, decide, findAlerts, isSnoozed, topStory, type Alert, type AlertSettings, type AlertState, type Holidays, type QuoteIn, type Skip } from '../app/src/lib/alerts'
+import { buildMessage, decide, findAlerts, isSnoozed, testAlertMessage, topStory, type Alert, type AlertSettings, type AlertState, type Holidays, type QuoteIn, type Skip } from '../app/src/lib/alerts'
 import { describeWebhook, isWebhookUrl, redact, sendWebhook } from '../app/src/lib/discord'
 import { quietState, type Term } from '../app/src/lib/quiet'
 import type { Outlet, Story } from '../app/src/news/core'
@@ -74,17 +74,30 @@ export async function runAlerts(
   return { posted, sent: d.post?.fresh.length ?? 0, released: d.post?.away.length ?? 0, held: d.held.length, skipped: found.skipped, report: d.report }
 }
 
+/** ALERTS_TEST=1: post one clearly labelled test message and stop. Reads and writes no data. */
+export async function runTestAlert(o: { now?: Date; webhook?: string | null; fetch?: typeof fetch; sleep?: (ms: number) => Promise<void>; log?: (s: string) => void } = {}): Promise<void> {
+  const log = o.log ?? ((s: string) => console.error(s))
+  const webhook = o.webhook ?? process.env.DISCORD_WEBHOOK_URL ?? null
+  if (!isWebhookUrl(webhook)) throw new Error(NO_WEBHOOK)
+  const res = await sendWebhook(webhook, testAlertMessage(o.now ?? new Date()), { fetch: o.fetch, sleep: o.sleep })
+  if (!res.ok) throw new Error(`Test alert not sent: ${redact(res.error, webhook)}`)
+  log(`posted 1 test message to Discord (${describeWebhook()})`)
+}
+
 // CLI
 if (process.argv[1] && /alerts\.(m?js|ts)$/.test(process.argv[1])) {
-  const token = readToken()
-  if (!token) {
-    console.error(noTokenHelp())
+  const fail = (what: string) => (e: unknown) => {
+    console.error(`${what} failed: ${redact((e as Error).message)}`)
     process.exit(1)
   }
-  runAlerts(new DataClient({ token, repo: process.env.JARVIS_DATA_REPO }))
-    .then(() => process.exit(0))
-    .catch((e) => {
-      console.error(`alerts job failed: ${redact((e as Error).message)}`)
+  if (process.env.ALERTS_TEST === '1') {
+    runTestAlert().then(() => process.exit(0), fail('test alert'))
+  } else {
+    const token = readToken()
+    if (!token) {
+      console.error(noTokenHelp())
       process.exit(1)
-    })
+    }
+    runAlerts(new DataClient({ token, repo: process.env.JARVIS_DATA_REPO })).then(() => process.exit(0), fail('alerts job'))
+  }
 }

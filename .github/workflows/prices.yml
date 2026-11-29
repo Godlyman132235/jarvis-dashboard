@@ -10,6 +10,7 @@
 # Secrets (Settings → Secrets and variables → Actions):
 #   JARVIS_GITHUB_TOKEN   fine-grained token, Contents read/write on jarvis-data only (required)
 #   DISCORD_WEBHOOK_URL   the webhook of the #alerts channel (required to send alerts)
+# Test: Actions → prices → Run workflow → tick "test_alert" → one TEST message in #alerts, nothing else.
 name: prices
 on:
   schedule:
@@ -23,7 +24,12 @@ on:
     - cron: '37 13 * * 1-5' # US open (daylight time)
     - cron: '7,37 14-20 * * 1-5' # US
     - cron: '7 21 * * 1-5' # US closing print (standard time)
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: 'Only send one TEST message to #alerts (no prices, no data written)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -40,6 +46,7 @@ jobs:
           node-version: 22
       - run: npm ci --prefix mcp --no-audit --no-fund
       - run: npm run prices
+        if: ${{ !inputs.test_alert }}
         env:
           JARVIS_GITHUB_TOKEN: ${{ secrets.JARVIS_GITHUB_TOKEN }}
           PRICES_FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
@@ -48,3 +55,4 @@ jobs:
         env:
           JARVIS_GITHUB_TOKEN: ${{ secrets.JARVIS_GITHUB_TOKEN }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ALERTS_TEST: ${{ inputs.test_alert && '1' || '' }}
