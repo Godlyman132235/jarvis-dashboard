@@ -187,12 +187,13 @@ describe('what is due, and the message', () => {
     expect(m.content).not.toMatch(/@|<|https?:|\*\*click/)
     expect(m.content).not.toContain('Reply') // a block alone has nothing to tick
     expect(m.content).toContain('starts at 16:00 (in 4 min)')
-    const held = buildReminderMessage([{ id: 'x', kind: 'todo', at: 'a', send: 'a', expire: 'a', title: 'Essay', was: '10:00' }], 0)!
+    const held = buildReminderMessage([{ id: 'x', kind: 'todo', at: 'a', send: 'a', expire: 'a', title: 'Essay', was: '10:00' }], 0, { replies: true })!
     expect(held.content).toContain('⏰ Essay, not done yet (was due 10:00)')
     expect(held.content).toContain('Reply **done** to tick it.')
-    const hab = buildReminderMessage([{ id: 'h', kind: 'habit', at: 'a', send: 'a', expire: 'a', title: '', habits: [{ id: 'h1', name: 'Read' }, { id: 'h2', name: 'Gym' }] }], 0)!
+    const hab = buildReminderMessage([{ id: 'h', kind: 'habit', at: 'a', send: 'a', expire: 'a', title: '', habits: [{ id: 'h1', name: 'Read' }, { id: 'h2', name: 'Gym' }] }], 0, { replies: true })!
     expect(hab.content).toContain('⏰ Habits not ticked yet: Read, Gym')
     expect(hab.content).toContain('tick them all')
+    expect(buildReminderMessage([{ id: 'x', kind: 'todo', at: 'a', send: 'a', expire: 'a', title: 'Essay' }], 0)!.content).not.toContain('Reply') // bot not set up
     expect(buildReminderMessage([], 0)).toBeNull()
   })
   it('stays under 2000 characters with many items', () => {

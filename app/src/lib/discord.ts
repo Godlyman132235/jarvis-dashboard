@@ -81,7 +81,7 @@ export function buildBody(msg: WebhookMessage, o: { wake?: boolean } = {}): Buil
 }
 
 export type SendResult =
-  | { ok: true; retries: number; dropped: number }
+  | { ok: true; retries: number; dropped: number; /** with `wait`: the posted message's id */ id?: string }
   | { ok: false; status: number | null; dead: boolean; retries: number; error: string }
 
 export interface SendOptions {
@@ -89,6 +89,8 @@ export interface SendOptions {
   wake?: boolean
   fetch?: typeof fetch
   sleep?: (ms: number) => Promise<void>
+  /** ask Discord to answer with the posted message (?wait=true), to learn its id */
+  wait?: boolean
 }
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
@@ -116,11 +118,21 @@ export async function sendWebhook(url: string, msg: WebhookMessage, o: SendOptio
   for (;;) {
     let res: Response
     try {
-      res = await f(url.trim(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) })
+      res = await f(o.wait ? `${url.trim()}?wait=true` : url.trim(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) })
     } catch (e) {
       return { ok: false, status: null, dead: false, retries, error: redact(`Discord could not be reached (${(e as Error).message || 'network error'}).`, url) }
     }
-    if (res.ok) return { ok: true, retries, dropped }
+    if (res.ok) {
+      if (!o.wait) return { ok: true, retries, dropped }
+      let id: string | undefined
+      try {
+        const j = (await res.json()) as { id?: unknown }
+        if (typeof j.id === 'string' && /^\d{5,25}$/.test(j.id)) id = j.id
+      } catch {
+        /* sent, but no id: the ping just can't be replied to */
+      }
+      return { ok: true, retries, dropped, ...(id ? { id } : {}) }
+    }
     if (res.status === 404) return { ok: false, status: 404, dead: true, retries, error: 'Discord says this webhook no longer exists (404). Make a new webhook in Discord and save it as the secret again.' }
     if (res.status === 429 && retries < MAX_RETRIES) {
       const secs = await retryAfter(res)

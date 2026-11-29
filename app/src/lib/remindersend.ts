@@ -108,8 +108,9 @@ function todoLine(i: QueueItem, now: number): string {
 /**
  * One message for everything due now (bundled). Text from titles is untrusted: cleanText strips
  * mentions, links and markup, and the sender always posts allowed_mentions {parse: []}.
+ * `replies`: the timer can read `done` replies (bot set up), so the ping says how to tick.
  */
-export function buildReminderMessage(items: QueueItem[], now: number): WebhookMessage | null {
+export function buildReminderMessage(items: QueueItem[], now: number, o: { replies?: boolean } = {}): WebhookMessage | null {
   if (!items.length) return null
   const lines: string[] = []
   let tickable = 0
@@ -128,7 +129,7 @@ export function buildReminderMessage(items: QueueItem[], now: number): WebhookMe
     }
   }
   if (!lines.length) return null
-  if (tickable) lines.push(tickable > 1 ? '_Reply **done** to tick them all, or **done** and a name for one._' : '_Reply **done** to tick it._')
+  if (tickable && o.replies) lines.push(tickable > 1 ? '_Reply **done** to tick them all, or **done** and a name for one._' : '_Reply **done** to tick it._')
   const content = `**Reminders** (Perth time)\n${lines.join('\n')}`
   return { content: content.length <= 2000 ? content : `${content.slice(0, 1990).trimEnd()}…` }
 }
