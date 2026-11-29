@@ -82,16 +82,21 @@ describe('rules', () => {
 })
 
 describe('conflicts (GDELT)', () => {
-  it('keeps CAMEO 18–20 with a place, counts them in 0.5° cells per window, prunes after 7 days', () => {
+  it('keeps CAMEO 18–20 with a place, counts them in 0.5° cells per war and window, prunes after 7 days', () => {
     const ev = parseGdelt(gdeltTsv)
     expect(ev.length).toBeGreaterThan(0)
     expect(ev.every((e) => ['18', '19', '20'].includes(e.root))).toBe(true)
     const now = new Date(Date.parse(ev[0].added) + 3600_000)
-    const cells = addToCells({}, ev)
-    const pins = cellPins(cells, now, AS_OF)
+    const cells = addToCells({}, ev.map((e) => ({ ...e, war: 'w:test' })))
+    const pins = cellPins(cells, now, AS_OF, new Map([['w:test', { name: 'Test war', detail: 'd' }]]))
     expect(pins[0].properties.w!.d1).toBeGreaterThan(0)
-    expect(pins[0].properties.title).toMatch(/media-reported conflict events/)
+    expect(pins[0].properties.title).toMatch(/^Test war: \d+ media-reported combat events here/)
+    expect(cellPins(cells, now, AS_OF, new Map())).toHaveLength(0)
     expect(Object.keys(pruneCells(cells, new Date(now.getTime() + 8 * 86400_000)))).toHaveLength(0)
+  })
+  it('drops cells saved before the war rule (no war on them)', () => {
+    const old = { '31.5,34.5': { place: 'Gaza', fips: 'GZ', b: { '2026-11-29T06': 3 }, urls: [] } } as unknown as Parameters<typeof pruneCells>[0]
+    expect(pruneCells(old, new Date('2026-11-29T12:00:00Z'))).toEqual({})
   })
 })
 
