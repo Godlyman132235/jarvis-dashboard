@@ -25,6 +25,24 @@ describe('which items a reply names', () => {
     expect(p.todos.map((t) => t.ref)).toEqual(['t2'])
     expect(p.habits.map((h) => h.id)).toEqual(['h1'])
   })
+  it('short words name nothing ("done it", "done a" = all); words match whole-word starts only', () => {
+    expect(pickDone('done it', items)!.todos).toHaveLength(2)
+    expect(pickDone('done a', items)!.habits).toHaveLength(2)
+    const essay: OpenItem[] = [
+      { kind: 'todo', chain: 'c1', title: 'Write essay', ref: 'e', due: '2026-12-01' },
+      { kind: 'todo', chain: 'c2', title: 'Pay rent', ref: 'r', due: '2026-12-01' },
+    ]
+    expect(pickDone('done it', essay)!.todos.map((t) => t.ref)).toEqual(['e', 'r']) // not just "wr-it-e"
+    expect(pickDone('done ess', essay)!.todos.map((t) => t.ref)).toEqual(['e']) // a word start is enough
+    expect(pickDone('done say', essay)).toBeNull() // middle of a word is not
+  })
+  it('a name with "and" in it is matched whole before splitting', () => {
+    const s: OpenItem[] = [
+      { kind: 'habit', chain: 'h', title: '', date: '2026-12-01', habits: [{ id: 's', name: 'Stand and stretch' }, { id: 'w', name: 'Walk' }] },
+    ]
+    expect(pickDone('done stand and stretch', s)!.habits.map((h) => h.id)).toEqual(['s'])
+    expect(pickDone('done stretch and walk', s)!.habits.map((h) => h.id)).toEqual(['s', 'w'])
+  })
   it('other text, "not done", "doneness" or a name not in the ping = nothing', () => {
     for (const text of ['ok', 'not done', 'doneness', 'done swimming', '']) expect(pickDone(text, items)).toBeNull()
   })

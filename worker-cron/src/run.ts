@@ -38,6 +38,10 @@ export const KV_OPEN = 'open'
 /** todoKey/habitKey -> when a done reply ticked it (stops repeats; never ticks twice) */
 export const KV_ACKED = 'acked'
 export const KV_CHANNEL = 'channel'
+/** newest channel message already read for replies (so old replies are never re-read) */
+export const KV_SEEN = 'seen'
+/** at most this many pages of 100 channel messages per run */
+export const MAX_PAGES = 3
 export const OPEN_TTL_MS = 48 * 3600_000
 export const SENT_TTL_S = 3 * 24 * 3600
 /** never handle more than this many in one run (keeps the subrequest and CPU budget) */
@@ -247,19 +251,35 @@ async function checkReplies(env: RunEnv, now: number, f: typeof fetch, sleep?: (
   }
   const channel = await channelId(env, f)
   if (!channel) return { acked, note: 'done replies: could not find the #reminders channel' }
-  const oldest = ids.reduce((a, b) => (BigInt(a) < BigInt(b) ? a : b))
-  const res = await f(`${DISCORD_API}/channels/${channel}/messages?after=${oldest}&limit=100`, {
-    headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN!.trim()}`, 'User-Agent': 'DiscordBot (https://discord.com, 1)' },
-    signal: AbortSignal.timeout(8000),
-  })
-  if (!res.ok) return { acked, note: `done replies: Discord said ${res.status}${res.status === 401 || res.status === 403 ? ' (check the bot token and that the bot can see #reminders)' : ''}` }
-  const messages = (await res.json()) as DiscordMessage[]
+  const big = (x: string) => BigInt(x)
+  const max = (a: string, b: string) => (big(a) > big(b) ? a : b)
+  const oldest = ids.reduce((a, b) => (big(a) < big(b) ? a : b))
+  const seenBefore = await kv.get(KV_SEEN)
+  let after = seenBefore && /^\d{5,25}$/.test(seenBefore) ? max(oldest, seenBefore) : oldest
+  // read forward from there, a page of 100 at a time (only new messages after the first run)
+  const messages: DiscordMessage[] = []
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const res = await f(`${DISCORD_API}/channels/${channel}/messages?after=${after}&limit=100`, {
+      headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN!.trim()}`, 'User-Agent': 'DiscordBot (https://discord.com, 1)' },
+      signal: AbortSignal.timeout(8000),
+    })
+    if (!res.ok) return { acked, note: `done replies: Discord said ${res.status}${res.status === 401 || res.status === 403 ? ' (check the bot token and that the bot can see #reminders)' : ''}` }
+    const got = ((await res.json()) as DiscordMessage[]).filter((m) => typeof m?.id === 'string' && /^\d{5,25}$/.test(m.id))
+    messages.push(...got)
+    if (got.length < 100) break
+    after = got.reduce((a, m) => max(a, m.id), after)
+  }
+  messages.sort((a, b) => (big(a.id) < big(b.id) ? -1 : 1)) // oldest first, so the order matches what he did
+  const newest = messages.reduce((a, m) => max(a, m.id), after)
+  const saveSeen = async () => {
+    if (newest !== seenBefore) await kv.put(KV_SEEN, newest, { expirationTtl: OPEN_TTL_MS / 1000 })
+  }
   const owner = env.DISCORD_OWNER_ID?.trim()
 
-  // which replies say done, to what (oldest first, so the order matches what he did)
+  // which replies say done, and to what
   const picked: Picked = { todos: [], habits: [] }
   const answered = new Set<string>()
-  for (const m of [...(Array.isArray(messages) ? messages : [])].reverse()) {
+  for (const m of messages) {
     const to = m.message_reference?.message_id
     if (!to || !open[to] || m.webhook_id || m.author?.bot) continue
     if (owner && m.author?.id !== owner) continue
@@ -269,7 +289,11 @@ async function checkReplies(env: RunEnv, now: number, f: typeof fetch, sleep?: (
     for (const t of p.todos) if (!acked[todoKey(t.ref, t.due)] && !picked.todos.some((x) => x.ref === t.ref)) picked.todos.push(t)
     for (const h of p.habits) if (!acked[habitKey(h.date, h.id)] && !picked.habits.some((x) => x.date === h.date && x.id === h.id)) picked.habits.push(h)
   }
-  if (!answered.size) return { acked, note: '' }
+  if (!answered.size) {
+    await saveSeen()
+    return { acked, note: '' }
+  }
+  const ackedBefore = JSON.stringify(acked)
 
   // tick in jarvis-data; a clash or failure leaves the ping open so the next run tries again
   const ticked: string[] = []
@@ -298,7 +322,10 @@ async function checkReplies(env: RunEnv, now: number, f: typeof fetch, sleep?: (
       for (const h of picked.habits) acked[habitKey(h.date, h.id)] = now
     } else ok = false
   }
-  await kv.put(KV_ACKED, JSON.stringify(acked), { expirationTtl: SENT_TTL_S })
+  // KV writes only when something changed (the free plan allows 1,000 a day)
+  if (JSON.stringify(acked) !== ackedBefore) await kv.put(KV_ACKED, JSON.stringify(acked), { expirationTtl: SENT_TTL_S })
+  // replies already handled are not read again; after a failed write they are, next run
+  if (ok) await saveSeen()
 
   // a ping is closed once everything in it is ticked; partly ticked pings stay open for the rest
   const done = (i: OpenItem) => (i.kind === 'todo' ? !!acked[todoKey(i.ref!, i.due!)] : (i.habits ?? []).every((h) => acked[habitKey(i.date!, h.id)]))
@@ -307,7 +334,7 @@ async function checkReplies(env: RunEnv, now: number, f: typeof fetch, sleep?: (
     const items = e.items.filter((i) => !done(i))
     if (items.length) left[id] = { ...e, items }
   }
-  await kv.put(KV_OPEN, JSON.stringify(left), { expirationTtl: OPEN_TTL_MS / 1000 })
+  if (JSON.stringify(left) !== JSON.stringify(stored)) await kv.put(KV_OPEN, JSON.stringify(left), { expirationTtl: OPEN_TTL_MS / 1000 })
 
   if (ticked.length) {
     const line = ticked.length === 1 ? `✅ ${cleanName(ticked[0])} ticked.` : `✅ Ticked: ${ticked.map(cleanName).join(', ')}.`

@@ -41,11 +41,24 @@ save() { # $1 = secret name, $2 = value, $3 = what it is (for the message)
 
 echo "Press Return on any question to skip it and keep what is already saved."
 echo
+SAVED="$(npx wrangler secret list 2>/dev/null)"
+need() { # $1 = secret name, $2 = value: a required secret can be skipped only if it is already saved
+  [ -n "$2" ] && return 0
+  printf '%s' "$SAVED" | grep -q "\"$1\"" && return 0
+  echo "$1 is not saved yet, so it can't be skipped. Paste it, please." >&2
+  return 1
+}
 
-V="$(ask 'Paste the READ-ONLY GitHub token (starts with github_pat_), then press Return:' '^github_pat_[A-Za-z0-9_]{20,}$' 'github_pat_')"
+while :; do
+  V="$(ask 'Paste the READ-ONLY GitHub token (starts with github_pat_), then press Return:' '^github_pat_[A-Za-z0-9_]{20,}$' 'github_pat_')"
+  need JARVIS_READ_TOKEN "$V" && break
+done
 save JARVIS_READ_TOKEN "$V" token; unset V
 
-V="$(ask 'Paste the Discord #reminders webhook address (starts with https://discord.com/api/webhooks/), then press Return:' '^https://((ptb|canary)\.)?discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$' 'https://discord.com/api/webhooks/')"
+while :; do
+  V="$(ask 'Paste the Discord #reminders webhook address (starts with https://discord.com/api/webhooks/), then press Return:' '^https://((ptb|canary)\.)?discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$' 'https://discord.com/api/webhooks/')"
+  need DISCORD_WEBHOOK_URL_2 "$V" && break
+done
 save DISCORD_WEBHOOK_URL_2 "$V" address; unset V
 
 echo

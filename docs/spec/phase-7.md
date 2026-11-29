@@ -66,9 +66,11 @@ pauses everything.
   `n` = repeat number. Planned inside the 48 h queue like everything else.
 - **Reply "done"** (Discord #reminders): a reply to a to-do/habit ping whose text starts with
   `done` ticks it. `done` alone = everything in that ping; `done laundry` = only the ones
-  whose name contains the words after `done`. The Worker reads replies with a free Discord
+  whose name has words starting with the words after `done` (3+ letters; shorter words like
+  "it" name nothing, so `done it` = all; a name with "and" is tried whole before splitting). The Worker reads replies with a free Discord
   bot (read-only: View Channel + Read Message History, Message Content toggle on; channel
-  found from the webhook itself), only while a ping is open (≤ 48 h), 1 request a run.
+  found from the webhook itself), only while a ping is open (≤ 48 h), reading only messages
+  newer than the last one it read (KV `seen`, ≤ 3 pages of 100 a run); KV writes only on change.
   On a match it ticks the to-do in `todos/items.json` (repeating ones move to their next
   date, as in the app) or the habit in `habits/log.json`, with `JARVIS_WRITE_TOKEN`
   (Contents read/write on jarvis-data only; conditional write on the file's sha, retried

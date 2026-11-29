@@ -109,6 +109,7 @@ describe('quick add', () => {
       title: 'Dentist', due: '2026-11-25', dueTime: '15:00', remind: { before: 60 },
     })
     expect(parseQuickAdd('Exam 9am remind 30 min before', TODAY, CATS)).toMatchObject({ title: 'Exam', dueTime: '09:00', remind: { before: 30 } })
+    expect(parseQuickAdd('Essay 11pm remind 13h before', TODAY, CATS).remind).toBeUndefined() // over 12 h: the schema and Jarvis refuse it
   })
   it('a remind with a repeat takes the repeat\'s first date; no remind leaves the key out', () => {
     expect(parseQuickAdd('Sparring every mon remind 6pm', TODAY, CATS)).toMatchObject({ due: '2026-11-30', repeat: 'every mon', remind: { time: '18:00' } })

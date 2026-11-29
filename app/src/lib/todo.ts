@@ -295,7 +295,7 @@ export function parseQuickAdd(input: string, today: string, categories: string[]
   // so the 5pm after "remind" is a reminder time, not the due time.
   text = text.replace(/\sremind(?:\s+me)?\s+(\d{1,3})\s*(h|hrs?|hours?|m|mins?|minutes?)\s+before(?=\s)/i, (whole, n: string, u: string) => {
     const min = Number(n) * (u.toLowerCase().startsWith('h') ? 60 : 1)
-    if (min < 1 || min > 1440) return whole
+    if (min < 1 || min > 720) return whole // same cap as the schema and Jarvis (12 h)
     out.remind = { before: min }
     return ' '
   })

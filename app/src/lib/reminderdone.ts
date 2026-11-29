@@ -40,26 +40,38 @@ export interface Picked {
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+/** the words of a reply that can name something: 3 letters or more ("it", "a", "the" name nothing) */
+const keyWords = (s: string) => norm(s).split(' ').filter((w) => w.length >= 3)
+/** every key word starts a word of the name: "lau" and "laundry" name "Laundry", "it" never does */
+const names = (words: string[], name: string) => {
+  const nw = norm(name).split(' ')
+  return words.every((w) => nw.some((x) => x.startsWith(w)))
+}
 
 /**
  * Does this reply say "done", and to which of the ping's items? null = not a done reply, or it
- * named nothing in that ping. Text is untrusted: it is only compared, never stored or echoed.
+ * named nothing in that ping. `done` (or `done it`, `done!`) = all of them; `done laundry` = the
+ * ones it names; `done read and bins` / `done read, bins` = several. A whole name with "and" in it
+ * ("Stand and stretch") is tried first. Text is untrusted: only compared, never stored or echoed.
  */
 export function pickDone(content: string, items: OpenItem[]): Picked | null {
   const m = /^\s*done\b([\s\S]*)$/i.exec(content.slice(0, 500))
   if (!m) return null
-  const wanted = m[1]
-    .replace(/\band\b/gi, ',')
-    .split(/[,&+]/)
-    .map(norm)
-    .filter(Boolean)
-  const hit = (name: string) => !wanted.length || wanted.some((w) => norm(name).includes(w))
-  const out: Picked = { todos: [], habits: [] }
-  for (const i of items) {
-    if (i.kind === 'todo' && i.ref && i.due && hit(i.title)) out.todos.push({ ref: i.ref, due: i.due, title: i.title })
-    if (i.kind === 'habit' && i.date) for (const h of i.habits ?? []) if (hit(h.name)) out.habits.push({ date: i.date, id: h.id, name: h.name })
+  const collect = (hit: (name: string) => boolean): Picked => {
+    const out: Picked = { todos: [], habits: [] }
+    for (const i of items) {
+      if (i.kind === 'todo' && i.ref && i.due && hit(i.title)) out.todos.push({ ref: i.ref, due: i.due, title: i.title })
+      if (i.kind === 'habit' && i.date) for (const h of i.habits ?? []) if (hit(h.name)) out.habits.push({ date: i.date, id: h.id, name: h.name })
+    }
+    return out
   }
-  return out.todos.length || out.habits.length ? out : null
+  const found = (p: Picked) => (p.todos.length || p.habits.length ? p : null)
+  const whole = keyWords(m[1])
+  if (!whole.length) return found(collect(() => true)) // plain "done"
+  const asOne = collect((name) => names(whole, name))
+  if (found(asOne)) return asOne
+  const parts = m[1].split(/,|&|\+|\band\b/i).map(keyWords).filter((w) => w.length)
+  return found(collect((name) => parts.some((w) => names(w, name))))
 }
 
 /**

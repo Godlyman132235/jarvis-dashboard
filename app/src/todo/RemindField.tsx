@@ -23,6 +23,7 @@ export function clock12(hm: string): string {
 /** "5 pm" or "1 h before" (what a chip says, and what quick-add hints show). */
 export function remindText(r: TodoRemind): string {
   if ('time' in r) return clock12(r.time)
+  if (r.before === 0) return 'at the due time'
   return r.before % 60 === 0 ? `${r.before / 60} h before` : `${r.before} min before`
 }
 
@@ -137,7 +138,7 @@ export function RemindField({ id, value, onChange, todo, habitDays }: Props) {
           {quick(times[0])}
           {quick(times[1])}
           {(todo?.dueTime || before !== null) && (
-            <Chip on={before !== null} onClick={() => pick({ before: 60 })}>
+            <Chip on={before !== null && before > 0} onClick={() => pick({ before: 60 })}>
               {remindText({ before: before ?? 60 })}
             </Chip>
           )}
@@ -169,14 +170,14 @@ export function RemindField({ id, value, onChange, todo, habitDays }: Props) {
         <p className="m-0 text-[12px] text-mute empty:hidden" aria-live="polite">
           {note}
         </p>
-        {value && (
+        {(value || (value === undefined && todo?.dueTime)) && (
           <div className="grid gap-1.5">
             <span id={`${id}-every`} className="text-[12px] text-mute">
               Repeat until I reply done
             </span>
             <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={`${id}-every`}>
               {[null, ...REPEAT_EVERY].map((n) => (
-                <Chip key={n ?? 'off'} on={every === n} onClick={() => onChange(withEvery(value, n))}>
+                <Chip key={n ?? 'off'} on={every === n} onClick={() => onChange(withEvery(value ?? { before: 0 }, n))}>
                   {n === null ? 'Off' : n === 60 ? '1 h' : `${n} min`}
                 </Chip>
               ))}
