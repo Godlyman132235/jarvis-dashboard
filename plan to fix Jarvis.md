@@ -45,7 +45,7 @@ test only changed code -> commit -> one line in `docs/BUILD_LOG.md` -> click-by-
 | 3 | Real **Cancel** button; Esc must not close the app | Visible Cancel beside Add (New task, Block editor); Esc closes only the open popup (shared flag + test) | 1 |
 | 4 | Cursor must not look like a stock % | Crosshair price line/label hidden; only per-stock guides remain | 1 |
 | 5 | Discord alerts, reminders, prices, summaries working | Run `prices` once; test alert; Worker `/health`; test reminder; daily 07:00 Perth summary task (D4: yes) | 2 |
-| 6 | **Ask me when a Discord reminder should go out if a task/habit isn't done** (e.g. laundry due today, remind 5 pm) | Per-task and per-habit "remind me if not done" with time chips; engine and Discord message updated (section 3 detail) | 3 |
+| 6 | **Ask me when a Discord reminder should go out if a task/habit isn't done** (e.g. laundry due today, remind 5 pm), **repeating until I reply "done" under the ping** (added 29 Nov) | Per-task and per-habit "remind me if not done" with time chips and "Repeat until done" (every 15/30/60 min); a reply `done` in #reminders ticks it (section 2 detail) | 3 |
 | 7 | Jarvis agent | **Parked** (Sahaj does it later). Nothing built now | - |
 | 8 | **Only current wars** on the conflict layer | Auto-detected current wars (rule below), everything else dropped from that layer; hotspot score fixed to match | 4 |
 | 9 | Richer description per dot | Per-layer detail rows (below); unknown facts say `[NO DATA: reason]`, never guessed | 4 |
@@ -79,8 +79,11 @@ tie to your holdings) + social (people exposed: PAGER, nearby population, outage
   "Add a Discord reminder? [5 pm] [Custom] [No thanks]". Quick-add shortcut `remind 5pm`. If the chosen time is a busy time
   (school, Muay Thai, sleep), the row says where it will land ("held to 3:05 pm") using the existing quiet-hours rules.
 - Ticking the task or habit before the time removes the message (checked on all devices). Text: "⏰ Laundry, not done yet (due today)"; never pings anyone.
+- **Repeat until done (added 29 Nov):** a "Repeat until I reply done" row (Off · 15 min · 30 min · 1 h) on tasks and habits. Repeats only in free time, max 12 a day, stop at sleep;
+  an unfinished task starts again next day. Replying `done` (or `done laundry`) under the ping ticks it in the app data and stops repeats. The Worker reads replies with a free
+  read-only Discord bot and writes the tick with a jarvis-data write token (new secrets `DISCORD_BOT_TOKEN`, `JARVIS_WRITE_TOKEN`; optional `DISCORD_OWNER_ID`). Full rules: phase-7.md "Reminders".
 - Touches: 00-core B3 shape + schema + validator, `todo.ts`, `habits.ts`, `reminders.ts` (+tests), New task / Habits UI, jarvis-mcp `add_todo`/`update_todo`/`add_habit`,
-  phase-7.md line 54, `docs/reminders-setup.md`. The Cloudflare Worker is unchanged (it only reads `reminders/queue.json`).
+  phase-7.md "Reminders", `docs/reminders-setup.md`. The Cloudflare Worker changes for the new wording and the `done` replies (one redeploy).
 
 ## 3. Resources (efficient, high quality, low token)
 **Models/effort:** mechanical builds (Parts 1, 2, 3 build, 5): Sonnet at **medium**. Design and scoring decisions (3a, 4a-4b, 6a) and the final audit: Opus at **high**
@@ -118,9 +121,11 @@ Kickoff: `Part 3 of the plan (task and habit Discord reminders). Plan in 8 lines
 - 3a Data shape and rules (section 2 detail) written into 00-core B3 and phase-7.md first; Sahaj OKs the 8-line plan.
 - 3b Engine: `planReminders` for date-only to-dos, done-before-time, per-habit times, one message per shared time; tests for: date-only task, ticked on another device, held by school, snooze, edited after due, two habits one time.
 - 3c UI: reminder chips in New task / Edit task / New habit, the one-time inline "Add a Discord reminder?" line, `remind 5pm` shortcut, busy-time landing note.
-- 3d jarvis-mcp `add_todo`/`update_todo`/`add_habit` accept `remind`; schema, validator, docs updated.
-- Done when: "Laundry" due today with 5 pm sends to Discord at 17:00 Perth; the same task ticked at 16:55 sends nothing; a habit with its own time sends at that time.
-- Sahaj does: create the laundry test task and wait for the Discord message (click-by-click given).
+- 3d jarvis-mcp `add_todo`/`update_todo`/`add_habit` accept `remind` (+ `every`); schema, validator, docs updated.
+- 3e (added 29 Nov) Worker: repeats + reply `done` (bot reads replies, ticks via write token, "✅ ticked" line); `npm run secrets` asks for the 2 new secrets; tests for done / done <name> / other text / bot / clash.
+- Done when: "Laundry" due today with 5 pm sends to Discord at 17:00 Perth; the same task ticked at 16:55 sends nothing; a habit with its own time sends at that time;
+  with "Repeat 30 min" it pings again at 17:30, and replying `done` ticks it in the app and no more pings come.
+- Sahaj does: make the Discord bot (click-by-click), run `npm run secrets` + deploy, create the laundry test task, reply `done`.
 
 ### Part 4: World map data: current wars, importance, richer descriptions (medium; 4a-4b Opus high, rest Sonnet medium; 2 sessions)
 Kickoff: `Part 4 of the plan (map data). Plan in 8 lines, wait for go.` Reads: phase-6.md, jobs/map.ts; skill world-map.
@@ -162,7 +167,7 @@ In Jarvis: the HUD vocabulary of Part 6 plus the motion system of Part 7. No sou
 
 ## 6. Decisions made (29 Nov)
 D1 install both skills before execution: **yes (section 0)** · D2 only current wars, his examples not kept: **yes (rule in section 2)** · D3 **light ice blue**, Ember kept as an option ·
-D4 daily summary task: **yes** · D5 animation and packages where they improve the UI: **yes** (package rule in 7a) · New: task/habit Discord reminders: **Part 3**.
+D4 daily summary task: **yes** · D5 animation and packages where they improve the UI: **yes** (package rule in 7a) · New: task/habit Discord reminders: **Part 3** · Repeat until a `done` reply: **Part 3 (3e)**.
 
 ## 7. Status of earlier issues A-I
 A data on: done · B Esc/X: committed, verify (P1) · C schedule fit: committed, verify (P1) · D repeat rules: committed, wording (P1) · E chart cursor: committed, verify (P1) ·

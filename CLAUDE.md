@@ -9,7 +9,8 @@ free only; fetching is plain code; quiet hours in 00-core B1.5; cards are data, 
 model-written code in the app; Jarvis never handles passwords and gets a one-tap OK
 before any payment or any message/email sent to someone.
 Secrets: never in the repo. GitHub token per device (macOS Keychain); Discord webhook
-in GitHub Actions secrets.
+in GitHub Actions secrets; reminders timer secrets (webhook, read + write tokens, Discord
+bot for `done` replies) on Cloudflare via `npm run secrets` in worker-cron/.
 Folders: app/ (React PWA), api/ (Vercel price function; api/_lib = lock + proxy code),
 middleware.js (password lock), vercel.json (hosting), mcp/ (jarvis-mcp),
 jobs/ (GitHub Actions scripts), tauri/ (Mac app, menu bar), widgets/ (iPhone Scriptable

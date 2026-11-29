@@ -12,9 +12,12 @@ advice; never invent a number; free only; secrets never in the repo or logs.
 - GitHub Actions secrets: `DISCORD_WEBHOOK_URL` = #alerts, `DISCORD_WEBHOOK_URL_2` = #reminders
   (underscore before the 2), `JARVIS_GITHUB_TOKEN` (read/write jarvis-data; was missing on
   26 Nov), optional `ALPHAVANTAGE_API_KEY`.
-- Cloudflare Worker secrets (`wrangler secret put`): `DISCORD_WEBHOOK_URL_2`,
-  `JARVIS_READ_TOKEN` (read-only fine-grained token, Contents: read on jarvis-data). KV
-  namespace for sent ids. Never commit `.dev.vars`.
+- Cloudflare Worker secrets (`npm run secrets` in worker-cron/): `DISCORD_WEBHOOK_URL_2`,
+  `JARVIS_READ_TOKEN` (read-only fine-grained token, Contents: read on jarvis-data),
+  `DISCORD_BOT_TOKEN` (read-only bot for `done` replies: View Channel + Read Message History,
+  Message Content toggle) and `JARVIS_WRITE_TOKEN` (Contents read/write on jarvis-data, only
+  used to tick what a `done` reply names). Optional var `DISCORD_OWNER_ID`. KV namespace for
+  sent ids and open pings. Never commit `.dev.vars`. Bot tokens are passwords like webhooks.
 - A webhook URL is a password: never print it (log `webhook …***`), never put it in an
   error message, regenerate in Discord if it leaks. 404 from Discord = webhook deleted: stop.
 
@@ -34,7 +37,9 @@ Strip markdown, links and `@`/`<@…>` from feed text (story titles are untruste
   decides market hours with `Intl` (Australia/Sydney, America/New_York) + holiday file.
 - Reminders: Cloudflare Worker cron every 5 min (`worker-cron/`). Free plan: 10 ms CPU,
   50 subrequests, 5 cron triggers: read only `reminders/queue.json`, `alerts/settings.json`,
-  `schedule/terms.json`. Skills: workers-best-practices, wrangler, workers-profiling.
+  `schedule/terms.json`.
+  Also (Part 3): 1 Discord read of replies while a ping is open; on `done`, tick in
+  `todos/items.json` / `habits/log.json` (sha-conditional write) and post one "✅ ticked" line. Skills: workers-best-practices, wrangler, workers-profiling.
 - Actions budget ≈ 2,000 min/month; keep total ≈ 1,300 (news 2-hourly, map 6-hourly).
 
 ## Quiet hours (Perth; compute from `ROUTINE`/`routineAt`, NOT stored blocks)
@@ -42,7 +47,7 @@ sleep 22:00–07:45 (Fri from 20:00 → runs into Sat work → frees Sat 13:00);
 08:20–15:05 Mon–Fri only inside `schedule/terms.json` (from 2027-02-02); Muay Thai Mon/Tue/
 Thu 19:00–21:00; work Sat 04:00–13:00. Alerts 5–<15%: held to next free time (school →
 15:05). Alerts ≥15%: sent now except school (held to 15:05). Block reminders in quiet time:
-dropped. To-do due: held, "(was due 10:00)". 18:00 habit: held same day or dropped.
+dropped. To-do due: held, "(was due 10:00)". Habit (own time): held same day or dropped. Repeat-until-done pings: skipped in quiet time.
 
 ## Alert rules
 Holdings + watchlist ≥ 5%; ≥ 15% also top-20 S&P 500 and ASX 200 (`market/top20.json`).

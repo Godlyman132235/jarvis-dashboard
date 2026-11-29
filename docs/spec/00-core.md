@@ -57,8 +57,10 @@ round 3 answers (22 Nov 2026, B7) folded in. This file plus the current
 
 ## B3. Data (private repo `jarvis-data`)
 ```
-todos/items.json      [{id,title,desc,due,dueTime,priority:1-4,categories[],subtasks[],done,doneAt,created,updated}]
-habits/habits.json    [{id,name,days[0-6],remindAt:"18:00",created}]
+todos/items.json      [{id,title,desc,due,dueTime,priority:1-4,categories[],subtasks[],done,doneAt,created,updated,
+                       remind?:{time:"HH:MM"}|{before:min} (+ every?:15|30|60) | null}]
+                      remind missing = at dueTime if set (as before); null = no reminder; every = repeat until done (phase-7)
+habits/habits.json    [{id,name,days[0-6],remindAt:"HH:MM"|null (own time, null = none),remindEvery?:15|30|60|null,created}]
 habits/log.json       {"YYYY-MM-DD":[habitId]}
 schedule/blocks.json  [{id,title,category,start,end,source:"app|jarvis|reconnect|routine",templateId?,color?,note?,pins[]?,
                        allDay?,location?,remindMin?(min before; missing=5, null=none),
