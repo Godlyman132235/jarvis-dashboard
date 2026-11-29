@@ -25,7 +25,14 @@ export interface Todo {
   doneAt: string | null
   created: string
   updated: string
+  /** Discord reminder (phase-7 "Reminders"): missing = at dueTime if set; null = none */
+  remind?: TodoRemind | null
 }
+
+/** A clock time on the due date, or minutes before dueTime; `every` = repeat until done (minutes). */
+export type TodoRemind = ({ time: string } | { before: number }) & { every?: RepeatEvery | null }
+export type RepeatEvery = 15 | 30 | 60
+export const REPEAT_EVERY: RepeatEvery[] = [15, 30, 60]
 
 export interface Category {
   name: string

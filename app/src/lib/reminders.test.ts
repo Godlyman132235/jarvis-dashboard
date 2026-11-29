@@ -1,7 +1,7 @@
 // Reminders (Phase 7d): planning, quiet-hours matrix, snooze, repeat rules, and what the timer sends.
 // Perth clock, fixtures only. 2026-12-01 is a Tuesday (Muay Thai 19:00-21:00, sleep from 22:00).
 import { describe, expect, it } from 'vitest'
-import { planReminders, sameQueue, type PlanInput } from './reminders'
+import { MAX_PER_DAY, planReminders, sameQueue, todoRemind, type PlanInput } from './reminders'
 import { buildReminderMessage, dueItems, withoutTicked, type Queue } from './remindersend'
 import type { Block } from './schedule'
 import type { Habit } from './habits'
@@ -109,12 +109,12 @@ describe('quiet hours (block dropped, to-do held, habit held same day or dropped
     const h = [habit('h1', 'Read')]
     const now = P('2026-12-01', '09:00')
     expect(send(plan({ now, habits: h }))).toBe(P('2026-12-01', '18:00').toISOString())
-    expect(send(plan({ now, habits: h, settings: { habitTime: '21:59' } }))).toBe(P('2026-12-01', '21:59').toISOString())
-    expect(plan({ now, habits: h, settings: { habitTime: '22:00' } }).items.filter((i) => i.date === '2026-12-01')).toHaveLength(0)
+    expect(send(plan({ now, habits: [habit('h1', 'Read', { remindAt: '21:59' })] }))).toBe(P('2026-12-01', '21:59').toISOString())
+    expect(plan({ now, habits: [habit('h1', 'Read', { remindAt: '22:00' })] }).items.filter((i) => i.date === '2026-12-01')).toHaveLength(0)
   })
 
   it('habit held to the next free time the same day (Muay Thai 19:00-21:00 -> 21:00)', () => {
-    const q = plan({ now: P('2026-12-01', '09:00'), habits: [habit('h1', 'Read')], settings: { habitTime: '19:30' } })
+    const q = plan({ now: P('2026-12-01', '09:00'), habits: [habit('h1', 'Read', { remindAt: '19:30' })] })
     expect(q.items.find((i) => i.date === '2026-12-01')).toMatchObject({ send: P('2026-12-01', '21:00').toISOString(), at: P('2026-12-01', '19:30').toISOString() })
   })
 })
@@ -125,7 +125,7 @@ describe('the 18:00 habit message', () => {
     const habits = [habit('h1', 'Read'), habit('h2', 'Gym'), habit('h3', 'Swim', { days: [3] }), habit('h4', 'Journal', { created: '2027-01-01T00:00:00Z' })]
     const q = plan({ now, habits, habitLog: { '2026-12-01': ['h1'] } })
     const today = q.items.find((i) => i.date === '2026-12-01')!
-    expect(today.id).toBe('habit|2026-12-01')
+    expect(today.id).toBe('habit|2026-12-01|18:00')
     expect(today.habits).toEqual([{ id: 'h2', name: 'Gym' }]) // h1 ticked, h3 not scheduled on a Tuesday, h4 not made yet
   })
   it('no message when everything is ticked (or nothing is scheduled)', () => {
@@ -185,11 +185,14 @@ describe('what is due, and the message', () => {
     const evil: Queue = { ...q, items: [{ ...q.items[0], title: '@everyone <@123> [click](https://evil.example) **bold**' }] }
     const m = buildReminderMessage(evil.items, P('2026-12-01', '15:56').getTime())!
     expect(m.content).not.toMatch(/@|<|https?:|\*\*click/)
+    expect(m.content).not.toContain('Reply') // a block alone has nothing to tick
     expect(m.content).toContain('starts at 16:00 (in 4 min)')
     const held = buildReminderMessage([{ id: 'x', kind: 'todo', at: 'a', send: 'a', expire: 'a', title: 'Essay', was: '10:00' }], 0)!
-    expect(held.content).toContain('To-do: Essay (was due 10:00)')
+    expect(held.content).toContain('⏰ Essay, not done yet (was due 10:00)')
+    expect(held.content).toContain('Reply **done** to tick it.')
     const hab = buildReminderMessage([{ id: 'h', kind: 'habit', at: 'a', send: 'a', expire: 'a', title: '', habits: [{ id: 'h1', name: 'Read' }, { id: 'h2', name: 'Gym' }] }], 0)!
-    expect(hab.content).toContain('Habits not ticked yet today: Read, Gym')
+    expect(hab.content).toContain('⏰ Habits not ticked yet: Read, Gym')
+    expect(hab.content).toContain('tick them all')
     expect(buildReminderMessage([], 0)).toBeNull()
   })
   it('stays under 2000 characters with many items', () => {
@@ -211,5 +214,86 @@ describe('the queue file', () => {
     const t0 = performance.now()
     plan({ now: P('2026-12-01', '15:00'), blocks, todos: Array.from({ length: 1500 }, (_, i) => todo({ id: `t${i}`, done: i % 2 === 0 })) })
     expect(performance.now() - t0).toBeLessThan(500)
+  })
+})
+
+describe('Part 3: task reminder times, per-habit times, repeat until done', () => {
+  const at = (q: Queue) => q.items.map((i) => i.send)
+  it('a date-only task with "5 pm" reminds at 17:00 on its due date; no reminder without one', () => {
+    const t = todo({ title: 'Laundry', dueTime: null, remind: { time: '17:00' } })
+    const q = plan({ now: P('2026-12-01', '09:00'), todos: [t] })
+    expect(q.items).toHaveLength(1)
+    expect(q.items[0]).toMatchObject({ id: 'todo|t1|2026-12-01T17:00', send: P('2026-12-01', '17:00').toISOString(), chain: 'todo|t1|2026-12-01T17:00', ref: 't1', due: '2026-12-01', n: 0 })
+    expect(plan({ now: P('2026-12-01', '09:00'), todos: [todo({ dueTime: null })] }).items).toHaveLength(0)
+    expect(plan({ now: P('2026-12-01', '09:00'), todos: [todo({ remind: null })] }).items).toHaveLength(0) // "No"
+  })
+  it('a missing remind keeps the old behaviour and the old id (at dueTime)', () => {
+    expect(ids(plan({ now: P('2026-12-01', '09:00'), todos: [todo({})] }))).toEqual(['todo|t1|2026-12-01T10:00'])
+  })
+  it('ticked on another device (merged as done) sends nothing', () => {
+    expect(plan({ now: P('2026-12-01', '16:55'), todos: [todo({ dueTime: null, remind: { time: '17:00' }, done: true })] }).items).toHaveLength(0)
+  })
+  it('held by school: a 10:00 reminder in term goes at 15:05 with "(was due 10:00)"', () => {
+    const q = plan({ now: P('2027-02-03', '07:00'), todos: [todo({ due: '2027-02-03', dueTime: null, remind: { time: '10:00' } })] })
+    expect(q.items[0]).toMatchObject({ send: P('2027-02-03', '15:05').toISOString(), was: '10:00' })
+  })
+  it('edited after its reminder time: skipped', () => {
+    const q = plan({ now: P('2026-12-01', '17:10'), todos: [todo({ dueTime: null, remind: { time: '17:00' }, updated: P('2026-12-01', '17:05').toISOString() })] })
+    expect(q.items).toHaveLength(0)
+  })
+  it('"1 h before" follows the task when its time moves', () => {
+    expect(todoRemind({ dueTime: '10:00', remind: { before: 60 } })?.hm).toBe('09:00')
+    expect(todoRemind({ dueTime: '14:30', remind: { before: 60 } })?.hm).toBe('13:30')
+    expect(todoRemind({ dueTime: null, remind: { before: 60 } })).toBeNull()
+    expect(todoRemind({ dueTime: '00:30', remind: { before: 60 } })).toBeNull() // would be the day before
+  })
+  it('snooze pauses a task reminder', () => {
+    const q = plan({ now: P('2026-12-01', '09:00'), todos: [todo({ dueTime: null, remind: { time: '17:00' } })], settings: { snoozeUntil: P('2026-12-01', '18:00').toISOString() } })
+    expect(q.items).toHaveLength(0)
+  })
+  it('two habits sharing a time arrive in one message; another time is its own; null = none', () => {
+    const habits = [habit('h1', 'Read', { remindAt: '17:00' }), habit('h2', 'Gym', { remindAt: '17:00' }), habit('h3', 'Swim', { remindAt: '21:30' }), habit('h4', 'Stretch', { remindAt: null })]
+    const today = plan({ now: P('2026-12-01', '09:00'), habits }).items.filter((i) => i.date === '2026-12-01')
+    expect(today.map((i) => [i.id, i.habits!.map((h) => h.name)])).toEqual([
+      ['habit|2026-12-01|17:00', ['Read', 'Gym']],
+      ['habit|2026-12-01|21:30', ['Swim']],
+    ])
+  })
+  it('repeat every 30 min: 17:00, 17:30, 18:00, 18:30 then skips Muay Thai (19:00-21:00), 21:00, 21:30, stops at sleep', () => {
+    const q = plan({ now: P('2026-12-01', '09:00'), todos: [todo({ title: 'Laundry', dueTime: null, remind: { time: '17:00', every: 30 } })] })
+    const today = q.items.filter((i) => i.send < P('2026-12-02', '00:00').toISOString())
+    expect(at({ ...q, items: today })).toEqual(['17:00', '17:30', '18:00', '18:30', '21:00', '21:30'].map((hm) => P('2026-12-01', hm).toISOString()))
+    expect(today.map((i) => i.n)).toEqual([0, 1, 2, 3, 4, 5])
+    expect(new Set(today.map((i) => i.chain))).toEqual(new Set(['todo|t1|2026-12-01T17:00']))
+    expect(today[1].id).toBe('todo|t1|2026-12-01T17:00#1')
+    // not done: it starts again the next day at 17:00 (overdue)
+    expect(q.items.some((i) => i.id === 'todo|t1|2026-12-02T17:00')).toBe(true)
+  })
+  it('repeats cap at 12 a day and keep the same ids when replanned later', () => {
+    const t = todo({ dueTime: null, remind: { time: '07:45', every: 15 } }) // Tuesday, free until Muay Thai
+    const q = plan({ now: P('2026-12-01', '07:00'), todos: [t] })
+    const today = q.items.filter((i) => i.chain === 'todo|t1|2026-12-01T07:45')
+    expect(today).toHaveLength(MAX_PER_DAY)
+    const later = plan({ now: P('2026-12-01', '08:20'), todos: [t] }).items.filter((i) => i.chain === 'todo|t1|2026-12-01T07:45')
+    expect(later.map((i) => i.id)).toEqual(today.filter((i) => Date.parse(i.expire) > P('2026-12-01', '08:20').getTime()).map((i) => i.id))
+  })
+  it('an overdue task with repeats reminds today; without repeats it is not reminded again', () => {
+    const now = P('2026-12-03', '09:00')
+    expect(ids(plan({ now, todos: [todo({ due: '2026-12-01', dueTime: null, remind: { time: '17:00', every: 60 } })] }))).toContain('todo|t1|2026-12-03T17:00')
+    expect(plan({ now, todos: [todo({ due: '2026-12-01', dueTime: null, remind: { time: '17:00' } })] }).items).toHaveLength(0)
+  })
+  it('habit repeats carry only the habits that asked for them', () => {
+    const habits = [habit('h1', 'Read', { remindAt: '17:00', remindEvery: 60 }), habit('h2', 'Gym', { remindAt: '17:00' })]
+    const q = plan({ now: P('2026-12-01', '09:00'), habits }).items.filter((i) => i.date === '2026-12-01')
+    expect(q[0].habits!.map((h) => h.name)).toEqual(['Read', 'Gym'])
+    expect(q.slice(1).every((i) => i.habits!.length === 1 && i.habits![0].name === 'Read' && i.chain === 'habit|2026-12-01|17:00')).toBe(true)
+    expect(q.map((i) => i.send)).toEqual(['17:00', '18:00', '21:00'].map((hm) => P('2026-12-01', hm).toISOString()))
+  })
+  it('message text: first, repeat and overdue', () => {
+    const base = { id: 'x', kind: 'todo' as const, at: 'a', send: 'a', expire: 'a', title: 'Laundry', due: '2026-12-01' }
+    const now = P('2026-12-01', '17:00').getTime()
+    expect(buildReminderMessage([base], now)!.content).toContain('⏰ Laundry, not done yet (due today)')
+    expect(buildReminderMessage([{ ...base, n: 2 }], now)!.content).toContain('⏰ Laundry, still not done (reminder 3)')
+    expect(buildReminderMessage([base], P('2026-12-03', '17:00').getTime())!.content).toContain('overdue since 1 Dec')
   })
 })

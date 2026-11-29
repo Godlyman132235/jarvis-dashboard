@@ -96,7 +96,7 @@ describe('what the timer does each run', () => {
     await runReminders(a.env, { now: P('2026-12-02', '07:44'), fetch: a.f, sleep })
     expect(a.posts).toHaveLength(0)
     await runReminders(a.env, { now: P('2026-12-02', '09:30'), fetch: a.f, sleep }) // timer was down; still within the held window
-    expect(a.posts[0].body.content).toContain('To-do: Essay (was due 23:00)')
+    expect(a.posts[0].body.content).toContain('⏰ Essay, not done yet (was due 23:00)')
     const late = setup(queueAt(P('2026-12-01', '15:00'), { blocks: [], todos: [{ ...todo, dueTime: '10:00' }] }))
     await runReminders(late.env, { now: P('2026-12-01', '10:31'), fetch: late.f, sleep })
     expect(late.posts).toHaveLength(0)
@@ -108,7 +108,7 @@ describe('what the timer does each run', () => {
     const a = setup(q, { log: { '2026-12-01': ['h1'] } })
     await runReminders(a.env, { now: P('2026-12-01', '18:00'), fetch: a.f, sleep })
     expect(a.posts).toHaveLength(1)
-    expect(a.posts[0].body.content).toContain('Habits not ticked yet today: Gym')
+    expect(a.posts[0].body.content).toContain('⏰ Habits not ticked yet: Gym')
     expect(a.posts[0].body.content).not.toContain('Read')
     expect(a.calls.filter((c) => c.url.includes('api.github.com')).map((c) => c.url.split('/contents/')[1])).toEqual(['reminders/queue.json', 'habits/log.json'])
     // everything ticked since the queue was built: no message, and not asked again

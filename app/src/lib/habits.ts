@@ -5,7 +5,10 @@ export interface Habit {
   id: string
   name: string
   days: number[]
-  remindAt: string
+  /** own reminder time "HH:MM"; null = no reminder */
+  remindAt: string | null
+  /** repeat until done, minutes (15/30/60) */
+  remindEvery?: 15 | 30 | 60 | null
   created: string
   updated?: string
 }

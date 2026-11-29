@@ -138,7 +138,7 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
                   id={`r-${h.id}`}
                   type="time"
                   className="field num w-auto! py-1 text-[12px]"
-                  value={h.remindAt}
+                  value={h.remindAt ?? ''}
                   onChange={(e) => e.target.value && updateHabit(h.id, { remindAt: e.target.value })}
                 />
                 <button className="btn btn-quiet ml-auto min-h-8! text-[12px] hover:text-down!" onClick={() => deleteHabit(h.id)}>
