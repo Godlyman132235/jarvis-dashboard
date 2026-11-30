@@ -179,7 +179,7 @@ export function AskJarvis() {
             send()
           }}
           className={`ask-pill flex items-center gap-1.5 rounded-[22px] border bg-[#08111a]/92 py-1.5 pr-1.5 pl-2 max-md:bg-[#08111a] shadow-[0_14px_40px_rgb(0_0_0/0.5)] backdrop-blur-md transition-[border-color,box-shadow] duration-200 max-md:backdrop-blur-none ${
-            focus ? 'border-arc/60 shadow-[0_0_0_3px_rgb(242_107_43/0.14),0_14px_40px_rgb(0_0_0/0.5)]' : 'border-rule-2'
+            focus ? 'border-arc/60 shadow-[0_0_0_3px_rgb(28_203_232/0.14),0_14px_40px_rgb(0_0_0/0.5)]' : 'border-rule-2'
           }`}
         >
           {/* Jarvis orb: navy at rest, warms while you type, flares once when an ask is saved */}
@@ -230,7 +230,7 @@ export function AskJarvis() {
             {(waiting > 0 || answers > 0) && (
               <span
                 className={`num absolute -top-0.5 -right-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10.5px] font-medium ${
-                  answers ? 'bg-arc text-[#021016] shadow-[0_0_10px_rgb(242_107_43/0.7)]' : 'bg-navy text-ink ring-1 ring-rule-2'
+                  answers ? 'bg-arc text-[#021016] shadow-[0_0_10px_rgb(28_203_232/0.7)]' : 'bg-navy text-ink ring-1 ring-rule-2'
                 }`}
               >
                 {answers || waiting}

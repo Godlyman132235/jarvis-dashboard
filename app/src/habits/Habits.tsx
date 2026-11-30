@@ -105,7 +105,7 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
             <span
               className={`h-2 w-full min-w-[18px] rounded-sm ${
                 cell === 'done'
-                  ? 'bg-arc shadow-[0_0_8px_rgb(242_107_43/0.5)]'
+                  ? 'bg-arc shadow-[0_0_8px_rgb(28_203_232/0.5)]'
                   : cell === 'missed'
                     ? 'bg-down/40'
                     : cell === 'pending'

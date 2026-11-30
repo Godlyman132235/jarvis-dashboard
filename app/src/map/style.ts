@@ -34,9 +34,9 @@ export function isHidden(l: StyleLayerLike): boolean {
  * the dark map (Part 1 triage). Clearer slate line, no blur, thicker as you zoom in; still
  * dimmer than every data colour so dots stay on top visually. */
 export const BORDER_COLOR = '#4f8196'
-/** OpenFreeMap has no land layer: the background layer is the land. Before, land was #0b0b10,
+/** OpenFreeMap has no land layer: the background layer is the land. Before (orange theme), land was #0b0b10,
  * darker than the sea, so coastlines disappeared. Land is now clearly lighter than water (a shade
- * above the page colour #0b0b10, so the globe's edge shows against space); tiles clip water polygons, so an outline would show tile seams instead. */
+ * above the page colour #04080c, so the globe's edge shows against space); tiles clip water polygons, so an outline would show tile seams instead. */
 export const LAND = '#16303d'
 export const WATER = '#07121a'
 /** Buildings (zoom 13+) a step above land so they still show */
@@ -81,5 +81,5 @@ export const START = {
   world: [[-170, -56], [180, 75]],
 } as const satisfies Record<string, [[number, number], [number, number]]>
 /** A pin's normal outline. Hotspots are rings drawn by their outline, so theirs is their colour. */
-export const strokeOf = (id: LayerId) => (id === 'waterways' ? '#f2f2f2' : id === 'hotspots' ? LAYERS.find((l) => l.id === id)!.color : '#0b0b10')
+export const strokeOf = (id: LayerId) => (id === 'waterways' ? '#f2f2f2' : id === 'hotspots' ? LAYERS.find((l) => l.id === id)!.color : '#04080c')
 

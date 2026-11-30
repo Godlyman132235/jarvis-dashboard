@@ -1,10 +1,12 @@
 # Phase 1 — Look, home, To-do, habits
 
-## Design tokens (from Sahaj's screenshot; approved)
-bg `#0B0B10`; glow navy `#1A2240` (bottom-left) + ember `#3A1A0E` (top-right) at low
-opacity; card `#1A1B26`; border `#262838`; text `#F2F2F2` / `#9A9AA8`; accent `#F26B2B`
-(hover `#FF8A3D`); up `#2BB673`; down `#E5484D`. Sans for UI, monospace for numbers,
-serif italic for subtitles. Radius 10–12px.
+## Design tokens (HUD theme, Sahaj's fix-up 30 Nov 2026; replaces the orange set)
+bg `#04080C` with a faint 48px cyan grid; glow deep blue `#0A223E` (bottom-left) + teal
+`#083E52` (top-right); card `#0A141C`→`#060E15`; border `#12303D` / `#1B4252`; text `#E4F4F8` /
+`#93ADB8` / faint `#6E8B98`; accent `#1CCBE8` (hover `#67E8FF`); warn (stale, errors) `#FF8A3D`;
+up `#2BB673`; down `#E5484D`. Sans for UI, monospace for numbers, mono capitals for titles
+and labels. Cards: radius 4px with cyan corner brackets (top-left, bottom-right). Data colours
+(map layers, categories, priorities) keep their own hues. Source of truth: app/src/index.css.
 **Build a style sample page first; Sahaj approves before anything else.**
 
 ## Home grid (desktop >=1200px: 4 columns ~18/32/32/18%)

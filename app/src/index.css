@@ -20,6 +20,7 @@
   --color-faint: #6e8b98; /* ≥4.5:1 on cards and sheets (WCAG AA) */
   --color-up: #2bb673;
   --color-down: #e5484d;
+  --color-warn: #ff8a3d; /* stale / not counted / errors: amber, apart from the cyan accent */
   --color-sheet: #071019; /* popups, stories, full pages: one step under the cards */
 
   /* Depth: a 1px top highlight (light from above) plus a soft drop. Cards sit low, popups float. */
@@ -84,6 +85,8 @@ body::before {
   animation: scan 11s linear 1.2s infinite;
 }
 @keyframes scan { to { transform: translateY(100vh); } }
+/* phones: lighter motion (00-core B2), no ambient scan */
+@media (max-width: 767px), (pointer: coarse) { body::before { display: none; } }
 
 /* The two corner glows: deep blue bottom-left (calm), arc cyan top-right. */
 .sky::before,
@@ -146,7 +149,7 @@ body::before {
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .card {
-      animation: wipe-in linear both;
+      animation: wipe-in linear backwards; /* no fill after: the card keeps no clip (menus inside can overflow) */
       animation-timeline: view();
       animation-range: entry 0% entry 55%;
     }

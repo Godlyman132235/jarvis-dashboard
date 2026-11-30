@@ -7,7 +7,7 @@ import { useStore } from '../lib/store'
 import type { Line } from './Chart'
 
 export const HOLDING_COLORS = ['#F2C14E', '#4FD1C5', '#F78FB3', '#9AE66E', '#6FA8FF', '#E8A87C', '#C3A6FF', '#7FDBDA']
-export const MINE = { id: 'mine', label: 'My holdings', color: '#1ccbe8' }
+export const MINE = { id: 'mine', label: 'My holdings', color: '#E4F4F8' } // bright white-cyan: apart from every holding colour
 
 const fxUrl = (c: string, date: string) => `/api/fx?base=${c}&to=AUD&date=${date}`
 

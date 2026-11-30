@@ -10,7 +10,7 @@ export function NoData({ reason, className = '' }: { reason: string; className?:
 
 export function StalePill({ at }: { at: string }) {
   return (
-    <span className="num inline-flex items-center rounded-[4px] border border-arc/50 bg-dim-arc/40 px-1 text-[10px] leading-[15px] text-arc-hot" title={`Last good value from ${asOfLabel(at)}. The price service did not answer.`}>
+    <span className="num inline-flex items-center rounded-[4px] border border-warn/50 bg-warn/10 px-1 text-[10px] leading-[15px] text-warn" title={`Last good value from ${asOfLabel(at)}. The price service did not answer.`}>
       stale {asOfLabel(at)}
     </span>
   )

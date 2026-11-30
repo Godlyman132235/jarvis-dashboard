@@ -60,7 +60,7 @@ export function Check({ todo, onTick }: { todo: Todo; onTick: () => void }) {
           aria-hidden
           className="pointer-events-none absolute top-1/2 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full"
           initial={{ y: -2, opacity: 1, backgroundColor: '#67e8ff', scale: 1 }}
-          animate={{ y: -22, opacity: 0, backgroundColor: '#1A2240', scale: 0.4 }}
+          animate={{ y: -22, opacity: 0, backgroundColor: '#0c2238', scale: 0.4 }}
           transition={{ duration: 0.6, ease: 'easeOut' }}
         />
       )}

@@ -149,7 +149,7 @@ export function NewTask() {
           }}
           className="group flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13.5px] text-mute transition-colors hover:text-ink"
         >
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-arc text-[#021016] shadow-[0_0_14px_rgb(242_107_43/0.45)] transition-transform group-hover:scale-105">
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-arc text-[#021016] shadow-[0_0_14px_rgb(28_203_232/0.45)] transition-transform group-hover:scale-105">
             <Plus className="h-3.5 w-3.5" />
           </span>
           New task

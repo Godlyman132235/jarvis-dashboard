@@ -82,7 +82,7 @@ describe('pin outlines and first view', () => {
   it('hotspot rings keep their own colour (they were repainted black after a pick)', () => {
     expect(strokeOf('hotspots')).toBe(LAYERS.find((l) => l.id === 'hotspots')!.color)
     expect(strokeOf('waterways')).toBe('#f2f2f2')
-    expect(strokeOf('natural')).toBe('#0b0b10')
+    expect(strokeOf('natural')).toBe('#04080c')
   })
   it('home frames Australia; the full map spans every inhabited latitude and longitude', () => {
     const [[w, s], [e, n]] = START.australia

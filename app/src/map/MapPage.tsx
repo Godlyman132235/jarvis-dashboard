@@ -51,7 +51,7 @@ function LayerRail({ counts }: { counts: Record<string, number> }) {
               </button>
               <div className="pl-[18px] text-[10px] leading-snug text-faint">
                 {liveAt ? <>live · {when(liveAt)}</> : m ? <>updated {when(m.asOf)}{m.built ? ` · built ${m.built}` : ''}</> : <>[NO DATA: layer not built yet]</>}
-                {m?.stale && <span className="text-arc-hot"> · stale ({m.error})</span>}
+                {m?.stale && <span className="text-warn"> · stale ({m.error})</span>}
                 {m?.limits && <div className="text-faint/90">{m.limits}</div>}
                 {l.id === 'weather' && (
                   <div>

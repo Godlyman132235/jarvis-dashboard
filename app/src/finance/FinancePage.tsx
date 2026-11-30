@@ -79,7 +79,7 @@ function Summary({ h }: { h: ReturnType<typeof useHoldings> }) {
         {h.fxInfo.map(({ c, fx }) => (
           <span key={c}> · {c}→AUD {fx ? `${fx.rate.toFixed(4)} (${fx.source.split(' ')[0]}, ${fx.date})` : '…'}</span>
         ))}
-        {t.excluded.length > 0 && <span className="text-arc-hot"> · Not in totals: {t.excluded.map((e) => `${e.ticker} (${e.reason})`).join(', ')}</span>}
+        {t.excluded.length > 0 && <span className="text-warn"> · Not in totals: {t.excluded.map((e) => `${e.ticker} (${e.reason})`).join(', ')}</span>}
       </div>
     </div>
   )

@@ -33,7 +33,7 @@ export function Tabs({ tab, setTab, layoutKey }: { tab: TabId; setTab: (t: TabId
             {on && (
               <motion.span
                 layoutId={`tab-${layoutKey}`}
-                className="absolute inset-x-1.5 -bottom-px h-[2px] rounded-full bg-arc shadow-[0_0_12px_rgb(242_107_43/0.7)]"
+                className="absolute inset-x-1.5 -bottom-px h-[2px] rounded-full bg-arc shadow-[0_0_12px_rgb(28_203_232/0.7)]"
                 transition={{ type: 'spring', stiffness: 500, damping: 40 }}
               />
             )}

@@ -69,7 +69,7 @@ export default function Glance() {
             </p>
             <p className="num m-0 text-[11px] text-faint">
               {usdValue !== null ? `${money(usdValue, 'USD')} · ` : '[NO DATA: no USD rate] · '}
-              {h.fresh.stale && h.fresh.oldest ? <span className="text-arc-hot">stale {asOfLabel(h.fresh.oldest)}</span> : h.fresh.oldest ? `${h.fresh.source}, ${asOfLabel(h.fresh.oldest)}` : 'waiting for prices'}
+              {h.fresh.stale && h.fresh.oldest ? <span className="text-warn">stale {asOfLabel(h.fresh.oldest)}</span> : h.fresh.oldest ? `${h.fresh.source}, ${asOfLabel(h.fresh.oldest)}` : 'waiting for prices'}
             </p>
           </>
         ) : (

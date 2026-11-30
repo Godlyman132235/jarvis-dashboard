@@ -40,7 +40,7 @@ function Status() {
   return (
     <p className="m-0 text-[11px] text-faint">
       {meta ? `Updated ${ago(meta.built)} · ${ok}/${meta.feeds.length} feeds · ${source}` : loading ? 'Loading news…' : ''}
-      {stale && <span className="text-arc-hot"> · stale{error ? ` (${error})` : ''}</span>}
+      {stale && <span className="text-warn"> · stale{error ? ` (${error})` : ''}</span>}
       {!meta && error && !loading && <span>[NO DATA: {error}]</span>}
     </p>
   )
