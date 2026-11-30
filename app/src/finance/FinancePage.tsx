@@ -17,7 +17,7 @@ const STRIP = [...INDEXES.map((i) => ({ symbol: i.symbol, label: i.short })), { 
 export function CommandBar({ onOpen, inputRef }: { onOpen: (s: string) => void; inputRef: React.RefObject<HTMLInputElement | null> }) {
   const [v, setV] = useState('')
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[10px] border border-rule bg-[#0f1017] px-2 py-1.5">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[10px] border border-rule bg-[#08111a] px-2 py-1.5">
       <form
         className="flex min-w-[220px] flex-1 items-center gap-2 sm:max-w-[340px]"
         onSubmit={(e) => {
@@ -30,7 +30,7 @@ export function CommandBar({ onOpen, inputRef }: { onOpen: (s: string) => void; 
           }
         }}
       >
-        <span className="num text-[13px] text-ember" aria-hidden>›</span>
+        <span className="num text-[13px] text-arc" aria-hidden>›</span>
         <input
           ref={inputRef}
           value={v}
@@ -43,7 +43,7 @@ export function CommandBar({ onOpen, inputRef }: { onOpen: (s: string) => void; 
           className="num min-w-0 flex-1 bg-transparent py-1 text-[13px] text-ink uppercase placeholder:text-faint placeholder:normal-case focus:outline-none"
         />
         <kbd className="num hidden rounded border border-rule-2 px-1.5 text-[10.5px] text-faint sm:inline">/</kbd>
-        <button className="num rounded-[5px] bg-ember px-2 py-0.5 text-[11px] font-semibold text-[#160a04] hover:bg-ember-hot">GO</button>
+        <button className="num rounded-[5px] bg-arc px-2 py-0.5 text-[11px] font-semibold text-[#021016] hover:bg-arc-hot">GO</button>
       </form>
       <div className="scroll-quiet -mx-1 flex min-w-0 basis-full items-center gap-0.5 overflow-x-auto lg:flex-1 lg:basis-auto lg:justify-end">
         {STRIP.map((s) => <QuoteCell key={s.symbol} symbol={s.symbol} label={s.label} onOpen={onOpen} />)}
@@ -79,7 +79,7 @@ function Summary({ h }: { h: ReturnType<typeof useHoldings> }) {
         {h.fxInfo.map(({ c, fx }) => (
           <span key={c}> · {c}→AUD {fx ? `${fx.rate.toFixed(4)} (${fx.source.split(' ')[0]}, ${fx.date})` : '…'}</span>
         ))}
-        {t.excluded.length > 0 && <span className="text-ember-hot"> · Not in totals: {t.excluded.map((e) => `${e.ticker} (${e.reason})`).join(', ')}</span>}
+        {t.excluded.length > 0 && <span className="text-arc-hot"> · Not in totals: {t.excluded.map((e) => `${e.ticker} (${e.reason})`).join(', ')}</span>}
       </div>
     </div>
   )
@@ -98,9 +98,9 @@ function HoldingRow({ ticker, rows, selected, onOpen, onSelect }: { ticker: stri
   return (
     <>
       <tr aria-selected={selected} onClick={onSelect} onDoubleClick={() => onOpen(ticker)}
-        className={`cursor-default border-b border-rule/60 ${selected ? 'bg-ember/[0.08]' : 'hover:bg-white/[0.03]'}`}>
+        className={`cursor-default border-b border-rule/60 ${selected ? 'bg-arc/[0.08]' : 'hover:bg-white/[0.03]'}`}>
         <td className="py-1.5 pr-2 pl-3 text-left">
-          <button className="font-sans text-[12.5px] font-semibold text-ink hover:text-ember-hot" onClick={() => onOpen(ticker)}>{displayTicker(ticker)}</button>
+          <button className="font-sans text-[12.5px] font-semibold text-ink hover:text-arc-hot" onClick={() => onOpen(ticker)}>{displayTicker(ticker)}</button>
           {rows.length > 1 && <button className="ml-1.5 text-[10.5px] text-faint hover:text-ink" onClick={(e) => { e.stopPropagation(); setOpen(!open) }} aria-expanded={open}>{rows.length} lots {open ? '▴' : '▾'}</button>}
           <div className="flex gap-1">{quote?.delayed && <DelayedPill />}{quote?.stale && <StalePill at={quote.asOf} />}</div>
         </td>
@@ -159,14 +159,14 @@ function Holdings({ onOpen, onEdit }: { onOpen: (s: string) => void; onEdit: () 
   return (
     <Box label="Holdings" className="flex flex-col">
       <Head title="Holdings" source={h.rows.length ? 'Prices: Yahoo Finance · FX: Frankfurter (ECB)' : undefined}>
-        {h.lots.length > 0 && <button className="text-[11.5px] text-ember-hot hover:underline" onClick={onEdit}>Edit lots</button>}
+        {h.lots.length > 0 && <button className="text-[11.5px] text-arc-hot hover:underline" onClick={onEdit}>Edit lots</button>}
       </Head>
       {h.lots.length ? (
         <>
           <Summary h={h} />
           <div className="scroll-quiet overflow-x-auto" tabIndex={0} onKeyDown={onKey} aria-label="Holdings table, arrow keys to move, Enter to open">
             <table className="num w-full min-w-[620px] border-collapse text-[12.5px]">
-              <thead className="sticky top-0 bg-[#0f1017]">
+              <thead className="sticky top-0 bg-[#08111a]">
                 <tr className="border-b border-rule text-[10.5px] text-faint">
                   {th('Ticker', 'ticker', true)}{th('Units')}{th('Last')}{th('Day', 'day')}{th('Value A$', 'value')}{th('Gain A$', 'gain')}{th('Gain %', 'pct')}{th('Gain (own ccy)')}
                 </tr>
@@ -181,7 +181,7 @@ function Holdings({ onOpen, onEdit }: { onOpen: (s: string) => void; onEdit: () 
         <div className="max-w-[46ch] space-y-3 px-3 py-4">
           <p className="m-0 text-[14px] font-medium text-ink">No holdings yet</p>
           <p className="m-0 text-[13px] leading-relaxed text-mute">Add each time you bought: ticker, units, price and date. Your value in A$, your gains and how you compare with the Nasdaq, S&P 500 and ASX 200 then show here.</p>
-          <button className="btn btn-ember" onClick={onEdit}>Add holdings</button>
+          <button className="btn btn-arc" onClick={onEdit}>Add holdings</button>
         </div>
       )}
     </Box>

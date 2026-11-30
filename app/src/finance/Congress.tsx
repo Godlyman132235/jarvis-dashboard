@@ -63,7 +63,7 @@ function Trades({ f }: { f: Filing }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
         <NoData reason={`this report could not be read (${s.error})`} />
         <button className="text-[11px] text-mute underline hover:text-ink" onClick={() => { setS(null); setAttempt(attempt + 1) }}>Try again</button>
-        <a className="text-[11px] text-ember-hot hover:underline" href={f.url} target="_blank" rel="noreferrer">Open the PDF</a>
+        <a className="text-[11px] text-arc-hot hover:underline" href={f.url} target="_blank" rel="noreferrer">Open the PDF</a>
       </div>
     )
   const { a } = s
@@ -113,7 +113,7 @@ function Trades({ f }: { f: Filing }) {
         </div>
       )}
       <p className="m-0 mt-1.5 text-[10.5px] text-faint">
-        Source: <a className="text-ember-hot hover:underline" href={a.source} target="_blank" rel="noreferrer">House Clerk report PDF {a.doc}</a> · read {asOfLabel(a.fetched)} · amounts are ranges the member reported, not exact dollars
+        Source: <a className="text-arc-hot hover:underline" href={a.source} target="_blank" rel="noreferrer">House Clerk report PDF {a.doc}</a> · read {asOfLabel(a.fetched)} · amounts are ranges the member reported, not exact dollars
       </p>
     </div>
   )
@@ -183,7 +183,7 @@ export default function Congress(_: { onOpen: (s: string) => void }) {
             <ol className="m-0 space-y-1 p-0">
               {active.map((a) => (
                 <li key={a.name + a.district} className="flex list-none items-center gap-2 text-[12.5px]">
-                  <button className="min-w-0 flex-1 truncate text-left text-ink hover:text-ember-hot" onClick={() => setQ(a.name.replace(/^Hon\.\s*/, ''))}>{a.name.replace(/^Hon\.\s*/, '')}</button>
+                  <button className="min-w-0 flex-1 truncate text-left text-ink hover:text-arc-hot" onClick={() => setQ(a.name.replace(/^Hon\.\s*/, ''))}>{a.name.replace(/^Hon\.\s*/, '')}</button>
                   <span className="num text-[11px] text-faint">{a.district}</span>
                   <span className="num w-6 text-right text-mute">{a.count}</span>
                 </li>
@@ -194,7 +194,7 @@ export default function Congress(_: { onOpen: (s: string) => void }) {
           <div className="min-w-0">
             <div className="scroll-quiet max-h-[340px] overflow-auto">
               <table className="num w-full min-w-[520px] border-collapse text-[12.5px]">
-                <thead className="sticky top-0 bg-[#0f1017]">
+                <thead className="sticky top-0 bg-[#08111a]">
                   <tr className="border-b border-rule text-[10.5px] text-faint">
                     <th scope="col" className="py-1.5 pl-3 text-left font-medium">Filed</th>
                     <th scope="col" className="px-2 text-left font-medium">Member</th>
@@ -212,7 +212,7 @@ export default function Congress(_: { onOpen: (s: string) => void }) {
                           <td className="py-1.5 pl-3 text-left text-mute">{f.filed}</td>
                           <td className="px-2 text-left font-sans text-ink">{f.name.replace(/^Hon\.\s*/, '')}</td>
                           <td className="px-2 text-left text-faint">{f.district}</td>
-                          <td className="px-2 text-left"><a className="text-ember-hot hover:underline" href={f.url} target="_blank" rel="noreferrer">PDF {f.electronic ? '' : '(scanned)'}</a></td>
+                          <td className="px-2 text-left"><a className="text-arc-hot hover:underline" href={f.url} target="_blank" rel="noreferrer">PDF {f.electronic ? '' : '(scanned)'}</a></td>
                           <td className="pr-3 pl-2 text-left">
                             <button className="text-mute hover:text-ink" aria-expanded={isOpen} aria-controls={`ptr-${f.docId}`} onClick={() => toggle(f.docId)}>
                               <span aria-hidden className="mr-1 text-[0.8em]">{isOpen ? '▾' : '▸'}</span>{isOpen ? 'Hide trades' : 'Show trades'}

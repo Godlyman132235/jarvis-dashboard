@@ -44,7 +44,7 @@ function Ranges({ value, onChange }: { value: RangeId; onChange: (r: RangeId) =>
         const label = r.id === 'Since buy' ? 'Max' : r.id
         return (
           <button key={r.id} role="radio" aria-checked={value === r.id} onClick={() => onChange(r.id)}
-            className={`num rounded-[5px] px-1.5 py-0.5 text-[11px] ${value === r.id ? 'bg-ember/15 text-ember-hot' : 'text-mute hover:text-ink'}`}>{label}</button>
+            className={`num rounded-[5px] px-1.5 py-0.5 text-[11px] ${value === r.id ? 'bg-arc/15 text-arc-hot' : 'text-mute hover:text-ink'}`}>{label}</button>
         )
       })}
     </div>
@@ -227,7 +227,7 @@ export default function StockPage({ symbol, onBack }: { symbol: string; onBack: 
         {table?.years.length ? (
           <div className="scroll-quiet overflow-x-auto">
             <table className="num w-full min-w-[640px] border-collapse text-[12.5px]">
-              <thead className="sticky top-0 bg-[#0f1017]">
+              <thead className="sticky top-0 bg-[#08111a]">
                 <tr className="border-b border-rule text-[10.5px] text-faint">
                   <th scope="col" className="py-1.5 pl-3 text-left font-medium">US$ · fiscal year to</th>
                   {table.years.map((y) => <th key={y.end} scope="col" className="px-2 text-right font-medium" title={`10-K filed ${y.filed}`}>{y.end}</th>)}
@@ -290,7 +290,7 @@ export default function StockPage({ symbol, onBack }: { symbol: string; onBack: 
               </p>
               <div className="scroll-quiet max-h-[260px] overflow-auto">
                 <table className="num w-full min-w-[520px] border-collapse text-[12px]">
-                  <thead className="sticky top-0 bg-[#0f1017]"><tr className="border-b border-rule text-[10.5px] text-faint">{['Date', 'Insider', 'Type', 'Shares', 'Price', 'Held after'].map((x, i) => <th key={x} scope="col" className={`px-2 py-1.5 font-medium ${i < 3 ? 'text-left' : 'text-right'} ${i === 0 ? 'pl-3' : ''}`}>{x}</th>)}</tr></thead>
+                  <thead className="sticky top-0 bg-[#08111a]"><tr className="border-b border-rule text-[10.5px] text-faint">{['Date', 'Insider', 'Type', 'Shares', 'Price', 'Held after'].map((x, i) => <th key={x} scope="col" className={`px-2 py-1.5 font-medium ${i < 3 ? 'text-left' : 'text-right'} ${i === 0 ? 'pl-3' : ''}`}>{x}</th>)}</tr></thead>
                   <tbody>
                     {insiders.map((r, i) => (
                       <tr key={i} className="border-b border-rule/50 hover:bg-white/[0.03]">
@@ -320,7 +320,7 @@ export default function StockPage({ symbol, onBack }: { symbol: string; onBack: 
                 <li key={f.url} className="flex list-none items-center gap-3 border-b border-rule/50 px-3 py-1 text-[12px]">
                   <span className="num w-20 text-mute">{f.date}</span>
                   <span className="num w-16 font-semibold text-ink">{f.form}</span>
-                  <a className="min-w-0 flex-1 truncate text-mute hover:text-ember-hot" href={f.url} target="_blank" rel="noreferrer">{f.desc ?? f.form}{f.report ? ` · period ${f.report}` : ''}</a>
+                  <a className="min-w-0 flex-1 truncate text-mute hover:text-arc-hot" href={f.url} target="_blank" rel="noreferrer">{f.desc ?? f.form}{f.report ? ` · period ${f.report}` : ''}</a>
                 </li>
               ))}
             </ul>
@@ -332,7 +332,7 @@ export default function StockPage({ symbol, onBack }: { symbol: string; onBack: 
             <NoData reason="reading customers, suppliers and concentration from the 10-K text is not built yet" />
             {co.data?.filings.find((f) => f.form === '10-K') && (
               <p className="m-0 text-[12px] text-mute">Until then, the latest annual report lists them under “Customers” and “Concentration”:{' '}
-                <a className="text-ember-hot hover:underline" href={co.data.filings.find((f) => f.form === '10-K')!.url} target="_blank" rel="noreferrer">open the 10-K</a>.
+                <a className="text-arc-hot hover:underline" href={co.data.filings.find((f) => f.form === '10-K')!.url} target="_blank" rel="noreferrer">open the 10-K</a>.
               </p>
             )}
           </div>

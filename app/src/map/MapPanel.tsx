@@ -55,7 +55,7 @@ export function MapPanel({ onOpen }: { onOpen: () => void }) {
   const updated = Object.values(data.meta).map((m) => m.asOf).sort().at(-1)
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pb-3">
-      <div ref={box} className={`relative min-h-[150px] flex-1 overflow-hidden rounded-lg border border-rule bg-[#0b0b10] ${isPhone ? 'border-0 bg-transparent' : ''}`}>
+      <div ref={box} className={`relative min-h-[150px] flex-1 overflow-hidden rounded-lg border border-rule bg-[#04080c] ${isPhone ? 'border-0 bg-transparent' : ''}`}>
         {isPhone ? (
           <Preview hotspots={hot} natural={natural} onOpen={onOpen} />
         ) : visible ? (

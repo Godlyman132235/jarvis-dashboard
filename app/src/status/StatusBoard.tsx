@@ -45,8 +45,8 @@ export function StatusBoard() {
         <span className="ml-auto text-faint">{checked ? `Checked ${asOfLabel(checked)}` : 'Checking…'}</span>
         <button className="btn btn-quiet min-h-8! text-[12.5px]" onClick={() => void refreshHealth()}>Check now</button>
       </div>
-      {error && <p className="m-0 text-[13px] text-ember-hot">{error}</p>}
-      <ul className="m-0 overflow-hidden rounded-[10px] border border-rule bg-[#0f1017] p-0" aria-label="Status of each part of Jarvis">
+      {error && <p className="m-0 text-[13px] text-arc-hot">{error}</p>}
+      <ul className="m-0 overflow-hidden rounded-[10px] border border-rule bg-[#08111a] p-0" aria-label="Status of each part of Jarvis">
         {health && PARTS.map((p) => <Row key={p} name={PART_NAME[p]} item={health[p]} />)}
         <Row name="Sync (this device)" item={syncItem} />
       </ul>

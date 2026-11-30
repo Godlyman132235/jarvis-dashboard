@@ -31,8 +31,8 @@ function restyle(map: MLMap): string | undefined {
   }
   for (const l of map.getStyle().layers ?? []) {
     if (l.type !== 'symbol' || !l.id.startsWith('place_')) continue
-    set(l.id, 'text-color', l.id.startsWith('place_country') ? '#9a9aa8' : '#83849a')
-    set(l.id, 'text-halo-color', 'rgba(11,11,16,0.85)')
+    set(l.id, 'text-color', l.id.startsWith('place_country') ? '#93adb8' : '#6e8b98')
+    set(l.id, 'text-halo-color', 'rgba(4,8,12,0.85)')
     set(l.id, 'text-halo-width', 1.2)
   }
   // only country borders and bigger places; every label in English (rules + tests in style.ts)
@@ -61,7 +61,7 @@ function addLayers(map: MLMap, before: string | undefined) {
     }
     if (id === 'hotspots') {
       map.addLayer({ id: `${id}-pt`, type: 'circle', source: id, paint: { 'circle-color': 'rgba(0,0,0,0)', 'circle-radius': radius(11), 'circle-stroke-color': strokeOf(id), 'circle-stroke-width': 2 } }, before)
-      map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, layout: { 'text-field': ['concat', '#', ['get', 'rank']], 'text-font': FONT, 'text-size': 11, 'text-offset': [0, -1.9], 'text-allow-overlap': true }, paint: { 'text-color': c, 'text-halo-color': 'rgba(11,11,16,0.9)', 'text-halo-width': 1.2 } })
+      map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, layout: { 'text-field': ['concat', '#', ['get', 'rank']], 'text-font': FONT, 'text-size': 11, 'text-offset': [0, -1.9], 'text-allow-overlap': true }, paint: { 'text-color': c, 'text-halo-color': 'rgba(4,8,12,0.9)', 'text-halo-width': 1.2 } })
       continue
     }
     const base = id === 'bases' ? 2.2 : id === 'military' ? 3 : id === 'nuclear' ? 3 : id === 'waterways' ? 6 : 4
@@ -77,9 +77,9 @@ function addLayers(map: MLMap, before: string | undefined) {
       },
     }, before)
     if (id === 'military')
-      map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, minzoom: 4, layout: { 'text-field': ['get', 'title'], 'text-font': FONT, 'text-size': 10, 'text-offset': [0, 1.1], 'text-anchor': 'top' }, paint: { 'text-color': c, 'text-halo-color': 'rgba(11,11,16,0.9)', 'text-halo-width': 1 } })
+      map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, minzoom: 4, layout: { 'text-field': ['get', 'title'], 'text-font': FONT, 'text-size': 10, 'text-offset': [0, 1.1], 'text-anchor': 'top' }, paint: { 'text-color': c, 'text-halo-color': 'rgba(4,8,12,0.9)', 'text-halo-width': 1 } })
     if (id === 'waterways')
-      map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, minzoom: 2.5, layout: { 'text-field': ['get', 'title'], 'text-font': FONT, 'text-size': 10, 'text-offset': [0, 1.2], 'text-anchor': 'top' }, paint: { 'text-color': '#c9cad4', 'text-halo-color': 'rgba(11,11,16,0.9)', 'text-halo-width': 1 } })
+      map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, minzoom: 2.5, layout: { 'text-field': ['get', 'title'], 'text-font': FONT, 'text-size': 10, 'text-offset': [0, 1.2], 'text-anchor': 'top' }, paint: { 'text-color': '#c9cad4', 'text-halo-color': 'rgba(4,8,12,0.9)', 'text-halo-width': 1 } })
   }
 }
 
@@ -131,7 +131,7 @@ export default function MapView({
     const m = map.current
     if (!m || !ready.current) return
     const sel = latest.current.selectedId ?? ''
-    for (const { id } of LAYERS) if (m.getLayer(`${id}-pt`)) m.setPaintProperty(`${id}-pt`, 'circle-stroke-color', ['case', ['==', ['get', 'id'], sel], '#ff8a3d', strokeOf(id)])
+    for (const { id } of LAYERS) if (m.getLayer(`${id}-pt`)) m.setPaintProperty(`${id}-pt`, 'circle-stroke-color', ['case', ['==', ['get', 'id'], sel], '#67e8ff', strokeOf(id)])
   }
 
   useEffect(() => {

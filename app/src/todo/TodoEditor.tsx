@@ -167,7 +167,7 @@ export function TodoEditor({ todo, onClose }: { todo: Todo; onClose: () => void 
                 checked={st.done}
                 aria-label={`Subtask ${st.title}`}
                 onChange={() => set({ subtasks: todo.subtasks.map((x) => (x.id === st.id ? { ...x, done: !x.done } : x)) })}
-                className="h-4 w-4 accent-[#F26B2B]"
+                className="h-4 w-4 accent-[#1ccbe8]"
               />
               <span className={`flex-1 text-[14px] ${st.done ? 'text-faint line-through' : ''}`}>{st.title}</span>
               <button

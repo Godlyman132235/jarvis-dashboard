@@ -111,7 +111,7 @@ export function RepeatPicker({ id, value, onChange }: { id: string; value: strin
                 onChange(r)
               }}
               className={`min-h-8 rounded-full border px-3 text-[12px] transition-colors ${
-                on ? 'border-ember/70 bg-ember/10 text-ink' : 'border-rule text-mute hover:border-rule-2 hover:text-ink'
+                on ? 'border-arc/70 bg-arc/10 text-ink' : 'border-rule text-mute hover:border-rule-2 hover:text-ink'
               }`}
             >
               {r ? r.replace('every ', 'Every ') : "Doesn't repeat"}
@@ -124,7 +124,7 @@ export function RepeatPicker({ id, value, onChange }: { id: string; value: strin
           aria-checked={typing}
           onClick={() => setTyping(true)}
           className={`min-h-8 rounded-full border px-3 text-[12px] transition-colors ${
-            typing ? 'border-ember/70 bg-ember/10 text-ink' : 'border-rule text-mute hover:border-rule-2 hover:text-ink'
+            typing ? 'border-arc/70 bg-arc/10 text-ink' : 'border-rule text-mute hover:border-rule-2 hover:text-ink'
           }`}
         >
           Custom

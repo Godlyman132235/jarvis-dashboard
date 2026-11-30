@@ -52,7 +52,7 @@ function RemindAsk({ id, title, onDone }: { id: string; title: string; onDone: (
           }}
         >
           <input type="time" aria-label="Reminder time (Perth)" className="field num w-auto! py-1.5! text-[13px]" value={hm} onChange={(e) => setHm(e.target.value)} autoFocus />
-          <button className="btn btn-ember min-h-8! px-3! text-[12px]" disabled={!hm}>
+          <button className="btn btn-arc min-h-8! px-3! text-[12px]" disabled={!hm}>
             Set
           </button>
         </form>
@@ -149,7 +149,7 @@ export function NewTask() {
           }}
           className="group flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13.5px] text-mute transition-colors hover:text-ink"
         >
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-ember text-[#160a04] shadow-[0_0_14px_rgb(242_107_43/0.45)] transition-transform group-hover:scale-105">
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-arc text-[#021016] shadow-[0_0_14px_rgb(242_107_43/0.45)] transition-transform group-hover:scale-105">
             <Plus className="h-3.5 w-3.5" />
           </span>
           New task
@@ -195,7 +195,7 @@ export function NewTask() {
                   {error ? (
                     <span className="text-down">{error}</span>
                   ) : hints.length ? (
-                    <span className="num text-ember-hot">Will set: {hints.join('  ')}</span>
+                    <span className="num text-arc-hot">Will set: {hints.join('  ')}</span>
                   ) : (
                     <span className="text-faint">Shortcuts work here too: fri, 5pm, p1, #School.</span>
                   )}
@@ -269,7 +269,7 @@ export function NewTask() {
               </Field>
 
               <div className="flex items-center gap-2 pt-1">
-                <button type="submit" className="btn btn-ember flex-1">
+                <button type="submit" className="btn btn-arc flex-1">
                   Add task
                 </button>
                 <button type="button" className="btn btn-quiet" onClick={close}>

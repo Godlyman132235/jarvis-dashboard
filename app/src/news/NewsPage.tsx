@@ -1,7 +1,8 @@
 // News pages and home panels. Sections (phase 5): India, Australia, USA (first), World,
 // Geopolitics, Economy & markets, My stocks. Finance news on the home screen follows the
 // portfolio chart: click a line and it filters to that ticker.
-import { useMemo, useState } from 'react'
+import { motion } from 'motion/react'
+import { useId, useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Story } from './core'
 import { pickTicker, useNews, usePickedTicker } from './data'
@@ -39,13 +40,14 @@ function Status() {
   return (
     <p className="m-0 text-[11px] text-faint">
       {meta ? `Updated ${ago(meta.built)} · ${ok}/${meta.feeds.length} feeds · ${source}` : loading ? 'Loading news…' : ''}
-      {stale && <span className="text-ember-hot"> · stale{error ? ` (${error})` : ''}</span>}
+      {stale && <span className="text-arc-hot"> · stale{error ? ` (${error})` : ''}</span>}
       {!meta && error && !loading && <span>[NO DATA: {error}]</span>}
     </p>
   )
 }
 
 export function NewsPage({ initial = 'IN' }: { initial?: SectionId }) {
+  const tabs = useId() // own sliding highlight per tab bar (home card and full page can both be open)
   const { stories, outlets, loading, error } = useNews()
   const mine = useMine()
   const [sec, setSec] = useState<SectionId>(initial)
@@ -62,7 +64,8 @@ export function NewsPage({ initial = 'IN' }: { initial?: SectionId }) {
             const n = stories.filter((s) => inSection(s, x.id, mine)).length
             return (
               <button key={x.id} role="tab" aria-selected={sec === x.id} onClick={() => { setSec(x.id); setTopic(null) }}
-                className={`shrink-0 rounded-full px-3 py-1 text-[13px] pointer-coarse:py-2 ${sec === x.id ? 'bg-white/[0.08] text-ink' : 'text-mute hover:text-ink'}`}>
+                className={`relative isolate shrink-0 rounded-full px-3 py-1 text-[13px] pointer-coarse:py-2 ${sec === x.id ? 'text-ink' : 'text-mute hover:text-ink'}`}>
+                {sec === x.id && <motion.span layoutId={`news-sec-${tabs}`} className="absolute inset-0 -z-10 rounded-full border border-arc/40 bg-arc/[0.1]" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
                 {x.label} <span className="num text-[11px] text-faint">{n}</span>
               </button>
             )
@@ -108,6 +111,7 @@ function nearPin(s: Story, p: { lon: number; lat: number }): boolean {
 }
 
 export function WorldNewsPanel() {
+  const tabs = useId() // own sliding highlight per tab bar (home card and full page can both be open)
   const { stories, outlets } = useNews()
   const [sec, setSec] = useState<SectionId>('IN')
   const mine = useMine()
@@ -117,14 +121,17 @@ export function WorldNewsPanel() {
     <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">
       {pin && (
         <div className="flex items-center gap-2 pb-1 text-[12px] text-mute">
-          Near the map pin <span className="rounded-full border border-ember/50 px-2 text-ember-hot">{pin.place || pin.title}</span>
+          Near the map pin <span className="rounded-full border border-arc/50 px-2 text-arc-hot">{pin.place || pin.title}</span>
           <button className="text-faint underline-offset-2 hover:text-ink hover:underline" onClick={() => pickPin(null)}>Show all</button>
         </div>
       )}
       <div className={`flex items-center gap-1 ${pin ? 'hidden' : ''}`} role="tablist" aria-label="Region">
         {SECTIONS.slice(0, 5).map((x) => (
           <button key={x.id} role="tab" aria-selected={sec === x.id} onClick={() => setSec(x.id)}
-            className={`rounded-full px-2 py-0.5 text-[12px] ${sec === x.id ? 'bg-white/[0.08] text-ink' : 'text-mute hover:text-ink'}`}>{x.label}</button>
+            className={`relative isolate rounded-full px-2 py-0.5 text-[12px] ${sec === x.id ? 'text-ink' : 'text-mute hover:text-ink'}`}>
+            {sec === x.id && <motion.span layoutId={`news-region-${tabs}`} className="absolute inset-0 -z-10 rounded-full border border-arc/40 bg-arc/[0.1]" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
+            {x.label}
+          </button>
         ))}
       </div>
       <div className="scroll-quiet min-h-0 flex-1 divide-y divide-rule/70 overflow-y-auto">
@@ -152,7 +159,7 @@ export function FinanceNewsPanel() {
     <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">
       {picked && (
         <div className="flex items-center gap-2 pb-1 text-[12px] text-mute">
-          Showing news about <span className="num rounded-full border border-ember/50 px-2 text-ember-hot">{picked.replace(/\.AX$/, '')}</span>
+          Showing news about <span className="num rounded-full border border-arc/50 px-2 text-arc-hot">{picked.replace(/\.AX$/, '')}</span>
           <button className="text-faint underline-offset-2 hover:text-ink hover:underline" onClick={() => pickTicker(null)}>Show all</button>
         </div>
       )}

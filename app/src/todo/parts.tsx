@@ -29,11 +29,11 @@ export function Tabs({ tab, setTab, layoutKey }: { tab: TabId; setTab: (t: TabId
             className={`relative shrink-0 px-2.5 pt-1.5 pb-2 text-[13px] transition-colors ${on ? 'text-ink' : 'text-mute hover:text-ink'}`}
           >
             {t.label}
-            <span className={`num ml-1.5 text-[11px] ${on ? 'text-ember-hot' : 'text-faint'}`}>{n}</span>
+            <span className={`num ml-1.5 text-[11px] ${on ? 'text-arc-hot' : 'text-faint'}`}>{n}</span>
             {on && (
               <motion.span
                 layoutId={`tab-${layoutKey}`}
-                className="absolute inset-x-1.5 -bottom-px h-[2px] rounded-full bg-ember shadow-[0_0_12px_rgb(242_107_43/0.7)]"
+                className="absolute inset-x-1.5 -bottom-px h-[2px] rounded-full bg-arc shadow-[0_0_12px_rgb(242_107_43/0.7)]"
                 transition={{ type: 'spring', stiffness: 500, damping: 40 }}
               />
             )}
@@ -63,9 +63,9 @@ export function ImportBanner() {
   }, [done])
   if (done || !seed) return null
   return (
-    <div className="mb-3 rounded-lg border border-ember/30 bg-dim-ember/40 p-3 text-[13px]">
+    <div className="mb-3 rounded-lg border border-arc/30 bg-dim-arc/40 p-3 text-[13px]">
       <p className="m-0">
-        <span className="num text-ember-hot">{seed.items.length}</span> tasks from Todoist are ready to bring in.
+        <span className="num text-arc-hot">{seed.items.length}</span> tasks from Todoist are ready to bring in.
       </p>
       {open && (
         <ul className="scroll-quiet mt-2 max-h-48 space-y-1 overflow-auto pl-0 text-[12px] text-mute">
@@ -79,7 +79,7 @@ export function ImportBanner() {
       )}
       <div className="mt-2.5 flex flex-wrap gap-2">
         <button
-          className="btn btn-ember min-h-8! text-[12.5px]"
+          className="btn btn-arc min-h-8! text-[12.5px]"
           onClick={() => toast(`Imported ${importTodos(seed.items)} tasks from Todoist`)}
         >
           Import all

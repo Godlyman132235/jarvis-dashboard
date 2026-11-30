@@ -10,7 +10,7 @@ export function NoData({ reason, className = '' }: { reason: string; className?:
 
 export function StalePill({ at }: { at: string }) {
   return (
-    <span className="num inline-flex items-center rounded-[4px] border border-ember/50 bg-dim-ember/40 px-1 text-[10px] leading-[15px] text-ember-hot" title={`Last good value from ${asOfLabel(at)}. The price service did not answer.`}>
+    <span className="num inline-flex items-center rounded-[4px] border border-arc/50 bg-dim-arc/40 px-1 text-[10px] leading-[15px] text-arc-hot" title={`Last good value from ${asOfLabel(at)}. The price service did not answer.`}>
       stale {asOfLabel(at)}
     </span>
   )
@@ -68,7 +68,7 @@ export function Head({ title, source, children, id }: { title: ReactNode; source
 
 export function Box({ children, className = '', label }: { children: ReactNode; className?: string; label?: string }) {
   return (
-    <section aria-label={label} className={`min-w-0 overflow-hidden rounded-[10px] border border-rule bg-[#0f1017] ${className}`}>
+    <section aria-label={label} className={`min-w-0 overflow-hidden rounded-[10px] border border-rule bg-[#08111a] ${className}`}>
       {children}
     </section>
   )

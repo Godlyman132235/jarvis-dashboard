@@ -77,7 +77,7 @@ export function HoldingsEditor() {
           </thead>
           <tbody>
             {sorted.map((l) => (
-              <tr key={l.id} className={`border-b border-rule/60 last:border-0 hover:bg-white/[0.03] ${d.id === l.id ? 'bg-ember/[0.07]' : ''}`}>
+              <tr key={l.id} className={`border-b border-rule/60 last:border-0 hover:bg-white/[0.03] ${d.id === l.id ? 'bg-arc/[0.07]' : ''}`}>
                 <td className="px-2.5 py-1.5 text-left font-sans font-medium text-ink">{l.ticker}</td>
                 <td className="px-2.5 py-1.5 text-left text-mute">{l.date}</td>
                 <td className="px-2.5 py-1.5 text-right">{l.units}</td>
@@ -121,7 +121,7 @@ export function HoldingsEditor() {
           {checked && TICKER.test(checked) && <TickerName ticker={checked} />}
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button className="btn btn-ember" disabled={!!problem} aria-disabled={!!problem}><Plus /> {d.id ? 'Save lot' : 'Add lot'}</button>
+          <button className="btn btn-arc" disabled={!!problem} aria-disabled={!!problem}><Plus /> {d.id ? 'Save lot' : 'Add lot'}</button>
           {d.id && <button type="button" className="btn btn-quiet" onClick={() => setD(empty())}>Cancel</button>}
           {problem && (d.ticker || d.units || d.price) && <span className="text-[12px] text-faint">{problem}</span>}
         </div>

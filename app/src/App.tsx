@@ -62,11 +62,11 @@ function SyncDot() {
   const pending = useStore((x) => x.rev !== x.syncedRev)
   const [color, text] =
     s.kind === 'synced' && !pending ? ['#2BB673', 'Synced']
-    : s.kind === 'syncing' ? ['#FF8A3D', 'Syncing']
-    : s.kind === 'offline' ? ['#9A9AA8', 'Saved offline']
+    : s.kind === 'syncing' ? ['#67e8ff', 'Syncing']
+    : s.kind === 'offline' ? ['#93adb8', 'Saved offline']
     : s.kind === 'error' ? ['#E5484D', 'Sync problem']
-    : s.kind === 'off' ? ['#5D5E6E', 'This device only']
-    : ['#FF8A3D', 'Saving']
+    : s.kind === 'off' ? ['#4d6a77', 'This device only']
+    : ['#67e8ff', 'Saving']
   return (
     <span className="inline-flex items-center gap-1.5 text-[12px] text-mute" title={s.kind === 'error' ? s.message : text}>
       <span className="h-1.5 w-1.5 rounded-full" style={{ background: color, boxShadow: `0 0 8px ${color}` }} />
@@ -81,14 +81,14 @@ function TopBar() {
     <header className="relative z-10 flex items-end gap-4 px-4 pt-[max(14px,env(safe-area-inset-top))] pb-3 lg:px-6">
       <motion.span
         aria-hidden
-        className="absolute inset-x-0 top-0 h-px origin-left bg-gradient-to-r from-transparent via-ember to-transparent"
+        className="absolute inset-x-0 top-0 h-px origin-left bg-gradient-to-r from-transparent via-arc to-transparent"
         initial={firstVisit ? { scaleX: 0, opacity: 0 } : false}
         animate={{ scaleX: 1, opacity: 0.55 }}
         transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
       />
       <div className="min-w-0">
-        <h1 className="m-0 text-[22px] leading-none font-semibold tracking-[-0.03em]">Jarvis</h1>
-        <p className="subtitle m-0 mt-1 truncate text-[14px]">{longDatePerth()}</p>
+        <h1 className="hud m-0 text-[19px] leading-none tracking-[0.34em] text-arc [text-shadow:0_0_18px_rgb(28_203_232/0.45)]">Jarvis</h1>
+        <p className="hud m-0 mt-1.5 truncate text-[10.5px] text-mute">{longDatePerth()}</p>
       </div>
       <div className="ml-auto flex items-center gap-4">
         <SyncDot />
@@ -129,11 +129,12 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
         aria-modal="true"
         aria-labelledby="page-title"
         className="sheet absolute inset-0 flex flex-col overflow-hidden border sm:inset-3 lg:inset-5"
-        style={{ borderRadius: 16 }}
+        style={{ borderRadius: 6 }}
         transition={{ type: 'spring', stiffness: 260, damping: 32 }}
       >
+        <span aria-hidden className="hud-sweep" />
         <header onPointerDown={(e) => coarse && drag.start(e)} style={{ touchAction: coarse ? 'pan-y' : undefined }} className="flex items-center gap-3 border-b border-rule px-5 pt-[max(14px,env(safe-area-inset-top))] pb-3.5 lg:px-8">
-          <h2 id="page-title" className="m-0 text-[20px] font-medium tracking-[-0.02em]">
+          <h2 id="page-title" className="hud m-0 text-[15px] text-arc-hot">
             <motion.span layoutId={`title-${id}`} className="inline-block">
               {TITLES[id]}
             </motion.span>
@@ -248,7 +249,7 @@ export default function App() {
               <motion.button
                 layoutId="panel-settings"
                 onClick={() => open('settings')}
-                className="group -mx-2 mt-auto flex min-h-8 items-center gap-2 self-start rounded-lg px-2 text-[13.5px] text-mute transition-colors hover:bg-white/[0.04] hover:text-ink"
+                className="hud group -mx-2 mt-auto flex min-h-8 items-center gap-2 self-start rounded-[3px] px-2 text-[11.5px] text-mute transition-colors hover:bg-arc/[0.07] hover:text-arc-hot"
               >
                 <Gear className="transition-transform duration-500 group-hover:rotate-90" />
                 <motion.span layoutId="title-settings" className="inline-block">Settings</motion.span>

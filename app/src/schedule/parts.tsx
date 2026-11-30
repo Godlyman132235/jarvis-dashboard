@@ -31,7 +31,7 @@ import { Trash } from '../ui/icons'
 import { toast } from '../ui/Toast'
 
 export function catColor(cats: { name: string; color: string }[], b: Pick<Block, 'category' | 'color'>): string {
-  return b.color ?? cats.find((c) => c.name === b.category)?.color ?? '#9A9AA8'
+  return b.color ?? cats.find((c) => c.name === b.category)?.color ?? '#93adb8'
 }
 
 export interface Draft {
@@ -80,7 +80,7 @@ export function runUndo() {
 
 function ScopeChoice({ onPick, verb, allowOne = true }: { onPick: (s: Scope) => void; verb: string; allowOne?: boolean }) {
   return (
-    <div className="grid gap-1.5 rounded-lg border border-ember/40 bg-dim-ember/30 p-3" role="group" aria-label={`${verb} which blocks?`}>
+    <div className="grid gap-1.5 rounded-lg border border-arc/40 bg-dim-arc/30 p-3" role="group" aria-label={`${verb} which blocks?`}>
       <p className="m-0 text-[13px]">This block repeats. {verb}:</p>
       <div className="flex flex-wrap gap-1.5">
         {allowOne && <button type="button" autoFocus className="btn min-h-8! text-[12.5px]" onClick={() => onPick('one')}>This block</button>}
@@ -125,7 +125,7 @@ function presetOf(r: RepeatRule | null, date: string): Preset {
 /** One chip-style choice that is a real radio underneath (arrow keys, screen readers). */
 function Choice({ name, checked, onChange, children }: { name: string; checked: boolean; onChange: () => void; children: React.ReactNode }) {
   return (
-    <label className={`relative inline-flex min-h-8 cursor-pointer items-center rounded-full border px-3 text-[12.5px] pointer-coarse:min-h-11 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ember-hot ${checked ? 'border-ember/70 bg-dim-ember/40 text-ink' : 'border-rule text-mute hover:text-ink'}`}>
+    <label className={`relative inline-flex min-h-8 cursor-pointer items-center rounded-full border px-3 text-[12.5px] pointer-coarse:min-h-11 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-arc-hot ${checked ? 'border-arc/70 bg-dim-arc/40 text-ink' : 'border-rule text-mute hover:text-ink'}`}>
       <input type="radio" name={name} checked={checked} onChange={onChange} className="sr-only" />
       {children}
     </label>
@@ -185,7 +185,7 @@ function RepeatField({ date, rule, onChange }: { date: string; rule: RepeatRule 
                       const on = (rule.byDay ?? [weekday(date)]).includes(d)
                       return (
                         <button key={d} type="button" aria-pressed={on} aria-label={DAY_LONG[d]} onClick={() => toggleDay(d)}
-                          className={`num grid h-8 w-8 place-items-center rounded-full border text-[12px] pointer-coarse:h-10 pointer-coarse:w-10 ${on ? 'border-ember bg-ember text-[#160a04]' : 'border-rule text-mute hover:text-ink'}`}>
+                          className={`num grid h-8 w-8 place-items-center rounded-full border text-[12px] pointer-coarse:h-10 pointer-coarse:w-10 ${on ? 'border-arc bg-arc text-[#021016]' : 'border-rule text-mute hover:text-ink'}`}>
                           {DAY_LETTER[d]}
                         </button>
                       )
@@ -198,17 +198,17 @@ function RepeatField({ date, rule, onChange }: { date: string; rule: RepeatRule 
           <fieldset className="m-0 grid gap-1.5 border-0 p-0">
             <legend className="mb-1 p-0 text-[12px] text-mute">Ends</legend>
             <label className="flex min-h-8 items-center gap-2 text-[13px]">
-              <input type="radio" name="blk-ends" className="accent-[#F26B2B]" checked={ends.type === 'never'} onChange={() => set({ ends: { type: 'never' } })} />
+              <input type="radio" name="blk-ends" className="accent-[#1ccbe8]" checked={ends.type === 'never'} onChange={() => set({ ends: { type: 'never' } })} />
               Forever
             </label>
             <div className="flex min-h-8 items-center gap-2 text-[13px]">
-              <input id="blk-ends-until" type="radio" name="blk-ends" className="accent-[#F26B2B]" checked={ends.type === 'until'} onChange={() => set({ ends: { type: 'until', date: until } })} />
+              <input id="blk-ends-until" type="radio" name="blk-ends" className="accent-[#1ccbe8]" checked={ends.type === 'until'} onChange={() => set({ ends: { type: 'until', date: until } })} />
               <label htmlFor="blk-ends-until" className="w-16">On</label>
               <input type="date" aria-label="Last day" className="field num w-auto! px-2! text-[13px] disabled:opacity-40" min={date} value={until} disabled={ends.type !== 'until'}
                 onChange={(e) => e.target.value && set({ ends: { type: 'until', date: e.target.value } })} />
             </div>
             <div className="flex min-h-8 items-center gap-2 text-[13px]">
-              <input id="blk-ends-count" type="radio" name="blk-ends" className="accent-[#F26B2B]" checked={ends.type === 'count'} onChange={() => set({ ends: { type: 'count', n: count } })} />
+              <input id="blk-ends-count" type="radio" name="blk-ends" className="accent-[#1ccbe8]" checked={ends.type === 'count'} onChange={() => set({ ends: { type: 'count', n: count } })} />
               <label htmlFor="blk-ends-count" className="w-16">After</label>
               <input type="number" min={1} max={999} inputMode="numeric" aria-label="Number of times" className="field num w-16! px-2! text-[13px] disabled:opacity-40" value={count} disabled={ends.type !== 'count'}
                 onChange={(e) => set({ ends: { type: 'count', n: Math.min(999, Math.max(1, Math.floor(Number(e.target.value) || 1))) } })} />
@@ -216,7 +216,7 @@ function RepeatField({ date, rule, onChange }: { date: string; rule: RepeatRule 
             </div>
           </fieldset>
           <p className="m-0 flex items-center gap-1.5 text-[12.5px] text-ink" aria-live="polite">
-            <span aria-hidden className="text-ember-hot">↻</span>
+            <span aria-hidden className="text-arc-hot">↻</span>
             {describeRepeat(rule)}
           </p>
         </div>
@@ -339,7 +339,7 @@ export function BlockEditor({ draft, onClose }: { draft: Draft; onClose: () => v
         <div className="flex items-center gap-3">
           <label className="flex min-h-8 cursor-pointer items-center gap-2 text-[12.5px] text-mute">
             <input type="checkbox" role="switch" checked={d.allDay} onChange={(e) => set({ allDay: e.target.checked })} className="peer sr-only" />
-            <span aria-hidden className="relative h-[18px] w-8 rounded-full border border-rule bg-white/[0.04] transition-colors peer-checked:border-ember peer-checked:bg-ember/80 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ember-hot after:absolute after:top-[2px] after:left-[2px] after:h-3 after:w-3 after:rounded-full after:bg-ink after:transition-transform peer-checked:after:translate-x-[14px]" />
+            <span aria-hidden className="relative h-[18px] w-8 rounded-full border border-rule bg-white/[0.04] transition-colors peer-checked:border-arc peer-checked:bg-arc/80 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-arc-hot after:absolute after:top-[2px] after:left-[2px] after:h-3 after:w-3 after:rounded-full after:bg-ink after:transition-transform peer-checked:after:translate-x-[14px]" />
             All day
           </label>
           {!d.allDay && (
@@ -412,7 +412,7 @@ export function BlockEditor({ draft, onClose }: { draft: Draft; onClose: () => v
 
       <div className="flex items-center gap-2 text-[12.5px] text-mute">
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={!!d.color} onChange={(e) => set({ color: e.target.checked ? catColor(cats, d) : null })} className="accent-[#F26B2B]" />
+          <input type="checkbox" checked={!!d.color} onChange={(e) => set({ color: e.target.checked ? catColor(cats, d) : null })} className="accent-[#1ccbe8]" />
           Own colour for this block
         </label>
         {d.color && <input type="color" aria-label="Block colour" value={d.color} onChange={(e) => set({ color: e.target.value.toUpperCase() })} className="h-7 w-7 cursor-pointer rounded-full border border-rule bg-transparent p-0.5" />}
@@ -426,7 +426,7 @@ export function BlockEditor({ draft, onClose }: { draft: Draft; onClose: () => v
       {ask && <ScopeChoice verb={ask === 'save' ? 'Save changes to' : 'Delete'} allowOne={!(ask === 'save' && ruleChanged)} onPick={(s) => (ask === 'save' ? save(s) : del(s))} />}
 
       <div className="flex items-center gap-2 border-t border-rule pt-4">
-        <button type="submit" className="btn btn-ember flex-1">{d.id ? 'Save' : 'Add block'}</button>
+        <button type="submit" className="btn btn-arc flex-1">{d.id ? 'Save' : 'Add block'}</button>
         <button type="button" className="btn btn-quiet" onClick={onClose}>Cancel</button>
         {d.id && (
           <button type="button" className="btn btn-quiet hover:text-down!" onClick={() => (series ? setAsk('delete') : del())}>
@@ -456,14 +456,14 @@ export function HoursChart({ weekStart }: { weekStart: string }) {
       <div className="mt-0.5 flex items-center gap-2">
         <span className="num text-[12px] text-faint">{fmt(total)} h planned</span>
         <label className="ml-auto flex items-center gap-1.5 text-[12px] text-mute">
-          <input type="checkbox" className="accent-[#F26B2B]" checked={sleep} onChange={(e) => setSleep(e.target.checked)} />
+          <input type="checkbox" className="accent-[#1ccbe8]" checked={sleep} onChange={(e) => setSleep(e.target.checked)} />
           Include rest
         </label>
       </div>
       {rows.length ? (
         <ul className="m-0 mt-3 space-y-2 p-0">
           {rows.map((r) => {
-            const color = cats.find((c) => c.name === r.category)?.color ?? '#9A9AA8'
+            const color = cats.find((c) => c.name === r.category)?.color ?? '#93adb8'
             return (
               <li key={r.category} className="grid list-none grid-cols-[84px_1fr_44px] items-center gap-2 text-[12.5px]">
                 <span className="truncate text-mute">{r.category}</span>
@@ -507,10 +507,10 @@ export function PinChips({ pins, armed, setArmed, filter, setFilter }: {
             <li key={p.id} className="flex list-none items-center gap-2 text-[13px]">
               <span aria-hidden className="grid h-7 w-7 place-items-center rounded-full" style={{ background: `${p.color}2a`, boxShadow: `inset 0 0 0 1px ${p.color}` }}>{p.icon}</span>
               <span className="min-w-0 flex-1 truncate">{p.name}</span>
-              <button className={`btn min-h-7! px-2.5! text-[11.5px] pointer-coarse:min-h-11! ${armed === p.id ? 'border-ember! text-ember-hot' : ''}`} aria-pressed={armed === p.id} onClick={() => setArmed(armed === p.id ? null : p.id)}>
+              <button className={`btn min-h-7! px-2.5! text-[11.5px] pointer-coarse:min-h-11! ${armed === p.id ? 'border-arc! text-arc-hot' : ''}`} aria-pressed={armed === p.id} onClick={() => setArmed(armed === p.id ? null : p.id)}>
                 {armed === p.id ? 'Placing…' : 'Place'}
               </button>
-              <button className={`btn min-h-7! px-2.5! text-[11.5px] pointer-coarse:min-h-11! ${filter === p.id ? 'border-ember! text-ember-hot' : ''}`} aria-pressed={filter === p.id} onClick={() => setFilter(filter === p.id ? null : p.id)}>
+              <button className={`btn min-h-7! px-2.5! text-[11.5px] pointer-coarse:min-h-11! ${filter === p.id ? 'border-arc! text-arc-hot' : ''}`} aria-pressed={filter === p.id} onClick={() => setFilter(filter === p.id ? null : p.id)}>
                 {filter === p.id ? 'Showing' : 'Filter'}
               </button>
             </li>
@@ -519,7 +519,7 @@ export function PinChips({ pins, armed, setArmed, filter, setFilter }: {
       ) : (
         <p className="mt-2 mb-0 text-[13px] text-mute">No pins yet. A pin marks a block, a time or a whole day, e.g. 📝 Exam or 🥊 Fight night.</p>
       )}
-      {armed && <p className="mt-2 mb-0 text-[12px] text-ember-hot" aria-live="polite">Click a time on the grid, or pick a day above the grid. Esc to stop.</p>}
+      {armed && <p className="mt-2 mb-0 text-[12px] text-arc-hot" aria-live="polite">Click a time on the grid, or pick a day above the grid. Esc to stop.</p>}
     </section>
   )
 }

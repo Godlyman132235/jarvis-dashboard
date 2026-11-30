@@ -37,11 +37,11 @@ function Pause() {
   const paused = isSnoozed(settings, now)
   return (
     <Section title="Pause all pings" note="Stops price alerts and reminders on Discord. Pings that fall due while paused are skipped, not saved up.">
-      <p className={`m-0 mb-3 text-[13.5px] ${paused ? 'text-ember-hot' : 'text-mute'}`} role="status">{pauseLabel(settings, now)}</p>
+      <p className={`m-0 mb-3 text-[13.5px] ${paused ? 'text-arc-hot' : 'text-mute'}`} role="status">{pauseLabel(settings, now)}</p>
       <div className="flex flex-wrap items-end gap-2">
         <button className="btn" onClick={() => { setSnooze(pauseOneHour(now)); toast('Paused for 1 hour') }}>Pause for 1 hour</button>
         <button className="btn" onClick={() => { setSnooze(pauseUntilMorning(now)); toast('Paused until 07:45') }}>Pause until 07:45</button>
-        <button className="btn btn-ember" disabled={!paused} onClick={() => { setSnooze(null); toast('Pings are back on') }}>Resume</button>
+        <button className="btn btn-arc" disabled={!paused} onClick={() => { setSnooze(null); toast('Pings are back on') }}>Resume</button>
       </div>
       <form
         className="mt-3 flex flex-wrap items-end gap-2"
@@ -75,7 +75,7 @@ function TermRow({ term }: { term: Term & { id: string } }) {
         <input type="date" className="field num w-auto! text-[13px]" aria-label={`Start of ${d.name || 'term'}`} value={d.start} onChange={(e) => setD({ ...d, start: e.target.value })} aria-invalid={!!problem && changed} />
         <span className="text-[12px] text-faint">to</span>
         <input type="date" className="field num w-auto! text-[13px]" aria-label={`End of ${d.name || 'term'}`} value={d.end} onChange={(e) => setD({ ...d, end: e.target.value })} aria-invalid={!!problem && changed} />
-        {changed && <button className="btn btn-ember" disabled={!!problem} onClick={() => { upsertTerm({ ...term, name: d.name.trim(), start: d.start, end: d.end }); toast('Term saved') }}>Save</button>}
+        {changed && <button className="btn btn-arc" disabled={!!problem} onClick={() => { upsertTerm({ ...term, name: d.name.trim(), start: d.start, end: d.end }); toast('Term saved') }}>Save</button>}
         <button className="btn btn-quiet px-2! hover:text-down!" aria-label={`Remove ${term.name ?? 'term'}`} onClick={() => { deleteTerm(term.id); toast(`Removed ${term.name ?? 'the term'}`) }}>
           <Trash className="h-3.5 w-3.5" />
         </button>
@@ -212,7 +212,7 @@ function Status() {
             <input className="field num text-[13px]" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="https://jarvis-reminders.your-name.workers.dev/health" inputMode="url" autoComplete="off" />
           </label>
           <div className="flex gap-2">
-            <button className="btn btn-ember">Save address</button>
+            <button className="btn btn-arc">Save address</button>
             <button type="button" className="btn" onClick={() => void check(url)}>Check now</button>
           </div>
         </form>

@@ -61,7 +61,7 @@ export function TodoPage({ initialTask, onNewTask }: { initialTask: string | nul
                 aria-pressed={on}
                 onClick={() => setCat(c.color ? (on ? null : c.name) : null)}
                 className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px] transition-colors ${
-                  on ? 'border-ember/70 bg-ember/10 text-ink' : 'border-rule text-mute hover:text-ink'
+                  on ? 'border-arc/70 bg-arc/10 text-ink' : 'border-rule text-mute hover:text-ink'
                 }`}
               >
                 {c.color && <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />}
@@ -72,7 +72,7 @@ export function TodoPage({ initialTask, onNewTask }: { initialTask: string | nul
         </div>
         <div className="flex items-center gap-3 pt-4 pb-2">
           <button className="btn" onClick={onNewTask}>
-            <Plus className="text-ember" /> New task
+            <Plus className="text-arc" /> New task
           </button>
           <span className="text-[12px] text-faint">Hover a task and press Edit to change anything about it.</span>
         </div>

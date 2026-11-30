@@ -116,7 +116,7 @@ export function SchedulePage() {
           start: iso(m.date, m.time!),
           end: toPerthIso(ms(iso(m.date, m.time!)) + 15 * 60000),
           editable: false,
-          extendedProps: { kind: 'mark', color: p?.color ?? '#F26B2B', markId: m.id },
+          extendedProps: { kind: 'mark', color: p?.color ?? '#1ccbe8', markId: m.id },
         }
       })
     return [...ev, ...mk]
@@ -238,12 +238,12 @@ export function SchedulePage() {
         {filter && (
           <p className="mt-0 mb-2 text-[12.5px] text-mute">
             Showing only blocks with {pinById.get(filter)?.icon} {pinById.get(filter)?.name}.{' '}
-            <button className="text-ember-hot underline-offset-2 hover:underline" onClick={() => setFilter(null)}>Show everything</button>
+            <button className="text-arc-hot underline-offset-2 hover:underline" onClick={() => setFilter(null)}>Show everything</button>
           </p>
         )}
         <AnimatePresence>
           {pending && (
-            <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-ember/40 bg-dim-ember/30 px-3 py-2 text-[13px]" role="group" aria-label="Move which blocks?">
+            <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-arc/40 bg-dim-arc/30 px-3 py-2 text-[13px]" role="group" aria-label="Move which blocks?">
               <span>This block repeats. Move:</span>
               <button className="btn min-h-8! text-[12.5px]" onClick={() => commitMove(pending, 'one')}>This block</button>
               <button className="btn min-h-8! text-[12.5px]" onClick={() => commitMove(pending, 'following')}>This and following</button>
@@ -402,7 +402,7 @@ export function SchedulePage() {
         <AnimatePresence mode="wait">
           {draft ? (
             <motion.div key="ed" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
-              className="rounded-xl border border-rule bg-slate-2/80 p-4 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-[55] max-lg:max-h-[78dvh] max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:bg-[#14151e] max-lg:pb-[calc(var(--ask-space)+8px)] max-lg:shadow-[0_-20px_60px_rgb(0_0_0/0.6)]">
+              className="rounded-xl border border-rule bg-slate-2/80 p-4 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-[55] max-lg:max-h-[78dvh] max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:bg-[#08111a] max-lg:pb-[calc(var(--ask-space)+8px)] max-lg:shadow-[0_-20px_60px_rgb(0_0_0/0.6)]">
               <BlockEditor draft={draft} onClose={() => setDraft(null)} />
             </motion.div>
           ) : (
@@ -456,7 +456,7 @@ function DayPins({ from, days, armed, filter }: { from: string; days: number; ar
       ))}
       {armed && (
         <>
-          <span className="ml-1 text-ember-hot">Pin {pin(armed)?.icon} {pin(armed)?.name} to a day:</span>
+          <span className="ml-1 text-arc-hot">Pin {pin(armed)?.icon} {pin(armed)?.name} to a day:</span>
           {dates.map((d) => (
             <button key={d} className="jd-add" onClick={() => { addMark(armed, d, null); toast(`Pinned ${pin(armed)?.name} to ${DAY_SHORT[weekday(d)]} ${Number(d.slice(8))}`) }}>
               {DAY_SHORT[weekday(d)]} {Number(d.slice(8))}

@@ -84,19 +84,19 @@ export function Panel({ id, title, onOpen, variant = 'card', aside, className = 
       layoutId={`panel-${id}`}
       {...glow}
       className={`${variant === 'card' ? 'card' : ''} flex min-h-0 flex-col ${className}`}
-      style={{ borderRadius: variant === 'card' ? 12 : 0 }}
+      style={{ borderRadius: variant === 'card' ? 4 : 0 }}
       aria-labelledby={`h-${id}`}
     >
       <header className={`flex min-h-11 items-center gap-2 ${variant === 'card' ? 'px-4 pt-2.5 pb-1.5' : 'pb-1.5'}`}>
         <h2 id={`h-${id}`} className="m-0 min-w-0">
           <button
             onClick={() => onOpen(id)}
-            className="group -mx-2 flex min-h-8 items-center gap-2 rounded-lg px-2 text-[15px] font-[560] tracking-[-0.012em] text-ink transition-colors hover:bg-white/[0.04]"
+            className="hud group -mx-2 flex min-h-8 items-center gap-2 rounded-[3px] px-2 text-[12px] text-ink transition-colors hover:bg-arc/[0.07] hover:text-arc-hot"
           >
             <motion.span layoutId={`title-${id}`} className="inline-block">
               {title}
             </motion.span>
-            <Expand className="h-3.5 w-3.5 shrink-0 text-faint transition-[color,translate] duration-200 group-hover:translate-x-px group-hover:-translate-y-px group-hover:text-ember group-focus-visible:text-ember" />
+            <Expand className="h-3.5 w-3.5 shrink-0 text-faint transition-[color,translate] duration-200 group-hover:translate-x-px group-hover:-translate-y-px group-hover:text-arc group-focus-visible:text-arc" />
           </button>
         </h2>
         <div className="ml-auto flex items-center gap-2 text-[12px] text-faint">{aside}</div>

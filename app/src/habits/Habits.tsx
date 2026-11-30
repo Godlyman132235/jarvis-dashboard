@@ -23,7 +23,7 @@ function DayPills({ days, onChange }: { days: number[]; onChange: (d: number[]) 
             aria-label={DAY_SHORT[d]}
             onClick={() => onChange(on ? days.filter((x) => x !== d) : [...days, d].sort())}
             className={`num grid h-7 w-7 place-items-center rounded-full border text-[11px] transition-colors pointer-coarse:h-9 pointer-coarse:w-9 ${
-              on ? 'border-ember bg-ember/15 text-ember-hot' : 'border-rule text-faint hover:text-mute'
+              on ? 'border-arc bg-arc/15 text-arc-hot' : 'border-rule text-faint hover:text-mute'
             }`}
           >
             {DAY_LETTER[d]}
@@ -64,8 +64,8 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
           <motion.span
             className="grid h-[18px] w-[18px] place-items-center rounded-[6px] border-[1.5px]"
             animate={{
-              borderColor: done ? '#F26B2B' : due ? '#9A9AA8' : '#333548',
-              backgroundColor: done ? '#F26B2B' : 'rgba(0,0,0,0)',
+              borderColor: done ? '#1ccbe8' : due ? '#93adb8' : '#1b4252',
+              backgroundColor: done ? '#1ccbe8' : 'rgba(0,0,0,0)',
             }}
           >
             {done && (
@@ -73,7 +73,7 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
                 <motion.path
                   d="M2.5 6.2 5 8.5l4.5-5"
                   fill="none"
-                  stroke="#160a04"
+                  stroke="#021016"
                   strokeWidth={2}
                   strokeLinecap="round"
                   initial={{ pathLength: 0 }}
@@ -92,7 +92,7 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
           key={n}
           initial={{ y: -6, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          className={`num text-[12px] ${n ? 'text-ember-hot' : 'text-faint'}`}
+          className={`num text-[12px] ${n ? 'text-arc-hot' : 'text-faint'}`}
           title={`${n} scheduled days in a row`}
         >
           {n}d
@@ -105,11 +105,11 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
             <span
               className={`h-2 w-full min-w-[18px] rounded-sm ${
                 cell === 'done'
-                  ? 'bg-ember shadow-[0_0_8px_rgb(242_107_43/0.5)]'
+                  ? 'bg-arc shadow-[0_0_8px_rgb(242_107_43/0.5)]'
                   : cell === 'missed'
                     ? 'bg-down/40'
                     : cell === 'pending'
-                      ? 'border border-ember/60'
+                      ? 'border border-arc/60'
                       : cell === 'future'
                         ? 'border border-rule-2'
                         : 'bg-white/[0.04]'
@@ -168,7 +168,7 @@ export function Habits({ wide = false }: { wide?: boolean }) {
   return (
     <div>
       <div className="flex items-center pb-1">
-        <h3 className="m-0 text-[15px] font-medium tracking-[-0.01em]">Habits</h3>
+        <h3 className="hud m-0 text-[12px] text-ink">Habits</h3>
         <button className="btn btn-quiet ml-auto min-h-7! px-2 text-[12px]" onClick={() => setAdding((a) => !a)}>
           {adding ? 'Cancel' : 'New habit'}
         </button>
@@ -200,7 +200,7 @@ export function Habits({ wide = false }: { wide?: boolean }) {
               />
               <DayPills days={days} onChange={setDays} />
               <RemindField id="nh-remind" value={shown} habitDays={days} onChange={setRemind} />
-              <button className="btn btn-ember min-h-8! text-[12.5px]" disabled={!name.trim() || !days.length}>
+              <button className="btn btn-arc min-h-8! text-[12.5px]" disabled={!name.trim() || !days.length}>
                 Add habit
               </button>
             </div>
