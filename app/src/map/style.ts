@@ -27,6 +27,24 @@ export function isHidden(l: StyleLayerLike): boolean {
   return false
 }
 
+/** Country borders: OpenFreeMap draws them 1 px, blurred, near-black grey, so they vanished on
+ * the dark map (Part 1 triage). Clearer slate line, no blur, thicker as you zoom in; still
+ * dimmer than every data colour so dots stay on top visually. */
+export const BORDER_COLOR = '#5a5e7c'
+/** OpenFreeMap has no land layer: the background is the land, so it takes the spec land colour
+ * (phase-6 lighter land #1a1b26) and water stays darker; before, land #0b0b10 was darker than
+ * the sea and coastlines disappeared. */
+export const LAND = '#1a1b26'
+export const WATER = '#0d0e15'
+export const BORDER_PAINT = {
+  'line-color': BORDER_COLOR,
+  'line-opacity': 0.9,
+  'line-blur': 0,
+  'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.6, 3, 0.9, 6, 1.4, 10, 2.2],
+} as const
+/** The same line on the phone's SVG world preview (viewBox units, see MapPanel) */
+export const SVG_BORDER = { stroke: BORDER_COLOR, strokeWidth: 0.6 } as const
+
 export interface RestylePlan {
   /** layer ids to set `visibility: none` */
   hide: string[]

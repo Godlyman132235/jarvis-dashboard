@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { asOfLabel } from '../lib/market'
 import { inWindow, type LayerId, type Pin } from './core'
 import { pickPin, useMapData, usePickedPin, usePrefs } from './data'
+import { SVG_BORDER } from './style'
 import { WORLD_PATH } from './worldPath'
 const MapView = lazy(() => import('./MapView'))
 
@@ -18,7 +19,7 @@ function Preview({ hotspots, natural, onOpen }: { hotspots: Pin[]; natural: Pin[
   return (
     <button onClick={onOpen} className="relative block w-full overflow-hidden rounded-lg border border-rule bg-[#0d0e15]" aria-label="Open the world map">
       <svg viewBox="0 8 360 150" className="block h-auto w-full" aria-hidden>
-        <path d={WORLD_PATH} fill="#1a1b26" stroke="#333548" strokeWidth="0.4" />
+        <path d={WORLD_PATH} fill="#1a1b26" stroke={SVG_BORDER.stroke} strokeWidth={SVG_BORDER.strokeWidth} strokeLinejoin="round" />
         {natural.filter((p) => p.properties.severity >= 2).slice(0, 30).map((p) => {
           const [x, y] = xy(p)
           return <circle key={p.properties.id} cx={x} cy={y} r={1.6 + p.properties.severity * 0.5} fill="#e5484d" opacity="0.85" />
