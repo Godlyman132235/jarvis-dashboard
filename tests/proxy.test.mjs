@@ -17,6 +17,28 @@ test('quote: previous close = price − today’s change; ASX marked delayed; so
   assert.equal(quote.asOf, new Date(1795665205000).toISOString())
 })
 
+// real RTX meta from 27 Nov 2026 (US half-day): Yahoo said fulldayChange 0 on a +1.17% day
+const rtx = { symbol: 'RTX', currency: 'USD', exchangeName: 'NYQ', exchangeTimezoneName: 'America/New_York', regularMarketPrice: 198.48, fulldayChange: 0, regularMarketTime: 1795802402 }
+
+test('1-day range: Yahoo previousClose wins over a zero fulldayChange', () => {
+  const { quote } = normaliseChart(chart({ ...rtx, range: '1d', dataGranularity: '5m', previousClose: 196.19, chartPreviousClose: 196.19 }), 'RTX')
+  assert.equal(quote.prevClose, 196.19)
+  assert.equal(quote.changePct, 1.1672) // (198.48 − 196.19) ÷ 196.19
+})
+
+test('daily range with a zero fulldayChange: yesterday’s bar close, not 0.00%', () => {
+  const ts = [1795530600, 1795617000, 1795789800] // Tue 24, Wed 25, Fri 27 Nov 2026, 9:30am New York
+  const { quote } = normaliseChart(chart({ ...rtx, range: '5d', dataGranularity: '1d', chartPreviousClose: 193.44 }, [195.1, 196.19, 198.48], ts), 'RTX')
+  assert.equal(quote.prevClose, 196.19)
+  assert.equal(quote.changePct, 1.1672)
+})
+
+test('zero fulldayChange and nothing else to check: no day change ([NO DATA]), never a made-up 0%', () => {
+  const { quote } = normaliseChart(chart({ ...rtx, range: '5d', dataGranularity: '1d' }, [198.48], [1795789800]), 'RTX')
+  assert.equal(quote.prevClose, null)
+  assert.equal(quote.changePct, null)
+})
+
 test('a gap in prices stays a gap (no interpolation)', () => {
   const { points } = normaliseChart(chart(base), 'BHP.AX')
   assert.deepEqual(points.map((p) => p.c), [10, 11])

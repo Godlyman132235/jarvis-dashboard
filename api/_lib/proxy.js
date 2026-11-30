@@ -61,6 +61,36 @@ async function getText(url, { ua = SEC_UA, ttl = 3600 } = {}) {
 
 // ---------- Yahoo chart -> one clean shape ----------
 
+/**
+ * Yesterday's close, from the most trustworthy field Yahoo gives:
+ * 1. `previousClose` (only on a 1-day range);
+ * 2. `chartPreviousClose` on a 1-day range;
+ * 3. price − `fulldayChange`, but not when it is exactly 0: Yahoo sends 0 for many US stocks
+ *    around the close (RTX showed 0.00% on a +1.17% day, 27 Nov 2026);
+ * 4. daily bars: the bar before today's (today = the day of regularMarketTime at the exchange);
+ * otherwise null, shown as [NO DATA] rather than a made-up 0.00%.
+ */
+export function previousClose(m, ts, closes, price) {
+  if (typeof m.previousClose === 'number' && m.previousClose > 0) return m.previousClose
+  if (m.range === '1d' && typeof m.chartPreviousClose === 'number' && m.chartPreviousClose > 0) return m.chartPreviousClose
+  if (typeof m.fulldayChange === 'number' && m.fulldayChange !== 0) return round(price - m.fulldayChange, 6)
+  if (m.dataGranularity === '1d' && typeof m.regularMarketTime === 'number') {
+    let tz = 'UTC'
+    try {
+      tz = new Intl.DateTimeFormat('en-CA', { timeZone: m.exchangeTimezoneName ?? 'UTC' }).resolvedOptions().timeZone
+    } catch {
+      /* unknown zone: UTC */
+    }
+    const day = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(t * 1000))
+    const today = day(m.regularMarketTime)
+    for (let i = ts.length - 1; i >= 0; i--) {
+      const c = closes[i]
+      if (typeof c === 'number' && c > 0 && day(ts[i]) < today) return round(c, 6)
+    }
+  }
+  return null
+}
+
 /** Turn Yahoo's chart JSON into {quote, points}. Rejects impossible quotes instead of guessing. */
 export function normaliseChart(raw, symbol, now = Date.now()) {
   const r = raw?.chart?.result?.[0]
@@ -68,17 +98,12 @@ export function normaliseChart(raw, symbol, now = Date.now()) {
   const m = r.meta
   const price = m.regularMarketPrice
   if (!(typeof price === 'number' && price > 0)) throw new Upstream('price missing or not positive')
-  // Previous close: price − today's change when Yahoo gives it, else chartPreviousClose on a 1-day range.
-  const prev =
-    typeof m.fulldayChange === 'number' ? round(price - m.fulldayChange, 6)
-    : typeof m.previousClose === 'number' ? m.previousClose
-    : m.range === '1d' && typeof m.chartPreviousClose === 'number' ? m.chartPreviousClose
-    : null
+  const q = r.indicators?.quote?.[0] ?? {}
+  const ts = r.timestamp ?? []
+  const prev = previousClose(m, ts, q.close ?? [], price)
   const change = prev ? round(price - prev, 6) : null
   const changePct = prev ? round(((price - prev) / prev) * 100, 4) : null
   const suspect = changePct !== null && Math.abs(changePct) > 60
-  const q = r.indicators?.quote?.[0] ?? {}
-  const ts = r.timestamp ?? []
   const points = []
   for (let i = 0; i < ts.length; i++) {
     const c = q.close?.[i]

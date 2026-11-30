@@ -171,7 +171,8 @@ export function Chart({
         lineWidth: (l.width ?? 2) as 1 | 2 | 3,
         title: endLabels ? l.label : '', // the label at the line's end, in its colour
         priceLineVisible: false,
-        lastValueVisible: true,
+        // small charts: the legend above lists every value; stacked axis tags overlapped and clipped
+        lastValueVisible: endLabels,
         crosshairMarkerRadius: 3,
         priceFormat: { type: 'custom' as const, formatter: fmt, minMove: 0.01 },
       }
