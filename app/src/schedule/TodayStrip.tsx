@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { addDays, clockPerth, todayPerth } from '../lib/dates'
+import { addDays, clock12Perth, prettyTime, timeRange, todayPerth } from '../lib/dates'
 import { blocksOn, currentBlock, expandRepeats, hmToMin, iso, ms, nextBlock, wall, type Block } from '../lib/schedule'
 import { DEFAULT_SCHED_HOURS, useStore, type SchedHours } from '../lib/store'
 import { catColor } from './parts'
@@ -43,14 +43,14 @@ function NowLine({ t }: { t: number }) {
         <p className="m-0 flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full" style={{ background: catColor(cats, cur) }} aria-hidden />
           <span className="text-ink">{cur.title}</span>
-          <span className="num text-mute">until {wall(cur.end).hm}</span>
+          <span className="num text-mute">until {prettyTime(wall(cur.end).hm)}</span>
         </p>
       ) : (
         <p className="m-0 text-mute">Free right now</p>
       )}
       {nxt && wall(nxt.start).date === wall(t).date && (
         <p className="num m-0 text-[11.5px] text-faint">
-          Next {wall(nxt.start).hm} {nxt.title}
+          Next {prettyTime(wall(nxt.start).hm)} {nxt.title}
         </p>
       )}
     </div>
@@ -103,8 +103,8 @@ export function TodayStrip({ big = false }: { big?: boolean }) {
         <div className="relative" style={{ height: ((END - START) / 60) * hourPx + PAD_B, marginTop: PAD_T }}>
           {Array.from({ length: (END - START) / 60 + 1 }, (_, i) => START / 60 + i).filter((h) => Number.isInteger(h)).map((h) => (
             <div key={h} className="absolute inset-x-0 flex items-start gap-2" style={{ top: (h * 60 - START) / 60 * hourPx }}>
-              <span className={`num w-9 shrink-0 -translate-y-[7px] text-right text-[10.5px] text-faint ${inDay && Math.abs(nowMin - h * 60) < 14 ? 'invisible' : ''}`}>
-                {String(h).padStart(2, '0')}:00
+              <span className={`num w-12 shrink-0 -translate-y-[7px] text-right text-[10.5px] text-faint ${inDay && Math.abs(nowMin - h * 60) < 14 ? 'invisible' : ''}`}>
+                {prettyTime(`${h}:00`)}
               </span>
               <span className="h-px flex-1 bg-rule" />
             </div>
@@ -116,19 +116,19 @@ export function TodayStrip({ big = false }: { big?: boolean }) {
             return (
               <div
                 key={b.id}
-                className={`jb absolute right-0 left-11 ${routine ? 'routine' : ''} ${live ? 'selected' : ''}`}
+                className={`jb absolute right-0 left-14 ${routine ? 'routine' : ''} ${live ? 'selected' : ''}`}
                 style={{ position: 'absolute', top: y(s) + 1, height: Math.max(16, y(e) - y(s) - 2), ['--c' as string]: catColor(cats, b) }}
-                title={`${b.title} ${wall(b.start).hm}–${wall(b.end).hm}`}
+                title={`${b.title} ${timeRange(wall(b.start).hm, wall(b.end).hm)}`}
               >
                 <span className="jb-title">{b.title}</span>
                 {icons && <span className="jb-pins">{icons}</span>}
-                {y(e) - y(s) > 30 && <div className="jb-time">{wall(b.start).hm}–{wall(b.end).hm}</div>}
+                {y(e) - y(s) > 30 && <div className="jb-time">{timeRange(wall(b.start).hm, wall(b.end).hm)}</div>}
               </div>
             )
           })}
           {inDay && (
-            <div className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: y(nowMin), transition: 'top 1s linear' }} aria-label={`Now, ${clockPerth()}`}>
-              <span className="num w-9 shrink-0 -translate-y-px pr-0.5 text-right text-[10.5px] font-medium text-down">{clockPerth()}</span>
+            <div className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: y(nowMin), transition: 'top 1s linear' }} aria-label={`Now, ${clock12Perth()}`}>
+              <span className="num w-12 shrink-0 -translate-y-px pr-0.5 text-right text-[10.5px] font-medium text-down">{clock12Perth()}</span>
               <span className="ml-2 h-2 w-2 -translate-x-1 rounded-full bg-down shadow-[0_0_10px_#E5484D]" />
               <span className="h-[1.5px] flex-1 -translate-x-1 bg-down/90" />
             </div>
@@ -156,7 +156,7 @@ export function NowStrip() {
     <div className="flex flex-col gap-2">
       <div className="flex items-start justify-between gap-3">
         <NowLine t={t} />
-        <span className="num text-[13px] text-ink">{clockPerth()}</span>
+        <span className="num text-[13px] text-ink">{clock12Perth()}</span>
       </div>
       <div className="relative h-7" aria-hidden>
         <div className="absolute inset-x-0 top-1/2 h-px bg-rule" />
@@ -168,7 +168,7 @@ export function NowStrip() {
           )
         })}
         {[3, 6, 9, 12, 15, 18, 21].filter((h) => h * 60 >= START && h * 60 < END).map((h) => (
-          <span key={h} className="num absolute -top-1 -translate-x-1/2 text-[9.5px] text-faint" style={{ left: `${pct(h * 60)}%` }}>{h}</span>
+          <span key={h} className="num absolute -top-1 -translate-x-1/2 text-[9.5px] text-faint" style={{ left: `${pct(h * 60)}%` }}>{prettyTime(`${h}:00`)}</span>
         ))}
         <span className="absolute top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-full bg-down shadow-[0_0_8px_#E5484D]" style={{ left: `${pct(wall(t).min)}%` }} />
       </div>

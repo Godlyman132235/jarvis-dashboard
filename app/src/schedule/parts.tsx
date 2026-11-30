@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
-import { addDays, DAY_LETTER, diffDays, shortDate, weekday } from '../lib/dates'
+import { addDays, DAY_LETTER, diffDays, prettyTime, QUARTER_HOURS, shortDate, weekday } from '../lib/dates'
 import {
   describeRepeat,
   durationMin,
@@ -327,11 +327,11 @@ export function BlockEditor({ draft, onClose }: { draft: Draft; onClose: () => v
             <>
               <label className="grid gap-1 text-[12px] text-mute">
                 From
-                <input type="time" step={900} className="field num min-w-0 px-2! text-[13px]" value={d.start} onChange={(e) => e.target.value && set({ start: e.target.value })} />
+                <TimeSelect value={d.start} onChange={(start) => set({ start })} />
               </label>
               <label className="grid gap-1 text-[12px] text-mute">
                 To
-                <input type="time" step={900} className="field num min-w-0 px-2! text-[13px]" value={d.end} onChange={(e) => e.target.value && set({ end: e.target.value })} />
+                <TimeSelect value={d.end} onChange={(end) => set({ end })} />
               </label>
             </>
           )}
@@ -521,6 +521,17 @@ export function PinChips({ pins, armed, setArmed, filter, setFilter }: {
       )}
       {armed && <p className="mt-2 mb-0 text-[12px] text-ember-hot" aria-live="polite">Click a time on the grid, or pick a day above the grid. Esc to stop.</p>}
     </section>
+  )
+}
+
+/** 12-hour time picker in 15-minute steps; stores "HH:MM" (24-hour) like before. A time off the
+ * 15-minute grid (e.g. a block Jarvis made at 10:07) stays selectable. */
+function TimeSelect({ value, onChange }: { value: string; onChange: (hm: string) => void }) {
+  const opts = QUARTER_HOURS.includes(value) ? QUARTER_HOURS : [...QUARTER_HOURS, value].sort()
+  return (
+    <select className="field num min-w-0 px-2! text-[13px]" value={value} onChange={(e) => onChange(e.target.value)}>
+      {opts.map((hm) => <option key={hm} value={hm}>{prettyTime(hm)}</option>)}
+    </select>
   )
 }
 

@@ -6,7 +6,7 @@ import pulseTheme from '@fullcalendar/react/themes/pulse'
 import timeGridPlugin from '@fullcalendar/react/timegrid'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { addDays, DAY_SHORT, todayPerth, weekday } from '../lib/dates'
+import { addDays, DAY_SHORT, prettyTime, timeRange, todayPerth, weekday } from '../lib/dates'
 import { expandRepeats, hmToMin, iso, minToHm, ms, occurrenceRef, startOfWeek, toPerthIso, wall } from '../lib/schedule'
 import { addMark, applyStandardWeek, deleteBlock, deleteMark, isSeriesOccurrence, restoreBlocks, saveStandardWeek, topUpRoutine, updateBlock, useStore, type Scope } from '../lib/store'
 import { Chevron } from '../ui/icons'
@@ -291,7 +291,7 @@ export function SchedulePage() {
               dayMaxEvents={3}
               eventColor="transparent"
               eventContrastColor="#F2F2F2"
-              slotHeaderFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
+              slotHeaderFormat={{ hour: 'numeric', minute: '2-digit', omitZeroMinute: true, meridiem: 'short' }}
               events={events}
               datesSet={(info: { view: { title: string; currentStart: Date; activeStart: Date; activeEnd: Date } }) => {
                 setTitle(info.view.title)
@@ -325,11 +325,11 @@ export function SchedulePage() {
                 return (
                   <div className={cls} style={style}>
                     {short ? (
-                      <span className="jb-title">{arg.event.title}<span className="jb-time"> {wall(s).hm}</span>{rep}{x.pins ? <span className="jb-pins">{x.pins as string}</span> : null}</span>
+                      <span className="jb-title">{arg.event.title}<span className="jb-time"> {prettyTime(wall(s).hm)}</span>{rep}{x.pins ? <span className="jb-pins">{x.pins as string}</span> : null}</span>
                     ) : (
                       <>
                         <div className="jb-title">{arg.event.title}{rep}{x.pins ? <span className="jb-pins">{x.pins as string}</span> : null}</div>
-                        <div className="jb-time">{wall(s).hm}–{wall(e).hm}{x.location ? <span className="jb-loc"> · {x.location as string}</span> : null}</div>
+                        <div className="jb-time">{timeRange(wall(s).hm, wall(e).hm)}{x.location ? <span className="jb-loc"> · {x.location as string}</span> : null}</div>
                       </>
                     )}
                   </div>
@@ -346,7 +346,7 @@ export function SchedulePage() {
                 }
                 if (a) {
                   addMark(a, s.date, s.hm)
-                  toast(`Pinned ${pins.get(a)?.name} at ${s.hm}`)
+                  toast(`Pinned ${pins.get(a)?.name} at ${prettyTime(s.hm)}`)
                 } else newAt(s.date, s.hm, e.hm)
                 info.view.calendar.unselect()
               }}
@@ -360,7 +360,7 @@ export function SchedulePage() {
                   toast(`Pinned ${pins.get(a)?.name} to ${DAY_SHORT[weekday(w.date)]} ${Number(w.date.slice(8))}`)
                 } else if (a) {
                   addMark(a, w.date, w.hm)
-                  toast(`Pinned ${pins.get(a)?.name} at ${w.hm}`)
+                  toast(`Pinned ${pins.get(a)?.name} at ${prettyTime(w.hm)}`)
                 } else newAt(w.date, w.hm)
               }}
               eventClick={(info: { event: { id: string; extendedProps: Record<string, unknown> } }) => {
