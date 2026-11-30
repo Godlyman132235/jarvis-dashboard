@@ -2,12 +2,12 @@
 // data layers sit under the place labels; severity is size + colour (never colour alone);
 // a click picks a pin and the app shows its details as plain text (no HTML from outside data).
 import * as maplibregl from 'maplibre-gl'
-import type { ExpressionSpecification, GeoJSONSource, Map as MLMap, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl'
+import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, Map as MLMap, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 // MapLibre 6 with Vite 8: point it at the bundled worker (docs: "Bundler examples")
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { useEffect, useRef } from 'react'
-import { planRestyle, ENGLISH_NAME } from './style'
+import { planRestyle, ENGLISH_NAME, BORDER_PAINT, landBordersOnly, BUILDING, LAND, WATER } from './style'
 import { inWindow, LAYERS, type LayerId, type Pin, type PinProps, type Window } from './core'
 
 maplibregl.setWorkerUrl(workerUrl)
@@ -17,13 +17,17 @@ const FONT = ['Noto Sans Bold']
 
 /** The dark basemap in the app's colours (phase-6 spec look). Returns the layer our data goes under. */
 function restyle(map: MLMap): string | undefined {
-  const set = (id: string, prop: string, v: string | number) => map.getLayer(id) && map.setPaintProperty(id, prop as Parameters<MLMap['setPaintProperty']>[1], v)
-  set('background', 'background-color', '#0b0b10')
-  set('water', 'fill-color', '#0d0e15')
-  set('waterway', 'line-color', '#0d0e15')
-  for (const id of ['landcover_wood', 'landuse_park', 'landuse_residential', 'landcover_glacier', 'landcover_ice_shelf']) set(id, 'fill-color', '#14151e')
-  set('building', 'fill-color', '#1a1b26')
-  for (const id of ['boundary_country_z0-4', 'boundary_country_z5-']) set(id, 'line-color', '#333548')
+  const set = (id: string, prop: string, v: unknown) => map.getLayer(id) && map.setPaintProperty(id, prop as Parameters<MLMap['setPaintProperty']>[1], v as Parameters<MLMap['setPaintProperty']>[2])
+  set('background', 'background-color', LAND)
+  set('water', 'fill-color', WATER)
+  set('waterway', 'line-color', WATER)
+  for (const id of ['landcover_wood', 'landuse_park', 'landuse_residential', 'landcover_glacier', 'landcover_ice_shelf']) set(id, 'fill-color', LAND)
+  set('building', 'fill-color', BUILDING)
+  for (const id of ['boundary_country_z0-4', 'boundary_country_z5-']) {
+    if (!map.getLayer(id)) continue
+    for (const [prop, v] of Object.entries(BORDER_PAINT)) set(id, prop, v)
+    map.setFilter(id, landBordersOnly(map.getFilter(id)) as FilterSpecification)
+  }
   for (const l of map.getStyle().layers ?? []) {
     if (l.type !== 'symbol' || !l.id.startsWith('place_')) continue
     set(l.id, 'text-color', l.id.startsWith('place_country') ? '#9a9aa8' : '#83849a')
