@@ -1,14 +1,13 @@
-// Home "World map" panel. Desktop: a small live map (loads only when on screen) with hotspots,
-// disasters and conflict. Phone: no map library, a light SVG world with the top hotspots; tap → full map.
+// Home "World map" panel. Desktop: a small live map (loads only when on screen) centred on
+// Australia, showing the same layers and time range as the full map. Phone: no map library, a light SVG world with the top hotspots; tap → full map.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { asOfLabel } from '../lib/market'
-import { inWindow, type LayerId, type Pin } from './core'
+import { inWindow, type Pin } from './core'
 import { pickPin, useMapData, usePickedPin, usePrefs } from './data'
 import { LAND, SVG_BORDER, WATER } from './style'
 import { WORLD_PATH } from './worldPath'
 const MapView = lazy(() => import('./MapView'))
 
-const HOME_LAYERS: LayerId[] = ['hotspots', 'natural', 'conflicts', 'waterways']
 const phone = () => typeof matchMedia !== 'undefined' && (matchMedia('(pointer: coarse)').matches || matchMedia('(max-width: 767px)').matches)
 
 function Preview({ hotspots, natural, onOpen }: { hotspots: Pin[]; natural: Pin[]; onOpen: () => void }) {
@@ -61,7 +60,7 @@ export function MapPanel({ onOpen }: { onOpen: () => void }) {
           <Preview hotspots={hot} natural={natural} onOpen={onOpen} />
         ) : visible ? (
           <Suspense fallback={null}>
-            <MapView compact layers={data.layers} on={HOME_LAYERS.filter((l) => prefs.on.includes(l) || l === 'hotspots')} window="24h"
+            <MapView compact layers={data.layers} on={prefs.on.includes('hotspots') ? prefs.on : [...prefs.on, 'hotspots']} window={prefs.window}
               onPick={(p) => pickPin(p ? { id: p.props.id, title: p.props.title, lon: p.lon, lat: p.lat, place: p.props.place, iso2: p.props.iso2 ?? null } : null)} selectedId={picked?.id ?? null} />
           </Suspense>
         ) : null}

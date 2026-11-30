@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import fixture from './fixtures/openfreemap-dark-layers.json'
 import { LAYERS } from './core'
-import { BORDER_COLOR, BORDER_PAINT, BUILDING, LAND, WATER, isHidden, landBordersOnly, planRestyle, SVG_BORDER, type StyleLayerLike } from './style'
+import { BORDER_COLOR, BORDER_PAINT, BUILDING, LAND, WATER, isHidden, landBordersOnly, planRestyle, SVG_BORDER, START, strokeOf, type StyleLayerLike } from './style'
 
 const layers = fixture.layers as StyleLayerLike[]
 
@@ -75,5 +75,20 @@ describe('country borders', () => {
     expect(widths).toEqual([...widths].sort((a, b) => a - b))
     expect(widths[0]).toBeGreaterThanOrEqual(0.5)
     expect(SVG_BORDER.stroke).toBe(BORDER_COLOR)
+  })
+})
+
+describe('pin outlines and first view', () => {
+  it('hotspot rings keep their own colour (they were repainted black after a pick)', () => {
+    expect(strokeOf('hotspots')).toBe(LAYERS.find((l) => l.id === 'hotspots')!.color)
+    expect(strokeOf('waterways')).toBe('#f2f2f2')
+    expect(strokeOf('natural')).toBe('#0b0b10')
+  })
+  it('home frames Australia; the full map spans every inhabited latitude and longitude', () => {
+    const [[w, s], [e, n]] = START.australia
+    expect(w < 115 && e > 155 && s < -43 && n > -11).toBe(true) // Perth to Brisbane, Tasmania to Cape York
+    const [[ww, ws], [we, wn]] = START.world
+    expect(we - ww).toBeGreaterThanOrEqual(345)
+    expect(ws <= -55 && wn >= 70).toBe(true) // Cape Horn to northern Russia
   })
 })

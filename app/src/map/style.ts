@@ -3,6 +3,7 @@
 // villages and other small places are hidden; every label is shown in English.
 
 import type { LineLayerSpecification } from 'maplibre-gl'
+import { LAYERS, type LayerId } from './core'
 
 export interface StyleLayerLike {
   id: string
@@ -73,3 +74,12 @@ export function planRestyle(layers: StyleLayerLike[]): RestylePlan {
   const before = (symbols.find((l) => l.id.startsWith('place_')) ?? symbols[0])?.id
   return { hide, englishText, before }
 }
+
+/** First view: the home panel frames Australia (and NZ); the full map fits every country. */
+export const START = {
+  australia: [[110, -46], [180, -8]],
+  world: [[-170, -56], [180, 75]],
+} as const satisfies Record<string, [[number, number], [number, number]]>
+/** A pin's normal outline. Hotspots are rings drawn by their outline, so theirs is their colour. */
+export const strokeOf = (id: LayerId) => (id === 'waterways' ? '#f2f2f2' : id === 'hotspots' ? LAYERS.find((l) => l.id === id)!.color : '#0b0b10')
+

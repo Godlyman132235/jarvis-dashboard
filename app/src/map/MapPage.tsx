@@ -293,7 +293,7 @@ export default function MapPage() {
         <div className="order-2 xl:order-1"><LayerRail counts={counts} /></div>
         <div className="order-1 h-[62dvh] min-h-[380px] overflow-hidden rounded-[10px] border border-rule bg-[#0b0b10] xl:order-2 xl:h-[calc(100dvh-210px)]">
           <Suspense fallback={<div className="grid h-full place-items-center text-[12px] text-faint">Loading the map…</div>}>
-            <MapView layers={data.layers} on={prefs.on} window={prefs.window} onPick={onPick} view={prefs.view} onView={(v) => setPrefs({ view: v })} focus={focus} globe={prefs.globe} selectedId={sel?.props.id ?? null} />
+            <MapView layers={data.layers} on={prefs.on} window={prefs.window} onPick={onPick} focus={focus} globe={prefs.globe} selectedId={sel?.props.id ?? null} />
           </Suspense>
         </div>
         <div className="order-3 flex min-w-0 flex-col gap-3 xl:max-h-[calc(100dvh-210px)] xl:overflow-y-auto scroll-quiet [&>*]:shrink-0">
