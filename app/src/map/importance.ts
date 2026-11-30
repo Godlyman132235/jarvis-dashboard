@@ -74,7 +74,7 @@ function chokepointNear(ctx: RateCtx, at: [number, number], r = 300): [number, s
 }
 function warNear(ctx: RateCtx, at: [number, number], r = 300): [number, string] | null {
   const d = nearest(ctx.wars, at, r)
-  return d === null ? null : [1.5, `current war combat reports ${km(d)} away`]
+  return d === null ? null : [1.5, `current war combat reports within ${r} km`] // no exact km: wars move each run and kept layers would be rewritten every time
 }
 const SEV_POINTS = [0, 0.5, 1, 1.5]
 

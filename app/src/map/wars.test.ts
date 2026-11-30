@@ -35,6 +35,10 @@ describe('which war an event belongs to (real rows)', () => {
     const e = { ...ev[7], fips: 'US' }
     expect(warKey(e, WARS.wars, fipsOf)).toBeNull()
   })
+  it('a region or group code (EUR, AFR, MEA…) is never one side of an auto-detected war', () => {
+    const swap = (a: { c: string; t: string }) => (a.c === 'POL' ? { ...a, c: 'EUR' } : a)
+    expect(warKey({ ...ev[4], a1: swap(ev[4].a1), a2: swap(ev[4].a2) }, WARS.wars, fipsOf)).toBeNull()
+  })
   it('a pair fighting outside both countries is left out', () => {
     expect(warKey({ ...ev[4], fips: 'FI' }, WARS.wars, fipsOf)).toBeNull()
   })

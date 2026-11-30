@@ -124,8 +124,12 @@ export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string
       try {
         const old = (await data.readJson<{ features: Pin[] }>(`map/layers/${id}.geojson`)).data
         if (old?.features) {
-          const text = layerJson(await rated(old.features))
-          if (text !== layerJson(old.features) && !validate(`map/layers/${id}.geojson`, JSON.parse(text))) await data.writeText(`map/layers/${id}.geojson`, text + '\n', `map: ${id} importance`)
+          const pins = cap(await rated(old.features), LIMIT[id])
+          const text = layerJson(pins)
+          if (text !== layerJson(old.features) && !validate(`map/layers/${id}.geojson`, JSON.parse(text))) {
+            await data.writeText(`map/layers/${id}.geojson`, text + '\n', `map: ${id} importance`)
+            prev.count = pins.length
+          }
         }
       } catch (e) {
         log(`${id}: importance not refreshed (${(e as Error).message.slice(0, 120)})`)
@@ -199,17 +203,19 @@ export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string
     const last = /(\d{14})\.export\.CSV\.zip/.exec(await (await get('http://data.gdeltproject.org/gdeltv2/lastupdate.txt')).text())?.[1]
     if (!last) throw new Error('GDELT lastupdate.txt unreadable')
     const end = fromStamp(last)
-    const backfill = !saved || !meta.gdeltCursor
-    let t = backfill ? new Date(end.getTime() - (o.backfillDays ?? 14) * 86400_000) : new Date(fromStamp(meta.gdeltCursor!).getTime() + 15 * 60_000)
+    const savedCursor = saved ? (saved.cursor ?? meta.gdeltCursor ?? null) : null // the state's own cursor wins (meta.json is written last)
+    const backfill = !savedCursor
+    let t = backfill ? new Date(end.getTime() - (o.backfillDays ?? 14) * 86400_000) : new Date(fromStamp(savedCursor!).getTime() + 15 * 60_000)
     const stamps: string[] = []
     for (; t <= end && stamps.length < (backfill ? 1400 : 120); t = new Date(t.getTime() + 15 * 60_000)) stamps.push(gdeltStamp(t))
-    let cursor = backfill ? null : meta.gdeltCursor ?? null
+    let cursor = savedCursor
     let n = 0
     batches: for (let i = 0; i < stamps.length; i += 8) {
       const batch = stamps.slice(i, i + 8)
       const got = await Promise.allSettled(batch.map(async (st) => Buffer.from(await (await get(`http://data.gdeltproject.org/gdeltv2/${st}.export.CSV.zip`, 30_000)).arrayBuffer())))
       for (const [j, r] of got.entries()) {
-        if (r.status === 'rejected' && / 429/.test((r.reason as Error).message)) break batches // back off: the rest waits for the next run
+        // only a missing file (404) is skipped; anything else (429, 5xx, timeout) stops here and the rest waits for the next run
+        if (r.status === 'rejected' && !/ 404$/.test((r.reason as Error).message)) break batches
         if (r.status === 'fulfilled') {
           const ev = parseGdelt(unzipFirst(r.value)).flatMap((e) => {
             const war = warKey(e, WARS.wars, fipsOf)
@@ -218,16 +224,17 @@ export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string
           addToCells(cells, ev)
           addToWarState(state, ev)
         }
-        cursor = batch[j] // a missing file (404) is skipped
+        cursor = batch[j]
         n++
       }
     }
     meta.gdeltCursor = cursor
-    state = pruneWarState(state, now)
+    state = { ...pruneWarState(state, now), cursor }
     cells = pruneCells(cells, now)
     wars = currentWars(state, WARS.wars, now, nameOf)
-    await data.writeText('map/gdelt-cells.json', JSON.stringify(cells) + '\n', `map: gdelt cells (${n} new files)`)
+    // state (with the cursor) first: a crash between the two writes then loses some cells, never counts them twice
     await data.writeText('map/wars-state.json', JSON.stringify(state) + '\n', `map: wars (${wars.length} current)`)
+    await data.writeText('map/gdelt-cells.json', JSON.stringify(cells) + '\n', `map: gdelt cells (${n} new files)`)
     log(`conflicts: ${n} GDELT files; current wars: ${wars.map((w) => `${w.name}${w.auto ? ' (auto)' : ''} ${w.events14}`).join(', ')}`)
     return cellPins(cells, now, asOf, new Map(wars.map((w) => [w.key, { name: w.auto ? `${w.name} (auto-detected)` : w.name, detail: warDetail(w, WARS) }])))
   })

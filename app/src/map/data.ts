@@ -119,10 +119,17 @@ async function pollLive() {
   try {
     const [q, m] = await Promise.all(['quakes', 'mil'].map((l) => fetch(apiUrl(`/api/map/live?layer=${l}`), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`live ${l} ${r.status}`))))))
     // importance for live dots, same rule as the map job (gazetteer loads as its own chunk)
-    const [{ rateAll, rateCtx }, gaz] = await Promise.all([import('./importance'), import('../../../jobs/gazetteer.json')])
-    const ctx = rateCtx(gaz.default.places as Place[], new Date(), state.layers.conflicts ?? [])
-    liveQuakes = rateAll(fromUsgs(q, q.asOf), ctx)
-    liveMil = rateAll(fromAdsb(m, m.asOf), ctx)
+    const [qs, ms] = [fromUsgs(q, q.asOf), fromAdsb(m, m.asOf)]
+    try {
+      const [{ rateAll, rateCtx }, gaz] = await Promise.all([import('./importance'), import('../../../jobs/gazetteer.json')])
+      const ctx = rateCtx(gaz.default.places as Place[], new Date(), state.layers.conflicts ?? [])
+      liveQuakes = rateAll(qs, ctx)
+      liveMil = rateAll(ms, ctx)
+    } catch {
+      // rating code didn't load (e.g. an old tab after a new deploy): show the live dots unrated
+      liveQuakes = qs
+      liveMil = ms
+    }
     live.quakes = q.asOf
     live.mil = m.asOf
     live.error = undefined

@@ -65,6 +65,7 @@ export function warKey(e: GdeltEvent, wars: NamedWar[], fipsOf: (iso3: string) =
   }
   // a pair of countries' forces (or a state and an armed group of another country), fighting on one side's land
   if (!a1.c || !a2.c || a1.c === a2.c) return null
+  if (!fipsOf(a1.c).length || !fipsOf(a2.c).length) return null // both must be countries (not EUR, AFR, MEA… regions)
   if (!(STATE.has(a1.t) || GROUP.has(a1.t)) || !(STATE.has(a2.t) || GROUP.has(a2.t))) return null
   if (GROUP.has(a1.t) && GROUP.has(a2.t)) return null
   if (!fipsOf(a1.c).includes(e.fips) && !fipsOf(a2.c).includes(e.fips)) return null
@@ -91,6 +92,8 @@ export interface WarState {
   last: Record<string, string>
   /** war key → when it was first listed as current (ISO); removed when it drops off */
   first: Record<string, string>
+  /** last GDELT file counted into this state (saved with it, so a crash later in the job can't count files twice) */
+  cursor?: string | null
 }
 export const emptyWarState = (): WarState => ({ v: 1, b: {}, last: {}, first: {} })
 
