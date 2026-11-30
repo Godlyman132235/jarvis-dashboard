@@ -8,7 +8,7 @@ Research only, never advice. Free sources only. Every pin: what, where, when, so
 ## Map
 MapLibre GL (new package, lazy chunk only; main bundle must not grow; confirm version and
 globe option with Context7 first). Basemap OpenFreeMap `styles/dark` restyled to tokens
-(bg `#0b0b10`, land `#1a1b26` (the basemap background is the land), borders `#5a5e7c` sharp, 0.6→2.2 px by zoom (Part 5, 30 Nov 2026: were too faint), water `#0d0e15`; ember
+(page/container `#0b0b10`; basemap: the `background` layer is the land `#262838`, water `#0e0f16` (a shade above space, so the globe edge shows), buildings `#2e3042`, borders `#62668a` sharp, 0.6→2.2 px by zoom; Part 5, 30 Nov 2026: borders/coasts were too faint; values in `app/src/map/style.ts`; ember
 `#f26b2b` conflict/alerts, `#e5484d` severe, `#9a9aa8` static). Labels use OpenFreeMap
 glyphs. Attribution "OpenFreeMap © OpenMapTiles Data from OpenStreetMap".
 Home panel id `map` (replace `MapGhost`); full page behind the title. **Phone: no MapLibre

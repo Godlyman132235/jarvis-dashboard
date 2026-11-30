@@ -2,6 +2,8 @@
 // Only country borders and country/city/town labels stay; state lines, state names, suburbs,
 // villages and other small places are hidden; every label is shown in English.
 
+import type { LineLayerSpecification } from 'maplibre-gl'
+
 export interface StyleLayerLike {
   id: string
   type: string
@@ -30,18 +32,26 @@ export function isHidden(l: StyleLayerLike): boolean {
 /** Country borders: OpenFreeMap draws them 1 px, blurred, near-black grey, so they vanished on
  * the dark map (Part 1 triage). Clearer slate line, no blur, thicker as you zoom in; still
  * dimmer than every data colour so dots stay on top visually. */
-export const BORDER_COLOR = '#5a5e7c'
-/** OpenFreeMap has no land layer: the background is the land, so it takes the spec land colour
- * (phase-6 lighter land #1a1b26) and water stays darker; before, land #0b0b10 was darker than
- * the sea and coastlines disappeared. */
-export const LAND = '#1a1b26'
-export const WATER = '#0d0e15'
+export const BORDER_COLOR = '#62668a'
+/** OpenFreeMap has no land layer: the background layer is the land. Before, land was #0b0b10,
+ * darker than the sea, so coastlines disappeared. Land is now clearly lighter than water (a shade
+ * above the page colour #0b0b10, so the globe's edge shows against space); tiles clip water polygons, so an outline would show tile seams instead. */
+export const LAND = '#262838'
+export const WATER = '#0e0f16'
+/** Buildings (zoom 13+) a step above land so they still show */
+export const BUILDING = '#2e3042'
 export const BORDER_PAINT = {
   'line-color': BORDER_COLOR,
   'line-opacity': 0.9,
   'line-blur': 0,
   'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.6, 3, 0.9, 6, 1.4, 10, 2.2],
-} as const
+} as const satisfies LineLayerSpecification['paint']
+/** Hide sea borders (straight lines across oceans, e.g. south of New Zealand): keep land borders
+ * only. OpenMapTiles marks them `maritime: 1`; the style's own filter is kept. */
+export function landBordersOnly(filter: unknown): unknown[] {
+  const land = ['!=', ['get', 'maritime'], 1]
+  return filter ? ['all', filter, land] : land
+}
 /** The same line on the phone's SVG world preview (viewBox units, see MapPanel) */
 export const SVG_BORDER = { stroke: BORDER_COLOR, strokeWidth: 0.6 } as const
 
