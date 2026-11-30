@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { heartbeat } from '../lib/health'
 import { describeQuiet, pauseFromInput, pauseLabel, pauseOneHour, pauseUntilMorning, termProblem } from '../lib/alertsui'
-import { isSnoozed } from '../lib/alerts'
+import { isSnoozed, remindTimesOf } from '../lib/alerts'
 import { asOfLabel } from '../lib/market'
 import { quietState, type Term } from '../lib/quiet'
 import { deleteTerm, setSnooze, updateAlertSettings, upsertTerm, useStore } from '../lib/store'
@@ -121,8 +121,9 @@ function Terms() {
 
 function Timing() {
   const s = useStore((x) => x.alertSettings)
+  const times = remindTimesOf(s)
   return (
-    <Section title="Reminder timing" note="Blocks remind you before they start (a block can set its own time). The habit message lists only habits you have not ticked yet.">
+    <Section title="Reminder timing" note="Blocks remind you before they start (a block can set its own time). To-dos and habits use the quick times below when you pick them; each can also have its own time. A message lists only what you have not ticked yet.">
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-[12px] text-mute">
           Minutes before a block
@@ -130,10 +131,23 @@ function Timing() {
             onBlur={(e) => { const n = Math.round(Number(e.target.value)); if (Number.isFinite(n) && n >= 0 && n <= 120 && n !== (s.leadMinutes ?? 5)) updateAlertSettings({ leadMinutes: n }) }} />
         </label>
         <label className="grid gap-1 text-[12px] text-mute">
-          Habit message at (Perth)
+          Default reminder time for new habits (Perth)
           <input type="time" className="field num w-auto! py-1.5! text-[13px]" defaultValue={s.habitTime ?? '18:00'}
             onBlur={(e) => e.target.value && e.target.value !== (s.habitTime ?? '18:00') && updateAlertSettings({ habitTime: e.target.value })} />
         </label>
+        <fieldset className="m-0 grid gap-1 border-0 p-0">
+          <legend className="mb-1 p-0 text-[12px] text-mute">Quick reminder times for to-dos and habits (Perth)</legend>
+          <div className="flex items-center gap-2">
+            {[0, 1].map((i) => (
+              <input key={i} type="time" aria-label={`Quick reminder time ${i + 1}`} className="field num w-auto! py-1.5! text-[13px]" defaultValue={times[i]}
+                onBlur={(e) => {
+                  const next: [string, string] = [...times]
+                  next[i] = e.target.value
+                  if (e.target.value && e.target.value !== times[i]) updateAlertSettings({ remindTimes: next })
+                }} />
+            ))}
+          </div>
+        </fieldset>
       </div>
     </Section>
   )

@@ -14,7 +14,7 @@ export async function buildMapInMemory(): Promise<{ layers: Record<string, unkno
       files.set(path, text)
     },
   } as unknown as DataClient
-  const meta = await runMap(mem, { log: () => {} })
+  const meta = await runMap(mem, { log: () => {}, backfillDays: 1 }) // 1 day of GDELT, not 14, so dev starts fast
   const layers: Record<string, unknown[]> = {}
   for (const [k, v] of files) {
     const m = /^map\/layers\/([a-z]+)\.geojson$/.exec(k)

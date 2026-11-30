@@ -63,7 +63,7 @@ export function buildSnapshot(
   else if (!todays.length) out.push('Rest day for every habit.')
   for (const h of todays) {
     const done = isDone(data.log, today, h.id)
-    out.push(`- [${done ? 'x' : ' '}] ${h.name} — streak ${streak(h, data.log, today)}d${done ? '' : `, reminder ${h.remindAt}`} [${h.id}]`)
+    out.push(`- [${done ? 'x' : ' '}] ${h.name} — streak ${streak(h, data.log, today)}d${done ? '' : h.remindAt ? `, reminder ${h.remindAt}` : ', no reminder'} [${h.id}]`)
   }
 
   const pending = data.requests.filter((r) => r.status === 'pending')

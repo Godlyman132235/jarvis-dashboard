@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import holidays from '../../../jobs/market-holidays.json'
 import {
-  FOOTER, alertKey, anyMarketOpen, buildMessage, canSendNow, cleanText, decide, findAlerts, isSnoozed, marketState, safeUrl, thresholds, tierOf, topStory,
+  FOOTER, alertKey, anyMarketOpen, buildMessage, canSendNow, cleanText, decide, findAlerts, isSnoozed, marketState, safeUrl, testAlertMessage, thresholds, tierOf, topStory,
   type Alert, type AlertState, type Held, type Holidays, type QuoteIn, type Universe,
 } from './alerts'
 import { quietState, type Quiet } from './quiet'
@@ -367,5 +367,18 @@ describe('feed text is untrusted: mentions, markup and links are stripped', () =
     expect(text).not.toMatch(/@|<@/)
     expect(message.embeds![0].description).toContain('Reason (top matching story): [')
     expect(message.embeds![0].description).toContain('](https://news.example/a)')
+  })
+})
+
+describe('test alert message (Part 2b)', () => {
+  it('is clearly labelled TEST, has no ticker or price, never pings, and shows the Perth time', () => {
+    const m = testAlertMessage(Date.parse('2026-11-29T09:30:00Z'))
+    const text = [m.content, ...(m.embeds ?? []).flatMap((e) => [e.title, e.description, e.footer?.text])].join('\n')
+    expect(m.content).toMatch(/^TEST alert/)
+    expect(m.embeds![0].title).toMatch(/^TEST/)
+    expect(text).toContain('Sun 17:30 AWST')
+    expect(text).not.toMatch(/@|<@|\d+\.\d+ (USD|AUD)/)
+    expect(m.embeds![0].footer?.text).toBe(FOOTER)
+    expect(m.embeds![0].color).toBeUndefined()
   })
 })

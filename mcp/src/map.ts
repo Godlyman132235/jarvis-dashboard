@@ -55,7 +55,7 @@ export class MapTools {
     const pins = await this.layer('hotspots')
     if (!pins.length) return '[NO DATA: hotspots appear after the first map job run]'
     return [
-      'Top countries by activity score (not a forecast). Parts: conflict events in 24 h vs daily baseline, GDACS red/orange disasters, outage signals, news stories.',
+      'Top countries by activity score (not a forecast). Parts: combat events of current wars in 24 h vs daily baseline, GDACS red/orange disasters, outage signals, news stories.',
       ...pins.map((p, i) => `${i + 1}. ${clean(p.properties.place, 60)}: ${p.properties.value} · ${clean(p.properties.detail ?? '', 300)}`),
     ].join('\n')
   }

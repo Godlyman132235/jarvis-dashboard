@@ -91,6 +91,144 @@ describe('habits', () => {
   })
 })
 
+describe('to-do reminders (add_todo / update_todo inputs)', () => {
+  const items = () => gh.json<Todo[]>('todos/items.json')
+  const first = () => items()[0]
+
+  it('remind_at + repeat_every_min: saved as {time, every} and said back in plain words', async () => {
+    const out = await j.addTodo({ title: 'Laundry', due: 'today', remind_at: '17:00', repeat_every_min: 30 })
+    expect(first()).toMatchObject({ due: '2026-11-25', remind: { time: '17:00', every: 30 } })
+    expect(out).toMatch(/reminder 17:00 on Discord, repeats every 30 min until done/)
+  })
+  it('remind_at on a task with no date means today; "9:00" is tidied to 09:00', async () => {
+    const out = await j.addTodo({ title: 'Call Mum', remind_at: '9:00' })
+    expect(first()).toMatchObject({ due: '2026-11-25', dueTime: null, remind: { time: '09:00' } })
+    expect(out).toMatch(/reminder 09:00 on Discord/)
+    expect(out).toMatch(/already passed today/) // it is 10:00 Perth: a heads-up instead of a silent miss
+  })
+  it('remind_before_min counts back from the due time', async () => {
+    const out = await j.addTodo({ title: 'Essay', due: 'fri', due_time: '10:00', remind_before_min: 60 })
+    expect(first()).toMatchObject({ dueTime: '10:00', remind: { before: 60 } })
+    expect(out).toMatch(/reminder 09:00 on Discord \(60 min before its due time\)/)
+    expect(out).not.toMatch(/already passed/)
+  })
+  it('remind_none saves null (no reminder), even with a due time', async () => {
+    const out = await j.addTodo({ title: 'Quiet one', due: 'today', due_time: '16:00', remind_none: true })
+    expect(first().remind).toBeNull()
+    expect(out).toMatch(/no reminder/)
+  })
+  it('no reminder fields: nothing saved, and a due time still means a ping at that time', async () => {
+    const out = await j.addTodo({ title: 'Maths', due: 'today', due_time: '16:00' })
+    expect('remind' in first()).toBe(false)
+    expect(out).toMatch(/reminder 16:00 on Discord \(its due time\)/)
+    expect(await j.addTodo({ title: 'Plain' })).not.toMatch(/reminder/)
+  })
+  it('repeat_every_min on its own repeats from the due time ({before: 0, every})', async () => {
+    const out = await j.addTodo({ title: 'Pay rent', due: 'today', due_time: '16:00', repeat_every_min: 15 })
+    expect(first().remind).toEqual({ before: 0, every: 15 })
+    expect(out).toMatch(/reminder 16:00 on Discord \(at its due time\), repeats every 15 min until done/)
+  })
+
+  it('bad reminder inputs are refused in plain words, and nothing is saved', async () => {
+    const bad: [Parameters<Jarvis['addTodo']>[0], RegExp][] = [
+      [{ title: 'x', remind_at: '5pm' }, /remind_at "5pm" isn't a time\. Use 24-hour HH:MM/],
+      [{ title: 'x', remind_at: '25:00' }, /isn't a time/],
+      [{ title: 'x', due_time: '10:00', remind_before_min: 721 }, /whole number of minutes from 0 to 720/],
+      [{ title: 'x', due_time: '10:00', remind_before_min: -5 }, /0 to 720/],
+      [{ title: 'x', due_time: '10:00', remind_before_min: 1.5 }, /whole number/],
+      [{ title: 'x', due: 'today', remind_before_min: 30 }, /counts back from the due time.*no due_time/],
+      [{ title: 'x', due_time: '00:20', remind_before_min: 30 }, /day before/],
+      [{ title: 'x', remind_at: '17:00', repeat_every_min: 20 }, /repeat_every_min must be 15, 30 or 60/],
+      [{ title: 'x', repeat_every_min: 30 }, /counts back from the due time.*no due_time/], // nothing to repeat: no reminder and no due time
+      [{ title: 'x', remind_none: true, remind_at: '17:00' }, /remind_none means "no reminder"/],
+      [{ title: 'x', remind_none: true, repeat_every_min: 30 }, /remind_none means "no reminder"/],
+      [{ title: 'x', remind_at: '17:00', remind_before_min: 30, due_time: '18:00' }, /either remind_at .* or remind_before_min/],
+    ]
+    for (const [input, msg] of bad) await expect(j.addTodo(input), JSON.stringify(input)).rejects.toThrow(msg)
+    expect(gh.writes).toBe(0)
+  })
+
+  it('update: set, change the time (keeps the repeat), stop the repeat, switch off, back to default', async () => {
+    gh.set('todos/items.json', [todo({ id: 'tA', title: 'Essay', due: '2026-11-27', dueTime: '10:00' })])
+    expect(await j.updateTodo({ task: 'tA', remind_before_min: 120, repeat_every_min: 60 })).toMatch(/reminder 08:00 on Discord \(120 min before its due time\), repeats every 60 min until done/)
+    expect(first().remind).toEqual({ before: 120, every: 60 })
+    await j.updateTodo({ task: 'tA', remind_at: '20:00' }) // new time, same repeat
+    expect(first().remind).toEqual({ time: '20:00', every: 60 })
+    expect(await j.updateTodo({ task: 'tA', repeat_every_min: null })).toMatch(/reminder 20:00 on Discord(?!, repeats)/)
+    expect(first().remind).toEqual({ time: '20:00' })
+    await j.updateTodo({ task: 'tA', repeat_every_min: 30 }) // repeat only: keeps the time
+    expect(first().remind).toEqual({ time: '20:00', every: 30 })
+    expect(await j.updateTodo({ task: 'tA', remind_none: true })).toMatch(/no reminder/)
+    expect(first().remind).toBeNull()
+    expect(await j.updateTodo({ task: 'tA', remind_at: null })).toMatch(/reminder 10:00 on Discord \(its due time\)/) // back to default
+    expect('remind' in first()).toBe(false)
+    await j.updateTodo({ task: 'tA', remind_none: true })
+    await j.updateTodo({ task: 'tA', remind_none: false }) // not "none" any more: the default again
+    expect('remind' in first()).toBe(false)
+    await j.updateTodo({ task: 'tA', remind_before_min: null, repeat_every_min: 15 })
+    expect(first().remind).toEqual({ before: 0, every: 15 })
+  })
+  it('update: a plain edit leaves the reminder alone; a reminder alone does not touch the rest', async () => {
+    gh.set('todos/items.json', [todo({ id: 'tA', title: 'Essay', due: '2026-11-27', remind: { time: '17:00', every: 30 } })])
+    await j.updateTodo({ task: 'tA', title: 'Essay draft' })
+    expect(first()).toMatchObject({ title: 'Essay draft', due: '2026-11-27', remind: { time: '17:00', every: 30 } })
+    await j.updateTodo({ task: 'tA', remind_at: '18:30' })
+    expect(first()).toMatchObject({ title: 'Essay draft', due: '2026-11-27', priority: 4, remind: { time: '18:30', every: 30 } })
+  })
+  it('update: a time reminder on a task with no date sets today; bad updates are refused', async () => {
+    gh.set('todos/items.json', [todo({ id: 'tA', title: 'Idea' })])
+    await j.updateTodo({ task: 'tA', remind_at: '21:00' })
+    expect(first()).toMatchObject({ due: '2026-11-25', remind: { time: '21:00' } })
+    gh.set('todos/items.json', [todo({ id: 'tB', title: 'Quiet', remind: null })])
+    await expect(j.updateTodo({ task: 'tB', repeat_every_min: 30 })).rejects.toThrow(/no reminder, so there is nothing to repeat/)
+    gh.set('todos/items.json', [todo({ id: 'tC', title: 'Early', due: '2026-11-27', dueTime: '10:00', remind: { before: 60 } })])
+    await expect(j.updateTodo({ task: 'tC', due_time: null })).rejects.toThrow(/counts back from the due time/) // would silently stop pinging
+    await expect(j.updateTodo({ task: 'tC', remind_at: '99:99' })).rejects.toThrow(/isn't a time/)
+    await expect(j.updateTodo({ task: 'tC', remind_none: true, repeat_every_min: 15 })).rejects.toThrow(/remind_none means/)
+    expect(first().remind).toEqual({ before: 60 }) // nothing changed
+  })
+  it('list_todos shows a reminder that was set on purpose', async () => {
+    gh.set('todos/items.json', [todo({ id: 'tA', title: 'Laundry', due: '2026-11-25', remind: { time: '17:00', every: 30 } }), todo({ id: 'tB', title: 'Plain', due: '2026-11-25' })])
+    const out = await j.listTodos({ view: 'all', limit: 30 })
+    expect(out).toMatch(/tA \| Laundry \|.*reminder 17:00 on Discord, repeats every 30 min until done/)
+    expect(out).not.toMatch(/tB \| Plain \|.*reminder/)
+  })
+})
+
+describe('habit reminders (add_habit inputs)', () => {
+  const habits = () => gh.json<{ id: string; name: string; remindAt: string | null; remindEvery?: number }[]>('habits/habits.json')
+
+  it('default time is 18:00, or the Settings habit time when it is set', async () => {
+    expect(await j.addHabit({ name: 'Read' })).toMatch(/reminder 18:00 on Discord \[h\w+\]/)
+    gh.set('alerts/settings.json', { habitTime: '19:30', updated: T0 })
+    await j.addHabit({ name: 'Stretch' })
+    expect(habits().map((h) => h.remindAt)).toEqual(['18:00', '19:30'])
+  })
+  it('"none" means no reminder (saved as null)', async () => {
+    const out = await j.addHabit({ name: 'Gym', remind_at: 'none' })
+    expect(habits()[0].remindAt).toBeNull()
+    expect(out).toMatch(/no reminder \[h\w+\]/)
+  })
+  it('repeat_every_min is saved as remindEvery and said back', async () => {
+    const out = await j.addHabit({ name: 'Read', remind_at: '20:00', repeat_every_min: 30 })
+    expect(habits()[0]).toMatchObject({ remindAt: '20:00', remindEvery: 30 })
+    expect(out).toMatch(/reminder 20:00 on Discord, repeats every 30 min until done/)
+    await j.addHabit({ name: 'Floss', remind_at: '7:05' })
+    expect(habits()[1]).toMatchObject({ remindAt: '07:05' })
+    expect('remindEvery' in habits()[1]).toBe(false)
+  })
+  it('bad values are refused in plain words, and nothing is saved', async () => {
+    await expect(j.addHabit({ name: 'x', remind_at: '6pm' })).rejects.toThrow(/remind_at "6pm" isn't a time/)
+    await expect(j.addHabit({ name: 'x', remind_at: '18:00', repeat_every_min: 10 })).rejects.toThrow(/must be 15, 30 or 60/)
+    await expect(j.addHabit({ name: 'x', remind_at: 'none', repeat_every_min: 30 })).rejects.toThrow(/needs a reminder time/)
+    expect(gh.writes).toBe(0)
+  })
+  it('the snapshot says "no reminder" instead of printing null', async () => {
+    gh.set('habits/habits.json', [{ id: 'h2', name: 'Gym', days: [3], remindAt: null, created: T0 }])
+    expect(await j.snapshot()).toContain('- [ ] Gym — streak 0d, no reminder [h2]')
+  })
+})
+
 describe('requests', () => {
   it('lists pending requests and marks one done', async () => {
     gh.set('requests/rabc1234.json', { id: 'rabc1234', text: "add 'back up photos' to AI", created: '2026-11-25T01:00:00.000Z', device: 'iPhone', status: 'pending', doneAt: null, result: null })

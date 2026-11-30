@@ -1,8 +1,11 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { DAY_LETTER, DAY_SHORT, todayPerth } from '../lib/dates'
+import { DEFAULT_HABIT_TIME } from '../lib/reminders'
 import { isDone, scheduledOn, streak, weekCells, type Habit } from '../lib/habits'
 import { addHabit, deleteHabit, toggleHabit, updateHabit, useStore } from '../lib/store'
+import type { TodoRemind } from '../lib/todo'
+import { RemindField } from '../todo/RemindField'
 import { Trash } from '../ui/icons'
 
 const MON_FIRST = [1, 2, 3, 4, 5, 6, 0]
@@ -132,20 +135,17 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
                 aria-label="Habit name"
               />
               <DayPills days={h.days} onChange={(days) => updateHabit(h.id, { days })} />
-              <div className="flex items-center gap-2 text-[12px] text-mute">
-                <label htmlFor={`r-${h.id}`}>Reminder</label>
-                <input
-                  id={`r-${h.id}`}
-                  type="time"
-                  className="field num w-auto! py-1 text-[12px]"
-                  value={h.remindAt}
-                  onChange={(e) => e.target.value && updateHabit(h.id, { remindAt: e.target.value })}
-                />
+              <RemindField
+                id={`r-${h.id}`}
+                value={h.remindAt ? { time: h.remindAt, every: h.remindEvery ?? null } : null}
+                habitDays={h.days}
+                onChange={(r) => updateHabit(h.id, { remindAt: r && 'time' in r ? r.time : null, remindEvery: r?.every ?? null })}
+              />
+              <div className="flex">
                 <button className="btn btn-quiet ml-auto min-h-8! text-[12px] hover:text-down!" onClick={() => deleteHabit(h.id)}>
                   <Trash className="h-3.5 w-3.5" /> Delete
                 </button>
               </div>
-              <p className="m-0 text-[11px] text-faint">Reminder pings arrive in Phase 7.</p>
             </div>
           </motion.div>
         )}
@@ -160,6 +160,10 @@ export function Habits({ wide = false }: { wide?: boolean }) {
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5])
+  // undefined = not touched: the Settings default time (habitTime, 18:00)
+  const [remind, setRemind] = useState<TodoRemind | null | undefined>(undefined)
+  const defaultTime = useStore((s) => s.alertSettings.habitTime) ?? DEFAULT_HABIT_TIME
+  const shown = remind === undefined ? { time: defaultTime } : remind
 
   return (
     <div>
@@ -179,8 +183,9 @@ export function Habits({ wide = false }: { wide?: boolean }) {
             onSubmit={(e) => {
               e.preventDefault()
               if (!name.trim() || !days.length) return
-              addHabit(name, days)
+              addHabit(name, days, { remindAt: shown && 'time' in shown ? shown.time : null, remindEvery: shown?.every ?? null })
               setName('')
+              setRemind(undefined)
               setAdding(false)
             }}
           >
@@ -193,12 +198,11 @@ export function Habits({ wide = false }: { wide?: boolean }) {
                 onChange={(e) => setName(e.target.value)}
                 aria-label="New habit name"
               />
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <DayPills days={days} onChange={setDays} />
-                <button className="btn btn-ember min-h-8! text-[12.5px]" disabled={!name.trim() || !days.length}>
-                  Add habit
-                </button>
-              </div>
+              <DayPills days={days} onChange={setDays} />
+              <RemindField id="nh-remind" value={shown} habitDays={days} onChange={setRemind} />
+              <button className="btn btn-ember min-h-8! text-[12.5px]" disabled={!name.trim() || !days.length}>
+                Add habit
+              </button>
             </div>
           </motion.form>
         )}

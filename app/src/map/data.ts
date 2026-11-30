@@ -4,7 +4,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { apiUrl } from '../lib/api'
 import { getToken, readFile } from '../lib/sync'
-import { dedupeQuakes, fromAdsb, fromUsgs, LAYERS, type Layer, type LayerId, type Pin, type Window } from './core'
+import { dedupeQuakes, fromAdsb, fromUsgs, LAYERS, type Layer, type LayerId, type Pin, type Place, type Window } from './core'
 
 export interface LayerMeta {
   asOf: string
@@ -118,8 +118,18 @@ async function pollLive() {
   const live: MapState['live'] = { ...state.live }
   try {
     const [q, m] = await Promise.all(['quakes', 'mil'].map((l) => fetch(apiUrl(`/api/map/live?layer=${l}`), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`live ${l} ${r.status}`))))))
-    liveQuakes = fromUsgs(q, q.asOf)
-    liveMil = fromAdsb(m, m.asOf)
+    // importance for live dots, same rule as the map job (gazetteer loads as its own chunk)
+    const [qs, ms] = [fromUsgs(q, q.asOf), fromAdsb(m, m.asOf)]
+    try {
+      const [{ rateAll, rateCtx }, gaz] = await Promise.all([import('./importance'), import('../../../jobs/gazetteer.json')])
+      const ctx = rateCtx(gaz.default.places as Place[], new Date(), state.layers.conflicts ?? [])
+      liveQuakes = rateAll(qs, ctx)
+      liveMil = rateAll(ms, ctx)
+    } catch {
+      // rating code didn't load (e.g. an old tab after a new deploy): show the live dots unrated
+      liveQuakes = qs
+      liveMil = ms
+    }
     live.quakes = q.asOf
     live.mil = m.asOf
     live.error = undefined

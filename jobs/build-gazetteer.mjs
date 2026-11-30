@@ -46,6 +46,9 @@ const CHOKEPOINTS = [
   ['Korea Strait', 34.5, 129.3, 'chokepoint12', ['Korea Strait', 'Tsushima Strait']],
 ]
 
+// Natural Earth leaves FIPS_10 blank (-99) for these; GDELT uses FIPS codes (West Bank WE is mapped in code)
+const FIPS_FIX = { IL: 'IS', PS: 'GZ', NO: 'NO', SS: 'OD' }
+
 const countries = await get('ne_110m_admin_0_countries.geojson')
 const places = await get('ne_110m_populated_places_simple.geojson')
 const out = []
@@ -54,7 +57,7 @@ for (const f of countries.features) {
   const iso2 = p.ISO_A2_EH && p.ISO_A2_EH !== '-99' ? p.ISO_A2_EH : p.ISO_A2
   if (!iso2 || iso2 === '-99') continue
   const names = [...new Set([p.NAME, p.NAME_LONG, p.ADMIN, ...(ALIASES[iso2] ?? [])].filter(Boolean))]
-  out.push({ n: p.NAME, a: names.filter((x) => x !== p.NAME), t: 'country', iso2, fips: p.FIPS_10 && p.FIPS_10 !== '-99' ? p.FIPS_10 : null, lat: r4(p.LABEL_Y), lon: r4(p.LABEL_X) })
+  out.push({ n: p.NAME, a: names.filter((x) => x !== p.NAME), t: 'country', iso2, fips: p.FIPS_10 && p.FIPS_10 !== '-99' ? p.FIPS_10 : FIPS_FIX[iso2] ?? null, iso3: p.ISO_A3_EH && p.ISO_A3_EH !== '-99' ? p.ISO_A3_EH : p.ADM0_A3, pop: p.POP_EST > 0 ? p.POP_EST : null, gdp: p.GDP_MD > 0 ? p.GDP_MD : null, lat: r4(p.LABEL_Y), lon: r4(p.LABEL_X) })
 }
 for (const f of places.features) {
   const p = f.properties

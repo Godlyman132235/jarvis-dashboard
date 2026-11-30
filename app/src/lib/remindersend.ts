@@ -36,6 +36,14 @@ export interface QueueItem {
   habits?: QueueHabit[]
   /** habit message: the Perth date it is for (the Worker re-checks that day's ticks) */
   date?: string
+  /** to-do/habit: the first ping's id; every repeat of it shares this (a `done` reply stops the chain) */
+  chain?: string
+  /** 0 = first ping, 1.. = repeat number (repeat until done) */
+  n?: number
+  /** to-do: its id in todos/items.json (what a `done` reply ticks) */
+  ref?: string
+  /** to-do: its due date, for "due today" / "overdue since" */
+  due?: string
 }
 
 export interface Queue {
@@ -83,21 +91,45 @@ const word = (s: string, max: number) => cleanText(s, max) || 'Untitled'
  * One message for everything due now (bundled). Text from titles is untrusted: cleanText strips
  * mentions, links and markup, and the sender always posts allowed_mentions {parse: []}.
  */
-export function buildReminderMessage(items: QueueItem[], now: number): WebhookMessage | null {
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** Perth date "YYYY-MM-DD" (UTC+8, no daylight saving). */
+export const perthDate = (t: number): string => new Date(t + 8 * 3600_000).toISOString().slice(0, 10)
+const dayMonth = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1] ?? ''}`.trim()
+
+function todoLine(i: QueueItem, now: number): string {
+  const t = word(i.title, 80)
+  if (i.n) return `⏰ ${t}, still not done (reminder ${i.n + 1})`
+  if (i.was) return `⏰ ${t}, not done yet (was due ${i.was})`
+  if (!i.due) return `⏰ ${t}, due now`
+  const today = perthDate(now)
+  return `⏰ ${t}, not done yet (${i.due >= today ? 'due today' : `overdue since ${dayMonth(i.due)}`})`
+}
+
+/**
+ * One message for everything due now (bundled). Text from titles is untrusted: cleanText strips
+ * mentions, links and markup, and the sender always posts allowed_mentions {parse: []}.
+ * `replies`: the timer can read `done` replies (bot set up), so the ping says how to tick.
+ */
+export function buildReminderMessage(items: QueueItem[], now: number, o: { replies?: boolean } = {}): WebhookMessage | null {
   if (!items.length) return null
   const lines: string[] = []
+  let tickable = 0
   for (const i of items) {
     if (i.kind === 'block') {
       const mins = Math.max(1, Math.round(((i.start ? time(i.start) : now) - now) / 60_000))
       lines.push(`• ${word(i.title, 80)} starts at ${perthHm(i.start ?? i.at)} (in ${mins} min)`)
     } else if (i.kind === 'todo') {
-      lines.push(i.was ? `• To-do: ${word(i.title, 80)} (was due ${i.was})` : `• To-do due now: ${word(i.title, 80)}`)
+      lines.push(`• ${todoLine(i, now)}`)
+      tickable++
     } else {
       const names = (i.habits ?? []).map((h) => cleanText(h.name, 40)).filter(Boolean)
-      if (names.length) lines.push(`• Habits not ticked yet today: ${names.join(', ')}`)
+      if (!names.length) continue
+      lines.push(i.n ? `• ⏰ Habits still not ticked: ${names.join(', ')} (reminder ${i.n + 1})` : `• ⏰ Habits not ticked yet: ${names.join(', ')}`)
+      tickable += names.length
     }
   }
   if (!lines.length) return null
+  if (tickable && o.replies) lines.push(tickable > 1 ? '_Reply **done** to tick them all, or **done** and a name for one._' : '_Reply **done** to tick it._')
   const content = `**Reminders** (Perth time)\n${lines.join('\n')}`
   return { content: content.length <= 2000 ? content : `${content.slice(0, 1990).trimEnd()}…` }
 }

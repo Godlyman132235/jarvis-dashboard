@@ -1,8 +1,11 @@
 # Reminders on Discord (the 5-minute timer)
 
 What you get: a ping in your Discord **#reminders** channel 5 minutes before a block starts,
-when a to-do with a time is due, and one message at 18:00 listing the habits you have not
-ticked yet. Quiet hours are respected (sleep, school, Muay Thai, work). **Pause all pings** is
+when a to-do reaches its reminder time (its due time, or the time you picked, like 5 pm for
+"Laundry" due today), and at each habit's own time a message listing the habits you have not
+ticked yet. You can also pick **Repeat until I reply done**: the ping comes again every 15, 30
+or 60 minutes (only in free time, at most 12 a day) until you tick it in the app, or reply
+**done** under the ping in Discord (see "Reply done to tick" below). Quiet hours are respected (sleep, school, Muay Thai, work). **Pause all pings** is
 in Settings → Alerts.
 
 The ping is sent by a small free program that runs on Cloudflare every 5 minutes (a "Worker").
@@ -88,6 +91,41 @@ c. **A read-only GitHub token** (the timer may look at jarvis-data, never change
    **Reminders** should show a green dot. (If the app was open on the website, the website
    needs its next update before it may read this address; the Mac app and a fresh deploy have it.)
 
+## Reply done to tick (optional, about 10 minutes)
+
+This lets you reply **done** under a reminder in Discord to tick that to-do or habit, and stops
+its repeats. It needs a small free Discord "bot" that can only *read* #reminders, and a second
+GitHub token that may *change* jarvis-data (only to tick what you replied to).
+
+1. **Make the bot.** In Safari open **discord.com/developers/applications** and log in. Click
+   **New Application**, name it `Jarvis reminders`, tick the box, click **Create**.
+2. **Turn on reading.** In the left list click **Bot**. Scroll to **Privileged Gateway
+   Intents** and turn on **Message Content Intent**. Turn **off** **Public Bot** (so nobody else
+   can add it). Click **Save Changes**. You should see a green "All your edits have been
+   carefully recorded".
+3. **Copy its token.** On the same **Bot** page click **Reset Token** → **Yes, do it!** →
+   **Copy**. It is a password: don't paste it anywhere except step 6.
+4. **Add it to your server.** In the left list click **OAuth2** → **URL Generator**. Under
+   **Scopes** tick **bot**. Under **Bot Permissions** tick only **View Channels** and **Read
+   Message History**. Copy the **Generated URL** at the bottom, open it in a new Safari tab,
+   pick your server, click **Authorize**. You should see "Jarvis reminders" in the server's
+   member list. If **#reminders** is a private channel: right-click it → **Edit Channel** →
+   **Permissions** → **Add members or roles** → pick **Jarvis reminders** → **Done**.
+5. **Make the write token.** Same as "Before you start" c, but name it
+   `jarvis-reminders-write` and set **Contents** to **Read and write** (still only
+   **jarvis-data**). Copy it. Add a to-do "Renew reminders write token" for 11 months away.
+6. **Save both.** In the Mac **Terminal** app run
+   `cd ~/Developer/jarvis-dashboard/worker-cron && npm run secrets`. Press **Return** to skip the
+   first two (they are already saved), then paste the bot token, then the write token. For "Only
+   count YOUR replies?" press **Return** (your server is private; recommended). You should see
+   "Saved DISCORD_BOT_TOKEN." and "Saved JARVIS_WRITE_TOKEN.", then a list of names.
+7. **Update the timer.** Run step 3 again (`npx wrangler deploy`). The next to-do or habit ping
+   ends with "Reply **done** to tick it."
+
+To use it: in Discord hover the ping → **Reply** → type `done` → Enter. Within 5 minutes you
+get "✅ Laundry ticked." and the task is ticked in the app. When one ping lists several things,
+`done` ticks them all and `done laundry` ticks only Laundry.
+
 ## Check it works
 
 - [ ] Make a block that starts 10 minutes from now, outside your quiet hours, on the Schedule
@@ -95,8 +133,11 @@ c. **A read-only GitHub token** (the timer may look at jarvis-data, never change
       16:00 (in 5 min)". A routine block (sleep, school, Muay Thai, work) never pings.
 - [ ] Make a to-do due today with a time 10 minutes from now. You should get a ping at that time.
       If it falls in a quiet time, it arrives when quiet ends, saying "(was due 10:00)".
-- [ ] At 18:00 you should get one message listing only the habits you have not ticked. Tick one,
-      wait a minute, and it is left out of that day's list.
+- [ ] At each habit's own time you get one message listing only the habits for that time you have
+      not ticked. Tick one, wait a minute, and it is left out.
+- [ ] Laundry test: New task "Laundry", due **Today**, reminder **5 pm**, repeat **30 min**.
+      At 17:00 Perth: "⏰ Laundry, not done yet (due today)". At 17:30: "still not done (reminder 2)".
+      Reply `done`: within 5 minutes "✅ Laundry ticked.", it is ticked in the app, no more pings.
 - [ ] In **Settings → Alerts** click **Pause for 1 hour**. Make another block that starts soon:
       no ping. Click **Resume**.
 - [ ] Turn the timer off to see the warning (see below). After 15 minutes **Settings → Status →
@@ -114,6 +155,11 @@ c. **A read-only GitHub token** (the timer may look at jarvis-data, never change
   and remove the cron trigger, or run `! cd ~/Developer/jarvis-dashboard/worker-cron && npx wrangler delete`.
   Status will warn within 15 minutes. That is how you know the warning works.
 - **Update the timer after the code changes.** Run step 3 again. Your secrets stay.
+- **"done" did nothing.** Check the reply is a Discord **Reply** to the ping (not a new message),
+  the bot is in the server and can see #reminders (step 4), and **Message Content Intent** is on
+  (step 2). In Cloudflare → **jarvis-reminders** → **Logs** the run note says why (for example
+  "Discord said 403").
+- **"Discord said 401".** The bot token was reset. Redo steps 3 and 6.
 
 ## For the builder (not needed to set up)
 
@@ -125,4 +171,7 @@ c. **A read-only GitHub token** (the timer may look at jarvis-data, never change
   this Mac. Planning the 48 hours from those takes about another 5 ms, and big files need extra
   reads, so the timer keeps using the small queue file (the free plan allows 10 ms CPU).
 - Limits used on the free plan: 1 GitHub read, 1 Discord post, 3 KV operations per run
-  (about 290 KV writes a day of 1,000 allowed).
+  (about 290 KV writes a day of 1,000 allowed). With "reply done" on: +2 KV reads a run, and
+  only while a to-do/habit ping is open (≤ 48 h) 1 Discord read of the channel; a `done` reply
+  adds 2 GitHub calls per file ticked and 1 post. Writes are sha-conditional (a clash retries
+  next run). Code: `worker-cron/src/run.ts` (checkReplies), `app/src/lib/reminderdone.ts`.

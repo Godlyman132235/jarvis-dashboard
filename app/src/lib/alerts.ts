@@ -81,12 +81,23 @@ export interface AlertSettings {
   wakePct?: number
   leadMinutes?: number
   habitTime?: string
+  /** the two quick reminder times offered on a to-do or habit (default 17:00 and 20:00) */
+  remindTimes?: [string, string]
   /** address of the reminders timer's /health page (Settings → Alerts); empty = timer not set up */
   remindersUrl?: string | null
   updated?: string
 }
 
 export const DEFAULTS = { alertPct: 5, wakePct: 15 }
+
+export const DEFAULT_REMIND_TIMES: [string, string] = ['17:00', '20:00']
+const HM_OK = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/** The two quick reminder times (chips on a to-do or habit), falling back to 5 pm and 8 pm. */
+export function remindTimesOf(s?: AlertSettings | null): [string, string] {
+  const t = s?.remindTimes
+  return Array.isArray(t) && t.length === 2 && t.every((x) => typeof x === 'string' && HM_OK.test(x)) ? [t[0], t[1]] : DEFAULT_REMIND_TIMES
+}
 
 export const isSnoozed = (s: AlertSettings | null | undefined, now: number | Date): boolean => {
   const until = s?.snoozeUntil ? Date.parse(s.snoozeUntil) : NaN
@@ -431,4 +442,22 @@ export function buildMessage(post: Post, o: { story: (a: Alert) => StoryRef | nu
     })
   }
   return { message: { content: lines.join('\n'), embeds }, wake: post.wake }
+}
+
+/**
+ * The "Send test alert" message (Part 2b): proves the #alerts webhook works without a real move.
+ * No ticker and no price, so it can never be mistaken for a real alert; never pings anyone.
+ */
+export function testAlertMessage(now: number | Date): WebhookMessage {
+  const t = typeof now === 'number' ? now : now.getTime()
+  return {
+    content: 'TEST alert from Jarvis (not a real price move)',
+    embeds: [
+      {
+        title: 'TEST: #alerts is connected',
+        description: `Sent by hand from the prices job at ${perthLabel(t)} AWST.\nReal alerts look like "▲ TICKER +5.2%" with price, previous close, quote time and source.`,
+        footer: { text: FOOTER },
+      },
+    ],
+  }
 }

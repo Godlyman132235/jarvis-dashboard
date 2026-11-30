@@ -9,7 +9,10 @@ import {
 import type { Story } from '../app/src/news/core'
 import { DataClient, noTokenHelp, readToken } from '../mcp/src/github'
 import { validate } from '../mcp/src/validate'
+import { addToWarState, currentWars, emptyWarState, pruneWarState, warDetail, warKey, type WarList, type WarState, type WarSummary } from '../app/src/map/wars'
+import { rateAll, rateCtx } from '../app/src/map/importance'
 import gazetteer from './gazetteer.json'
+import warList from './wars.json'
 import { writeWidget } from './widget-write'
 
 const UA = { 'User-Agent': 'jarvis-dashboard personal-research-tool (map job)', Accept: 'application/json, application/geo+json, */*' }
@@ -17,6 +20,16 @@ const places = gazetteer.places as Place[]
 const countries = places.filter((p) => p.t === 'country')
 const byIso = new Map(countries.map((c) => [c.iso2!, c]))
 const byFips = new Map(countries.filter((c) => c.fips).map((c) => [c.fips!, c]))
+if (byFips.has('GZ')) byFips.set('WE', byFips.get('GZ')!) // GDELT: Gaza GZ, West Bank WE → Palestine
+const WARS = warList as WarList
+// CAMEO country code → FIPS land codes and a name (Natural Earth 1:110m, plus small states it leaves out)
+const EXTRA_ISO3: Record<string, { fips: string[]; n: string }> = {
+  PSE: { fips: ['GZ', 'WE'], n: 'Palestine' }, BHR: { fips: ['BA'], n: 'Bahrain' }, SGP: { fips: ['SN'], n: 'Singapore' },
+  MLT: { fips: ['MT'], n: 'Malta' }, MDV: { fips: ['MV'], n: 'Maldives' }, HKG: { fips: ['HK'], n: 'Hong Kong' },
+}
+const byIso3 = new Map(countries.filter((c) => c.iso3).map((c) => [c.iso3!, c]))
+const fipsOf = (iso3: string) => EXTRA_ISO3[iso3]?.fips ?? (byIso3.get(iso3)?.fips ? [byIso3.get(iso3)!.fips!] : [])
+const nameOf = (iso3: string) => EXTRA_ISO3[iso3]?.n ?? byIso3.get(iso3)?.n ?? iso3
 
 interface LayerMeta {
   asOf: string
@@ -38,8 +51,8 @@ const INFO: Record<LayerId, { source: string; licence: string; limits: string }>
   natural: { source: 'USGS, GDACS, NASA EONET', licence: 'public domain (USGS, NASA); GDACS: cite', limits: 'Quakes M4.5+; GDACS Orange/Red only; same quake shown once (USGS wins)' },
   weather: { source: 'NWS (US), GDACS + EONET storms', licence: 'public domain (NWS, NASA); GDACS: cite', limits: 'US Severe/Extreme alerts only, plus cyclones and storms worldwide' },
   outages: { source: 'IODA (Georgia Tech)', licence: 'cite IODA', limits: 'Country-level signals; a score is a signal size, not people affected' },
-  conflicts: { source: 'GDELT 2.0', licence: 'cite GDELT', limits: 'Media-reported events (CAMEO 18–20) in 0.5° cells; not verified casualties; geocoding can be wrong' },
-  hotspots: { source: 'Jarvis activity score from GDELT, GDACS, IODA, news', licence: 'derived', limits: 'Activity score, not a forecast; parts shown on each' },
+  conflicts: { source: 'GDELT 2.0 + Wikipedia major wars list', licence: 'cite GDELT; Wikipedia CC BY-SA', limits: 'Current wars only: Wikipedia major wars with fighting in the last 14 days, plus auto-detected wars between countries; media-reported combat events in 0.5° cells, not verified casualties; geocoding can be wrong' },
+  hotspots: { source: 'Jarvis activity score from GDELT (current wars), GDACS, IODA, news', licence: 'derived', limits: 'Activity score, not a forecast; parts shown on each' },
   military: { source: 'adsb.lol', licence: 'ODbL', limits: 'Only aircraft broadcasting ADS-B; most military aircraft do not' },
   bases: { source: 'Wikidata', licence: 'CC0', limits: 'Not complete or official; built weekly; closed bases left out where Wikidata says so' },
   nuclear: { source: 'Wikidata', licence: 'CC0', limits: 'Power plants listed on Wikidata; built weekly' },
@@ -87,7 +100,7 @@ const wkt = (s: string): [number, number] | null => {
   return m ? [Number(m[1]), Number(m[2])] : null
 }
 
-export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string) => void; only?: LayerId[] } = {}) {
+export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string) => void; only?: LayerId[]; backfillDays?: number } = {}) {
   const log = o.log ?? ((s: string) => console.error(s))
   const now = o.now ?? new Date()
   const asOf = now.toISOString()
@@ -97,16 +110,35 @@ export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string
   const built: Partial<Record<LayerId, Pin[]>> = {}
 
   /** Build one layer; on failure keep the last good file and mark it stale. */
-  const LIMIT: Partial<Record<LayerId, number>> = { bases: 2200, conflicts: 1500, nuclear: 800 }
+  const LIMIT: Partial<Record<LayerId, number>> = { bases: 2000, conflicts: 1500, nuclear: 800 } // bases: 2,000 most important (900 KB file limit with importance + why)
   const layer = async (id: LayerId, fn: () => Promise<Pin[]>, every?: { days: number }) => {
     if (!want(id)) return
     const prev = meta.layers[id]
+    // importance needs the current-war dots, so conflicts are built before it is used (see order below)
+    const rated = async (pins: Pin[]) => {
+      if (id !== 'conflicts' && !built.conflicts) built.conflicts = (await data.readJson<{ features: Pin[] }>('map/layers/conflicts.geojson').catch(() => ({ data: null }))).data?.features ?? [] // last good war dots
+      return rateAll(pins, rateCtx(places, now, id === 'conflicts' ? [] : built.conflicts ?? []))
+    }
     if (every && prev?.ok && prev.built && (Date.parse(today) - Date.parse(prev.built)) / 86400_000 < every.days) {
+      // kept, but importance is re-rated (wars move); written only when it changed
+      try {
+        const old = (await data.readJson<{ features: Pin[] }>(`map/layers/${id}.geojson`)).data
+        if (old?.features) {
+          const pins = cap(await rated(old.features), LIMIT[id])
+          const text = layerJson(pins)
+          if (text !== layerJson(old.features) && !validate(`map/layers/${id}.geojson`, JSON.parse(text))) {
+            await data.writeText(`map/layers/${id}.geojson`, text + '\n', `map: ${id} importance`)
+            prev.count = pins.length
+          }
+        }
+      } catch (e) {
+        log(`${id}: importance not refreshed (${(e as Error).message.slice(0, 120)})`)
+      }
       log(`${id}: kept (built ${prev.built})`)
       return
     }
     try {
-      const pins = cap(await fn(), LIMIT[id])
+      const pins = cap(await rated(await fn()), LIMIT[id])
       const text = layerJson(pins)
       const problem = validate(`map/layers/${id}.geojson`, JSON.parse(text))
       if (problem) throw new Error(problem)
@@ -160,31 +192,51 @@ export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string
     return fromIoda(j, asOf, (iso2) => (byIso.get(iso2) ? [byIso.get(iso2)!.lon, byIso.get(iso2)!.lat] : null))
   })
 
-  // 4. conflicts: GDELT 15-minute files newer than the cursor (first run: last 24 h), rolling 7 days
+  // 4. conflicts: current wars only (app/src/map/wars.ts). GDELT 15-minute files newer than the cursor; with no
+  // map/wars-state.json yet (first run after the war rule) it reads the last 14 days so the rule has its window.
   let cells: Cells = {}
+  let wars: WarSummary[] = []
   await layer('conflicts', async () => {
-    cells = pruneCells((await data.readJson<Cells>('map/gdelt-cells.json')).data ?? {}, now)
+    const saved = (await data.readJson<WarState>('map/wars-state.json')).data
+    let state = saved?.v === 1 ? saved : emptyWarState()
+    cells = saved ? pruneCells((await data.readJson<Cells>('map/gdelt-cells.json')).data ?? {}, now) : {}
     const last = /(\d{14})\.export\.CSV\.zip/.exec(await (await get('http://data.gdeltproject.org/gdeltv2/lastupdate.txt')).text())?.[1]
     if (!last) throw new Error('GDELT lastupdate.txt unreadable')
-    let t = meta.gdeltCursor ? new Date(fromStamp(meta.gdeltCursor).getTime() + 15 * 60_000) : new Date(fromStamp(last).getTime() - 24 * 3600_000)
     const end = fromStamp(last)
+    const savedCursor = saved ? (saved.cursor ?? meta.gdeltCursor ?? null) : null // the state's own cursor wins (meta.json is written last)
+    const backfill = !savedCursor
+    let t = backfill ? new Date(end.getTime() - (o.backfillDays ?? 14) * 86400_000) : new Date(fromStamp(savedCursor!).getTime() + 15 * 60_000)
+    const stamps: string[] = []
+    for (; t <= end && stamps.length < (backfill ? 1400 : 120); t = new Date(t.getTime() + 15 * 60_000)) stamps.push(gdeltStamp(t))
+    let cursor = savedCursor
     let n = 0
-    let cursor = meta.gdeltCursor ?? null
-    while (t <= end && n < 120) {
-      const stamp = gdeltStamp(t)
-      try {
-        const buf = Buffer.from(await (await get(`http://data.gdeltproject.org/gdeltv2/${stamp}.export.CSV.zip`, 30_000)).arrayBuffer())
-        addToCells(cells, parseGdelt(unzipFirst(buf)))
-      } catch (e) {
-        if (/ 429/.test((e as Error).message)) break // back off: the rest waits for the next run
+    batches: for (let i = 0; i < stamps.length; i += 8) {
+      const batch = stamps.slice(i, i + 8)
+      const got = await Promise.allSettled(batch.map(async (st) => Buffer.from(await (await get(`http://data.gdeltproject.org/gdeltv2/${st}.export.CSV.zip`, 30_000)).arrayBuffer())))
+      for (const [j, r] of got.entries()) {
+        // only a missing file (404) is skipped; anything else (429, 5xx, timeout) stops here and the rest waits for the next run
+        if (r.status === 'rejected' && !/ 404$/.test((r.reason as Error).message)) break batches
+        if (r.status === 'fulfilled') {
+          const ev = parseGdelt(unzipFirst(r.value)).flatMap((e) => {
+            const war = warKey(e, WARS.wars, fipsOf)
+            return war ? [{ ...e, war }] : []
+          })
+          addToCells(cells, ev)
+          addToWarState(state, ev)
+        }
+        cursor = batch[j]
+        n++
       }
-      cursor = stamp
-      t = new Date(t.getTime() + 15 * 60_000)
-      n++
     }
     meta.gdeltCursor = cursor
+    state = { ...pruneWarState(state, now), cursor }
+    cells = pruneCells(cells, now)
+    wars = currentWars(state, WARS.wars, now, nameOf)
+    // state (with the cursor) first: a crash between the two writes then loses some cells, never counts them twice
+    await data.writeText('map/wars-state.json', JSON.stringify(state) + '\n', `map: wars (${wars.length} current)`)
     await data.writeText('map/gdelt-cells.json', JSON.stringify(cells) + '\n', `map: gdelt cells (${n} new files)`)
-    return cellPins(cells, now, asOf)
+    log(`conflicts: ${n} GDELT files; current wars: ${wars.map((w) => `${w.name}${w.auto ? ' (auto)' : ''} ${w.events14}`).join(', ')}`)
+    return cellPins(cells, now, asOf, new Map(wars.map((w) => [w.key, { name: w.auto ? `${w.name} (auto-detected)` : w.name, detail: warDetail(w, WARS) }])))
   })
 
   // 6. military aircraft (snapshot for Jarvis and offline; the app shows it live via /api/map/live)
@@ -290,7 +342,11 @@ export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string
   // 5. hotspots: top 10 countries by activity score, parts shown (after the layers it is built from)
   await layer('hotspots', async () => {
     if (!stories.length) stories = (await data.readJson<Story[]>('news/stories.json')).data ?? []
-    if (!Object.keys(cells).length) cells = (await data.readJson<Cells>('map/gdelt-cells.json')).data ?? {}
+    if (!Object.keys(cells).length) cells = pruneCells((await data.readJson<Cells>('map/gdelt-cells.json')).data ?? {}, now)
+    if (!wars.length) {
+      const st = (await data.readJson<WarState>('map/wars-state.json')).data
+      if (st?.v === 1) wars = currentWars(pruneWarState(st, now), WARS.wars, now, nameOf)
+    }
     const natural = built.natural ?? []
     const outages = built.outages ?? []
     // baseline: the days collected before the last 24 h (none until 2 days exist)
@@ -298,7 +354,8 @@ export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string
     const before = days >= 2 ? days - 1 : 0
     const rows = new Map<string, { conflict24: number; conflictDailyAvg7: number | null; disastersRed: number; disastersOrange: number; outages: number; stories: number }>()
     const row = (iso2: string) => rows.get(iso2) ?? (rows.set(iso2, { conflict24: 0, conflictDailyAvg7: before ? 0 : null, disastersRed: 0, disastersOrange: 0, outages: 0, stories: 0 }), rows.get(iso2)!)
-    for (const p of cellPins(cells, now, asOf)) {
+    // conflict part = combat events of current wars only (not all media-reported violence)
+    for (const p of cellPins(cells, now, asOf, new Map(wars.map((w) => [w.key, { name: w.name, detail: '' }])))) {
       const iso2 = byFips.get(cells[p.properties.id.slice(6)]?.fips ?? '')?.iso2
       if (!iso2) continue
       const r = row(iso2)
@@ -330,7 +387,7 @@ export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string
           properties: {
             layer: 'hotspots', kind: 'country', id: `hot:${iso2}`, title: `#${i + 1} ${c.n}: activity score ${score}`, place: c.n, time: asOf, severity: i < 3 ? 3 : i < 6 ? 2 : 1, value: score, unit: 'activity score',
             iso2, parts: { ...parts, conflictDailyAvg7: parts.conflictDailyAvg7 === null ? -1 : Math.round(parts.conflictDailyAvg7 * 10) / 10 },
-            detail: `Conflict events 24 h: ${parts.conflict24} (${parts.conflictDailyAvg7 === null ? 'baseline building: under 2 days collected' : `daily baseline ${parts.conflictDailyAvg7.toFixed(1)}`}) · disasters red ${parts.disastersRed}, orange ${parts.disastersOrange} · outages ${parts.outages} · news stories ${parts.stories}. Activity score, not a forecast.`,
+            detail: `War combat events 24 h: ${parts.conflict24} (${parts.conflictDailyAvg7 === null ? 'baseline building: under 2 days collected' : `daily baseline ${parts.conflictDailyAvg7.toFixed(1)}`}) · disasters red ${parts.disastersRed}, orange ${parts.disastersOrange} · outages ${parts.outages} · news stories ${parts.stories}. Activity score, not a forecast.`,
             source: 'Jarvis (GDELT, GDACS, USGS, IODA, news)', sourceUrl: null, asOf,
           },
         }

@@ -186,6 +186,20 @@
                 },
                 "maxItems": 20,
                 "description": "ids of news stories at this place"
+              },
+              "importance": {
+                "enum": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "description": "importance.ts: our rule, not a fact"
+              },
+              "why": {
+                "type": "string",
+                "maxLength": 300
               }
             }
           }

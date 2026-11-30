@@ -35,7 +35,8 @@ Sahaj enters his school's dates; school starts 2027-02-02).
 | alert ≥15% | send | **send now** (wakes him) | held to 15:05 |
 | block reminder (5 min before) | send | dropped | dropped |
 | to-do due (with time) | send | held, "(was due 10:00)" | held to 15:05 |
-| 18:00 habit message | send | held to next free time same day, else dropped | n/a |
+| habit message (own time) | send | held to next free time same day, else dropped | n/a |
+| repeat (until done) | send | skipped (next repeat in free time) | skipped |
 
 ## Alert rules
 Holdings + watchlist ≥5% (|day move| vs previous close); ≥15% also for top-20 by market cap
@@ -49,9 +50,36 @@ only. Not financial advice." Skip `suspect` (>60%), missing prevClose, stale, ho
 Market hours via `Intl` (Australia/Sydney, America/New_York) + `jobs/market-holidays.json`.
 
 ## Reminders
-Block 5 min before start (not `source:'routine'`); to-do at `dueTime` (not done); one 18:00
-message of today's scheduled-but-unticked habits (skip if none). `alerts/settings.json`
-`snoozeUntil` pauses everything. Per-habit `remindAt` is ignored (one time setting).
+Block 5 min before start (not `source:'routine'`). `alerts/settings.json` `snoozeUntil`
+pauses everything.
+- **To-do** (Part 3, 29 Nov 2026): `remind` missing → at `dueTime` if it has one (as before);
+  `{time:"17:00"}` → that time on its due date (works for date-only tasks); `{before:60}` →
+  60 min before `dueTime` (follows the task when its time moves); `null` → none. Not done only.
+  Held by quiet hours like before ("(was due 17:00)"). Edited after its reminder time → skipped.
+- **Habits**: each habit's own `remindAt` (null = none; new habits take the Settings default,
+  `habitTime`, 18:00). Habits sharing a time on a day arrive in one message (id
+  `habit|date|HH:MM`). Held same day or dropped, as before.
+- **Repeat until done** (`every` on a to-do's `remind`, `remindEvery` on a habit; 15/30/60 min):
+  after the first send, again every N min while Sahaj is free, skipping (not holding) quiet
+  times, at most 12 a day, stopping at sleep. A to-do not done keeps going each day at its
+  reminder time (overdue); a habit only on its own day. Items `chain` = the first one's id,
+  `n` = repeat number. Planned inside the 48 h queue like everything else.
+- **Reply "done"** (Discord #reminders): a reply to a to-do/habit ping whose text starts with
+  `done` ticks it. `done` alone = everything in that ping; `done laundry` = only the ones
+  whose name has words starting with the words after `done` (3+ letters; shorter words like
+  "it" name nothing, so `done it` = all; a name with "and" is tried whole before splitting). The Worker reads replies with a free Discord
+  bot (read-only: View Channel + Read Message History, Message Content toggle on; channel
+  found from the webhook itself), only while a ping is open (≤ 48 h), reading only messages
+  newer than the last one it read (KV `seen`, ≤ 3 pages of 100 a run); KV writes only on change.
+  On a match it ticks the to-do in `todos/items.json` (repeating ones move to their next
+  date, as in the app) or the habit in `habits/log.json`, with `JARVIS_WRITE_TOKEN`
+  (Contents read/write on jarvis-data only; conditional write on the file's sha, retried
+  next run on a clash), remembers the chain in KV so no repeat is sent, and posts one line
+  "✅ Laundry ticked." Bots, webhooks and (if `DISCORD_OWNER_ID` is set) other people are
+  ignored. Ticking in the app also stops repeats (the queue is replanned).
+- **Text** (no mentions, ever): "⏰ Laundry, not done yet (due today)"; repeats "⏰ Laundry,
+  still not done (reminder 3)"; held "(was due 17:00)"; habits "⏰ Habits not ticked yet:
+  Read, Gym"; a ping with to-dos/habits ends "Reply done to tick it."
 
 ## Discord client (`app/src/lib/discord.ts`)
 `allowed_mentions {parse: []}` always (feed text must never ping); only the 15% wake line uses
@@ -67,7 +95,10 @@ Quiet hours at 21:59, 22:00, 07:44, 07:45, Fri 19:59/20:00, Sat 03:59/04:00/12:5
 18:59/19:00/20:59/21:00, school 08:19/08:20/15:04/15:05 (term on/off, term break), 18:00, a
 DST-change day in New York and Sydney; alert thresholds 4.99/5.00/14.99/15.00, bundling,
 hold/release, dedupe, suspect skip, mention stripping, 429 retry; reminders: lead time,
-routine skipped, held to-do, habit only unticked, no duplicates on double trigger, snooze.
+routine skipped, held to-do, habit only unticked, no duplicates on double trigger, snooze;
+Part 3: date-only to-do, ticked on another device, held by school, edited after due, `before`
+follows a moved time, two habits one time, repeats skip quiet time and cap at 12, reply
+`done` / `done <name>` / other text / bot author / stranger with owner set, write clash retry.
 
 **Checks (Sahaj):**
 - [ ] 5% test at 23:00 arrives 07:45

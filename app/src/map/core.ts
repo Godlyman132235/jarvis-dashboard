@@ -38,6 +38,9 @@ export interface PinProps {
   parts?: Record<string, number>
   /** news story ids at this place */
   stories?: string[]
+  /** 1–5 from importance.ts (our rule, not a fact) and its reason */
+  importance?: 1 | 2 | 3 | 4 | 5
+  why?: string
 }
 export interface Pin {
   type: 'Feature'
@@ -265,13 +268,18 @@ export interface GdeltEvent {
   id: string
   added: string // ISO
   root: string
+  /** full CAMEO event code, e.g. 195 (aerial weapons) */
+  code: string
+  /** actor 1 and 2: CAMEO country code (ISO3-like, '' unknown) and type 1 (MIL, GOV, REB, INS, SEP, UAF, CVL...) */
+  a1: { c: string; t: string }
+  a2: { c: string; t: string }
   lat: number
   lon: number
   place: string
   fips: string
   url: string | null
 }
-/** GDELT export rows → conflict events (CAMEO roots 18 assault, 19 fight, 20 mass violence) that have a place. */
+/** GDELT export rows → violent events (CAMEO roots 18 assault, 19 fight, 20 mass violence) that have a place, with both actors. Which ones count as war is decided in wars.ts. */
 export function parseGdelt(tsv: string): GdeltEvent[] {
   const out: GdeltEvent[] = []
   for (const line of tsv.split('\n')) {
@@ -284,20 +292,26 @@ export function parseGdelt(tsv: string): GdeltEvent[] {
     if (!okLonLat(lon, lat) || (lat === 0 && lon === 0)) continue
     const a = c[59]
     if (!/^\d{14}$/.test(a)) continue
-    out.push({ id: c[0], added: `${a.slice(0, 4)}-${a.slice(4, 6)}-${a.slice(6, 8)}T${a.slice(8, 10)}:${a.slice(10, 12)}:${a.slice(12, 14)}Z`, root, lat: lat!, lon: lon!, place: clean(c[52], 80), fips: clean(c[53], 3), url: webUrl(c[60]) })
+    const code = (s: string) => (/^[A-Z]{0,3}$/.test(s) ? s : '')
+    out.push({
+      id: c[0], added: `${a.slice(0, 4)}-${a.slice(4, 6)}-${a.slice(6, 8)}T${a.slice(8, 10)}:${a.slice(10, 12)}:${a.slice(12, 14)}Z`, root,
+      code: /^\d{2,4}$/.test(c[26]) ? c[26] : root, a1: { c: code(c[7]), t: code(c[12]) }, a2: { c: code(c[17]), t: code(c[22]) },
+      lat: lat!, lon: lon!, place: clean(c[52], 80), fips: clean(c[53], 3), url: webUrl(c[60]),
+    })
   }
   return out
 }
 
-/** 0.5° cells with counts in 6-hour buckets (keeps 7 days small). */
+/** 0.5° cells per war (key `war|lat,lon`) with counts in 6-hour buckets (keeps 7 days small). */
 export interface Cells {
-  [key: string]: { place: string; fips: string; b: Record<string, number>; urls: string[] }
+  [key: string]: { war: string; place: string; fips: string; b: Record<string, number>; urls: string[] }
 }
 export const bucketOf = (isoTime: string) => `${isoTime.slice(0, 10)}T${String(Math.floor(Number(isoTime.slice(11, 13)) / 6) * 6).padStart(2, '0')}`
-export function addToCells(cells: Cells, events: GdeltEvent[]): Cells {
+/** Adds events that belong to a war (`war` = key from wars.ts warKey); others are not stored. */
+export function addToCells(cells: Cells, events: (GdeltEvent & { war: string })[]): Cells {
   for (const e of events) {
-    const k = `${Math.floor(e.lat * 2) / 2},${Math.floor(e.lon * 2) / 2}`
-    const c = (cells[k] ??= { place: e.place, fips: e.fips, b: {}, urls: [] })
+    const k = `${e.war}|${Math.floor(e.lat * 2) / 2},${Math.floor(e.lon * 2) / 2}`
+    const c = (cells[k] ??= { war: e.war, place: e.place, fips: e.fips, b: {}, urls: [] })
     const b = bucketOf(e.added)
     c.b[b] = (c.b[b] ?? 0) + 1
     if (e.url && !c.urls.includes(e.url)) c.urls = [e.url, ...c.urls].slice(0, 3)
@@ -308,28 +322,32 @@ export function pruneCells(cells: Cells, now: Date): Cells {
   const keep = bucketOf(new Date(now.getTime() - 7 * 86400_000).toISOString())
   const out: Cells = {}
   for (const [k, c] of Object.entries(cells)) {
+    if (!c.war || !k.includes('|')) continue // cells from before the war rule (29 Nov 2026) are dropped
     const b = Object.fromEntries(Object.entries(c.b).filter(([t]) => t >= keep))
     if (Object.keys(b).length) out[k] = { ...c, b }
   }
   return out
 }
-export function cellPins(cells: Cells, now: Date, asOf: string): Pin[] {
+/** Pins for the cells of current wars only (`wars`: war key → name and popup text); every other cell is left out. */
+export function cellPins(cells: Cells, now: Date, asOf: string, wars: Map<string, { name: string; detail: string }>): Pin[] {
   const since = (h: number) => bucketOf(new Date(now.getTime() - h * 3600_000).toISOString())
   const [s1, s2, s7] = [since(24), since(48), since(168)]
   const out: Pin[] = []
   for (const [k, c] of Object.entries(cells)) {
+    const war = wars.get(c.war)
+    if (!war) continue
     const sum = (from: string) => Object.entries(c.b).filter(([t]) => t >= from).reduce((s, [, n]) => s + n, 0)
     const w = { d1: sum(s1), d2: sum(s2), d7: sum(s7) }
     if (!w.d7) continue
-    const [lat, lon] = k.split(',').map(Number)
+    const [lat, lon] = k.slice(k.indexOf('|') + 1).split(',').map(Number)
     const last = Object.keys(c.b).sort().at(-1)!
     out.push({
       type: 'Feature',
       geometry: pt(lon + 0.25, lat + 0.25),
       properties: {
-        layer: 'conflicts', kind: 'cell', id: `gdelt:${k}`, title: `${w.d7} media-reported conflict events (7 days)`, place: c.place,
+        layer: 'conflicts', kind: 'cell', id: `gdelt:${k}`, title: clean(`${war.name}: ${w.d7} media-reported combat events here (7 days)`, 200), place: c.place,
         time: `${last}:00:00.000Z`, severity: (w.d1 >= 50 ? 3 : w.d1 >= 15 ? 2 : w.d1 >= 5 ? 1 : 0) as PinProps['severity'], value: w.d1, unit: 'events in 24 h', w,
-        detail: null, iso2: null,
+        detail: clean(war.detail, 400), iso2: null,
         source: 'GDELT 2.0', sourceUrl: c.urls[0] ?? 'https://www.gdeltproject.org/', asOf,
       },
     })
@@ -376,10 +394,10 @@ export function inWindow(p: PinProps, w: Window, now: Date = new Date()): boolea
   return now.getTime() - Date.parse(p.time) <= WINDOW_H[w] * 3600_000
 }
 
-/** Most severe and most recent first, capped. */
+/** Most important (when rated), then most severe and most recent first, capped. */
 export function cap(pins: Pin[], n = MAX_FEATURES): Pin[] {
   // stable: equal severity and time keep their order (hotspots arrive already ranked by score)
-  return [...pins].sort((a, b) => b.properties.severity - a.properties.severity || (a.properties.time < b.properties.time ? 1 : a.properties.time > b.properties.time ? -1 : 0)).slice(0, n)
+  return [...pins].sort((a, b) => (b.properties.importance ?? 0) - (a.properties.importance ?? 0) || b.properties.severity - a.properties.severity || (a.properties.time < b.properties.time ? 1 : a.properties.time > b.properties.time ? -1 : 0)).slice(0, n)
 }
 
 /** A layer file must stay under 900 KB (GitHub reads, app memory). */
@@ -396,9 +414,13 @@ export interface Place {
   t: 'country' | 'city' | 'chokepoint'
   iso2: string | null
   fips?: string | null
+  iso3?: string | null
   lat: number
   lon: number
+  /** cities: biggest population; countries: population estimate (Natural Earth, 2019) */
   pop?: number
+  /** countries: GDP in million US$ (Natural Earth, 2019) */
+  gdp?: number
   portid?: string
 }
 export interface Geo {

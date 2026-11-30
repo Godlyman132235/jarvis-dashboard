@@ -97,6 +97,29 @@ describe('quick add', () => {
   it('leaves unknown #words and plain numbers in the title', () => {
     expect(parseQuickAdd('Read chapter 5 #nothing', TODAY, CATS)).toMatchObject({ title: 'Read chapter 5 #nothing', due: null })
   })
+  it('remind 5pm / 17:30 sets a reminder time, not the due time, and due defaults to today', () => {
+    expect(parseQuickAdd('Pay rent remind 5pm', TODAY, CATS)).toEqual({
+      title: 'Pay rent', priority: 4, categories: [], labels: [], due: TODAY, dueTime: null, repeat: null, remind: { time: '17:00' },
+    })
+    expect(parseQuickAdd('Call mum fri remind 17:30', TODAY, CATS)).toMatchObject({ title: 'Call mum', due: '2026-11-27', dueTime: null, remind: { time: '17:30' } })
+    expect(parseQuickAdd('Call mum remind at 8 pm p1', TODAY, CATS)).toMatchObject({ title: 'Call mum', priority: 1, dueTime: null, remind: { time: '20:00' } })
+  })
+  it('remind 1h before follows the due time', () => {
+    expect(parseQuickAdd('Dentist tomorrow 3pm remind 1h before', TODAY, CATS)).toMatchObject({
+      title: 'Dentist', due: '2026-11-25', dueTime: '15:00', remind: { before: 60 },
+    })
+    expect(parseQuickAdd('Exam 9am remind 30 min before', TODAY, CATS)).toMatchObject({ title: 'Exam', dueTime: '09:00', remind: { before: 30 } })
+    expect(parseQuickAdd('Essay 11pm remind 13h before', TODAY, CATS).remind).toBeUndefined() // over 12 h: the schema and Jarvis refuse it
+  })
+  it('a remind with a repeat takes the repeat\'s first date; no remind leaves the key out', () => {
+    expect(parseQuickAdd('Sparring every mon remind 6pm', TODAY, CATS)).toMatchObject({ due: '2026-11-30', repeat: 'every mon', remind: { time: '18:00' } })
+    expect('remind' in parseQuickAdd('Call mum fri 5pm', TODAY, CATS)).toBe(false)
+  })
+  it('leaves "remind" alone when no time follows', () => {
+    expect(parseQuickAdd('Remind mum about 5 things', TODAY, CATS)).toMatchObject({ title: 'Remind mum about 5 things', due: null })
+    expect('remind' in parseQuickAdd('Remind mum about 5 things', TODAY, CATS)).toBe(false)
+    expect(parseQuickAdd('Fix remind 5', TODAY, CATS)).toMatchObject({ title: 'Fix remind 5', due: null })
+  })
   it('tomorrow and dates like 12 Dec', () => {
     expect(parseQuickAdd('Call bank tomorrow', TODAY, CATS).due).toBe('2026-11-25')
     expect(parseQuickAdd('Exam 12 Dec', TODAY, CATS)).toMatchObject({ title: 'Exam', due: '2026-12-12' })

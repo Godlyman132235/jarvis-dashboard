@@ -25,7 +25,14 @@ export interface Todo {
   doneAt: string | null
   created: string
   updated: string
+  /** Discord reminder (phase-7 "Reminders"): missing = at dueTime if set; null = none */
+  remind?: TodoRemind | null
 }
+
+/** A clock time on the due date, or minutes before dueTime; `every` = repeat until done (minutes). */
+export type TodoRemind = ({ time: string } | { before: number }) & { every?: RepeatEvery | null }
+export type RepeatEvery = 15 | 30 | 60
+export const REPEAT_EVERY: RepeatEvery[] = [15, 30, 60]
 
 export interface Category {
   name: string
@@ -221,6 +228,8 @@ export interface QuickAdd {
   due: string | null
   dueTime: string | null
   repeat: string | null
+  /** from "remind 5pm" / "remind 17:30" / "remind 1h before"; absent when not typed */
+  remind?: TodoRemind
 }
 
 function parseClock(s: string): string | null {
@@ -282,6 +291,23 @@ export function parseQuickAdd(input: string, today: string, categories: string[]
     return ' '
   })
 
+  // remind: "remind 5pm", "remind 17:30", "remind 1h before". Before the plain time rule below,
+  // so the 5pm after "remind" is a reminder time, not the due time.
+  text = text.replace(/\sremind(?:\s+me)?\s+(\d{1,3})\s*(h|hrs?|hours?|m|mins?|minutes?)\s+before(?=\s)/i, (whole, n: string, u: string) => {
+    const min = Number(n) * (u.toLowerCase().startsWith('h') ? 60 : 1)
+    if (min < 1 || min > 720) return whole // same cap as the schema and Jarvis (12 h)
+    out.remind = { before: min }
+    return ' '
+  })
+  if (!out.remind) {
+    text = text.replace(/\sremind(?:\s+me)?(?:\s+at)?\s+(\d{1,2}(?::\d{2})?(?:\s?(?:am|pm))?)(?=\s)/i, (whole, t: string) => {
+      const c = parseClock(t.replace(/\s/g, ''))
+      if (!c) return whole
+      out.remind = { time: c }
+      return ' '
+    })
+  }
+
   // time: "at 5pm", "5:30pm", "17:00"
   text = text.replace(/\s(?:at\s+)?(\d{1,2}(?::\d{2})?(?:am|pm)?)(?=\s)/i, (whole, t: string) => {
     const c = parseClock(t)
@@ -322,6 +348,7 @@ export function parseQuickAdd(input: string, today: string, categories: string[]
 
   if (out.dueTime && !out.due) out.due = today
   if (out.repeat && !out.due) out.due = firstDue(parseRepeat(out.repeat)!, today)
+  if (out.remind && !out.due) out.due = today
   out.title = text.replace(/\s+/g, ' ').trim()
   return out
 }

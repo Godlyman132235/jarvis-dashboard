@@ -6,7 +6,7 @@
 // half draws it with Scriptable. Nothing here writes anywhere.
 
 const REPO = 'Godlyman132235/jarvis-data'
-const SITE = 'https://jarvis-site.invalid/' // PLACEHOLDER until the Vercel address is known
+const SITE = 'https://jarvis-dashboard-1389.vercel.app/' // live Vercel address (confirmed 29 Nov 2026)
 const KEY_TOKEN = 'jarvis-widget-token'
 const KEY_EXPIRY = 'jarvis-widget-token-expiry'
 

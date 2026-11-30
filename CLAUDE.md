@@ -9,7 +9,8 @@ free only; fetching is plain code; quiet hours in 00-core B1.5; cards are data, 
 model-written code in the app; Jarvis never handles passwords and gets a one-tap OK
 before any payment or any message/email sent to someone.
 Secrets: never in the repo. GitHub token per device (macOS Keychain); Discord webhook
-in GitHub Actions secrets.
+in GitHub Actions secrets; reminders timer secrets (webhook, read + write tokens, Discord
+bot for `done` replies) on Cloudflare via `npm run secrets` in worker-cron/.
 Folders: app/ (React PWA), api/ (Vercel price function; api/_lib = lock + proxy code),
 middleware.js (password lock), vercel.json (hosting), mcp/ (jarvis-mcp),
 jobs/ (GitHub Actions scripts), tauri/ (Mac app, menu bar), widgets/ (iPhone Scriptable
@@ -57,8 +58,8 @@ when the task matches. Quick map:
 | Start a session / end a sub-step | /start-phase, /finish-step |
 - Library code (React, Vite, Tailwind, Tauri 2, Lightweight Charts, FullCalendar,
   MapLibre, Framer Motion): check current docs with the Context7 MCP first.
-- Hosting is Vercel Hobby (free, no card; moved from Cloudflare 27 Nov 2026; live address is a
-  placeholder `jarvis-site.invalid` until Sahaj gives it): check Vercel docs with Context7
+- Hosting is Vercel Hobby (free, no card; moved from Cloudflare 27 Nov 2026; live address
+  `https://jarvis-dashboard-1389.vercel.app`): check Vercel docs with Context7
   (`/websites/vercel`). Cloudflare docs MCP only if Phase 7 keeps a Cloudflare Worker timer.
 - After UI changes: ONE Playwright screenshot at 390px and one at 1440px, compare with
   the spec, fix, done. No screenshot loops.

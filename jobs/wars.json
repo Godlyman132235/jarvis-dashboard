@@ -1,0 +1,92 @@
+{
+  "source": "Wikipedia, List of ongoing armed conflicts: Major wars (10,000 or more combat-related deaths in current or previous year)",
+  "url": "https://en.wikipedia.org/wiki/List_of_ongoing_armed_conflicts",
+  "revid": 1388618680,
+  "revised": "2026-11-29T01:56:02Z",
+  "retrieved": "2026-11-29",
+  "licence": "CC BY-SA 4.0 (names and death counts quoted with the source)",
+  "note": "Refresh by hand from the Major wars table. theatre = GDELT FIPS country codes where the fighting is (spillover-only countries left out so their own news is not counted); parties = CAMEO country codes that may be fighting there. Wars between countries not covered here are auto-detected by app/src/map/wars.ts.",
+  "wars": [
+    {
+      "id": "middle-east",
+      "name": "Middle East wars (Gaza, Lebanon, Iran war, Red Sea)",
+      "wiki": "Arab–Israeli / Iran–Israel proxy wars",
+      "start": "1948",
+      "deaths": "2025: 28,111 · 2026: 12,051",
+      "theatre": ["IS", "GZ", "WE", "LE", "SY", "IR", "IZ", "JO", "SA", "KU", "BA", "QA", "AE", "MU"],
+      "parties": ["ISR", "PSE", "LBN", "SYR", "IRN", "IRQ", "JOR", "SAU", "KWT", "BHR", "QAT", "ARE", "OMN", "USA", "YEM"]
+    },
+    {
+      "id": "russia-ukraine",
+      "name": "Russo-Ukrainian war",
+      "wiki": "Russo-Ukrainian war",
+      "start": "2014",
+      "deaths": "2025: 80,245 · 2026: 51,757",
+      "theatre": ["UP", "RS", "BO"],
+      "parties": ["UKR", "RUS", "BLR"]
+    },
+    {
+      "id": "sudan",
+      "name": "Sudanese civil wars",
+      "wiki": "Sudanese civil wars",
+      "start": "1955",
+      "deaths": "2025: 21,994–80,000+ · 2026: 13,302",
+      "theatre": ["SU", "OD"],
+      "parties": ["SDN", "SSD", "ARE"]
+    },
+    {
+      "id": "sahel",
+      "name": "Insurgency in the Maghreb and Sahel",
+      "wiki": "Insurgency in the Maghreb (2002–present)",
+      "start": "2002",
+      "deaths": "2025: 24,046 · 2026: 21,937",
+      "theatre": ["ML", "UV", "NG", "NI", "CM", "CD", "BN", "TO"],
+      "parties": ["MLI", "BFA", "NER", "NGA", "CMR", "TCD", "BEN", "TGO", "RUS", "FRA"]
+    },
+    {
+      "id": "yemen",
+      "name": "Yemeni civil war",
+      "wiki": "Yemeni civil war (2014–present)",
+      "start": "2011",
+      "deaths": "2025: 2,940 · 2026: 12,343",
+      "theatre": ["YM"],
+      "parties": ["YEM", "SAU", "ARE", "USA", "ISR"]
+    },
+    {
+      "id": "myanmar",
+      "name": "Myanmar civil war",
+      "wiki": "Myanmar conflict",
+      "start": "1948",
+      "deaths": "2025: 15,917 · 2026: 9,946",
+      "theatre": ["BM"],
+      "parties": ["MMR"]
+    },
+    {
+      "id": "somalia",
+      "name": "Somali civil war",
+      "wiki": "Somali Civil War",
+      "start": "1978",
+      "deaths": "2025: 10,788 · 2026: 6,805",
+      "theatre": ["SO"],
+      "parties": ["SOM", "ETH", "KEN", "USA"]
+    },
+    {
+      "id": "congo",
+      "name": "Congolese conflicts (Kivu, M23, Ituri)",
+      "wiki": "Congolese conflicts",
+      "start": "1960",
+      "deaths": "2025: 7,737–10,000+ · 2026: 4,263",
+      "theatre": ["CG"],
+      "parties": ["COD", "RWA", "UGA", "BDI"]
+    },
+    {
+      "id": "mexico",
+      "name": "Mexican drug war",
+      "wiki": "Mexican drug war",
+      "start": "2006",
+      "deaths": "2025: 8,973–10,767 · 2026: 6,734",
+      "theatre": ["MX"],
+      "parties": ["MEX", "USA"]
+    }
+  ]
+}

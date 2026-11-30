@@ -47,7 +47,7 @@ round 3 answers (22 Nov 2026, B7) folded in. This file plus the current
 | Schedule UI | FullCalendar (MIT core: timeGrid week/day, drag, resize, now-indicator) |
 | Map | MapLibre GL, free tiles (OpenFreeMap or Protomaps), GeoJSON layers |
 | Data | private repo `jarvis-data` via GitHub REST, fine-grained token per device; app re-reads before write, item-level merge, newest wins |
-| Hosting | **Vercel Hobby** (free, no card, no paid features; moved from Cloudflare Pages 27 Nov 2026) + free password lock (`middleware.js` → `api/_lib/lock.js`, password and key in Vercel environment variables, device remembered 400 days). Address: placeholder `jarvis-site.invalid` until known |
+| Hosting | **Vercel Hobby** (free, no card, no paid features; moved from Cloudflare Pages 27 Nov 2026) + free password lock (`middleware.js` → `api/_lib/lock.js`, password and key in Vercel environment variables, device remembered 400 days). Address: `https://jarvis-dashboard-1389.vercel.app` (confirmed 29 Nov 2026) |
 | Live prices | Vercel function `api/price.js` (code in `api/_lib/proxy.js`) proxying Yahoo Finance, 60 s cache |
 | Jobs | GitHub Actions: prices every 30 min in ASX/US hours; news hourly 06:00–23:00 Perth; map layers daily; snapshot + `widget.json` after each job; habit check 18:00 Perth; **block/to-do pings every 5 min** |
 | Summaries | scheduled Claude Code cloud task, reads `news/stories.json`, writes `news/summaries/*.json`. **Once a day, 07:00 Perth**, one batched run: ~25–30 long summaries (top stories across sections + anything about holdings/watchlist), short summaries for the rest from feed descriptions. Compact JSON out, no repetition (Pro usage) |
@@ -57,8 +57,10 @@ round 3 answers (22 Nov 2026, B7) folded in. This file plus the current
 
 ## B3. Data (private repo `jarvis-data`)
 ```
-todos/items.json      [{id,title,desc,due,dueTime,priority:1-4,categories[],subtasks[],done,doneAt,created,updated}]
-habits/habits.json    [{id,name,days[0-6],remindAt:"18:00",created}]
+todos/items.json      [{id,title,desc,due,dueTime,priority:1-4,categories[],subtasks[],done,doneAt,created,updated,
+                       remind?:{time:"HH:MM"}|{before:min} (+ every?:15|30|60) | null}]
+                      remind missing = at dueTime if set (as before); null = no reminder; every = repeat until done (phase-7)
+habits/habits.json    [{id,name,days[0-6],remindAt:"HH:MM"|null (own time, null = none),remindEvery?:15|30|60|null,created}]
 habits/log.json       {"YYYY-MM-DD":[habitId]}
 schedule/blocks.json  [{id,title,category,start,end,source:"app|jarvis|reconnect|routine",templateId?,color?,note?,pins[]?,
                        allDay?,location?,remindMin?(min before; missing=5, null=none),

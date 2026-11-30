@@ -9,7 +9,8 @@
     "test": "../mcp/node_modules/.bin/vitest run --root ../mcp test/worker-cron.test.ts",
     "typecheck": "tsc --noEmit",
     "deploy": "wrangler deploy",
-    "dry-run": "wrangler deploy --dry-run --outdir .dryrun"
+    "dry-run": "wrangler deploy --dry-run --outdir .dryrun",
+    "secrets": "bash set-secrets.sh"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

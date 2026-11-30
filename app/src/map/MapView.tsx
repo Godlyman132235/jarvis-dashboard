@@ -64,9 +64,10 @@ function addLayers(map: MLMap, before: string | undefined) {
     map.addLayer({
       id: `${id}-pt`, type: 'circle', source: id,
       paint: {
-        'circle-color': id === 'natural' ? ['case', ['>=', ['get', 'severity'], 2], '#e5484d', '#ff8a3d'] : id === 'waterways' ? ['case', ['>=', ['get', 'severity'], 2], '#e5484d', c] : c,
+        // natural disasters always red (severe weather is orange); a smaller disaster is fainter, not another colour
+        'circle-color': id === 'waterways' ? ['case', ['>=', ['get', 'severity'], 2], '#e5484d', c] : c,
         'circle-radius': radius(base),
-        'circle-opacity': id === 'bases' ? 0.7 : 0.9,
+        'circle-opacity': id === 'bases' ? 0.7 : id === 'natural' ? ['case', ['>=', ['get', 'severity'], 2], 0.95, 0.8] : 0.9,
         'circle-stroke-color': id === 'waterways' ? '#f2f2f2' : '#0b0b10',
         'circle-stroke-width': id === 'waterways' ? 1 : 0.8,
       },

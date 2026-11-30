@@ -27,7 +27,7 @@ export function TodoSection({ onOpen, openTask }: { onOpen: (p: PageId) => void;
     return (
       <Panel id="todo" title="To-do" onOpen={onOpen} variant="rail" className="min-h-0 flex-1">
         <ImportBanner />
-        <div className="pb-3">
+        <div className="pb-3 xl:flex xl:min-h-0 xl:flex-col">
           <NewTask />
         </div>
         <Tabs tab={tab} setTab={setTab} layoutKey="home" />

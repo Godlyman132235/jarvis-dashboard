@@ -7,7 +7,7 @@ import { Flag } from '../ui/icons'
 
 export function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5">
       {htmlFor ? (
         <label htmlFor={htmlFor} className="text-[12px] text-mute">
           {label}
@@ -105,7 +105,7 @@ export function RepeatPicker({ id, value, onChange }: { id: string; value: strin
                 on ? 'border-ember/70 bg-ember/10 text-ink' : 'border-rule text-mute hover:border-rule-2 hover:text-ink'
               }`}
             >
-              {r ? r.replace('every ', 'Every ') : 'Never'}
+              {r ? r.replace('every ', 'Every ') : "Doesn't repeat"}
             </button>
           )
         })}

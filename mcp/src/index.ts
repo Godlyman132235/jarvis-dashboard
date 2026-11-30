@@ -27,6 +27,17 @@ function wrap<A>(fn: (a: A) => Promise<string>, after?: () => Promise<void>) {
   }
 }
 
+// Reminder inputs shared by add_todo and update_todo. Loose types on purpose: jarvis.ts checks the
+// values and answers a wrong one in plain words (which numbers are allowed, why a time is refused).
+const REMIND_HELP =
+  'Reminder (a Discord ping): with no reminder fields, a task that has a due_time pings at that time. remind_at "17:00" pings at that time on the due date (no due_time needed; with no due date it becomes today). remind_before_min 60 pings 60 min before the due_time (needs a due_time). remind_none true = never ping. repeat_every_min 15, 30 or 60 pings again every N min until the task is ticked (only with a reminder).'
+const remindFields = {
+  remind_at: z.string().max(10).optional().describe('Ping at this 24h time on the due date, e.g. "17:00"'),
+  remind_before_min: z.number().optional().describe('Ping this many minutes (0 to 720) before the due_time; needs a due_time'),
+  remind_none: z.boolean().optional().describe('true = no reminder at all'),
+  repeat_every_min: z.number().optional().describe('15, 30 or 60: ping again every N min until the task is done. Only with a reminder'),
+}
+
 const dayOrDate = z
   .string()
   .max(30)
@@ -68,7 +79,7 @@ export function createServer(jarvis: Jarvis): McpServer {
     {
       title: 'Add a to-do',
       description:
-        'Add a task to the app. Example: "add back up photos to AI" -> {title:"Back up photos", categories:["AI"]}. Categories must already exist (default: School, AI, Finance, Muay Thai, Personal, Other). Priority 1 is most important, 4 is normal.',
+        'Add a task to the app. Example: "add back up photos to AI" -> {title:"Back up photos", categories:["AI"]}. Categories must already exist (default: School, AI, Finance, Muay Thai, Personal, Other). Priority 1 is most important, 4 is normal. Example with a reminder: "remind me to do laundry at 5pm, nag every 30 min" -> {title:"Laundry", due:"today", remind_at:"17:00", repeat_every_min:30}. ' + REMIND_HELP,
       inputSchema: z.object({
         title: z.string().min(1).max(200),
         description: z.string().max(4000).optional(),
@@ -78,6 +89,7 @@ export function createServer(jarvis: Jarvis): McpServer {
         categories: z.array(z.string().max(40)).max(6).optional(),
         labels: z.array(z.string().max(40)).max(10).optional(),
         repeat: z.string().max(40).optional().describe('every day | every weekday | every week | every 2 weeks | every month | every mon, thu'),
+        ...remindFields,
       }),
       annotations: WRITE,
     },
@@ -89,7 +101,7 @@ export function createServer(jarvis: Jarvis): McpServer {
     {
       title: 'Change a to-do',
       description:
-        'Change any field of one task. task = its id (best) or its title. Only the fields you pass change; pass null to clear due, due_time, description, repeat or section. add_subtasks appends subtasks.',
+        'Change any field of one task. task = its id (best) or its title. Only the fields you pass change; pass null to clear due, due_time, description, repeat or section. add_subtasks appends subtasks. ' + REMIND_HELP + ' To change the reminder: pass remind_at or remind_before_min (a changed time keeps its repeat unless you pass repeat_every_min). To switch it off: remind_none true. To go back to the default (ping at the due_time): remind_at null (or remind_none false). repeat_every_min null stops the repeats and keeps the reminder.',
       inputSchema: z.object({
         task: z.string().min(1).max(200).describe('Task id from list_todos, or the exact title'),
         title: z.string().min(1).max(200).optional(),
@@ -102,6 +114,10 @@ export function createServer(jarvis: Jarvis): McpServer {
         repeat: z.string().max(40).nullable().optional(),
         section: z.string().max(60).nullable().optional(),
         add_subtasks: z.array(z.string().min(1).max(200)).max(20).optional(),
+        remind_at: z.string().max(10).nullable().optional().describe('New 24h ping time on the due date, e.g. "17:00"; null = back to the default (ping at the due_time)'),
+        remind_before_min: z.number().nullable().optional().describe('New lead time in minutes (0 to 720) before the due_time; null = back to the default'),
+        remind_none: z.boolean().optional().describe('true = no reminder at all; false = not "none" (back to the default)'),
+        repeat_every_min: z.number().nullable().optional().describe('15, 30 or 60: repeat until done; null = stop repeating, keep the reminder'),
       }),
       annotations: WRITE,
     },
@@ -124,11 +140,13 @@ export function createServer(jarvis: Jarvis): McpServer {
     'add_habit',
     {
       title: 'Add a habit',
-      description: 'Add a habit to track. days: which days it counts (mon…sun); leave out for every day. remind_at: 24h time, default 18:00.',
+      description:
+        'Add a habit to track. days: which days it counts (mon…sun); leave out for every day. remind_at: the Discord ping time that day, 24h like "18:00" (default: the Settings habit time, usually 18:00), or "none" for no reminder. repeat_every_min: 15, 30 or 60 to ping again every N min until the habit is ticked (only with a reminder time).',
       inputSchema: z.object({
         name: z.string().min(1).max(80),
         days: z.array(z.string().max(10)).max(7).optional(),
-        remind_at: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+        remind_at: z.string().max(10).optional().describe('24h time like "18:00", or "none" for no reminder'),
+        repeat_every_min: z.number().optional().describe('15, 30 or 60: ping again every N min until ticked'),
       }),
       annotations: WRITE,
     },

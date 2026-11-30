@@ -87,6 +87,7 @@ function PinCard({ pin }: { pin: PickedPin }) {
           <dt className="text-faint">When</dt><dd className="num m-0 text-mute">{p.layer === 'bases' || p.layer === 'nuclear' || p.layer === 'sanctions' ? `list built ${p.asOf.slice(0, 10)}` : p.layer === 'waterways' ? `daily data, latest day ${p.time.slice(0, 10)}` : when(p.time)}</dd>
           {p.value !== null && p.value !== undefined && (<><dt className="text-faint">Value</dt><dd className="num m-0 text-mute">{p.value.toLocaleString('en-AU')} {p.unit}</dd></>)}
           <dt className="text-faint">Level</dt><dd className="m-0 text-mute">{SEV[p.severity]} ({p.severity} of 3)</dd>
+          <dt className="text-faint">Importance</dt><dd className="m-0 text-mute">{p.importance ? <><span className="num text-ink">{p.importance}/5</span> <span className="text-faint">· our rule, not a fact</span>{p.why?.replace(/\.$/, '').split('; ').map((x) => <span key={x} className="block text-[11.5px] leading-snug text-faint">{x}</span>)}</> : '[NO DATA: not rated yet; the next map run adds it]'}</dd>
           <dt className="text-faint">Source</dt>
           <dd className="m-0">{p.sourceUrl ? <a className="text-ember-hot hover:underline" href={p.sourceUrl} target="_blank" rel="noreferrer noopener">{p.source}</a> : <span className="text-mute">{p.source}</span>}<span className="num text-faint"> · fetched {when(p.asOf)}</span></dd>
         </dl>
