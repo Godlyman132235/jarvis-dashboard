@@ -42,27 +42,28 @@ function emit() {
 export async function refreshQuotes(symbols = [...wanted.keys()]): Promise<void> {
   if (!symbols.length) return
   lastRun = Date.now()
-  const next = { ...quotes }
+  const got: typeof quotes = {}
   try {
     const res = await fetch(apiUrl(`/api/quotes?s=${symbols.map(encodeURIComponent).join(',')}`), { cache: 'no-store' })
     if (!res.ok) throw new Error(`price service ${res.status}`)
     const body = (await res.json()) as Record<string, Quote & { error?: string }>
     for (const s of symbols) {
       const r = body[s]
-      if (r && !r.error && !r.suspect) next[s] = { quote: { ...r, stale: false }, error: null }
+      if (r && !r.error && !r.suspect) got[s] = { quote: { ...r, stale: false }, error: null }
       else {
         const why = r?.suspect ? 'price looked wrong (moved over 60% in a day), held back' : r?.error ?? 'no answer'
-        const old = next[s]?.quote
-        next[s] = { quote: old ? { ...old, stale: true } : null, error: why }
+        const old = quotes[s]?.quote
+        got[s] = { quote: old ? { ...old, stale: true } : null, error: why }
       }
     }
   } catch (e) {
     for (const s of symbols) {
-      const old = next[s]?.quote
-      next[s] = { quote: old ? { ...old, stale: true } : null, error: (e as Error).message || 'price service unreachable' }
+      const old = quotes[s]?.quote
+      got[s] = { quote: old ? { ...old, stale: true } : null, error: (e as Error).message || 'price service unreachable' }
     }
   }
-  quotes = next
+  // merge into the quotes as they are now, so an older overlapping call can't undo a newer one
+  quotes = { ...quotes, ...got }
   // keep the spark lines out of storage (they are re-fetched)
   save(QKEY, Object.fromEntries(Object.entries(quotes).map(([k, v]) => [k, { ...v, quote: v.quote ? { ...v.quote, spark: undefined } : null }])))
   emit()

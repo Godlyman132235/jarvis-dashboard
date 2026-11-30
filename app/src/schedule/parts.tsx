@@ -344,7 +344,7 @@ export function BlockEditor({ draft, onClose }: { draft: Draft; onClose: () => v
           </label>
           {!d.allDay && (
             <span className="num ml-auto text-[11.5px] text-faint">
-              {len.toFixed(len % 1 ? 2 : 0).replace(/0$/, '')} h{endsNextDay ? ', ends the next day' : ''}
+              {Math.round(len * 100) / 100} h{endsNextDay ? ', ends the next day' : ''}
             </span>
           )}
         </div>

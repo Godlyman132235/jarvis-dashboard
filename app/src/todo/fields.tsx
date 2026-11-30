@@ -83,6 +83,10 @@ export function RepeatPicker({ id, value, onChange }: { id: string; value: strin
     if (value && !PRESETS.includes(value)) {
       setCustom(value)
       setTyping(true)
+    } else if (!value) {
+      // form reset (after Add) or "Doesn't repeat": no leftover custom text that isn't applied
+      setCustom('')
+      setTyping(false)
     }
   }, [value])
   const bad = typing && custom.trim() !== '' && !parseRepeat(custom)
@@ -130,7 +134,12 @@ export function RepeatPicker({ id, value, onChange }: { id: string; value: strin
             className="field num text-[13px]"
             placeholder="every mon, thu…"
             value={custom}
-            onChange={(e) => setCustom(e.target.value)}
+            onChange={(e) => {
+              setCustom(e.target.value)
+              // apply a valid rule as it's typed, so Enter (submit before blur) keeps it
+              const r = e.target.value.trim().toLowerCase()
+              if (r && parseRepeat(r)) onChange(r)
+            }}
             onBlur={() => {
               const r = custom.trim().toLowerCase()
               if (!r) onChange(null)

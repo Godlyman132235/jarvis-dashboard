@@ -23,6 +23,7 @@ export function Check({ todo, onTick }: { todo: Todo; onTick: () => void }) {
       onClick={(e) => {
         e.stopPropagation()
         if (todo.done) return onTick()
+        if (lit) return // a second tap during the tick animation would undo it
         setLit(true)
         window.setTimeout(onTick, reduce ? 0 : 380)
       }}

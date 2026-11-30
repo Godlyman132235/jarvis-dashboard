@@ -308,8 +308,9 @@ export function parseQuickAdd(input: string, today: string, categories: string[]
     })
   }
 
-  // time: "at 5pm", "5:30pm", "17:00"
-  text = text.replace(/\s(?:at\s+)?(\d{1,2}(?::\d{2})?(?:am|pm)?)(?=\s)/i, (whole, t: string) => {
+  // time: "at 5pm", "5:30pm", "17:00"; the first number that is a real time (so "chapter 3 fri 5pm" works)
+  text = text.replace(/\s(?:at\s+)?(\d{1,2}(?::\d{2})?(?:am|pm)?)(?=\s)/gi, (whole, t: string) => {
+    if (out.dueTime) return whole
     const c = parseClock(t)
     if (!c) return whole
     out.dueTime = c
@@ -355,8 +356,9 @@ export function parseQuickAdd(input: string, today: string, categories: string[]
 
 function dayMonth(day: number, month: number, today: string): string | null {
   if (month < 0 || day < 1 || day > 31) return null
-  const year = Number(today.slice(0, 4))
-  let d = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-  if (d < today) d = `${year + 1}${d.slice(4)}`
-  return d
+  let year = Number(today.slice(0, 4))
+  const at = (y: number) => `${y}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  if (at(year) < today) year++
+  // "31 feb" is not a date; 29 feb only in a leap year
+  return day <= new Date(Date.UTC(year, month + 1, 0)).getUTCDate() ? at(year) : null
 }

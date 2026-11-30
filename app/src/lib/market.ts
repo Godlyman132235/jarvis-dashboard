@@ -119,6 +119,8 @@ export interface Totals {
   dayPct: number | null
   /** lots left out of the totals, with the reason */
   excluded: { ticker: string; reason: string }[]
+  /** tickers left out of the day change (no previous close yet) */
+  dayMissing: string[]
 }
 
 /** Sum of cents across lots that have every figure. Never an average of percentages. */
@@ -126,6 +128,8 @@ export function totals(rows: LotResult[]): Totals {
   let costAud = 0
   let valueAud = 0
   let dayAud = 0
+  let dayBase = 0 // yesterday's value of the lots that have a day change
+  const noDay: string[] = []
   const excluded: Totals['excluded'] = []
   for (const r of rows) {
     if (r.costAud === null || r.valueAud === null) {
@@ -134,17 +138,22 @@ export function totals(rows: LotResult[]): Totals {
     }
     costAud += r.costAud
     valueAud += r.valueAud
-    dayAud += r.dayAud ?? 0
+    if (r.dayAud === null || r.dayAud === undefined) noDay.push(r.lot.ticker)
+    else {
+      dayAud += r.dayAud
+      dayBase += r.valueAud - r.dayAud
+    }
   }
   const gainAud = valueAud - costAud
-  const prevValue = valueAud - dayAud
   return {
     costAud,
     valueAud,
     gainAud,
     pctAud: costAud > 0 ? (gainAud / costAud) * 100 : null,
     dayAud,
-    dayPct: prevValue > 0 ? (dayAud / prevValue) * 100 : null,
+    // a lot with no previous close is left out of the day change (it used to count as 0%)
+    dayPct: dayBase > 0 ? (dayAud / dayBase) * 100 : null,
+    dayMissing: [...new Set(noDay)],
     excluded,
   }
 }

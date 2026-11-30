@@ -15,7 +15,7 @@
 // `snoozeUntil` pauses everything due before that time.
 import { addDays } from './dates'
 import { isSnoozed, type AlertSettings } from './alerts'
-import { isDone, scheduledOn, type Habit, type HabitLog } from './habits'
+import { createdDay, isDone, scheduledOn, type Habit, type HabitLog } from './habits'
 import { nextFree, quietState, type Term } from './quiet'
 import { HELD_WINDOW_MS, perthHm, SEND_WINDOW_MS, type Queue, type QueueItem } from './remindersend'
 import { expandRepeats, iso, ms, remindLead, wall, type Block } from './schedule'
@@ -133,7 +133,7 @@ export function planReminders(a: PlanInput): Queue {
 
   // ---- habits: each habit's own time; habits sharing a time on a day arrive in one message
   for (let d = wall(now).date; d <= wall(horizon).date; d = addDays(d, 1)) {
-    const open = a.habits.filter((h) => typeof h.remindAt === 'string' && HM.test(h.remindAt) && scheduledOn(h, d) && h.created.slice(0, 10) <= d && !isDone(a.habitLog, d, h.id))
+    const open = a.habits.filter((h) => typeof h.remindAt === 'string' && HM.test(h.remindAt) && scheduledOn(h, d) && createdDay(h) <= d && !isDone(a.habitLog, d, h.id))
     for (const hm of [...new Set(open.map((h) => h.remindAt as string))].sort()) {
       const group = open.filter((h) => h.remindAt === hm)
       const due = ms(iso(d, hm))

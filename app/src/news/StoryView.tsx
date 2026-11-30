@@ -140,8 +140,11 @@ export function StoryHost() {
   const story = id ? stories.find((s) => s.id === id) : null
   const m = useReducedMotionSafe()
   usePopupOpen(!!story)
+  // keyed on the story being on screen: if a news refresh drops the open story, the popup goes and
+  // so does the inert lock (keyed on the id alone, the app stayed unclickable with no popup)
+  const shown = story ? id : null
   useEffect(() => {
-    if (!id) return
+    if (!shown) return
     // everything behind the story is inert (no focus, no clicks, no "q" shortcut); focus returns after
     const back = document.activeElement as HTMLElement | null
     const behind = [...document.querySelectorAll<HTMLElement>('#root > * > *')].filter((el) => !el.closest('[data-story]'))
@@ -158,7 +161,7 @@ export function StoryHost() {
       behind.forEach((el) => el.removeAttribute('inert'))
       back?.focus?.()
     }
-  }, [id])
+  }, [shown])
   return (
     <AnimatePresence>
       {story && (

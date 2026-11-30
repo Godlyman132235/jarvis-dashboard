@@ -215,12 +215,17 @@ async function syncRequests(): Promise<void> {
   const remoteIds = new Set(names.map((n) => n.slice(0, -5)))
   const local = new Map(getState().requests.map((r) => [r.id, r]))
   const fetched: Req[] = []
-  for (const id of remoteIds) {
+  // side by side; one unreadable file is skipped instead of stopping the whole sync
+  await Promise.all([...remoteIds].map(async (id) => {
     const mine = local.get(id)
-    if (mine && mine.status === 'done') continue
-    const { data } = await readFile<ReqFile>(`requests/${id}.json`)
-    if (data) fetched.push({ ...data, doneAt: data.doneAt ?? null, result: data.result ?? null, synced: true })
-  }
+    if (mine && mine.status === 'done') return
+    try {
+      const { data } = await readFile<ReqFile>(`requests/${id}.json`)
+      if (data) fetched.push({ ...data, doneAt: data.doneAt ?? null, result: data.result ?? null, synced: true })
+    } catch {
+      /* bad or missing file: try again next round */
+    }
+  }))
   setState((s) => {
     const byId = new Map(s.requests.map((r) => [r.id, r]))
     for (const r of fetched) byId.set(r.id, r)
@@ -231,6 +236,11 @@ async function syncRequests(): Promise<void> {
 }
 
 // ---------- the sync loop ----------
+
+/** The old value when the new one has the same content (same JSON), else the new one. */
+function keep<T>(old: T, next: T): T {
+  return old === next || JSON.stringify(old) === JSON.stringify(next) ? old : next
+}
 
 let running: Promise<void> | null = null
 
@@ -268,26 +278,26 @@ export function syncNow(): Promise<void> {
         syncFile<AlertSettings>('alerts/settings.json', (r) => mergeAlertSettings(s.alertSettings, r)),
         syncFile<(Term & { id: string })[]>('schedule/terms.json', (r) => mergeItems(s.terms as (Term & { id: string })[], r ?? [], s.base.terms)),
       ])
-      await syncRequests()
       const at = new Date().toISOString()
       setState((cur) => {
         // edits made while we were syncing stay queued for the next round
         // (and the base stays as it was, so nothing fetched this round looks "deleted here")
         if (cur.rev !== startRev) return { lastSync: at }
+        // unchanged lists keep their old object, so screens and the reminder planner don't redo work every 45 s
         return {
-          todos,
-          settings,
-          habits,
-          log,
-          blocks,
-          schedCats,
-          pins,
-          marks,
-          template,
-          lots,
-          watch,
-          alertSettings: alertSettings ?? cur.alertSettings,
-          terms,
+          todos: keep(cur.todos, todos),
+          settings: keep(cur.settings, settings),
+          habits: keep(cur.habits, habits),
+          log: keep(cur.log, log),
+          blocks: keep(cur.blocks, blocks),
+          schedCats: keep(cur.schedCats, schedCats),
+          pins: keep(cur.pins, pins),
+          marks: keep(cur.marks, marks),
+          template: keep(cur.template, template),
+          lots: keep(cur.lots, lots),
+          watch: keep(cur.watch, watch),
+          alertSettings: keep(cur.alertSettings, alertSettings ?? cur.alertSettings),
+          terms: keep(cur.terms, terms),
           base: {
             todos: todos.map((t) => t.id),
             habits: habits.map((h) => h.id),
@@ -305,6 +315,8 @@ export function syncNow(): Promise<void> {
           syncedRev: cur.rev,
         }
       }, false)
+      // asks to Jarvis after the main data, so a problem there never holds back everything else
+      await syncRequests()
       setStatus({ kind: 'synced', at })
     } catch (e) {
       setStatus(navigator.onLine ? { kind: 'error', message: (e as Error).message } : { kind: 'offline' })
