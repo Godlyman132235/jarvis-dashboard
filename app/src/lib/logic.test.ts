@@ -169,6 +169,7 @@ describe('sweep fixes', () => {
   it('quick add: "31 feb" is not a date', () => {
     expect(parseQuickAdd('Pay 31 feb', TODAY, CATS).due).toBeNull()
     expect(parseQuickAdd('Pay 28 feb', TODAY, CATS).due).toBe('2027-02-28')
+    expect(parseQuickAdd('Pay 29 feb', TODAY, CATS).due).toBe('2028-02-29') // next leap year
   })
   it('a habit made at 7am Perth counts from that Perth day, not the UTC day before', () => {
     expect(createdDay({ created: '2026-11-23T23:00:00Z' })).toBe('2026-11-24') // 7am Perth, 24 Nov

@@ -25,7 +25,10 @@ export function Check({ todo, onTick }: { todo: Todo; onTick: () => void }) {
         if (todo.done) return onTick()
         if (lit) return // a second tap during the tick animation would undo it
         setLit(true)
-        window.setTimeout(onTick, reduce ? 0 : 380)
+        window.setTimeout(() => {
+          onTick()
+          setLit(false) // a repeating to-do stays on screen and must be tickable again
+        }, reduce ? 0 : 380)
       }}
       className="relative -m-2 grid h-9 w-9 shrink-0 place-items-center rounded-full p-2 pointer-coarse:h-11 pointer-coarse:w-11"
     >

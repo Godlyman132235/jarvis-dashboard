@@ -53,13 +53,14 @@ export function lotsKey(lots: { id: string; ticker: string; units: number; price
 }
 
 /** Portfolio for the widget from the app's totals (cents) and the USD→AUD rate (AUD per 1 USD). */
-export function portfolioFrom(t: { valueAud: number; dayPct: number | null; excluded: unknown[] }, audPerUsd: number | null, asOf: string | null, stale: boolean, lots?: string): WidgetPortfolio | null {
+export function portfolioFrom(t: { valueAud: number; dayPct: number | null; excluded: unknown[]; dayMissing?: string[] }, audPerUsd: number | null, asOf: string | null, stale: boolean, lots?: string): WidgetPortfolio | null {
   if (!asOf || t.valueAud <= 0) return null
   const aud = Math.round(t.valueAud) / 100
   return {
     aud,
     usd: audPerUsd && audPerUsd > 0 ? Math.round((aud / audPerUsd) * 100) / 100 : null,
-    pctToday: t.dayPct === null ? null : Math.round(t.dayPct * 100) / 100,
+    // a holding with no previous close: no figure rather than one that silently leaves it out
+    pctToday: t.dayPct === null || t.dayMissing?.length ? null : Math.round(t.dayPct * 100) / 100,
     asOf,
     stale,
     ...(lots ? { lots } : {}),

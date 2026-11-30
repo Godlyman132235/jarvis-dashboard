@@ -356,9 +356,9 @@ export function parseQuickAdd(input: string, today: string, categories: string[]
 
 function dayMonth(day: number, month: number, today: string): string | null {
   if (month < 0 || day < 1 || day > 31) return null
-  let year = Number(today.slice(0, 4))
   const at = (y: number) => `${y}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-  if (at(year) < today) year++
-  // "31 feb" is not a date; 29 feb only in a leap year
-  return day <= new Date(Date.UTC(year, month + 1, 0)).getUTCDate() ? at(year) : null
+  const fits = (y: number) => day <= new Date(Date.UTC(y, month + 1, 0)).getUTCDate()
+  // the next real date on or after today: "31 feb" never is; "29 feb" waits for a leap year
+  for (let y = Number(today.slice(0, 4)), end = y + 8; y <= end; y++) if (at(y) >= today && fits(y)) return at(y)
+  return null
 }

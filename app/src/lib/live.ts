@@ -39,9 +39,13 @@ function emit() {
   qListeners.forEach((l) => l())
 }
 
+let callSeq = 0
+const wroteBy: Record<string, number> = {} // which call last wrote each symbol
+
 export async function refreshQuotes(symbols = [...wanted.keys()]): Promise<void> {
   if (!symbols.length) return
   lastRun = Date.now()
+  const me = ++callSeq
   const got: typeof quotes = {}
   try {
     const res = await fetch(apiUrl(`/api/quotes?s=${symbols.map(encodeURIComponent).join(',')}`), { cache: 'no-store' })
@@ -62,8 +66,10 @@ export async function refreshQuotes(symbols = [...wanted.keys()]): Promise<void>
       got[s] = { quote: old ? { ...old, stale: true } : null, error: (e as Error).message || 'price service unreachable' }
     }
   }
-  // merge into the quotes as they are now, so an older overlapping call can't undo a newer one
-  quotes = { ...quotes, ...got }
+  // merge into the quotes as they are now; a symbol a newer call already wrote is left alone
+  const mine = Object.fromEntries(Object.entries(got).filter(([s]) => (wroteBy[s] ?? 0) < me))
+  for (const s of Object.keys(mine)) wroteBy[s] = me
+  quotes = { ...quotes, ...mine }
   // keep the spark lines out of storage (they are re-fetched)
   save(QKEY, Object.fromEntries(Object.entries(quotes).map(([k, v]) => [k, { ...v, quote: v.quote ? { ...v.quote, spark: undefined } : null }])))
   emit()

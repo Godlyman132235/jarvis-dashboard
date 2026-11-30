@@ -222,8 +222,9 @@ async function syncRequests(): Promise<void> {
     try {
       const { data } = await readFile<ReqFile>(`requests/${id}.json`)
       if (data) fetched.push({ ...data, doneAt: data.doneAt ?? null, result: data.result ?? null, synced: true })
-    } catch {
-      /* bad or missing file: try again next round */
+    } catch (e) {
+      // a broken file is skipped; a refused token or the hourly limit is still shown
+      if (/token was refused|hourly limit/.test((e as Error).message)) throw e
     }
   }))
   setState((s) => {
