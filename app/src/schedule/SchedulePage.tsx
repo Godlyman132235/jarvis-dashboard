@@ -47,7 +47,7 @@ const DAY = 86400_000
 export function shownHours(h: { start: string; end: string }): { min: string; max: string; hours: number } {
   const a = hmToMin(h.start)
   const z = h.end === '24:00' ? 1440 : hmToMin(h.end)
-  if (!(z > a)) return { min: '06:00', max: '24:00', hours: 18 }
+  if (!(z > a)) return { min: '00:00', max: '24:00', hours: 24 }
   return { min: minToHm(a), max: z === 1440 ? '24:00' : minToHm(z), hours: (z - a) / 60 }
 }
 

@@ -442,7 +442,7 @@ function SchedHoursPicker() {
         </select>
       </label>
       {(h.start !== DEFAULT_SCHED_HOURS.start || h.end !== DEFAULT_SCHED_HOURS.end) && (
-        <button type="button" className="btn btn-quiet text-[12.5px]" onClick={() => setSchedHours(DEFAULT_SCHED_HOURS)}>Back to 06:00–24:00</button>
+        <button type="button" className="btn btn-quiet text-[12.5px]" onClick={() => setSchedHours(DEFAULT_SCHED_HOURS)}>Back to the whole day</button>
       )}
     </div>
   )

@@ -95,7 +95,12 @@ export interface SchedHours {
   start: string
   end: string
 }
-export const DEFAULT_SCHED_HOURS: SchedHours = { start: '06:00', end: '24:00' }
+/** Whole day by default (Sahaj, 30 Nov 2026: 06:00 start hid the night, e.g. sleep from 10pm). */
+export const DEFAULT_SCHED_HOURS: SchedHours = { start: '00:00', end: '24:00' }
+/** The old default: a device still on it never chose hours, so it moves to the whole day. */
+export function migrateSchedHours(h: SchedHours | undefined): SchedHours {
+  return !h || (h.start === '06:00' && h.end === '24:00') ? DEFAULT_SCHED_HOURS : h
+}
 
 function initial(): State {
   return {
@@ -131,6 +136,7 @@ function load(): State {
     if (raw) {
       const saved = JSON.parse(raw)
       const s: State = { ...initial(), ...saved, base: { ...initial().base, ...(saved.base ?? {}) } }
+      s.schedHours = migrateSchedHours(s.schedHours)
       // older copied-out repeats become one block with a rule, before any merge or sync
       const blocks = migrateSeries(s.blocks)
       return blocks === s.blocks ? s : { ...s, blocks, rev: s.rev + 1 }

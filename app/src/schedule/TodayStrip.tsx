@@ -8,11 +8,11 @@ import './blocks.css'
 const PAD_T = 8 // room above the first hour label (it sits 7px above its line)
 const PAD_B = 18 // room below the last hour label
 
-/** Settings → Schedule "Hours shown" in minutes from midnight (default 06:00–24:00). */
+/** Settings → Schedule "Hours shown" in minutes from midnight (default the whole day, 00:00–24:00). */
 function range(h: SchedHours = DEFAULT_SCHED_HOURS): { START: number; END: number } {
   const a = hmToMin(h.start)
   const z = h.end === '24:00' ? 1440 : hmToMin(h.end)
-  return z > a ? { START: a, END: z } : { START: 360, END: 1440 }
+  return z > a ? { START: a, END: z } : { START: 0, END: 1440 }
 }
 
 /** Saved blocks with repeats expanded, yesterday to tomorrow (enough for now/next and today). */

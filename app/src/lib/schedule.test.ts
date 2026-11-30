@@ -125,3 +125,13 @@ describe('hours and free time', () => {
     expect(currentBlock([...routineBlocks('2026-11-24', 1), real], at('2026-11-24', '22:30'))!.title).toBe('Study')
   })
 })
+
+describe('hours shown (whole day by default)', () => {
+  it('a device on the old 06:00–24:00 default moves to the whole day; a picked range stays', async () => {
+    const { migrateSchedHours, DEFAULT_SCHED_HOURS } = await import('./store')
+    expect(DEFAULT_SCHED_HOURS).toEqual({ start: '00:00', end: '24:00' })
+    expect(migrateSchedHours({ start: '06:00', end: '24:00' })).toEqual({ start: '00:00', end: '24:00' })
+    expect(migrateSchedHours(undefined)).toEqual({ start: '00:00', end: '24:00' })
+    expect(migrateSchedHours({ start: '07:00', end: '22:00' })).toEqual({ start: '07:00', end: '22:00' })
+  })
+})
