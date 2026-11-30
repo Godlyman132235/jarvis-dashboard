@@ -38,6 +38,9 @@ export interface PinProps {
   parts?: Record<string, number>
   /** news story ids at this place */
   stories?: string[]
+  /** 1–5 from importance.ts (our rule, not a fact) and its reason */
+  importance?: 1 | 2 | 3 | 4 | 5
+  why?: string
 }
 export interface Pin {
   type: 'Feature'
@@ -391,10 +394,10 @@ export function inWindow(p: PinProps, w: Window, now: Date = new Date()): boolea
   return now.getTime() - Date.parse(p.time) <= WINDOW_H[w] * 3600_000
 }
 
-/** Most severe and most recent first, capped. */
+/** Most important (when rated), then most severe and most recent first, capped. */
 export function cap(pins: Pin[], n = MAX_FEATURES): Pin[] {
   // stable: equal severity and time keep their order (hotspots arrive already ranked by score)
-  return [...pins].sort((a, b) => b.properties.severity - a.properties.severity || (a.properties.time < b.properties.time ? 1 : a.properties.time > b.properties.time ? -1 : 0)).slice(0, n)
+  return [...pins].sort((a, b) => (b.properties.importance ?? 0) - (a.properties.importance ?? 0) || b.properties.severity - a.properties.severity || (a.properties.time < b.properties.time ? 1 : a.properties.time > b.properties.time ? -1 : 0)).slice(0, n)
 }
 
 /** A layer file must stay under 900 KB (GitHub reads, app memory). */
@@ -414,7 +417,10 @@ export interface Place {
   iso3?: string | null
   lat: number
   lon: number
+  /** cities: biggest population; countries: population estimate (Natural Earth, 2019) */
   pop?: number
+  /** countries: GDP in million US$ (Natural Earth, 2019) */
+  gdp?: number
   portid?: string
 }
 export interface Geo {

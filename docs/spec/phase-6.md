@@ -22,7 +22,11 @@ floods); dedupe quakes (USGS wins). 2 weather: NWS Severe/Extreme (US); Australi
 Wikipedia "Major wars" list in `jobs/wars.json` (hand-refreshed) shown while GDELT has fighting in
 its theatre in the last 14 days, plus auto-detected wars between countries (10+ of 14 days, 30+
 outlets, 50+ combat events); rule in `app/src/map/wars.ts`, state `map/wars-state.json`; GDELT 2.0
-files, 0.5° cells per war, rolling 7 days; UCDP if a token exists; **ACLED not used**. 5 hotspots: top-10 activity scores with their parts shown
+files, 0.5° cells per war, rolling 7 days; UCDP if a token exists; **ACLED not used**.
+**Importance (Part 4b):** every dot carries `importance` 1–5 and `why` from `app/src/map/importance.ts`
+(1 + people + economy + other, each 0–2; our rule, not a fact, said in the popup); context = Natural
+Earth cities and country population/GDP (2019) in the gazetteer, chokepoints, current-war dots. Live
+quakes/aircraft are rated in the app with the same code. Bases capped at the 2,000 most important. 5 hotspots: top-10 activity scores with their parts shown
 ("not a forecast"). 6 military: adsb.lol `/v2/mil` live via Worker. 7 bases, 8 nuclear:
 Wikidata (CC0) + OSM fill, static, show build date. 9 sanctions: OFAC (US only), country
 fill. 10 waterways: 13 chokepoints + IMF PortWatch transits (source + time or none).

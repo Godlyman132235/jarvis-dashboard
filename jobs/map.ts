@@ -10,6 +10,7 @@ import type { Story } from '../app/src/news/core'
 import { DataClient, noTokenHelp, readToken } from '../mcp/src/github'
 import { validate } from '../mcp/src/validate'
 import { addToWarState, currentWars, emptyWarState, pruneWarState, warDetail, warKey, type WarList, type WarState, type WarSummary } from '../app/src/map/wars'
+import { rateAll, rateCtx } from '../app/src/map/importance'
 import gazetteer from './gazetteer.json'
 import warList from './wars.json'
 import { writeWidget } from './widget-write'
@@ -109,16 +110,31 @@ export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string
   const built: Partial<Record<LayerId, Pin[]>> = {}
 
   /** Build one layer; on failure keep the last good file and mark it stale. */
-  const LIMIT: Partial<Record<LayerId, number>> = { bases: 2200, conflicts: 1500, nuclear: 800 }
+  const LIMIT: Partial<Record<LayerId, number>> = { bases: 2000, conflicts: 1500, nuclear: 800 } // bases: 2,000 most important (900 KB file limit with importance + why)
   const layer = async (id: LayerId, fn: () => Promise<Pin[]>, every?: { days: number }) => {
     if (!want(id)) return
     const prev = meta.layers[id]
+    // importance needs the current-war dots, so conflicts are built before it is used (see order below)
+    const rated = async (pins: Pin[]) => {
+      if (id !== 'conflicts' && !built.conflicts) built.conflicts = (await data.readJson<{ features: Pin[] }>('map/layers/conflicts.geojson').catch(() => ({ data: null }))).data?.features ?? [] // last good war dots
+      return rateAll(pins, rateCtx(places, now, id === 'conflicts' ? [] : built.conflicts ?? []))
+    }
     if (every && prev?.ok && prev.built && (Date.parse(today) - Date.parse(prev.built)) / 86400_000 < every.days) {
+      // kept, but importance is re-rated (wars move); written only when it changed
+      try {
+        const old = (await data.readJson<{ features: Pin[] }>(`map/layers/${id}.geojson`)).data
+        if (old?.features) {
+          const text = layerJson(await rated(old.features))
+          if (text !== layerJson(old.features) && !validate(`map/layers/${id}.geojson`, JSON.parse(text))) await data.writeText(`map/layers/${id}.geojson`, text + '\n', `map: ${id} importance`)
+        }
+      } catch (e) {
+        log(`${id}: importance not refreshed (${(e as Error).message.slice(0, 120)})`)
+      }
       log(`${id}: kept (built ${prev.built})`)
       return
     }
     try {
-      const pins = cap(await fn(), LIMIT[id])
+      const pins = cap(await rated(await fn()), LIMIT[id])
       const text = layerJson(pins)
       const problem = validate(`map/layers/${id}.geojson`, JSON.parse(text))
       if (problem) throw new Error(problem)
