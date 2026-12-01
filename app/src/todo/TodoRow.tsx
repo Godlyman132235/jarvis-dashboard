@@ -136,19 +136,20 @@ export function TodoRow({ todo, today, big = false, selected = false, onEdit }: 
         dragConstraints={{ left: 0, right: 0 }}
         dragElastic={0.5}
         onDragEnd={onDragEnd}
-        className={`group relative flex items-start gap-2.5 rounded-lg ${big ? 'px-3 py-3' : 'px-2 py-2'} ${
+        className={`group relative flex items-start gap-2.5 rounded-lg ${big ? 'px-3 py-2' : 'px-2 py-1.5'} ${
           glow ? `needs ${due.tone === 'overdue' ? 'overdue' : ''}` : ''
         } ${selected ? 'bg-white/[0.05]' : 'hover:bg-white/[0.025]'} transition-colors`}
       >
-        <div className={big ? 'pt-0.5' : ''}>
+        <div className={big ? 'pt-0.5' : 'pt-px'}>
           <Check todo={todo} onTick={() => tick(todo)} />
         </div>
         <button
           onClick={onEdit}
+          title={big ? undefined : todo.title}
           className="min-w-0 flex-1 text-left"
         >
           <span
-            className={`${big ? 'block text-[16px] font-medium' : 'line-clamp-2 text-[13.5px]'} ${
+            className={`${big ? 'block text-[16px] leading-snug font-medium' : 'line-clamp-3 text-[13.5px] leading-snug'} ${
               todo.done ? 'text-faint line-through' : 'text-ink'
             }`}
           >
@@ -157,7 +158,7 @@ export function TodoRow({ todo, today, big = false, selected = false, onEdit }: 
           {big && todo.desc && (
             <span className="mt-1 block text-[15px] leading-relaxed whitespace-pre-wrap text-mute">{todo.desc}</span>
           )}
-          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className={`mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1`}>
             {due.label && (
               <span
                 className={`num text-[11.5px] ${

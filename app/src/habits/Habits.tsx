@@ -50,7 +50,7 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, height: 0 }}
-      className={`list-none rounded-lg px-2 py-2 ${due && !done ? 'needs' : ''}`}
+      className={`list-none rounded-lg px-2 ${wide ? 'py-2' : 'py-1.5'} ${due && !done ? 'needs' : ''}`}
     >
       <div className="flex items-center gap-2.5">
         <button
@@ -98,7 +98,7 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
           {n}d
         </motion.span>
       </div>
-      <div className={`mt-1.5 flex gap-1 pl-[30px] ${wide ? '' : ''}`} aria-label="This week">
+      <div className={`${wide ? 'mt-1.5' : 'mt-1'} flex gap-1 pl-[30px]`} aria-label="This week">
         {cells.map(({ date, cell }, i) => (
           <span key={date} className="flex flex-col items-center gap-0.5" title={`${DAY_SHORT[MON_FIRST[i]]} ${date}: ${cell}`}>
             {wide && <span className="num text-[9.5px] text-faint">{DAY_LETTER[MON_FIRST[i]]}</span>}

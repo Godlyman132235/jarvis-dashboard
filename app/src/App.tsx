@@ -241,9 +241,9 @@ export default function App() {
             aria-hidden={page ? true : undefined}
           >
             {/* Left rail: to-do, habits, settings (bottom-left, as sketched) */}
-            <motion.div variants={rise} className="order-1 flex min-h-0 flex-col gap-5 md:col-span-2 xl:col-span-1 xl:border-r xl:border-rule xl:pr-5">
+            <motion.div variants={rise} className="order-1 flex min-h-0 flex-col gap-3 md:col-span-2 xl:col-span-1 xl:border-r xl:border-rule xl:pr-5">
               <TodoSection onOpen={open} openTask={openTask} />
-              <div className="border-t border-rule pt-4">
+              <div className="border-t border-rule pt-3">
                 <Habits />
               </div>
               <motion.button

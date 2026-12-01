@@ -31,7 +31,7 @@ export function TodoSection({ onOpen, openTask }: { onOpen: (p: PageId) => void;
           <NewTask />
         </div>
         <Tabs tab={tab} setTab={setTab} layoutKey="home" />
-        <div className="h-2" />
+        <div className="h-1" />
         <ul className="scroll-quiet -mx-2 m-0 min-h-0 flex-1 overflow-y-auto p-0 lg:max-h-none">
           <AnimatePresence initial={false}>
             {items.map((t) => (
