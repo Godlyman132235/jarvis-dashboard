@@ -236,14 +236,15 @@ export default function App() {
             initial={firstVisit ? 'hidden' : false}
             animate="show"
             variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07, delayChildren: 0.12 } } }}
-            className="relative z-10 grid min-h-0 flex-1 grid-cols-1 gap-4 px-4 pb-[var(--ask-space)] md:grid-cols-2 lg:px-6 xl:grid-cols-[18fr_32fr_32fr_18fr] xl:gap-5"
+            className="relative z-10 grid min-h-0 flex-1 grid-cols-1 gap-4 px-4 pb-[var(--ask-space)] md:grid-cols-2 lg:px-6 xl:grid-cols-[minmax(0,18fr)_minmax(0,32fr)_minmax(0,32fr)_minmax(0,18fr)] xl:gap-5"
             inert={page ? true : undefined}
             aria-hidden={page ? true : undefined}
           >
             {/* Left rail: to-do, habits, settings (bottom-left, as sketched) */}
             <motion.div variants={rise} className="order-1 flex min-h-0 flex-col gap-3 md:col-span-2 xl:col-span-1 xl:border-r xl:border-rule xl:pr-5">
               <TodoSection onOpen={open} openTask={openTask} />
-              <div className="border-t border-rule pt-3">
+              {/* habits give way first: the to-do list keeps its minimum, an open habit scrolls here */}
+              <div className="flex min-h-0 flex-col border-t border-rule pt-3">
                 <Habits />
               </div>
               <motion.button

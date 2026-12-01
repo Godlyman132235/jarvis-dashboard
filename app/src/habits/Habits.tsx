@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { DAY_LETTER, DAY_SHORT, todayPerth } from '../lib/dates'
 import { DEFAULT_HABIT_TIME } from '../lib/reminders'
 import { isDone, scheduledOn, streak, weekCells, type Habit } from '../lib/habits'
@@ -22,7 +22,7 @@ function DayPills({ days, onChange }: { days: number[]; onChange: (d: number[]) 
             aria-pressed={on}
             aria-label={DAY_SHORT[d]}
             onClick={() => onChange(on ? days.filter((x) => x !== d) : [...days, d].sort())}
-            className={`num grid h-7 w-7 place-items-center rounded-full border text-[11px] transition-colors pointer-coarse:h-9 pointer-coarse:w-9 ${
+            className={`num grid aspect-square max-w-7 min-w-0 flex-1 place-items-center rounded-full border text-[11px] transition-colors pointer-coarse:max-w-9 ${
               on ? 'border-arc bg-arc/15 text-arc-hot' : 'border-rule text-faint hover:text-mute'
             }`}
           >
@@ -38,6 +38,7 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
   const log = useStore((s) => s.log)
   const today = todayPerth()
   const [edit, setEdit] = useState(false)
+  const editRef = useRef<HTMLDivElement>(null)
   const [name, setName] = useState(h.name)
   const due = scheduledOn(h, today)
   const done = isDone(log, today, h.id)
@@ -124,6 +125,9 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
+            // bring the whole editor into view when the habits list has to scroll
+            onAnimationComplete={(def) => { if (typeof def === 'object' && 'height' in def && def.height === 'auto') editRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }}
+            ref={editRef}
             className="overflow-hidden pl-[30px]"
           >
             <div className="space-y-2 pt-3 pb-1">
@@ -166,8 +170,8 @@ export function Habits({ wide = false }: { wide?: boolean }) {
   const shown = remind === undefined ? { time: defaultTime } : remind
 
   return (
-    <div>
-      <div className="flex items-center pb-1">
+    <div className="flex min-h-0 flex-col">
+      <div className="flex shrink-0 items-center pb-1">
         <h3 className="hud m-0 text-[12px] text-ink">Habits</h3>
         <button className="btn btn-quiet ml-auto min-h-7! px-2 text-[12px]" onClick={() => setAdding((a) => !a)}>
           {adding ? 'Cancel' : 'New habit'}
@@ -207,7 +211,7 @@ export function Habits({ wide = false }: { wide?: boolean }) {
           </motion.form>
         )}
       </AnimatePresence>
-      <ul className="-mx-2 m-0 p-0">
+      <ul className="scroll-quiet -mx-2 m-0 min-h-0 overflow-y-auto p-0">
         <AnimatePresence initial={false}>
           {habits.map((h) => (
             <HabitRow key={h.id} h={h} wide={wide} />

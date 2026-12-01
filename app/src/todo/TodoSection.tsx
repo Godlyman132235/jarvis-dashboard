@@ -25,7 +25,7 @@ export function TodoSection({ onOpen, openTask }: { onOpen: (p: PageId) => void;
     const items = tabItems(todos, tab, today, filters)
     const m = useReducedMotionSafe()
     return (
-      <Panel id="todo" title="To-do" onOpen={onOpen} variant="rail" className="min-h-0 flex-1">
+      <Panel id="todo" title="To-do" onOpen={onOpen} variant="rail" className="min-h-0 flex-1 xl:min-h-[230px]">
         <ImportBanner />
         <div className="pb-3 xl:flex xl:min-h-0 xl:flex-col">
           <NewTask />
