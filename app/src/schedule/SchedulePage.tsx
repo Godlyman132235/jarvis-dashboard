@@ -287,7 +287,11 @@ export function SchedulePage() {
               selectMinDistance={6}
               eventLongPressDelay={350}
               selectLongPressDelay={350}
-              eventMinHeight={18}
+              // a 30-minute block never drops below the 10px minimum, so it can't bump its neighbour
+              // into a half-width column; on short windows the grid scrolls a little instead
+              slotMinHeight={narrow ? undefined : 22}
+              eventMinHeight={10}
+              slotEventOverlap={false}
               dayMaxEvents={3}
               eventColor="transparent"
               eventContrastColor="#F2F2F2"
@@ -312,7 +316,7 @@ export function SchedulePage() {
                   </div>
                 )
               }}
-              eventContent={(arg: { event: { id: string; title: string; startStr: string; endStr: string; allDay: boolean; extendedProps: Record<string, unknown> } }) => {
+              eventContent={(arg: { view: { type: string }; event: { id: string; title: string; startStr: string; endStr: string; allDay: boolean; extendedProps: Record<string, unknown> } }) => {
                 const x = arg.event.extendedProps
                 const style = { ['--c' as string]: x.color as string }
                 if (x.kind === 'mark') return <div className="jb mark" style={style}>{arg.event.title}</div>
@@ -320,18 +324,15 @@ export function SchedulePage() {
                 if (arg.event.allDay) return <div className={`jb allday ${x.dim ? 'dim' : ''} ${draft?.id === arg.event.id ? 'selected' : ''}`} style={style}><span className="jb-title">{arg.event.title}</span>{rep}{x.pins ? <span className="jb-pins">{x.pins as string}</span> : null}</div>
                 const s = fcIso(arg.event.startStr)
                 const e = fcIso(arg.event.endStr || arg.event.startStr)
-                const short = ms(e) - ms(s) <= 45 * 60000
-                const cls = `jb ${x.routine ? 'routine' : ''} ${x.dim ? 'dim' : ''} ${draft?.id === arg.event.id ? 'selected' : ''}`
+                const cls = `jb ${arg.view.type === 'dayGridMonth' ? 'flat' : ''} ${x.routine ? 'routine' : ''} ${x.dim ? 'dim' : ''} ${draft?.id === arg.event.id ? 'selected' : ''}`
+                const range = timeRange(wall(s).hm, wall(e).hm)
+                // blocks.css decides how much shows from the block's real size (title first, then time)
                 return (
-                  <div className={cls} style={style}>
-                    {short ? (
-                      <span className="jb-title">{arg.event.title}<span className="jb-time"> {prettyTime(wall(s).hm)}</span>{rep}{x.pins ? <span className="jb-pins">{x.pins as string}</span> : null}</span>
-                    ) : (
-                      <>
-                        <div className="jb-title">{arg.event.title}{rep}{x.pins ? <span className="jb-pins">{x.pins as string}</span> : null}</div>
-                        <div className="jb-time">{timeRange(wall(s).hm, wall(e).hm)}{x.location ? <span className="jb-loc"> · {x.location as string}</span> : null}</div>
-                      </>
-                    )}
+                  <div className={cls} style={style} title={`${arg.event.title} ${range}${x.location ? ` · ${x.location as string}` : ''}`}>
+                    <div className="jb-in">
+                      <div className="jb-title">{arg.event.title}{rep}{x.pins ? <span className="jb-pins">{x.pins as string}</span> : null}</div>
+                      <div className="jb-time">{range}{x.location ? <span className="jb-loc"> · {x.location as string}</span> : null}</div>
+                    </div>
                   </div>
                 )
               }}

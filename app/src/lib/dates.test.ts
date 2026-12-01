@@ -26,6 +26,7 @@ describe('12-hour times', () => {
   })
   it('gives the Perth clock in 12-hour time', () => {
     expect(clock12Perth(new Date('2026-11-30T09:42:00Z'))).toBe('5:42pm') // Perth is UTC+8
-    expect(clock12Perth(new Date('2026-11-30T16:00:00Z'))).toBe('12am')
+    expect(clock12Perth(new Date('2026-11-30T16:00:00Z'))).toBe('12:00am')
+    expect(clock12Perth(new Date('2026-11-30T04:05:00Z'))).toBe('12:05pm')
   })
 })

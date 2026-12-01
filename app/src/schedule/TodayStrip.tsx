@@ -117,12 +117,13 @@ export function TodayStrip({ big = false }: { big?: boolean }) {
               <div
                 key={b.id}
                 className={`jb absolute right-0 left-14 ${routine ? 'routine' : ''} ${live ? 'selected' : ''}`}
-                style={{ position: 'absolute', top: y(s) + 1, height: Math.max(16, y(e) - y(s) - 2), ['--c' as string]: catColor(cats, b) }}
+                style={{ position: 'absolute', top: y(s) + 1, height: Math.max(10, y(e) - y(s) - 2), ['--c' as string]: catColor(cats, b) }}
                 title={`${b.title} ${timeRange(wall(b.start).hm, wall(b.end).hm)}`}
               >
-                <span className="jb-title">{b.title}</span>
-                {icons && <span className="jb-pins">{icons}</span>}
-                {y(e) - y(s) > 30 && <div className="jb-time">{timeRange(wall(b.start).hm, wall(b.end).hm)}</div>}
+                <div className="jb-in">
+                  <div className="jb-title">{b.title}{icons && <span className="jb-pins">{icons}</span>}</div>
+                  <div className="jb-time">{timeRange(wall(b.start).hm, wall(b.end).hm)}</div>
+                </div>
               </div>
             )
           })}

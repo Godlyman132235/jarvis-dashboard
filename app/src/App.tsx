@@ -5,7 +5,7 @@ import { todayPerth } from './lib/dates'
 import { topUpRoutine } from './lib/store'
 const SchedulePage = lazy(() => import('./schedule/SchedulePage'))
 import { Habits } from './habits/Habits'
-import { clockPerth, longDatePerth } from './lib/dates'
+import { clock12Perth, longDatePerth } from './lib/dates'
 import { useStore } from './lib/store'
 import { startSync, useSyncStatus } from './lib/sync'
 import { startReminderSync } from './lib/remindersync'
@@ -54,7 +54,7 @@ function useClock() {
     const t = window.setInterval(() => tick((n) => n + 1), 15000)
     return () => window.clearInterval(t)
   }, [])
-  return clockPerth()
+  return clock12Perth()
 }
 
 function SyncDot() {

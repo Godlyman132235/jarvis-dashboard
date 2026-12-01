@@ -42,3 +42,10 @@
    (which sets a 32px minimum per row). Pinned to @fullcalendar/react 7.1.5's class names; if they
    change this simply stops applying and the grid scrolls a little instead. */
 .jarvis-cal .fc-pulse-bvX.fc-pulse-uqG { margin-block: 0; top: -8px; }
+
+/* Blocks fill their real time span. The Pulse theme wraps each event in a 4px-padded, 2px-margined,
+   bordered box, which ate ~14px of every block (a 1-hour block showed 6px tall). Matched by
+   structure, not hashed class names, so a FullCalendar update can't silently undo it. */
+.jarvis-cal :has(> .jb) { padding: 0; align-items: stretch; }
+.jarvis-cal :has(> * > .jb:not(.allday)) { margin-block: 0 1px; border-width: 0; }
+.jarvis-cal .jb:not(.allday) { flex: 1 1 auto; min-width: 0; }

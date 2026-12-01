@@ -86,5 +86,8 @@ export function clockPerth(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now)
 }
 
-/** Perth time now, 12-hour ("5:30pm") */
-export const clock12Perth = (now: Date = new Date()) => prettyTime(clockPerth(now))
+/** Perth time now as a 12-hour clock, minutes always shown ("5:30pm", "5:00pm", "12:05am") */
+export function clock12Perth(now: Date = new Date()): string {
+  const [h, m] = clockPerth(now).split(':').map(Number)
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')}${h >= 12 ? 'pm' : 'am'}`
+}
