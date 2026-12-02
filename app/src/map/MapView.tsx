@@ -104,6 +104,7 @@ export default function MapView({
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<MLMap | null>(null)
   const ready = useRef(false)
+  const moved = useRef(false)
   const latest = useRef({ layers, on, win, onPick, selectedId })
   latest.current = { layers, on, win, onPick, selectedId }
 
@@ -138,8 +139,8 @@ export default function MapView({
     const m = new maplibregl.Map({
       container: box.current!,
       style: STYLE,
-      bounds: compact ? START.australia : START.world,
-      fitBoundsOptions: { padding: compact ? 12 : 8 },
+      bounds: START.australia, // Sahaj wants every map to open on Australia first
+      fitBoundsOptions: { padding: compact ? 12 : 8, animate: false },
       attributionControl: { compact: true }, // the OpenFreeMap style carries its own attribution
       dragRotate: false,
       pitchWithRotate: false,
@@ -179,7 +180,17 @@ export default function MapView({
       const hit = m.queryRenderedFeatures(e.point, { layers: clickable.filter((l) => m.getLayer(l)) }).length > 0
       m.getCanvas().style.cursor = hit ? 'pointer' : ''
     })
-    const ro = new ResizeObserver(() => m.resize())
+    // Open on Australia. The map is built while its page is still opening (no size yet), so the
+    // first fit can miss; re-fit as the box settles until a person moves the map or a story flies it.
+    const pad = compact ? 12 : 8
+    const fitStart = () => {
+      const el = box.current
+      if (moved.current || !el || el.clientWidth < 4 * pad || el.clientHeight < 4 * pad) return
+      m.fitBounds(START.australia, { padding: pad, animate: false })
+    }
+    m.on('movestart', (e) => { if ((e as { originalEvent?: Event }).originalEvent) moved.current = true })
+    m.on('load', fitStart)
+    const ro = new ResizeObserver(() => { m.resize(); fitStart() })
     ro.observe(box.current!)
     return () => {
       ro.disconnect()
@@ -199,6 +210,7 @@ export default function MapView({
   useEffect(() => {
     const m = map.current
     if (!focus || !m) return
+    moved.current = true
     if (focus.bbox) m.fitBounds([[focus.bbox[0], focus.bbox[1]], [focus.bbox[2], focus.bbox[3]]], { padding: 40, maxZoom: 9, speed: 1.4 })
     else m.flyTo({ center: [focus.lon, focus.lat], zoom: Math.max(m.getZoom(), focus.zoom), speed: 1.4 })
   }, [focus?.at]) // eslint-disable-line react-hooks/exhaustive-deps
