@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { capDpr, lerp, makeParticles, motionLevel, particleCount, presetsFor, riseGroup, riseIn, scanTiming, smoothing, stepGlow, stepParticle } from './motion'
+import { ANSWERED_MS, CORE_SPEED, breath, capDpr, coreEase, coreMood, coreTilt, lerp, makeParticles, motionLevel, nextCoreChange, particleCount, presetsFor, riseGroup, riseIn, scanTiming, smoothing, stepGlow, stepParticle } from './motion'
 
 describe('card glow easing', () => {
   it('lerp moves a fraction of the way', () => {
@@ -136,5 +136,52 @@ describe('ambient motion helpers (UI stage 2)', () => {
     expect(riseIn.hidden).toMatchObject({ opacity: 0, y: 12 })
     expect(riseIn.show.transitionEnd.filter).toBe('none')
     expect(riseGroup.show.transition.staggerChildren).toBe(0.04)
+  })
+})
+
+describe('living core', () => {
+  const now = Date.parse('2026-12-03T10:00:00Z')
+  const ago = (min: number) => new Date(now - min * 60_000).toISOString()
+  const base = { typing: false, pending: [] as string[], answeredUntil: 0, now }
+
+  it('idles with nothing going on, and with only old asks waiting', () => {
+    expect(coreMood(base)).toBe('idle')
+    expect(coreMood({ ...base, pending: [ago(31), ago(60 * 24 * 3)] })).toBe('idle')
+  })
+  it('thinks while typing and for 30 min after an ask is sent', () => {
+    expect(coreMood({ ...base, typing: true })).toBe('thinking')
+    expect(coreMood({ ...base, pending: [ago(1)] })).toBe('thinking')
+    expect(coreMood({ ...base, pending: [ago(29)] })).toBe('thinking')
+    expect(coreMood({ ...base, pending: ['not a date'] })).toBe('idle')
+  })
+  it('shows answered for its window; typing still wins', () => {
+    const answered = { ...base, answeredUntil: now + ANSWERED_MS, pending: [ago(1)] }
+    expect(coreMood(answered)).toBe('answered')
+    expect(coreMood({ ...answered, typing: true })).toBe('thinking')
+    expect(coreMood({ ...answered, now: now + ANSWERED_MS })).toBe('thinking')
+  })
+  it('knows when the state will change by itself', () => {
+    expect(nextCoreChange(base)).toBeNull()
+    expect(nextCoreChange({ ...base, answeredUntil: now + 1000 })).toBe(1000)
+    expect(nextCoreChange({ ...base, pending: [ago(20), ago(5)] })).toBe(10 * 60_000)
+    expect(nextCoreChange({ ...base, pending: [ago(40)] })).toBeNull()
+  })
+  it('spins up fast and settles slowly, without overshooting', () => {
+    const up = coreEase(1, CORE_SPEED.thinking, 16.7)
+    const down = coreEase(6, CORE_SPEED.answered, 16.7)
+    expect(up - 1).toBeGreaterThan(6 - down)
+    expect(up).toBeLessThan(6)
+    expect(down).toBeGreaterThan(1)
+    let s = 6
+    for (let i = 0; i < 120; i++) s = coreEase(s, 1, 16.7) // two seconds
+    expect(s).toBeLessThan(1.1)
+  })
+  it('breathes on its cycle and tilts at most 14 degrees', () => {
+    expect(breath(0, 4000)).toBeCloseTo(0)
+    expect(breath(2000, 4000)).toBeCloseTo(1)
+    expect(breath(4000, 4000)).toBeCloseTo(0)
+    expect(coreTilt(5000, -5000)).toEqual({ rx: 14, ry: 14 })
+    expect(coreTilt(0, 0).ry).toBe(0)
+    expect(coreTilt(300, 0).ry).toBeCloseTo(7)
   })
 })

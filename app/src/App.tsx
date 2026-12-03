@@ -35,6 +35,7 @@ import { riseGroup } from './ui/motion'
 import { ToastHost } from './ui/Toast'
 import { useReducedMotionSafe } from './ui/motion'
 import { AskJarvis } from './ask/AskJarvis'
+import { Core } from './ui/Core'
 
 const TITLES: Record<PageId, string> = {
   todo: 'To-do',
@@ -89,7 +90,10 @@ function TopBar() {
         transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
       />
       <div className="min-w-0">
-        <h1 className="hud m-0 text-[19px] leading-none tracking-[0.34em] text-arc [text-shadow:0_0_18px_rgb(28_203_232/0.45)]">Jarvis</h1>
+        <h1 className="hud m-0 flex items-center gap-2.5 text-[19px] leading-none tracking-[0.28em] text-ice [text-shadow:0_0_18px_rgb(28_203_232/0.45)]">
+          <Core size={22} />
+          Jarvis
+        </h1>
         <p className="readout m-0 mt-1.5 truncate">{longDatePerth()}</p>
       </div>
       <div className="ml-auto flex items-center gap-4">

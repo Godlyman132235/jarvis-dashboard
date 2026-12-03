@@ -1,7 +1,8 @@
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { addRequest, markAnswersSeen, useStore, type Req } from '../lib/store'
 import { getToken, useSyncStatus } from '../lib/sync'
+import { Core, setCoreTyping } from '../ui/Core'
 import { Close } from '../ui/icons'
 import { useReducedMotionSafe } from '../ui/motion'
 import { usePopupOpen } from '../ui/popup'
@@ -68,7 +69,6 @@ function RequestRow({ r, fresh }: { r: Req; fresh: boolean }) {
 /** The Ask Jarvis bubble: always at the bottom of the screen, on the Mac and the phone. */
 export function AskJarvis() {
   useKeyboardLift()
-  const reduce = useReducedMotion()
   const m = useReducedMotionSafe()
   const requests = useStore((s) => s.requests)
   const seen = useStore((s) => s.seen)
@@ -76,9 +76,13 @@ export function AskJarvis() {
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
   const [focus, setFocus] = useState(false)
-  const [sent, setSent] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLDivElement>(null)
+
+  // the core spins up while there is text in the bar
+  const typing = text.trim().length > 0
+  useEffect(() => setCoreTyping(typing), [typing])
+  useEffect(() => () => setCoreTyping(false), [])
 
   const waiting = requests.filter((r) => r.status === 'pending').length
   const answers = requests.filter((r) => r.status === 'done' && !seen.includes(r.id)).length
@@ -124,7 +128,6 @@ export function AskJarvis() {
     const r = addRequest(text)
     if (!r) return
     setText('')
-    setSent((n) => n + 1)
     if (!getToken()) toast('Saved on this device. Turn on sync in Settings → Sync so Jarvis can see it.')
     else if (!navigator.onLine) toast('Saved offline. It goes to Jarvis when you’re back online.')
     else toast('Saved for Jarvis. On the Mac, say “Jarvis, check my requests”.')
@@ -182,16 +185,8 @@ export function AskJarvis() {
             focus ? 'border-arc/60 shadow-[0_0_0_3px_rgb(28_203_232/0.14),0_14px_40px_rgb(0_0_0/0.5)]' : 'border-rule-2'
           }`}
         >
-          {/* Jarvis orb: navy at rest, warms while you type, flares once when an ask is saved */}
-          <motion.span
-            key={sent}
-            aria-hidden
-            className="orb ml-0.5 h-7 w-7 shrink-0 rounded-full"
-            data-warm={focus || text ? '' : undefined}
-            initial={sent && !reduce ? { scale: 1.35 } : false}
-            animate={{ scale: 1 }}
-            transition={{ type: 'spring', stiffness: 300, damping: 14 }}
-          />
+          {/* The living core: spins up while you type and after you send, flashes when an answer arrives */}
+          <Core size={28} className="ml-0.5" />
           <label htmlFor="ask-input" className="sr-only">
             Ask Jarvis
           </label>

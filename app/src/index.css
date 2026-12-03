@@ -321,33 +321,13 @@ kbd { box-shadow: inset 0 -1px 0 var(--color-rule-2); border-radius: 4px; line-h
 :root { --ask-space: calc(76px + env(safe-area-inset-bottom, 0px)); }
 html { scroll-padding-bottom: var(--ask-space); }
 
-/* Jarvis orb: the core. A dim cyan core inside a dashed ring that turns slowly; while you type the
-   core brightens and the ring spins up (charging). */
-.orb {
-  position: relative;
-  background:
-    radial-gradient(circle at 50% 50%, rgb(103 232 255 / 0.55) 0 14%, transparent 16%),
-    radial-gradient(circle at 50% 50%, #0e4a5c 0%, #072230 60%, #04080c 100%);
-  box-shadow: 0 0 0 1px rgb(28 203 232 / 0.45), 0 0 12px rgb(28 203 232 / 0.3);
-  transition: box-shadow 0.3s, background 0.3s;
-}
-.orb::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 1px dashed rgb(103 232 255 / 0.55);
-  animation: spin 9s linear infinite;
-}
-.orb[data-warm] {
-  background:
-    radial-gradient(circle at 50% 50%, rgb(230 252 255 / 0.95) 0 16%, transparent 19%),
-    radial-gradient(circle at 50% 50%, #67e8ff 0%, #0e7f99 50%, #0a2a35 100%);
-  box-shadow: 0 0 0 1px rgb(103 232 255 / 0.7), 0 0 18px rgb(28 203 232 / 0.6);
-}
-.orb[data-warm]::after { animation-duration: 2.2s; border-color: rgb(103 232 255 / 0.9); }
-@keyframes spin { to { rotate: 1turn; } }
-@media (prefers-reduced-motion: reduce) { .orb::after, .orb[data-warm]::after { animation: none; } }
+/* The living core (ui/Core.tsx). Rings and glow turn about the centre of the 40x40 drawing; the motion
+   itself runs in Core.tsx. With no motion (reduce motion), thinking just brightens the centre. */
+.core { will-change: transform; }
+.core svg { overflow: visible; filter: drop-shadow(0 0 5px rgb(28 203 232 / 0.5)); }
+.core-spin, .core-glow { transform-box: view-box; transform-origin: 20px 20px; }
+.core-glow { opacity: 0.8; }
+.core:is([data-mood='thinking'], [data-mood='answered']) .core-glow { opacity: 1; }
 
 /* Phones: inputs at 16px stop iOS zooming in on focus; small buttons get a 44px touch area. */
 @media (pointer: coarse) {

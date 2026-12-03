@@ -215,9 +215,20 @@ export function usePageVisible(): boolean {
   return useSyncExternalStore(subscribeVisible, () => document.visibilityState !== 'hidden', () => true)
 }
 
+const REDUCE = '(prefers-reduced-motion: reduce)'
+const rmq = typeof matchMedia !== 'undefined' ? matchMedia(REDUCE) : null
+const subscribeReduce = (l: () => void) => {
+  rmq?.addEventListener('change', l)
+  return () => rmq?.removeEventListener('change', l)
+}
+/** The Mac's Reduce motion setting, kept live (motion's own hook reads it only once, at load). */
+export function useReduceMotionLive(): boolean {
+  return useSyncExternalStore(subscribeReduce, () => !!rmq?.matches, () => false)
+}
+
 /** True when ambient motion should run right now: motion allowed and the window visible. */
 export function useAmbient(): boolean {
-  const reduce = !!useReducedMotion()
+  const reduce = useReduceMotionLive()
   return usePageVisible() && !reduce
 }
 
@@ -228,4 +239,59 @@ export function glowAllowed(): boolean {
     matchMedia('(hover: hover) and (pointer: fine) and (min-width: 768px)').matches &&
     !matchMedia('(prefers-reduced-motion: reduce)').matches
   )
+}
+
+// ---- the living core (ui/Core.tsx; DESIGN.md "The Living Core") ----
+
+export type CoreMood = 'idle' | 'thinking' | 'answered'
+
+/** An ask counts as "Jarvis is working on it" for 30 min after it is sent. Asks can wait for days until
+ *  Sahaj says "check my requests", and a core spinning for days would be noise, not news. */
+export const THINKING_WINDOW_MS = 30 * 60_000
+/** How long the core shows "answered" (a soft flash, then it slows back to idle). */
+export const ANSWERED_MS = 2400
+
+export interface CoreInputs {
+  /** Text in the Ask bar right now. */
+  typing: boolean
+  /** `created` times of asks still waiting for Jarvis. */
+  pending: string[]
+  /** Until when the last answer's "answered" state lasts (ms since epoch; 0 = none). */
+  answeredUntil: number
+  now: number
+}
+
+const recent = (iso: string, now: number) => {
+  const t = Date.parse(iso)
+  return Number.isFinite(t) && now - t < THINKING_WINDOW_MS && t - now < 60_000 // a clock a little ahead still counts
+}
+
+/** Which state the core is in. Typing wins, then a fresh answer, then a recently sent ask. */
+export function coreMood({ typing, pending, answeredUntil, now }: CoreInputs): CoreMood {
+  if (typing) return 'thinking'
+  if (now < answeredUntil) return 'answered'
+  if (pending.some((iso) => recent(iso, now))) return 'thinking'
+  return 'idle'
+}
+
+/** Milliseconds until coreMood could change by itself (an answer ending, an ask ageing out), or null. */
+export function nextCoreChange({ pending, answeredUntil, now }: CoreInputs): number | null {
+  const times = [answeredUntil, ...pending.filter((iso) => recent(iso, now)).map((iso) => Date.parse(iso) + THINKING_WINDOW_MS)]
+  const next = times.filter((t) => t > now).sort((a, b) => a - b)[0]
+  return next === undefined ? null : next - now
+}
+
+/** Ring speed for each state, as a multiple of the idle speed. Answered aims at idle; the slow ease is the "settle". */
+export const CORE_SPEED: Record<CoreMood, number> = { idle: 1, thinking: 6, answered: 1 }
+/** Spin up quickly (0.12 per 60 Hz frame), settle slowly (0.035), so it winds down over about a second. */
+export const coreEase = (cur: number, target: number, dtMs: number): number =>
+  lerp(cur, target, smoothing(dtMs, target > cur ? 0.12 : 0.035))
+
+/** Breathing (4 s cycle at rest, faster while thinking): 0..1, starting and ending dim. */
+export const breath = (tMs: number, periodMs: number): number => 0.5 - 0.5 * Math.cos((2 * Math.PI * tMs) / periodMs)
+
+/** How far the core tilts toward the pointer: up to `max` degrees, full tilt at 600 px away. */
+export function coreTilt(dx: number, dy: number, max = 14): { rx: number; ry: number } {
+  const k = (v: number) => Math.max(-1, Math.min(1, v / 600)) * max
+  return { rx: -k(dy), ry: k(dx) }
 }
