@@ -156,6 +156,9 @@ It replaces the orange ring-and-dot icon at `tauri/src-tauri/icons/icon.png`.
 | Reference videos | `watch:watch` (only for new links) |
 
 ### Higgsfield (claude.ai connector, connected)
+**3 Dec 2026: not used.** Every model needs a paid plan, even with the free credits. Stage 1 was
+drawn as a throwaway HTML page instead (`~/Desktop/jarvis-look/source/`). Sahaj approved
+Desktop B and icon A (see DESIGN.md). Stage 6 redraws icon A from `icons.html` there.
 It only loads in a **new** Claude Code session. Start a fresh session before stage 1.
 It spends Sahaj's Higgsfield credits once, for design work. The app itself stays free.
 Budget: **at most 8 generations**. Stills only, no video.

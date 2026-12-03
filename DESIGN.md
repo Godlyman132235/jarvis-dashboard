@@ -113,6 +113,15 @@ components:
 > the previous square HUD cards with corner brackets. Stages 2–8 of the plan move the app onto
 > this file. Where the code and this file disagree, this file is the goal. Colour names match
 > the `@theme` names in `index.css` (`ice` and `teal` are new) so nothing breaks.
+>
+> **Approved mock-up (Stage 1, 3 Dec 2026):** Desktop **B, "more alive"**, plus the phone mock-up
+> and icon **A, "Dial core"**. The pictures and the HTML source are in
+> `~/Desktop/jarvis-look/`, not the repo. B's strengths are the targets:
+> - haze about 16%, dots about 22% and cursor light about 20%, 420px wide;
+> - the lit card edge goes up to 95% cyan nearest the cursor, with a 28px outer glow at 35%;
+> - the scan line is 2px.
+>
+> The Today "now" line is Arc Hot (cyan), not red, because red means a price going down.
 
 ## Overview
 
