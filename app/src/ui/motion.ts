@@ -28,6 +28,75 @@ export function stepGlow(cur: Point, target: Point, dtMs: number, eps = 0.5): Po
   return settled ? { ...target, settled } : { x, y, settled }
 }
 
+// ---- rise-in (panels and rows, DESIGN.md: rise 12px, blurred to sharp, fade, 40ms apart) ----
+
+/** Parent: children rise one after another, 40ms apart. */
+export const riseGroup = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.04, delayChildren: 0.08 } },
+}
+/** Child: rises 12px from blurred to sharp. The filter ends as 'none', because any filter left on a parent
+ *  (even blur(0)) would stop the glass cards inside it from blurring what is behind them. */
+export const riseIn = {
+  hidden: { opacity: 0, y: 12, filter: 'blur(6px)' },
+  show: {
+    opacity: 1, y: 0, filter: 'blur(0px)',
+    transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] as const },
+    transitionEnd: { filter: 'none' },
+  },
+}
+
+// ---- ambient motion (backdrop and card scan lines) ----
+
+/** Small stable hash of a string (FNV-1a), so each card gets its own timing on every load. */
+export function hashString(s: string): number {
+  let h = 0x811c9dc5
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193)
+  return h >>> 0
+}
+
+/** A card's scan line: one pass every 8–12 s, first one 0–8 s after load, different per card. */
+export function scanTiming(id: string): { every: number; delay: number } {
+  const h = hashString(id)
+  return { every: 8 + (h % 41) / 10, delay: ((h >>> 8) % 81) / 10 }
+}
+
+/** Canvas sharpness: the screen's pixel ratio, capped at 2x (a 3x phone draws a third fewer pixels). */
+export const capDpr = (dpr: number | undefined): number => Math.min(2, Math.max(1, dpr || 1))
+
+/** Haze particles: at most 60, about one per 22,000 px² of window, half as many on phones. */
+export function particleCount(w: number, h: number, narrow: boolean): number {
+  const n = Math.min(60, Math.round((w * h) / 22000))
+  return Math.max(0, narrow ? Math.round(n / 2) : n)
+}
+
+export interface Particle { x: number; y: number; r: number; a: number; vx: number; vy: number; tw: number }
+
+/** Scatter n particles over a w×h area. `rand` is injectable so tests are stable. */
+export function makeParticles(n: number, w: number, h: number, rand: () => number = Math.random): Particle[] {
+  return Array.from({ length: n }, () => ({
+    x: rand() * w,
+    y: rand() * h,
+    r: 0.5 + rand() * 1.1, // 0.5–1.6 px
+    a: 0.12 + rand() * 0.38, // 12–50% bright
+    vx: (rand() - 0.5) * 4, // px per second: a slow drift
+    vy: -(1.5 + rand() * 4.5), // always rising a little
+    tw: rand() * Math.PI * 2, // twinkle phase
+  }))
+}
+
+/** Move one particle dt seconds; it wraps around the edges so the count never changes. */
+export function stepParticle(p: Particle, dt: number, w: number, h: number): Particle {
+  const m = 4 // margin, so a dot leaves fully before it reappears
+  let x = p.x + p.vx * dt
+  let y = p.y + p.vy * dt
+  if (x < -m) x = w + m
+  else if (x > w + m) x = -m
+  if (y < -m) y = h + m
+  else if (y > h + m) y = -m
+  return { ...p, x, y, tw: p.tw + dt * 0.8 }
+}
+
 // ---- presets ----
 
 /** full = desktop; light = phones (no scale, shorter); none = reduced motion (opacity only). */
@@ -135,6 +204,21 @@ export function useReducedMotionSafe(): Presets {
   let p = cache.get(level)
   if (!p) cache.set(level, (p = presetsFor(level)))
   return p
+}
+
+const subscribeVisible = (l: () => void) => {
+  document.addEventListener('visibilitychange', l)
+  return () => document.removeEventListener('visibilitychange', l)
+}
+/** True while the window is on screen. Ambient motion pauses when it is hidden (battery). */
+export function usePageVisible(): boolean {
+  return useSyncExternalStore(subscribeVisible, () => document.visibilityState !== 'hidden', () => true)
+}
+
+/** True when ambient motion should run right now: motion allowed and the window visible. */
+export function useAmbient(): boolean {
+  const reduce = !!useReducedMotion()
+  return usePageVisible() && !reduce
 }
 
 /** True when the card glow should run: a fine pointer that can hover, wide screen, motion allowed. */

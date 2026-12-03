@@ -29,7 +29,9 @@ import { openNewTask } from './todo/NewTask'
 import { TodoSection } from './todo/TodoSection'
 import { Close, Gear } from './ui/icons'
 import { usePage, type PageId } from './ui/nav'
-import { Panel, rise } from './ui/Panel'
+import { CardScan, Panel, rise } from './ui/Panel'
+import { Backdrop } from './ui/Backdrop'
+import { riseGroup } from './ui/motion'
 import { ToastHost } from './ui/Toast'
 import { useReducedMotionSafe } from './ui/motion'
 import { AskJarvis } from './ask/AskJarvis'
@@ -88,12 +90,12 @@ function TopBar() {
       />
       <div className="min-w-0">
         <h1 className="hud m-0 text-[19px] leading-none tracking-[0.34em] text-arc [text-shadow:0_0_18px_rgb(28_203_232/0.45)]">Jarvis</h1>
-        <p className="hud m-0 mt-1.5 truncate text-[10.5px] text-mute">{longDatePerth()}</p>
+        <p className="readout m-0 mt-1.5 truncate">{longDatePerth()}</p>
       </div>
       <div className="ml-auto flex items-center gap-4">
         <SyncDot />
-        <span className="num text-[13px] text-ink" aria-label={`Perth time ${time}`}>
-          {time} <span className="text-faint">AWST</span>
+        <span className="display-num text-[17px] leading-none text-ink" aria-label={`Perth time ${time}`}>
+          {time} <span className="readout ml-1 text-faint!">AWST</span>
         </span>
       </div>
     </header>
@@ -129,12 +131,12 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
         aria-modal="true"
         aria-labelledby="page-title"
         className="sheet absolute inset-0 flex flex-col overflow-hidden border sm:inset-3 lg:inset-5"
-        style={{ borderRadius: 6 }}
+        style={{ borderRadius: 14 }}
         transition={{ type: 'spring', stiffness: 260, damping: 32 }}
       >
         <span aria-hidden className="hud-sweep" />
         <header onPointerDown={(e) => coarse && drag.start(e)} style={{ touchAction: coarse ? 'pan-y' : undefined }} className="flex items-center gap-3 border-b border-rule px-5 pt-[max(14px,env(safe-area-inset-top))] pb-3.5 lg:px-8">
-          <h2 id="page-title" className="hud m-0 text-[15px] text-arc-hot">
+          <h2 id="page-title" className="hud m-0 text-[24px] leading-none tracking-[0.08em] text-arc-hot">
             <motion.span layoutId={`title-${id}`} className="inline-block">
               {TITLES[id]}
             </motion.span>
@@ -229,32 +231,34 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className={`sky relative isolate flex min-h-dvh flex-col overflow-x-clip xl:h-dvh ${firstVisit ? '' : 'seen'}`}>
+      <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip xl:h-dvh">
+        <Backdrop />
         <TopBar />
         <LayoutGroup>
           <motion.main
             initial={firstVisit ? 'hidden' : false}
             animate="show"
-            variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07, delayChildren: 0.12 } } }}
+            variants={riseGroup}
             className="relative z-10 grid min-h-0 flex-1 grid-cols-1 gap-4 px-4 pb-[var(--ask-space)] md:grid-cols-2 lg:px-6 xl:grid-cols-[minmax(0,18fr)_minmax(0,32fr)_minmax(0,32fr)_minmax(0,18fr)] xl:gap-5"
             inert={page ? true : undefined}
             aria-hidden={page ? true : undefined}
           >
             {/* Left rail: to-do, habits, settings (bottom-left, as sketched) */}
-            <motion.div variants={rise} className="order-1 flex min-h-0 flex-col gap-3 md:col-span-2 xl:col-span-1 xl:border-r xl:border-rule xl:pr-5">
+            <motion.div variants={rise} className="order-1 flex min-h-0 flex-col gap-3 md:col-span-2 xl:col-span-1">
               <TodoSection onOpen={open} openTask={openTask} />
               {/* habits give way first: the to-do list keeps its minimum, an open habit scrolls here */}
-              <div className="flex min-h-0 flex-col border-t border-rule pt-3">
+              <div className="card flex min-h-0 flex-col px-4 pt-2.5 pb-2">
+                <CardScan id="habits" />
                 <Habits />
+                <motion.button
+                  layoutId="panel-settings"
+                  onClick={() => open('settings')}
+                  className="group -mx-2 mt-1 flex min-h-8 shrink-0 items-center gap-2 self-start rounded-md px-2 text-[13px] text-mute transition-colors hover:bg-arc/[0.07] hover:text-arc-hot"
+                >
+                  <Gear className="transition-transform duration-500 group-hover:rotate-90" />
+                  <motion.span layoutId="title-settings" className="inline-block">Settings</motion.span>
+                </motion.button>
               </div>
-              <motion.button
-                layoutId="panel-settings"
-                onClick={() => open('settings')}
-                className="hud group -mx-2 mt-auto flex min-h-8 items-center gap-2 self-start rounded-[3px] px-2 text-[11.5px] text-mute transition-colors hover:bg-arc/[0.07] hover:text-arc-hot"
-              >
-                <Gear className="transition-transform duration-500 group-hover:rotate-90" />
-                <motion.span layoutId="title-settings" className="inline-block">Settings</motion.span>
-              </motion.button>
             </motion.div>
 
             {/* Middle-left: portfolio over finance news (linked) */}
@@ -280,7 +284,7 @@ export default function App() {
             </div>
 
             {/* Right rail: schedule. On phone/tablet it leads the page as the Now strip. */}
-            <motion.div variants={rise} className="order-0 flex min-h-0 flex-col md:col-span-2 xl:order-4 xl:col-span-1 xl:border-l xl:border-rule xl:pl-5">
+            <motion.div variants={rise} className="order-0 flex min-h-0 flex-col md:col-span-2 xl:order-4 xl:col-span-1">
               <Panel id="schedule" title="Schedule" onOpen={open} variant="rail" className="min-h-0 flex-1" aside={<span className="text-[12px] text-faint">Today</span>}>
                 <div className="hidden min-h-0 flex-1 flex-col xl:flex">
                   <TodayStrip />

@@ -172,7 +172,7 @@ export function Habits({ wide = false }: { wide?: boolean }) {
   return (
     <div className="flex min-h-0 flex-col">
       <div className="flex shrink-0 items-center pb-1">
-        <h3 className="hud m-0 text-[12px] text-ink">Habits</h3>
+        <h3 className="hud m-0 text-[15px] leading-none text-ink">Habits</h3>
         <button className="btn btn-quiet ml-auto min-h-7! px-2 text-[12px]" onClick={() => setAdding((a) => !a)}>
           {adding ? 'Cancel' : 'New habit'}
         </button>
