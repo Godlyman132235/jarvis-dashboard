@@ -2,13 +2,16 @@
 // Plain Node, no packages, so the cloud task can run it straight from the jarvis-dashboard checkout:
 //   node jarvis-dashboard/jobs/check-summaries.mjs news/summaries/2026-11-29.json news/stories.json
 // Prints every problem and exits 1, or prints "ok" and exits 0. Same rules as
-// schemas/news.summary.schema.json, plus: every source link must be one of that story's own articles.
+// schemas/news.summary.schema.json, plus: every story has a ~200-word "long" summary (150-260 words), and
+// every source is one of that story's own articles or an https page the task read (at most 12).
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 const KEYS = ['short', 'long', 'framing', 'sentiment', 'sentimentReason', 'sources', 'written']
 const isIso = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/.test(s) && !Number.isNaN(Date.parse(s))
 const strOrNull = (v, max) => v === null || (typeof v === 'string' && v.length <= max)
+export const LONG_WORDS = { min: 150, max: 260 }
+const words = (t) => t.trim().split(/\s+/).filter(Boolean).length
 
 /** @returns {string[]} problems (empty = ok) */
 export function checkDay(day, stories = null) {
@@ -27,7 +30,8 @@ export function checkDay(day, stories = null) {
     }
     for (const k of Object.keys(s)) if (!KEYS.includes(k)) bad(`unexpected key "${k}"`)
     if (typeof s.short !== 'string' || s.short.length < 1 || s.short.length > 400) bad('"short" must be text, 1-400 characters')
-    if (s.long !== undefined && !strOrNull(s.long, 2500)) bad('"long" must be text up to 2500 characters, or null')
+    if (typeof s.long !== 'string' || s.long.length > 2500) bad('"long" must be text (about 200 words), up to 2500 characters')
+    else if (words(s.long) < LONG_WORDS.min || words(s.long) > LONG_WORDS.max) bad(`"long" has ${words(s.long)} words; it must be ${LONG_WORDS.min}-${LONG_WORDS.max} (about 200)`)
     if (s.framing !== undefined && s.framing !== null) {
       if (typeof s.framing !== 'object' || Array.isArray(s.framing)) bad('"framing" must be {"left": ..., "right": ...} or null (did a sentiment number land here?)')
       else {
@@ -38,13 +42,14 @@ export function checkDay(day, stories = null) {
     }
     if (s.sentiment !== undefined && s.sentiment !== null && !(typeof s.sentiment === 'number' && s.sentiment >= -1 && s.sentiment <= 1)) bad('"sentiment" must be a number from -1 to 1, or null')
     if (s.sentimentReason !== undefined && !strOrNull(s.sentimentReason, 200)) bad('"sentimentReason" must be text up to 200 characters, or null')
-    if (!Array.isArray(s.sources) || s.sources.length < 1) bad('"sources" must list at least one {"outlet", "url"} from the story')
+    if (!Array.isArray(s.sources) || s.sources.length < 1 || s.sources.length > 12) bad('"sources" must list 1-12 {"outlet", "url"}, the story\'s own articles first')
     else {
       const urls = byId?.get(id) ? new Set(byId.get(id).articles.map((a) => a.url)) : null
       if (byId && !urls) bad('this story id is not in news/stories.json')
+      else if (urls && !s.sources.some((x) => urls.has(x?.url))) bad('"sources" must include at least one of this story\'s own articles')
       for (const x of s.sources) {
         if (!x || typeof x.outlet !== 'string' || !x.outlet || typeof x.url !== 'string' || !/^https?:\/\//.test(x.url)) bad('each source needs "outlet" (name) and "url" (http/https)')
-        else if (urls && !urls.has(x.url)) bad(`source ${x.url} is not one of this story's articles`)
+        else if (urls && !urls.has(x.url) && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(x.url)) bad(`source ${x.url} is neither one of this story's articles nor an https web page`)
         if (x && Object.keys(x).some((k) => k !== 'outlet' && k !== 'url')) bad('a source may only have "outlet" and "url"')
       }
     }
