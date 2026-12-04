@@ -1,6 +1,6 @@
 // Jarvis offline cache. App shell: network first, cache fallback. Built assets
 // (hashed names): cache first. GitHub API calls are never cached (data syncs live).
-const CACHE = 'jarvis-v2'
+const CACHE = 'jarvis-v3'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon.svg'])))
@@ -21,7 +21,7 @@ self.addEventListener('fetch', (e) => {
 
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-store' })
         .then((res) => {
           // only a real page replaces the cached shell (never the login page or an error)
           if (res.ok && !res.redirected) {
