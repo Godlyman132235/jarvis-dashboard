@@ -11,7 +11,7 @@ import { gatherHealth, healthOf, type Health } from '../lib/health'
 import { useApi } from '../lib/live'
 import type { Fx } from '../lib/market'
 import { blocksForDays, type Block } from '../lib/schedule'
-import { useStore } from '../lib/store'
+import { getState, useStore } from '../lib/store'
 import { getToken, useSyncStatus, writeWhole } from '../lib/sync'
 import type { Todo } from '../lib/todo'
 import { reader } from './useHealth'
@@ -31,7 +31,7 @@ let synced = false
 
 function draftOf(todos: Todo[], saved: Block[], now: Date): Widget {
   const today = todayPerth(now)
-  const blocks = blocksForDays(saved, addDays(today, -1), 3) // repeats expanded + routine
+  const blocks = blocksForDays(saved, addDays(today, -1), 3, getState().routineEdits) // repeats expanded + routine
   return buildWidget({ todos, blocks, portfolio: undefined, health: null }, now)
 }
 

@@ -146,19 +146,84 @@ function inTerm(date: string): boolean {
   return ROUTINE.school.terms.some((t) => date >= t.start && (t.end === null || date <= t.end))
 }
 
-/** Routine blocks for each night/day from `from` (inclusive) for `days` days. Deterministic ids. */
-export function routineBlocks(from: string, days: number): Block[] {
-  const out: Block[] = []
-  const mk = (kind: string, title: string, category: string, date: string, s: string, eDate: string, e: string): Block => ({
-    id: `routine-${kind}-${date}`,
-    title,
-    category,
-    start: iso(date, s),
-    end: iso(eDate, e),
-    source: 'routine',
-    templateId: null,
-    updated: ROUTINE_STAMP,
+export type RoutineKind = 'sleep' | 'school' | 'muaythai' | 'work'
+
+/**
+ * A routine change made by dragging a routine block: from `from` on, every `kind` block on
+ * this weekday (0 = Sunday) takes these times. Minutes count from midnight of the routine's
+ * own day, so a night's sleep ends past 1440 and a block dragged to the next day keeps moving
+ * there. Stored in jarvis-data as schedule/routine.json.
+ */
+export interface RoutineEdit {
+  id: string
+  kind: RoutineKind
+  weekday: number
+  from: string
+  startMin: number
+  endMin: number
+  updated: string
+}
+
+const ROUTINE_ID = /^routine-([a-z]+)-(\d{4}-\d\d-\d\d)$/
+/** `routine-sleep-2026-12-04` -> { kind: 'sleep', date: '2026-12-04' } */
+export function parseRoutineId(id: string): { kind: RoutineKind; date: string } | null {
+  const m = ROUTINE_ID.exec(id)
+  return m ? { kind: m[1] as RoutineKind, date: m[2] } : null
+}
+
+/** The edit that applies to `kind` on `date`: the latest one starting on or before it. */
+export function routineEditFor(edits: RoutineEdit[], kind: string, date: string): RoutineEdit | null {
+  const wd = weekday(date)
+  let best: RoutineEdit | null = null
+  for (const e of edits) if (e.kind === kind && e.weekday === wd && e.from <= date && (!best || e.from > best.from)) best = e
+  return best
+}
+
+const atMin = (date: string, min: number) => toPerthIso(ms(iso(date, '00:00')) + min * 60000)
+
+/**
+ * Bring saved routine blocks in line with the routine edits. Newest wins: a block changed
+ * after the edit (e.g. one day in the editor) keeps its own times. Same object when nothing changes.
+ */
+export function applyRoutineEdits(blocks: Block[], edits: RoutineEdit[]): Block[] {
+  if (!edits.length) return blocks
+  let changed = false
+  const out = blocks.map((b) => {
+    const r = b.source === 'routine' ? parseRoutineId(b.id) : null
+    const e = r && routineEditFor(edits, r.kind, r.date)
+    if (!r || !e || (b.updated ?? '') >= e.updated) return b
+    changed = true
+    return { ...b, start: atMin(r.date, e.startMin), end: atMin(r.date, e.endMin), updated: e.updated }
   })
+  return changed ? out : blocks
+}
+
+/** Make the edit for a routine block dragged to `start`-`end` (applies from that block's day on). */
+export function routineEditFrom(id: string, start: string, end: string, updated: string): RoutineEdit | null {
+  const r = parseRoutineId(id)
+  if (!r) return null
+  const mid = ms(iso(r.date, '00:00'))
+  const wd = weekday(r.date)
+  return { id: `${r.kind}-${wd}-${r.date}`, kind: r.kind, weekday: wd, from: r.date, startMin: Math.round((ms(start) - mid) / 60000), endMin: Math.round((ms(end) - mid) / 60000), updated }
+}
+
+/** Routine blocks for each night/day from `from` (inclusive) for `days` days. Deterministic ids. */
+export function routineBlocks(from: string, days: number, edits: RoutineEdit[] = []): Block[] {
+  const out: Block[] = []
+  const mk = (kind: string, title: string, category: string, date: string, s: string, eDate: string, e: string): Block => {
+    const ed = edits.length ? routineEditFor(edits, kind, date) : null
+    return {
+      id: `routine-${kind}-${date}`,
+      title,
+      category,
+      start: ed ? atMin(date, ed.startMin) : iso(date, s),
+      end: ed ? atMin(date, ed.endMin) : iso(eDate, e),
+      source: 'routine',
+      templateId: null,
+      // same stamp on every device, so merges never see a conflict
+      updated: ed ? ed.updated : ROUTINE_STAMP,
+    }
+  }
   for (let i = 0; i < days; i++) {
     const d = addDays(from, i)
     const wd = weekday(d)
@@ -178,9 +243,9 @@ export function routineBlocks(from: string, days: number): Block[] {
  * Saved blocks for `days` days from `from` (repeats expanded) plus routine the app hasn't
  * saved yet. What the widget, Glance and Jarvis show.
  */
-export function blocksForDays(saved: Block[], from: string, days: number): Block[] {
+export function blocksForDays(saved: Block[], from: string, days: number, edits: RoutineEdit[] = []): Block[] {
   const ids = new Set(saved.map((b) => b.id))
-  const routine = routineBlocks(from, days).filter((b) => !ids.has(b.id))
+  const routine = routineBlocks(from, days, edits).filter((b) => !ids.has(b.id))
   return [...expandRepeats(saved, iso(from, '00:00'), iso(addDays(from, days), '00:00')), ...routine]
 }
 

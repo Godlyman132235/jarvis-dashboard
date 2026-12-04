@@ -57,3 +57,14 @@
 .jb.flat .jb-in { flex-direction: row; align-items: baseline; gap: 4px; padding-block: 1px; }
 .jb.flat .jb-title { display: block; flex-shrink: 1; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
 .jb.flat .jb-time { flex: 1 1 0; min-width: 0; }
+
+/* Resize handles: the theme's edge zones, made easy to find. A short line shows on the edge
+   while the mouse is over a block, and the whole edge zone takes the resize cursor. */
+.jarvis-cal .jb-grip { cursor: ns-resize; z-index: 3; }
+.jarvis-cal .jb-grip::after {
+  content: ''; position: absolute; left: 50%; width: 22px; height: 3px; margin-left: -11px;
+  border-radius: 2px; background: rgb(242 242 242 / 0.7); opacity: 0; transition: opacity 120ms ease-out;
+}
+.jarvis-cal .jb-grip-top::after { top: 2px; }
+.jarvis-cal .jb-grip-bottom::after { bottom: 2px; }
+.jarvis-cal :hover > .jb-grip::after { opacity: 1; }

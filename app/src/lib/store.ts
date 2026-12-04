@@ -2,11 +2,14 @@ import { useSyncExternalStore } from 'react'
 import { todayPerth } from './dates'
 import { toggleLog, type Habit, type HabitLog } from './habits'
 import {
+  applyRoutineEdits,
   applyTemplate as stampTemplate,
   DEFAULT_SCHED_CATEGORIES,
   findOccurrence,
   migrateSeries,
+  ms,
   routineBlocks,
+  routineEditFrom,
   seriesDelete,
   seriesUpdate,
   weekToTemplate,
@@ -15,6 +18,7 @@ import {
   type Mark,
   type Pin,
   type RepeatRule,
+  type RoutineEdit,
   type SchedCategory,
   type TemplateItem,
 } from './schedule'
@@ -60,7 +64,7 @@ export interface State {
   log: HabitLog
   glow: Glow
   /** ids present at the last successful sync (for the three-way merge) */
-  base: { todos: string[]; habits: string[]; log: string[]; blocks: string[]; schedCats: string[]; pins: string[]; marks: string[]; template: string[]; lots: string[]; watch: string[]; terms: string[] }
+  base: { todos: string[]; habits: string[]; log: string[]; blocks: string[]; schedCats: string[]; pins: string[]; marks: string[]; template: string[]; lots: string[]; watch: string[]; terms: string[]; routineEdits: string[] }
   lastSync: string | null
   /** true once the one-off Todoist import has been accepted or declined */
   importDone: boolean
@@ -75,6 +79,8 @@ export interface State {
   template: TemplateItem[]
   /** routine blocks have been generated up to (not including) this date on this device */
   routineUntil: string | null
+  /** schedule/routine.json: routine times changed by dragging (every week from a date) */
+  routineEdits: RoutineEdit[]
   /** Settings → Schedule "Hours shown" (this device only): week grid and Today strip */
   schedHours: SchedHours
   /** ids of answered requests whose answer has been seen */
@@ -109,7 +115,7 @@ function initial(): State {
     habits: [],
     log: {},
     glow: 'default',
-    base: { todos: [], habits: [], log: [], blocks: [], schedCats: [], pins: [], marks: [], template: [], lots: [], watch: [], terms: [] },
+    base: { todos: [], habits: [], log: [], blocks: [], schedCats: [], pins: [], marks: [], template: [], lots: [], watch: [], terms: [], routineEdits: [] },
     lastSync: null,
     importDone: false,
     rev: 0,
@@ -122,6 +128,7 @@ function initial(): State {
     marks: [],
     template: [],
     routineUntil: null,
+    routineEdits: [],
     schedHours: DEFAULT_SCHED_HOURS,
     lots: [],
     watch: [],
@@ -465,8 +472,42 @@ export function topUpRoutine(today: string): void {
   if (from >= horizon) return
   const days = Math.round((Date.parse(horizon) - Date.parse(from)) / 86400000)
   const have = new Set(state.blocks.map((b) => b.id))
-  const fresh = routineBlocks(from, days).filter((b) => !have.has(b.id) && !state.base.blocks.includes(b.id))
+  const fresh = routineBlocks(from, days, state.routineEdits).filter((b) => !have.has(b.id) && !state.base.blocks.includes(b.id))
   setState((s) => ({ blocks: [...s.blocks, ...fresh], routineUntil: horizon }))
+}
+
+/** Saved routine blocks follow the routine edits (after a sync brings one from another device). */
+export function syncRoutineEdits(): void {
+  const next = applyRoutineEdits(state.blocks, state.routineEdits)
+  if (next !== state.blocks) setState(() => ({ blocks: next }))
+}
+
+/**
+ * A routine block was dragged or resized: it changes for every week from that day on
+ * (Sahaj, 4 Dec 2026). Returns an undo, or null if `id` isn't a routine block.
+ */
+export function moveRoutine(id: string, start: string, end: string): (() => void) | null {
+  const edit = routineEditFrom(id, start, end, now())
+  if (!edit || !(ms(end) > ms(start))) return null
+  const prevEdits = state.routineEdits
+  const prevBlocks = state.blocks
+  // an older change for the same block from this day on is replaced by this one
+  const edits = [...prevEdits.filter((e) => !(e.kind === edit.kind && e.weekday === edit.weekday && e.from >= edit.from)), edit]
+  const before = new Map(prevBlocks.map((b) => [b.id, b]))
+  const blocks = applyRoutineEdits(prevBlocks, edits)
+  const changed = blocks.filter((b) => before.get(b.id) !== b).map((b) => before.get(b.id)!)
+  setState(() => ({ routineEdits: edits, blocks }))
+  // the old edits it replaced (one may share this edit's id) come back with a fresh stamp,
+  // so a sync can't bring the undone version back
+  const replaced = prevEdits.filter((e) => !edits.includes(e))
+  return () => {
+    const stamp = now()
+    setState((s) => {
+      const rest = s.routineEdits.filter((e) => e.id !== edit.id && !replaced.some((r) => r.id === e.id))
+      return { routineEdits: [...rest, ...replaced.map((e) => ({ ...e, updated: stamp }))] }
+    })
+    restoreBlocks(changed)
+  }
 }
 
 export function addBlock(b: Omit<Block, 'id' | 'updated' | 'source'> & { source?: Block['source'] }): Block {

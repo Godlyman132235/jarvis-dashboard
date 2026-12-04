@@ -6,9 +6,9 @@ import pulseTheme from '@fullcalendar/react/themes/pulse'
 import timeGridPlugin from '@fullcalendar/react/timegrid'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { addDays, DAY_SHORT, prettyTime, timeRange, todayPerth, weekday } from '../lib/dates'
+import { addDays, DAY_LONG, DAY_SHORT, prettyTime, timeRange, todayPerth, weekday } from '../lib/dates'
 import { expandRepeats, hmToMin, iso, minToHm, ms, occurrenceRef, startOfWeek, toPerthIso, wall } from '../lib/schedule'
-import { addMark, applyStandardWeek, deleteBlock, deleteMark, isSeriesOccurrence, restoreBlocks, saveStandardWeek, topUpRoutine, updateBlock, useStore, type Scope } from '../lib/store'
+import { addMark, applyStandardWeek, deleteBlock, deleteMark, isSeriesOccurrence, moveRoutine, restoreBlocks, saveStandardWeek, topUpRoutine, updateBlock, useStore, type Scope } from '../lib/store'
 import { Chevron } from '../ui/icons'
 import { usePopupOpen } from '../ui/popup'
 import { toast } from '../ui/Toast'
@@ -101,8 +101,9 @@ export function SchedulePage() {
         id: b.id,
         title: b.title,
         ...day,
-        startEditable: !routine,
-        durationEditable: !routine,
+        // routine blocks drag and resize too: the change is kept for every week (moveRoutine)
+        startEditable: true,
+        durationEditable: true,
         extendedProps: { kind: 'block', routine, dim, color: catColor(cats, b), pins: (b.pins ?? []).map((p) => pinById.get(p)?.icon ?? '').join(''), repeats: !!b.recurrenceId, location: b.location ?? null },
       }
     })
@@ -201,6 +202,13 @@ export function SchedulePage() {
       ? iso(info.event.endStr ? info.event.endStr.slice(0, 10) : addDays(info.event.startStr.slice(0, 10), 1), '00:00')
       : info.event.endStr ? fcIso(info.event.endStr) : toPerthIso(ms(start) + (b.allDay ? 3600_000 : ms(b.end) - ms(b.start)))
     const p = { id, start, end, allDay, revert: info.revert }
+    if (b.source === 'routine') {
+      // routine has no all-day form; anything else changes that block on every week from here
+      const undo = allDay || b.allDay ? null : moveRoutine(id, start, end)
+      if (!undo) return info.revert()
+      remember(`${b.title} changed for every ${DAY_LONG[weekday(wall(b.start).date)]} from now on`, undo)
+      return
+    }
     if (isSeriesOccurrence(id)) setPending(p)
     else commitMove(p, 'one')
   }
@@ -282,6 +290,10 @@ export function SchedulePage() {
               slotDuration={narrow ? '00:30:00' : '01:00:00'}
               snapDuration="00:15:00"
               editable
+              // stretch a block from either edge: top changes the start, bottom the end
+              eventResizableFromStart
+              columnEventBeforeClass={(info: { isStartResizable?: boolean }) => (info.isStartResizable ? 'jb-grip jb-grip-top' : '')}
+              columnEventAfterClass={(info: { isEndResizable?: boolean }) => (info.isEndResizable ? 'jb-grip jb-grip-bottom' : '')}
               selectable
               selectMirror
               selectMinDistance={6}
@@ -393,7 +405,7 @@ export function SchedulePage() {
           )}
         </div>
         <p className="mt-2 mb-0 text-[11.5px] text-faint">
-          Drag on empty time to add. Drag a block to move it, its bottom edge to resize. Faded, striped blocks are your routine.
+          Drag on empty time to add. Drag a block to move it, its bottom edge to resize. Faded, striped blocks are your routine: dragging one changes it for every week from then on.
           <span className="hidden lg:inline"> Keys: c new, t today, j/k next/previous, d/w/m view, z undo, Delete removes the open block.</span>
         </p>
       </div>

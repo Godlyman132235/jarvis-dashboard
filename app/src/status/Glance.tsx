@@ -33,10 +33,11 @@ export default function Glance() {
   const h = useHoldings()
   const usd = useApi<Fx>(h.lots.length ? '/api/fx?base=USD&to=AUD&date=latest' : null, 3600_000)
   const blocksSaved = useStore((s) => s.blocks)
+  const routineEdits = useStore((s) => s.routineEdits)
   const todos = useStore((s) => s.todos)
   const { health, error } = useHealth()
   const today = todayPerth()
-  const blocks = blocksForDays(blocksSaved, addDays(today, -1), 3) // repeats expanded + routine
+  const blocks = blocksForDays(blocksSaved, addDays(today, -1), 3, routineEdits) // repeats expanded + routine
   const t = Date.now()
   const cur = currentBlock(blocks, t)
   const nxt = nextBlock(blocks.filter((b) => !(b.source === 'routine' && b.category === 'Rest')), t)
