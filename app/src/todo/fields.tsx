@@ -1,6 +1,6 @@
 // Field controls shared by the New task section and the task editor, so creating and
 // editing a task look and behave the same.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore } from '../lib/store'
 import { parseRepeat, PRIORITY_COLOR, type Priority } from '../lib/todo'
 import { Flag } from '../ui/icons'
@@ -79,10 +79,19 @@ export function RepeatPicker({ id, value, onChange }: { id: string; value: strin
   const isPreset = !value || PRESETS.includes(value)
   const [custom, setCustom] = useState(isPreset ? '' : value!)
   const [typing, setTyping] = useState(!isPreset)
+  const own = useRef(false) // the last change came from typing here (don't close the box)
   useEffect(() => {
+    if (own.current) {
+      own.current = false
+      return
+    }
     if (value && !PRESETS.includes(value)) {
       setCustom(value)
       setTyping(true)
+    } else if (!value) {
+      // form reset (after Add) or "Doesn't repeat": no leftover custom text that isn't applied
+      setCustom('')
+      setTyping(false)
     }
   }, [value])
   const bad = typing && custom.trim() !== '' && !parseRepeat(custom)
@@ -102,7 +111,7 @@ export function RepeatPicker({ id, value, onChange }: { id: string; value: strin
                 onChange(r)
               }}
               className={`min-h-8 rounded-full border px-3 text-[12px] transition-colors ${
-                on ? 'border-ember/70 bg-ember/10 text-ink' : 'border-rule text-mute hover:border-rule-2 hover:text-ink'
+                on ? 'border-arc/70 bg-arc/10 text-ink' : 'border-rule text-mute hover:border-rule-2 hover:text-ink'
               }`}
             >
               {r ? r.replace('every ', 'Every ') : "Doesn't repeat"}
@@ -115,7 +124,7 @@ export function RepeatPicker({ id, value, onChange }: { id: string; value: strin
           aria-checked={typing}
           onClick={() => setTyping(true)}
           className={`min-h-8 rounded-full border px-3 text-[12px] transition-colors ${
-            typing ? 'border-ember/70 bg-ember/10 text-ink' : 'border-rule text-mute hover:border-rule-2 hover:text-ink'
+            typing ? 'border-arc/70 bg-arc/10 text-ink' : 'border-rule text-mute hover:border-rule-2 hover:text-ink'
           }`}
         >
           Custom
@@ -130,7 +139,17 @@ export function RepeatPicker({ id, value, onChange }: { id: string; value: strin
             className="field num text-[13px]"
             placeholder="every mon, thu…"
             value={custom}
-            onChange={(e) => setCustom(e.target.value)}
+            onChange={(e) => {
+              setCustom(e.target.value)
+              // the stored rule always matches the box (Enter submits before blur):
+              // a valid rule is applied as it's typed; empty or unfinished text means no repeat yet
+              const r = e.target.value.trim().toLowerCase()
+              const next = r && parseRepeat(r) ? r : null
+              if (next !== value) {
+                own.current = true
+                onChange(next)
+              }
+            }}
             onBlur={() => {
               const r = custom.trim().toLowerCase()
               if (!r) onChange(null)

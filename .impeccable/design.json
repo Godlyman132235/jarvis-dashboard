@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T09:00:00Z",
+  "title": "Design System: JARVIS",
+  "extensions": {
+    "colorMeta": {
+      "night": { "role": "neutral", "displayName": "Night", "tonalRamp": ["#020407", "#04080c", "#071019", "#0a141c", "#12303d", "#1b4252", "#93adb8", "#e4f4f8"] },
+      "arc": { "role": "primary", "displayName": "Arc", "tonalRamp": ["#05161c", "#0a2a35", "#0e7f92", "#14a6be", "#1ccbe8", "#67e8ff", "#b3f4ff", "#e4fbff"] },
+      "arc-hot": { "role": "primary", "displayName": "Arc Hot" },
+      "ice": { "role": "primary", "displayName": "Ice" },
+      "teal": { "role": "secondary", "displayName": "Teal" },
+      "dim-arc": { "role": "secondary", "displayName": "Dim Arc" },
+      "up": { "role": "signal", "displayName": "Up (price)" },
+      "down": { "role": "signal", "displayName": "Down (price)" },
+      "warn": { "role": "signal", "displayName": "Warn (stale, errors)" }
+    },
+    "typographyMeta": {
+      "display-number": { "displayName": "Display number", "purpose": "Hero figures: portfolio value, clock. Tabular digits." },
+      "page-title": { "displayName": "Page title", "purpose": "Full-page titles, uppercase." },
+      "panel-title": { "displayName": "Panel title", "purpose": "Card headings, uppercase." },
+      "body": { "displayName": "Body", "purpose": "Everything you read." },
+      "body-small": { "displayName": "Body small", "purpose": "Meta lines, due labels, source + time." },
+      "readout": { "displayName": "Readout", "purpose": "Tiny HUD labels only; never sentences." }
+    },
+    "shadows": [
+      { "name": "card", "value": "inset 0 1px 0 rgb(103 232 255 / 0.06), 0 18px 36px -24px rgb(0 0 0 / 0.85)", "purpose": "Glass card: top highlight and low drop." },
+      { "name": "pop", "value": "inset 0 1px 0 rgb(255 255 255 / 0.045), 0 0 0 1px rgb(0 0 0 / 0.35), 0 28px 70px -16px rgb(0 0 0 / 0.75)", "purpose": "Popups and sheets." },
+      { "name": "glow", "value": "0 0 24px rgb(28 203 232 / 0.35)", "purpose": "Edges, big numbers and the core only; strength 0.25-0.45 scaled by --glow." }
+    ],
+    "motion": [
+      { "name": "ease-out-soft", "value": "cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Default enter and state easing." },
+      { "name": "ease-out-expo", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Shared-element page opens." },
+      { "name": "core-breathe", "value": "4s ease-in-out infinite", "purpose": "Living core idle pulse." },
+      { "name": "card-scan", "value": "8-12s per card, staggered", "purpose": "Edge scan line at rest." },
+      { "name": "reveal-stagger", "value": "40ms; rise 12px, blur to sharp, fade in", "purpose": "Panels and rows on scroll (whileInView)." },
+      { "name": "parallax", "value": "0.2x haze, 0.5x dot grid", "purpose": "Background depth on scroll (useScroll)." },
+      { "name": "map-border-draw", "value": "1.2s", "purpose": "Map borders draw in on open." }
+    ],
+    "breakpoints": [
+      { "name": "md", "value": "768px" },
+      { "name": "xl", "value": "1200px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Glass Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Every panel: rounded frosted glass with a thin cyan gradient edge.",
+      "html": "<section class=\"ds-card\"><h2 class=\"ds-card-title\">PORTFOLIO TODAY</h2><div class=\"ds-num\">$48,210</div><div class=\"ds-readout\">AUD · YAHOO · 4:18PM</div></section>",
+      "css": ".ds-card { position: relative; padding: 12px 16px 16px; border-radius: 14px; background: rgb(10 20 28 / 0.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgb(103 232 255 / 0.06), 0 18px 36px -24px rgb(0 0 0 / 0.85); color: #e4f4f8; max-width: 320px; } .ds-card::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: linear-gradient(180deg, rgb(28 203 232 / 0.18), rgb(28 203 232 / 0.04)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; transition: opacity 0.3s; } .ds-card:hover::before { background: linear-gradient(180deg, rgb(103 232 255 / 0.4), rgb(28 203 232 / 0.06)); } .ds-card-title { margin: 0 0 8px; font: 600 15px/1.2 Rajdhani, system-ui, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; } .ds-num { font: 600 40px/1 Rajdhani, system-ui, sans-serif; font-variant-numeric: tabular-nums; text-shadow: 0 0 24px rgb(28 203 232 / 0.35); } .ds-readout { margin-top: 6px; font: 500 10.5px/1.2 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: 0.14em; color: #6e8b98; }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action.",
+      "html": "<button class=\"ds-btn-primary\">ADD TASK</button>",
+      "css": ".ds-btn-primary { background: #1ccbe8; color: #04080c; border: 0; border-radius: 6px; padding: 8px 14px; font: 600 15px/1.2 Rajdhani, system-ui, sans-serif; letter-spacing: 0.12em; cursor: pointer; transition: background 0.2s, box-shadow 0.2s, transform 0.15s; } .ds-btn-primary:hover { background: #67e8ff; box-shadow: 0 0 24px rgb(28 203 232 / 0.35); } .ds-btn-primary:active { transform: scale(0.97); } .ds-btn-primary:focus-visible { outline: 2px solid #1ccbe8; outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Secondary action.",
+      "html": "<button class=\"ds-btn-ghost\">Snooze</button>",
+      "css": ".ds-btn-ghost { background: #0a2a35; color: #67e8ff; border: 1px solid rgb(28 203 232 / 0.18); border-radius: 6px; padding: 8px 14px; font: 500 13px/1.2 'Schibsted Grotesk Variable', system-ui, sans-serif; cursor: pointer; transition: border-color 0.2s; } .ds-btn-ghost:hover { border-color: rgb(103 232 255 / 0.5); } .ds-btn-ghost:focus-visible { outline: 2px solid #1ccbe8; outline-offset: 2px; }"
+    },
+    {
+      "name": "Category Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "To-do category; keeps its own data colour as a dot.",
+      "html": "<span class=\"ds-chip\"><i style=\"background:#a78bfa\"></i>School</span>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; gap: 6px; background: #0a2a35; color: #e4f4f8; border-radius: 999px; padding: 2px 8px; font: 400 12px/1.4 'Schibsted Grotesk Variable', system-ui, sans-serif; } .ds-chip i { width: 6px; height: 6px; border-radius: 50%; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Inputs and search.",
+      "html": "<input class=\"ds-input\" placeholder=\"New task\" />",
+      "css": ".ds-input { background: #08111a; color: #e4f4f8; border: 1px solid #1b4252; border-radius: 10px; padding: 8px 12px; font: 400 14px/1.45 'Schibsted Grotesk Variable', system-ui, sans-serif; transition: border-color 0.2s, box-shadow 0.2s; } .ds-input::placeholder { color: #6e8b98; } .ds-input:focus-visible { outline: none; border-color: #1ccbe8; box-shadow: 0 0 0 3px rgb(28 203 232 / 0.18); }"
+    },
+    {
+      "name": "Ask Bar with Living Core",
+      "kind": "custom",
+      "refersTo": "ask-bar",
+      "description": "Floating Ask Jarvis bar; the core breathes idle, spins while thinking.",
+      "html": "<div class=\"ds-ask\"><svg class=\"ds-core\" viewBox=\"0 0 28 28\" width=\"28\" height=\"28\"><circle cx=\"14\" cy=\"14\" r=\"12.5\" fill=\"none\" stroke=\"#1ccbe8\" stroke-opacity=\".5\" stroke-dasharray=\"14 4 4 4\"/><circle cx=\"14\" cy=\"14\" r=\"8.5\" fill=\"none\" stroke=\"#67e8ff\" stroke-opacity=\".7\"/><circle cx=\"14\" cy=\"14\" r=\"3.2\" fill=\"#e4fbff\"/></svg><span>Ask Jarvis…</span></div>",
+      "css": ".ds-ask { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 18px 0 12px; border-radius: 999px; background: rgb(10 20 28 / 0.7); backdrop-filter: blur(14px); border: 1px solid rgb(28 203 232 / 0.18); color: #93adb8; font: 400 14px 'Schibsted Grotesk Variable', system-ui, sans-serif; max-width: 420px; } .ds-core { filter: drop-shadow(0 0 6px rgb(28 203 232 / 0.45)); animation: ds-breathe 4s ease-in-out infinite; } @keyframes ds-breathe { 50% { transform: scale(1.06); opacity: 0.85; } } @media (prefers-reduced-motion: reduce) { .ds-core { animation: none; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Living Core",
+    "overview": "JARVIS is a heads-up display that is awake: one cyan energy, from ice-white to deep teal, glowing through frosted glass over a near-black, blue-tinted night. A core pulses at rest and spins up while Jarvis thinks, a faint particle haze drifts, and light follows the cursor and catches the nearest card edges. It's a tool kept open all day, so the life stays at the edges. Text and numbers are always crisp and calm, motion stops with Reduce motion and pauses when hidden, and the layout is frozen.",
+    "keyCharacteristics": [
+      "Cyan only. Green and red for price up and down, amber for warnings, and data colours keep their own hues.",
+      "Rounded frosted-glass cards (14px) with a thin glowing edge.",
+      "Rajdhani for headings and numbers, Schibsted Grotesk for reading, Plex Mono for tiny readouts only.",
+      "Big confident numbers with small muted labels.",
+      "Glowing line charts with a fade under the line, and rings with an arc-to-hot gradient.",
+      "Tiny edge readouts and corner brackets at the screen edges."
+    ],
+    "rules": [
+      { "name": "The One Energy Rule", "body": "Every glow, gradient and accent comes from the cyan family. Charts and rings use Arc to Arc Hot, never a second hue.", "section": "colors" },
+      { "name": "The Signal Rule", "body": "Green, red and amber carry meaning (up, down, warning) and appear only where that meaning is true.", "section": "colors" },
+      { "name": "The Reading Rule", "body": "Body text keeps WCAG AA contrast on glass. When glow and readability clash, readability wins.", "section": "colors" },
+      { "name": "The Mono Is For Machines Rule", "body": "Plex Mono only labels things. Sentences and empty states use Schibsted.", "section": "typography" },
+      { "name": "The Same-Width Digits Rule", "body": "Every number that updates uses tabular-nums.", "section": "typography" },
+      { "name": "The Glass Only On Cards Rule", "body": "Blur the cards only, never a full-screen layer. Fall back to solid glass if the frame rate drops.", "section": "elevation" },
+      { "name": "The Soft Glow Rule", "body": "Glow strength stays between 0.25 and 0.45, never a solid neon outline.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep every glow, gradient and accent in the cyan family.",
+      "Do use Rajdhani for headings and big numbers, Schibsted for reading, Plex Mono only for tiny labels.",
+      "Do keep body text at WCAG AA on glass.",
+      "Do put a source and time on every figure, and mark stale or missing data in Warn.",
+      "Do pause ambient motion when hidden and stop it with Reduce motion.",
+      "Do keep the current layout and fit fixes."
+    ],
+    "donts": [
+      "Don't use gold, violet, orange or any second accent hue for glow or decoration.",
+      "Don't blur a full-screen layer.",
+      "Don't set sentences or empty states in mono.",
+      "Don't use solid neon outlines or glow stronger than 0.45.",
+      "Don't animate layout properties.",
+      "Don't tilt or use hover effects on touch.",
+      "Don't add full-screen video scenes or a scroll-driven story.",
+      "Don't move panels or redo the layout as part of the restyle.",
+      "Don't put Sahaj's reference stills in the repo."
+    ]
+  }
+}

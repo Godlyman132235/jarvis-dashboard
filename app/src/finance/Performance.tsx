@@ -12,7 +12,7 @@ export function RangeKeys({ value, onChange }: { value: RangeId; onChange: (r: R
     <div className="flex items-center gap-0.5" role="radiogroup" aria-label="Chart range">
       {RANGES.map((r) => (
         <button key={r.id} role="radio" aria-checked={value === r.id} onClick={() => onChange(r.id)} title={`Press ${r.key}`}
-          className={`num rounded-[5px] px-1.5 py-0.5 text-[11px] ${value === r.id ? 'bg-ember/15 text-ember-hot' : 'text-mute hover:text-ink'}`}>
+          className={`num rounded-[5px] px-1.5 py-0.5 text-[11px] ${value === r.id ? 'bg-arc/15 text-arc-hot' : 'text-mute hover:text-ink'}`}>
           {r.id}
         </button>
       ))}

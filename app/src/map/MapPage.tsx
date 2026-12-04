@@ -27,7 +27,7 @@ function Head({ title, children, right }: { title: string; children?: React.Reac
   )
 }
 const Box = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => (
-  <section className={`min-w-0 overflow-hidden rounded-[10px] border border-rule bg-[#0f1017] ${className}`}>{children}</section>
+  <section className={`min-w-0 overflow-hidden rounded-[10px] border border-rule bg-[#08111a] ${className}`}>{children}</section>
 )
 const when = (iso: string) => `${asOfLabel(iso)}`
 
@@ -51,12 +51,12 @@ function LayerRail({ counts }: { counts: Record<string, number> }) {
               </button>
               <div className="pl-[18px] text-[10px] leading-snug text-faint">
                 {liveAt ? <>live · {when(liveAt)}</> : m ? <>updated {when(m.asOf)}{m.built ? ` · built ${m.built}` : ''}</> : <>[NO DATA: layer not built yet]</>}
-                {m?.stale && <span className="text-ember-hot"> · stale ({m.error})</span>}
+                {m?.stale && <span className="text-warn"> · stale ({m.error})</span>}
                 {m?.limits && <div className="text-faint/90">{m.limits}</div>}
                 {l.id === 'weather' && (
                   <div>
                     Australia: [NO DATA: no free automatable BoM feed] ·{' '}
-                    <a className="text-ember-hot hover:underline" href="https://www.bom.gov.au/australia/warnings/" target="_blank" rel="noreferrer">BoM warnings</a>
+                    <a className="text-arc-hot hover:underline" href="https://www.bom.gov.au/australia/warnings/" target="_blank" rel="noreferrer">BoM warnings</a>
                   </div>
                 )}
               </div>
@@ -89,7 +89,7 @@ function PinCard({ pin }: { pin: PickedPin }) {
           <dt className="text-faint">Level</dt><dd className="m-0 text-mute">{SEV[p.severity]} ({p.severity} of 3)</dd>
           <dt className="text-faint">Importance</dt><dd className="m-0 text-mute">{p.importance ? <><span className="num text-ink">{p.importance}/5</span> <span className="text-faint">· our rule, not a fact</span>{p.why?.replace(/\.$/, '').split('; ').map((x) => <span key={x} className="block text-[11.5px] leading-snug text-faint">{x}</span>)}</> : '[NO DATA: not rated yet; the next map run adds it]'}</dd>
           <dt className="text-faint">Source</dt>
-          <dd className="m-0">{p.sourceUrl ? <a className="text-ember-hot hover:underline" href={p.sourceUrl} target="_blank" rel="noreferrer noopener">{p.source}</a> : <span className="text-mute">{p.source}</span>}<span className="num text-faint"> · fetched {when(p.asOf)}</span></dd>
+          <dd className="m-0">{p.sourceUrl ? <a className="text-arc-hot hover:underline" href={p.sourceUrl} target="_blank" rel="noreferrer noopener">{p.source}</a> : <span className="text-mute">{p.source}</span>}<span className="num text-faint"> · fetched {when(p.asOf)}</span></dd>
         </dl>
         {p.detail && <p className="m-0 text-[11.5px] leading-snug text-faint">{p.detail}</p>}
       </div>
@@ -99,7 +99,7 @@ function PinCard({ pin }: { pin: PickedPin }) {
           <ul className="m-0 space-y-1 p-0">
             {near.map((s) => (
               <li key={s.id} className="list-none">
-                <button className="text-left text-[12.5px] leading-snug text-ink hover:text-ember-hot" onClick={() => openStory(s.id)}>{s.title}</button>
+                <button className="text-left text-[12.5px] leading-snug text-ink hover:text-arc-hot" onClick={() => openStory(s.id)}>{s.title}</button>
               </li>
             ))}
           </ul>
@@ -217,7 +217,7 @@ function NearHoldings({ layers }: { layers: Partial<Record<LayerId, Pin[]>> }) {
 
 function Licences() {
   return (
-    <details className="rounded-[10px] border border-rule bg-[#0f1017] px-3 py-2 text-[11.5px] text-faint">
+    <details className="rounded-[10px] border border-rule bg-[#08111a] px-3 py-2 text-[11.5px] text-faint">
       <summary className="cursor-pointer text-[11px] font-semibold tracking-[0.08em] text-mute uppercase">Data & licences</summary>
       <ul className="m-0 mt-2 grid gap-1 p-0 sm:grid-cols-2">
         {[
@@ -275,11 +275,11 @@ export default function MapPage() {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-rule bg-[#0f1017] px-2 py-1.5">
+      <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-rule bg-[#08111a] px-2 py-1.5">
         <div className="flex items-center gap-0.5" role="radiogroup" aria-label="Time range">
           {WINDOWS.map((w) => (
             <button key={w} role="radio" aria-checked={prefs.window === w} onClick={() => setPrefs({ window: w })}
-              className={`num rounded-[5px] px-2 py-0.5 text-[11.5px] touch-44 ${prefs.window === w ? 'bg-ember/15 text-ember-hot' : 'text-mute hover:text-ink'}`}>{w.toUpperCase()}</button>
+              className={`num rounded-[5px] px-2 py-0.5 text-[11.5px] touch-44 ${prefs.window === w ? 'bg-arc/15 text-arc-hot' : 'text-mute hover:text-ink'}`}>{w.toUpperCase()}</button>
           ))}
         </div>
         <PlaceSearch inputRef={search} />
@@ -291,9 +291,9 @@ export default function MapPage() {
 
       <div className="grid gap-3 xl:grid-cols-[240px_minmax(0,1fr)_320px]">
         <div className="order-2 xl:order-1"><LayerRail counts={counts} /></div>
-        <div className="order-1 h-[62dvh] min-h-[380px] overflow-hidden rounded-[10px] border border-rule bg-[#0b0b10] xl:order-2 xl:h-[calc(100dvh-210px)]">
+        <div className="order-1 h-[62dvh] min-h-[380px] overflow-hidden rounded-[10px] border border-rule bg-[#04080c] xl:order-2 xl:h-[calc(100dvh-210px)]">
           <Suspense fallback={<div className="grid h-full place-items-center text-[12px] text-faint">Loading the map…</div>}>
-            <MapView layers={data.layers} on={prefs.on} window={prefs.window} onPick={onPick} view={prefs.view} onView={(v) => setPrefs({ view: v })} focus={focus} globe={prefs.globe} selectedId={sel?.props.id ?? null} />
+            <MapView layers={data.layers} on={prefs.on} window={prefs.window} onPick={onPick} focus={focus} globe={prefs.globe} selectedId={sel?.props.id ?? null} />
           </Suspense>
         </div>
         <div className="order-3 flex min-w-0 flex-col gap-3 xl:max-h-[calc(100dvh-210px)] xl:overflow-y-auto scroll-quiet [&>*]:shrink-0">

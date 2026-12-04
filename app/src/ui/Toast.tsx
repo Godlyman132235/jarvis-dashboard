@@ -55,7 +55,7 @@ export function ToastHost() {
             <span className="min-w-0 py-1 text-[13.5px] leading-snug text-ink line-clamp-2">{t.text}</span>
             {t.action && (
               <button
-                className="btn btn-quiet min-h-8! shrink-0 px-3! font-semibold text-ember! hover:text-ember-hot!"
+                className="btn btn-quiet min-h-8! shrink-0 px-3! font-semibold text-arc! hover:text-arc-hot!"
                 onClick={() => {
                   t.action!.run()
                   dismiss(t.id)
@@ -66,7 +66,7 @@ export function ToastHost() {
             )}
             {m.level !== 'none' && <motion.span
               aria-hidden
-              className="absolute bottom-0 left-0 h-[2px] w-full origin-left bg-ember/70"
+              className="absolute bottom-0 left-0 h-[2px] w-full origin-left bg-arc/70"
               initial={{ scaleX: 1 }}
               animate={{ scaleX: 0 }}
               transition={{ duration: 5, ease: 'linear' }}

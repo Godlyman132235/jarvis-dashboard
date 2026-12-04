@@ -178,6 +178,7 @@ export class Finance {
         `Value ${money(t.valueAud, 'AUD')} · today ${money(t.dayAud, 'AUD', true)} (${pct(t.dayPct)}) · since bought ${money(t.gainAud, 'AUD', true)} (${pct(t.pctAud)}), AUD incl. currency moves`,
         ...tickers.map((tk) => `- ${tk}: ${q[tk]?.error ? `[NO DATA: ${q[tk].error}]` : `${q[tk].price} ${q[tk].currency}, ${pct(q[tk].changePct)} today`}`),
       ]
+      if (t.dayMissing.length) out.push(`[NO DATA: day change for ${t.dayMissing.join(', ')} (no previous close); today's figure leaves them out]`)
       if (t.excluded.length) out.push(`Not in totals: ${t.excluded.map((e) => `${e.ticker} (${e.reason})`).join(', ')}`)
       return out
     } catch (e) {

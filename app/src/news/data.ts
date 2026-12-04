@@ -102,8 +102,13 @@ export function refreshNews(): Promise<void> {
           // summaries: one file per Perth day (last 3 days cover the 48 h of stories)
           ...days.map((d) => readFile<{ items: Record<string, Summary> }>(`news/summaries/${d}.json`).catch(() => ({ data: null }))),
         ])
-        for (const f of sums) if (f.data?.items) summaries = { ...f.data.items, ...summaries }
+        // fresh files win over the saved copy (a re-written summary updates); today's file wins over older days
+        let fresh: Record<string, Summary> = {}
+        for (const f of sums) if (f.data?.items) fresh = { ...f.data.items, ...fresh }
         if (s.data?.length && o.data?.length) {
+          // keep only summaries of stories still listed, so the saved copy doesn't grow forever
+          const ids = new Set(s.data.map((x) => x.id))
+          summaries = Object.fromEntries(Object.entries({ ...summaries, ...fresh }).filter(([k]) => ids.has(k)))
           set({ stories: s.data, outlets: withExtras(o.data, m.data), meta: m.data, source: 'jarvis-data', summarised: new Set(Object.keys(summaries)), error: null, stale: !!m.data?.stale || isOld(m.data) })
           sVersion++
           sListeners.forEach((l) => l())

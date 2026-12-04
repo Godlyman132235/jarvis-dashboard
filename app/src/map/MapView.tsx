@@ -7,11 +7,12 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 // MapLibre 6 with Vite 8: point it at the bundled worker (docs: "Bundler examples")
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { useEffect, useRef } from 'react'
-import { planRestyle, ENGLISH_NAME, BORDER_PAINT, landBordersOnly, BUILDING, LAND, WATER } from './style'
+import { planRestyle, ENGLISH_NAME, BORDER_PAINT, landBordersOnly, BUILDING, LAND, WATER, START, strokeOf } from './style'
 import { inWindow, LAYERS, type LayerId, type Pin, type PinProps, type Window } from './core'
 
 maplibregl.setWorkerUrl(workerUrl)
 
+const colorOf = (id: LayerId) => LAYERS.find((l) => l.id === id)!.color
 const STYLE = 'https://tiles.openfreemap.org/styles/dark'
 const FONT = ['Noto Sans Bold']
 
@@ -30,8 +31,8 @@ function restyle(map: MLMap): string | undefined {
   }
   for (const l of map.getStyle().layers ?? []) {
     if (l.type !== 'symbol' || !l.id.startsWith('place_')) continue
-    set(l.id, 'text-color', l.id.startsWith('place_country') ? '#9a9aa8' : '#83849a')
-    set(l.id, 'text-halo-color', 'rgba(11,11,16,0.85)')
+    set(l.id, 'text-color', l.id.startsWith('place_country') ? '#93adb8' : '#6e8b98')
+    set(l.id, 'text-halo-color', 'rgba(4,8,12,0.85)')
     set(l.id, 'text-halo-width', 1.2)
   }
   // only country borders and bigger places; every label in English (rules + tests in style.ts)
@@ -42,7 +43,6 @@ function restyle(map: MLMap): string | undefined {
 }
 
 const radius = (base: number) => ['match', ['get', 'severity'], 3, base + 6, 2, base + 3, 1, base + 1, base] as unknown as number
-const colorOf = (id: LayerId) => LAYERS.find((l) => l.id === id)!.color
 
 /** Add one source + style layers per map layer, all below the place labels. */
 function addLayers(map: MLMap, before: string | undefined) {
@@ -60,8 +60,8 @@ function addLayers(map: MLMap, before: string | undefined) {
       continue
     }
     if (id === 'hotspots') {
-      map.addLayer({ id: `${id}-pt`, type: 'circle', source: id, paint: { 'circle-color': 'rgba(0,0,0,0)', 'circle-radius': radius(11), 'circle-stroke-color': c, 'circle-stroke-width': 2 } }, before)
-      map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, layout: { 'text-field': ['concat', '#', ['get', 'rank']], 'text-font': FONT, 'text-size': 11, 'text-offset': [0, -1.9], 'text-allow-overlap': true }, paint: { 'text-color': c, 'text-halo-color': 'rgba(11,11,16,0.9)', 'text-halo-width': 1.2 } })
+      map.addLayer({ id: `${id}-pt`, type: 'circle', source: id, paint: { 'circle-color': 'rgba(0,0,0,0)', 'circle-radius': radius(11), 'circle-stroke-color': strokeOf(id), 'circle-stroke-width': 2 } }, before)
+      map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, layout: { 'text-field': ['concat', '#', ['get', 'rank']], 'text-font': FONT, 'text-size': 11, 'text-offset': [0, -1.9], 'text-allow-overlap': true }, paint: { 'text-color': c, 'text-halo-color': 'rgba(4,8,12,0.9)', 'text-halo-width': 1.2 } })
       continue
     }
     const base = id === 'bases' ? 2.2 : id === 'military' ? 3 : id === 'nuclear' ? 3 : id === 'waterways' ? 6 : 4
@@ -72,14 +72,14 @@ function addLayers(map: MLMap, before: string | undefined) {
         'circle-color': id === 'waterways' ? ['case', ['>=', ['get', 'severity'], 2], '#e5484d', c] : c,
         'circle-radius': radius(base),
         'circle-opacity': id === 'bases' ? 0.7 : id === 'natural' ? ['case', ['>=', ['get', 'severity'], 2], 0.95, 0.8] : 0.9,
-        'circle-stroke-color': id === 'waterways' ? '#f2f2f2' : '#0b0b10',
+        'circle-stroke-color': strokeOf(id),
         'circle-stroke-width': id === 'waterways' ? 1 : 0.8,
       },
     }, before)
     if (id === 'military')
-      map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, minzoom: 4, layout: { 'text-field': ['get', 'title'], 'text-font': FONT, 'text-size': 10, 'text-offset': [0, 1.1], 'text-anchor': 'top' }, paint: { 'text-color': c, 'text-halo-color': 'rgba(11,11,16,0.9)', 'text-halo-width': 1 } })
+      map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, minzoom: 4, layout: { 'text-field': ['get', 'title'], 'text-font': FONT, 'text-size': 10, 'text-offset': [0, 1.1], 'text-anchor': 'top' }, paint: { 'text-color': c, 'text-halo-color': 'rgba(4,8,12,0.9)', 'text-halo-width': 1 } })
     if (id === 'waterways')
-      map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, minzoom: 2.5, layout: { 'text-field': ['get', 'title'], 'text-font': FONT, 'text-size': 10, 'text-offset': [0, 1.2], 'text-anchor': 'top' }, paint: { 'text-color': '#c9cad4', 'text-halo-color': 'rgba(11,11,16,0.9)', 'text-halo-width': 1 } })
+      map.addLayer({ id: `${id}-label`, type: 'symbol', source: id, minzoom: 2.5, layout: { 'text-field': ['get', 'title'], 'text-font': FONT, 'text-size': 10, 'text-offset': [0, 1.2], 'text-anchor': 'top' }, paint: { 'text-color': '#c9cad4', 'text-halo-color': 'rgba(4,8,12,0.9)', 'text-halo-width': 1 } })
   }
 }
 
@@ -90,14 +90,12 @@ export interface PickedPin {
 }
 
 export default function MapView({
-  layers, on, window: win, onPick, view, onView, focus, globe = false, compact = false, selectedId,
+  layers, on, window: win, onPick, focus, globe = false, compact = false, selectedId,
 }: {
   layers: Partial<Record<LayerId, Pin[]>>
   on: LayerId[]
   window: Window
   onPick?: (p: PickedPin | null) => void
-  view?: { lon: number; lat: number; zoom: number } | null
-  onView?: (v: { lon: number; lat: number; zoom: number }) => void
   focus?: { lon: number; lat: number; zoom: number; at: number; bbox?: [number, number, number, number] } | null
   globe?: boolean
   compact?: boolean
@@ -106,8 +104,9 @@ export default function MapView({
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<MLMap | null>(null)
   const ready = useRef(false)
-  const latest = useRef({ layers, on, win, onPick, onView })
-  latest.current = { layers, on, win, onPick, onView }
+  const moved = useRef(false)
+  const latest = useRef({ layers, on, win, onPick, selectedId })
+  latest.current = { layers, on, win, onPick, selectedId }
 
   const push = () => {
     const m = map.current
@@ -128,12 +127,20 @@ export default function MapView({
     }
   }
 
+  /** Outline the picked pin; every other pin keeps its own outline (hotspot rings stay yellow). */
+  const highlight = () => {
+    const m = map.current
+    if (!m || !ready.current) return
+    const sel = latest.current.selectedId ?? ''
+    for (const { id } of LAYERS) if (m.getLayer(`${id}-pt`)) m.setPaintProperty(`${id}-pt`, 'circle-stroke-color', ['case', ['==', ['get', 'id'], sel], '#67e8ff', strokeOf(id)])
+  }
+
   useEffect(() => {
     const m = new maplibregl.Map({
       container: box.current!,
       style: STYLE,
-      center: view ? [view.lon, view.lat] : [60, 22],
-      zoom: view?.zoom ?? (compact ? 0.6 : 1.6),
+      bounds: START.australia, // Sahaj wants every map to open on Australia first
+      fitBoundsOptions: { padding: compact ? 12 : 8, animate: false },
       attributionControl: { compact: true }, // the OpenFreeMap style carries its own attribution
       dragRotate: false,
       pitchWithRotate: false,
@@ -156,6 +163,7 @@ export default function MapView({
       collapseAttribution()
       ready.current = true
       push()
+      highlight()
       if (globe) m.setProjection({ type: 'globe' })
     })
     const clickable = LAYERS.flatMap(({ id }) => (id === 'sanctions' ? [`${id}-fill`] : [`${id}-pt`]))
@@ -172,11 +180,17 @@ export default function MapView({
       const hit = m.queryRenderedFeatures(e.point, { layers: clickable.filter((l) => m.getLayer(l)) }).length > 0
       m.getCanvas().style.cursor = hit ? 'pointer' : ''
     })
-    m.on('moveend', () => {
-      const c = m.getCenter()
-      latest.current.onView?.({ lon: Math.round(c.lng * 100) / 100, lat: Math.round(c.lat * 100) / 100, zoom: Math.round(m.getZoom() * 100) / 100 })
-    })
-    const ro = new ResizeObserver(() => m.resize())
+    // Open on Australia. The map is built while its page is still opening (no size yet), so the
+    // first fit can miss; re-fit as the box settles until a person moves the map or a story flies it.
+    const pad = compact ? 12 : 8
+    const fitStart = () => {
+      const el = box.current
+      if (moved.current || !el || el.clientWidth < 4 * pad || el.clientHeight < 4 * pad) return
+      m.fitBounds(START.australia, { padding: pad, animate: false })
+    }
+    m.on('movestart', (e) => { if ((e as { originalEvent?: Event }).originalEvent) moved.current = true })
+    m.on('load', fitStart)
+    const ro = new ResizeObserver(() => { m.resize(); fitStart() })
     ro.observe(box.current!)
     return () => {
       ro.disconnect()
@@ -196,15 +210,11 @@ export default function MapView({
   useEffect(() => {
     const m = map.current
     if (!focus || !m) return
+    moved.current = true
     if (focus.bbox) m.fitBounds([[focus.bbox[0], focus.bbox[1]], [focus.bbox[2], focus.bbox[3]]], { padding: 40, maxZoom: 9, speed: 1.4 })
     else m.flyTo({ center: [focus.lon, focus.lat], zoom: Math.max(m.getZoom(), focus.zoom), speed: 1.4 })
   }, [focus?.at]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    // highlight the selected pin
-    const m = map.current
-    if (!m || !ready.current) return
-    for (const { id } of LAYERS) if (m.getLayer(`${id}-pt`)) m.setPaintProperty(`${id}-pt`, 'circle-stroke-color', ['case', ['==', ['get', 'id'], selectedId ?? ''], '#ff8a3d', id === 'waterways' ? '#f2f2f2' : '#0b0b10'])
-  }, [selectedId])
+  useEffect(highlight, [selectedId])
 
   return <div ref={box} className="h-full w-full" role="application" aria-label="World map. Use the layer list and the panels beside it for the same information as text." />
 }

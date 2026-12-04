@@ -1,10 +1,14 @@
 # Phase 1 — Look, home, To-do, habits
 
-## Design tokens (from Sahaj's screenshot; approved)
-bg `#0B0B10`; glow navy `#1A2240` (bottom-left) + ember `#3A1A0E` (top-right) at low
-opacity; card `#1A1B26`; border `#262838`; text `#F2F2F2` / `#9A9AA8`; accent `#F26B2B`
-(hover `#FF8A3D`); up `#2BB673`; down `#E5484D`. Sans for UI, monospace for numbers,
-serif italic for subtitles. Radius 10–12px.
+## Design tokens (UI upgrade stage 2, 3 Dec 2026; full rules in DESIGN.md)
+bg night `#04080C` with a drifting cyan haze, a 22px dot grid that fades to the edges, a cursor
+light (420px, mouse only) and at most 60 particles (ui/Backdrop.tsx); cyan family ice `#E4FBFF` /
+hot `#67E8FF` / arc `#1CCBE8` / teal `#0E7F92` / dim-arc `#0A2A35`; text `#E4F4F8` / `#93ADB8` /
+faint `#6E8B98`; up `#2BB673`, down `#E5484D`, warn (stale, errors) `#FF8A3D`. Cards: frosted glass,
+14px corners, slate `#0A141C` at 55% with a 14px blur, a 1px cyan edge (18%→4%) that lights near
+the cursor, a 2px scan line along the top every 8–12 s. Fonts: Rajdhani 600 capitals for titles and
+big numbers, Schibsted Grotesk for reading, IBM Plex Mono only for tiny labels. Data colours
+(map layers, categories, priorities) keep their own hues. Source of truth: app/src/index.css.
 **Build a style sample page first; Sahaj approves before anything else.**
 
 ## Home grid (desktop >=1200px: 4 columns ~18/32/32/18%)

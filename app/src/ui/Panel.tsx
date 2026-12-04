@@ -1,12 +1,16 @@
 import { motion } from 'motion/react'
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { Expand } from './icons'
-import { glowAllowed, stepGlow, type Point } from './motion'
+import { glowAllowed, riseIn, scanTiming, stepGlow, type Point } from './motion'
 import type { PageId } from './nav'
 
-export const rise = {
-  hidden: { opacity: 0, y: 14 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] as const } },
+/** Home panels rise 12px from blurred to sharp as the page opens (ui/motion.ts). */
+export const rise = riseIn
+
+/** The 2px scan line along a glass card's top edge; each card passes at its own time (8–12 s). */
+export function CardScan({ id }: { id: string }) {
+  const t = scanTiming(id)
+  return <span aria-hidden className="card-scan" style={{ '--scan-every': `${t.every}s`, '--scan-delay': `${t.delay}s` } as CSSProperties} />
 }
 
 /**
@@ -68,40 +72,41 @@ interface Props {
   id: PageId
   title: string
   onOpen: (id: PageId) => void
-  /** "card" = middle columns, "rail" = edge columns (no card chrome) */
+  /** "card" = the content brings its own padding (middle columns); "rail" = the panel pads its content (edge columns) */
   variant?: 'card' | 'rail'
   aside?: ReactNode
   className?: string
   children: ReactNode
 }
 
-/** A home-screen section. Its title opens the full page; the frame morphs into it (shared layoutId). */
+/** A home-screen section on a glass card. Its title opens the full page; the frame morphs into it (shared layoutId). */
 export function Panel({ id, title, onOpen, variant = 'card', aside, className = '', children }: Props) {
-  const glow = useCardGlow(variant === 'card')
+  const glow = useCardGlow(true)
   return (
     <motion.section
       variants={rise}
       layoutId={`panel-${id}`}
       {...glow}
-      className={`${variant === 'card' ? 'card' : ''} flex min-h-0 flex-col ${className}`}
-      style={{ borderRadius: variant === 'card' ? 12 : 0 }}
+      className={`card flex min-h-0 flex-col ${className}`}
+      style={{ borderRadius: 14 }}
       aria-labelledby={`h-${id}`}
     >
-      <header className={`flex min-h-11 items-center gap-2 ${variant === 'card' ? 'px-4 pt-2.5 pb-1.5' : 'pb-1.5'}`}>
+      <CardScan id={id} />
+      <header className="flex min-h-11 items-center gap-2 px-4 pt-2.5 pb-1.5">
         <h2 id={`h-${id}`} className="m-0 min-w-0">
           <button
             onClick={() => onOpen(id)}
-            className="group -mx-2 flex min-h-8 items-center gap-2 rounded-lg px-2 text-[15px] font-[560] tracking-[-0.012em] text-ink transition-colors hover:bg-white/[0.04]"
+            className="hud group -mx-2 flex min-h-8 items-center gap-2 rounded-md px-2 text-[15px] leading-none text-ink transition-colors hover:bg-arc/[0.07] hover:text-arc-hot"
           >
             <motion.span layoutId={`title-${id}`} className="inline-block">
               {title}
             </motion.span>
-            <Expand className="h-3.5 w-3.5 shrink-0 text-faint transition-[color,translate] duration-200 group-hover:translate-x-px group-hover:-translate-y-px group-hover:text-ember group-focus-visible:text-ember" />
+            <Expand className="h-3.5 w-3.5 shrink-0 text-faint transition-[color,translate] duration-200 group-hover:translate-x-px group-hover:-translate-y-px group-hover:text-arc group-focus-visible:text-arc" />
           </button>
         </h2>
         <div className="ml-auto flex items-center gap-2 text-[12px] text-faint">{aside}</div>
       </header>
-      {children}
+      {variant === 'rail' ? <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">{children}</div> : children}
     </motion.section>
   )
 }

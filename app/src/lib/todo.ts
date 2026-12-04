@@ -308,8 +308,9 @@ export function parseQuickAdd(input: string, today: string, categories: string[]
     })
   }
 
-  // time: "at 5pm", "5:30pm", "17:00"
-  text = text.replace(/\s(?:at\s+)?(\d{1,2}(?::\d{2})?(?:am|pm)?)(?=\s)/i, (whole, t: string) => {
+  // time: "at 5pm", "5:30pm", "17:00"; the first number that is a real time (so "chapter 3 fri 5pm" works)
+  text = text.replace(/\s(?:at\s+)?(\d{1,2}(?::\d{2})?(?:am|pm)?)(?=\s)/gi, (whole, t: string) => {
+    if (out.dueTime) return whole
     const c = parseClock(t)
     if (!c) return whole
     out.dueTime = c
@@ -355,8 +356,9 @@ export function parseQuickAdd(input: string, today: string, categories: string[]
 
 function dayMonth(day: number, month: number, today: string): string | null {
   if (month < 0 || day < 1 || day > 31) return null
-  const year = Number(today.slice(0, 4))
-  let d = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-  if (d < today) d = `${year + 1}${d.slice(4)}`
-  return d
+  const at = (y: number) => `${y}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  const fits = (y: number) => day <= new Date(Date.UTC(y, month + 1, 0)).getUTCDate()
+  // the next real date on or after today: "31 feb" never is; "29 feb" waits for a leap year
+  for (let y = Number(today.slice(0, 4)), end = y + 8; y <= end; y++) if (at(y) >= today && fits(y)) return at(y)
+  return null
 }

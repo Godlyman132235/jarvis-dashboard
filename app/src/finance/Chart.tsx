@@ -88,11 +88,11 @@ export function Chart({
     const el = box.current!
     const c = createChart(el, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: '#9A9AA8', fontFamily: "'IBM Plex Mono', ui-monospace, monospace", fontSize: 11, attributionLogo: false },
+      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: '#93adb8', fontFamily: "'IBM Plex Mono', ui-monospace, monospace", fontSize: 11, attributionLogo: false },
       grid: { vertLines: { color: 'rgba(38,40,56,0.45)' }, horzLines: { color: 'rgba(38,40,56,0.6)' } },
-      rightPriceScale: { borderColor: '#262838', scaleMargins: { top: 0.08, bottom: 0.08 } },
-      timeScale: { borderColor: '#262838', rightOffset: 4, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
-      crosshair: { mode: CrosshairMode.Normal, vertLine: { color: '#5D5E6E', labelBackgroundColor: '#262838' }, horzLine: { visible: false, labelVisible: false } },
+      rightPriceScale: { borderColor: '#12303d', scaleMargins: { top: 0.08, bottom: 0.08 } },
+      timeScale: { borderColor: '#12303d', rightOffset: 4, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
+      crosshair: { mode: CrosshairMode.Normal, vertLine: { color: '#4d6a77', labelBackgroundColor: '#12303d' }, horzLine: { visible: false, labelVisible: false } },
       localization: { locale: 'en-AU', timeFormatter: (t: Time) => fFull.format(toDate(t)) },
     })
     chart.current = c
@@ -171,7 +171,8 @@ export function Chart({
         lineWidth: (l.width ?? 2) as 1 | 2 | 3,
         title: endLabels ? l.label : '', // the label at the line's end, in its colour
         priceLineVisible: false,
-        lastValueVisible: true,
+        // small charts: the legend above lists every value; stacked axis tags overlapped and clipped
+        lastValueVisible: endLabels,
         crosshairMarkerRadius: 3,
         priceFormat: { type: 'custom' as const, formatter: fmt, minMove: 0.01 },
       }

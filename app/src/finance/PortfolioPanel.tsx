@@ -17,6 +17,7 @@ export function PortfolioPanel() {
             <span className={`num text-[12.5px] ${tone(h.totals.dayAud)}`}>{money(h.totals.dayAud, 'AUD', true)}</span>
             <Move value={h.totals.dayPct} className="text-[12.5px]" />
             <span className="text-[11px] text-faint">today</span>
+            {h.totals.dayMissing.length > 0 && <span className="text-[10.5px] text-faint">[NO DATA: day change for {h.totals.dayMissing.join(', ')}]</span>}
             {h.fresh.stale && h.fresh.oldest ? <StalePill at={h.fresh.oldest} /> : h.fresh.oldest && <span className="text-[10.5px] text-faint">{h.fresh.source} · {asOfLabel(h.fresh.oldest)}</span>}
           </>
         ) : (

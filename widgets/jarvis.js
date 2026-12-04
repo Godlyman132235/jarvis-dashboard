@@ -11,11 +11,11 @@ const KEY_TOKEN = 'jarvis-widget-token'
 const KEY_EXPIRY = 'jarvis-widget-token-expiry'
 
 const C = {
-  bg: '#0B0B10',
-  ink: '#ECECF1',
-  mute: '#A3A4B3',
-  faint: '#6E6F80',
-  accent: '#F26B2B',
+  bg: '#04080C',
+  ink: '#E4F4F8',
+  mute: '#93ADB8',
+  faint: '#6E8B98',
+  accent: '#1CCBE8',
   up: '#2BB673',
   down: '#E5484D',
   amber: '#FF8A3D',

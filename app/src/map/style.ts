@@ -3,6 +3,7 @@
 // villages and other small places are hidden; every label is shown in English.
 
 import type { LineLayerSpecification } from 'maplibre-gl'
+import { LAYERS, type LayerId } from './core'
 
 export interface StyleLayerLike {
   id: string
@@ -32,14 +33,14 @@ export function isHidden(l: StyleLayerLike): boolean {
 /** Country borders: OpenFreeMap draws them 1 px, blurred, near-black grey, so they vanished on
  * the dark map (Part 1 triage). Clearer slate line, no blur, thicker as you zoom in; still
  * dimmer than every data colour so dots stay on top visually. */
-export const BORDER_COLOR = '#62668a'
-/** OpenFreeMap has no land layer: the background layer is the land. Before, land was #0b0b10,
+export const BORDER_COLOR = '#4f8196'
+/** OpenFreeMap has no land layer: the background layer is the land. Before (orange theme), land was #0b0b10,
  * darker than the sea, so coastlines disappeared. Land is now clearly lighter than water (a shade
- * above the page colour #0b0b10, so the globe's edge shows against space); tiles clip water polygons, so an outline would show tile seams instead. */
-export const LAND = '#262838'
-export const WATER = '#0e0f16'
+ * above the page colour #04080c, so the globe's edge shows against space); tiles clip water polygons, so an outline would show tile seams instead. */
+export const LAND = '#16303d'
+export const WATER = '#07121a'
 /** Buildings (zoom 13+) a step above land so they still show */
-export const BUILDING = '#2e3042'
+export const BUILDING = '#204353'
 export const BORDER_PAINT = {
   'line-color': BORDER_COLOR,
   'line-opacity': 0.9,
@@ -73,3 +74,12 @@ export function planRestyle(layers: StyleLayerLike[]): RestylePlan {
   const before = (symbols.find((l) => l.id.startsWith('place_')) ?? symbols[0])?.id
   return { hide, englishText, before }
 }
+
+/** First view: the home panel frames Australia (and NZ); the full map fits every country. */
+export const START = {
+  australia: [[110, -46], [180, -8]],
+  world: [[-170, -56], [180, 75]],
+} as const satisfies Record<string, [[number, number], [number, number]]>
+/** A pin's normal outline. Hotspots are rings drawn by their outline, so theirs is their colour. */
+export const strokeOf = (id: LayerId) => (id === 'waterways' ? '#f2f2f2' : id === 'hotspots' ? LAYERS.find((l) => l.id === id)!.color : '#04080c')
+

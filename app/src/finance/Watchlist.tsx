@@ -31,7 +31,7 @@ function ListedRow({ w, onOpen }: { w: WatchItem; onOpen: (s: string) => void })
   return (
     <tr className="group border-b border-rule/60 hover:bg-white/[0.03]">
       <td className="py-1.5 pr-2 pl-3 text-left">
-        <button className="font-sans text-[12.5px] font-semibold text-ink hover:text-ember-hot" onClick={() => onOpen(w.ticker!.toUpperCase())}>{displayTicker(w.ticker!)}</button>
+        <button className="font-sans text-[12.5px] font-semibold text-ink hover:text-arc-hot" onClick={() => onOpen(w.ticker!.toUpperCase())}>{displayTicker(w.ticker!)}</button>
       </td>
       <td className="max-w-[220px] truncate px-2 text-left font-sans text-[12.5px] text-mute" title={w.note ?? undefined}>{w.name}</td>
       <td className="px-2 text-right">{quote ? <LivePrice q={quote} /> : error ? <span className="text-faint" title={error}>—</span> : '…'}</td>
@@ -39,7 +39,7 @@ function ListedRow({ w, onOpen }: { w: WatchItem; onOpen: (s: string) => void })
       <td className="hidden px-2 text-right md:table-cell">{quote && <Range52 low={quote.low52} high={quote.high52} last={quote.price} />}</td>
       <td className="px-2 text-left">
         <span className="flex gap-1">
-          <span className={`rounded-[4px] px-1 text-[10px] leading-[15px] ${w.tier === 'major' ? 'border border-rule-2 text-mute' : 'border border-ember/40 text-ember-hot'}`}>{w.tier}</span>
+          <span className={`rounded-[4px] px-1 text-[10px] leading-[15px] ${w.tier === 'major' ? 'border border-rule-2 text-mute' : 'border border-arc/40 text-arc-hot'}`}>{w.tier}</span>
           {quote?.delayed && <DelayedPill />}
           {quote?.stale && <StalePill at={quote.asOf} />}
         </span>
@@ -61,10 +61,10 @@ function PrivateRow({ w }: { w: WatchItem }) {
       <td className="py-1.5 pr-2 pl-3 text-left"><span className="rounded-[4px] border border-rule-2 px-1 text-[10px] text-faint">private</span></td>
       <td className="px-2 text-left font-sans text-[12.5px] text-ink">{w.name}</td>
       <td colSpan={3} className="px-2 text-left font-sans text-[11.5px] text-mute">
-        <span className={w.ipo && /filed|priced|listed|expected/i.test(w.ipo) ? 'text-ember-hot' : ''}>IPO: {w.ipo ?? 'no filing found'}</span>
+        <span className={w.ipo && /filed|priced|listed|expected/i.test(w.ipo) ? 'text-arc-hot' : ''}>IPO: {w.ipo ?? 'no filing found'}</span>
         <span className="text-faint"> · news only (no live price)</span>
       </td>
-      <td className="px-2 text-left"><span className={`rounded-[4px] px-1 text-[10px] leading-[15px] ${w.tier === 'major' ? 'border border-rule-2 text-mute' : 'border border-ember/40 text-ember-hot'}`}>{w.tier}</span></td>
+      <td className="px-2 text-left"><span className={`rounded-[4px] px-1 text-[10px] leading-[15px] ${w.tier === 'major' ? 'border border-rule-2 text-mute' : 'border border-arc/40 text-arc-hot'}`}>{w.tier}</span></td>
       <td className="hidden max-w-[260px] truncate px-2 text-left font-sans text-[11px] text-faint lg:table-cell" title={w.source}>
         {webUrl(w.sourceUrl) ? <a className="hover:text-ink" href={webUrl(w.sourceUrl)!} target="_blank" rel="noreferrer">{w.source}</a> : w.source}
       </td>
@@ -126,12 +126,12 @@ export function Watchlist({ onOpen }: { onOpen: (s: string) => void }) {
       {watch.length === 0 ? (
         <div className="space-y-2 px-3 py-4">
           <p className="m-0 text-[13.5px] text-ink">Your watchlist is empty. Load the research list: 5 major and 3 emerging companies per industry, each with its source.</p>
-          <button className="btn btn-ember" onClick={loadResearch}>Load research list</button>
+          <button className="btn btn-arc" onClick={loadResearch}>Load research list</button>
         </div>
       ) : (
         <div className="scroll-quiet max-h-[420px] overflow-auto">
           <table className="num w-full min-w-[640px] border-collapse text-[12.5px]">
-            <thead className="sticky top-0 z-10 bg-[#0f1017]">
+            <thead className="sticky top-0 z-10 bg-[#08111a]">
               <tr className="border-b border-rule text-[10.5px] text-faint">
                 <th scope="col" className="py-1.5 pl-3 text-left font-medium">Ticker</th>
                 <th scope="col" className="px-2 text-left font-medium">Name</th>
@@ -153,7 +153,7 @@ export function Watchlist({ onOpen }: { onOpen: (s: string) => void }) {
       {watch.length > 0 && (
         <div className="flex items-center justify-between gap-2 border-t border-rule px-3 py-1.5">
           <span className="text-[11px] text-faint">Click a ticker for its stock page.</span>
-          <button className="text-[11.5px] text-ember-hot hover:underline" onClick={loadResearch}>Add missing research rows</button>
+          <button className="text-[11.5px] text-arc-hot hover:underline" onClick={loadResearch}>Add missing research rows</button>
         </div>
       )}
       <AddRow industry={ind} />

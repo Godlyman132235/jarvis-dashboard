@@ -116,12 +116,12 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
                 <div className="flex flex-wrap items-baseline gap-x-2 text-[11px] text-faint">
                   <span className="font-medium text-mute" title={o ? raterLine(o) : undefined}>{o?.name ?? a.outlet}</span>
                   <span>{leanText(o)}{o?.lean !== null && o ? ` · ${o.rater}` : ''}</span>
-                  {o?.questionable && <span className="text-ember-hot">questionable source (MBFC)</span>}
+                  {o?.questionable && <span className="text-arc-hot">questionable source (MBFC)</span>}
                   {a.opinion && <span className="rounded-full border border-rule-2 px-1.5">Opinion</span>}
                   {typeof a.sentiment === 'number' && <span>{a.sentimentLabel} · {a.sentimentBy === 'alphavantage' ? 'Alpha Vantage' : 'Claude’s read'}</span>}
                   <span className="ml-auto">{ago(a.time)}</span>
                 </div>
-                <a href={webUrl(a.url)} target="_blank" rel="noreferrer noopener" className="mt-0.5 block text-[14.5px] leading-snug text-ink hover:text-ember-hot">{a.headline}</a>
+                <a href={webUrl(a.url)} target="_blank" rel="noreferrer noopener" className="mt-0.5 block text-[14.5px] leading-snug text-ink hover:text-arc-hot">{a.headline}</a>
               </li>
             )
           })}
@@ -140,8 +140,11 @@ export function StoryHost() {
   const story = id ? stories.find((s) => s.id === id) : null
   const m = useReducedMotionSafe()
   usePopupOpen(!!story)
+  // keyed on the story being on screen: if a news refresh drops the open story, the popup goes and
+  // so does the inert lock (keyed on the id alone, the app stayed unclickable with no popup)
+  const shown = story ? id : null
   useEffect(() => {
-    if (!id) return
+    if (!shown) return
     // everything behind the story is inert (no focus, no clicks, no "q" shortcut); focus returns after
     const back = document.activeElement as HTMLElement | null
     const behind = [...document.querySelectorAll<HTMLElement>('#root > * > *')].filter((el) => !el.closest('[data-story]'))
@@ -158,7 +161,7 @@ export function StoryHost() {
       behind.forEach((el) => el.removeAttribute('inert'))
       back?.focus?.()
     }
-  }, [id])
+  }, [shown])
   return (
     <AnimatePresence>
       {story && (
