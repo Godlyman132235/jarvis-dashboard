@@ -301,8 +301,12 @@ outline.
   labels to the right.
 
 ### Signature: The Living Core (`app/src/ui/Core.tsx`)
-- An SVG drawing: three thin rings turning at different speeds (one with dial gaps), an Ice
-  centre and four ticks.
+- An SVG drawing (v2, 4 Dec 2026): three thin rings turning at different speeds: the outer
+  dial with a travelling spark, the middle ring with a comet arc (Ice head, fading tail) turning
+  the other way, a notched inner ring; an Ice centre and four ticks. Each ring is its own layer
+  turned by a Web Animation (graphics chip, no per-frame script). An answer sends one ripple out.
+- **Battery:** all ambient motion (core idle, haze, particles, scan lines) stops when the window
+  is in the background or unused for 90 s (`useAmbient` in ui/motion.ts).
 - **Sizes:** 28px in the Ask bar, 22px in the header, and a static version for the app icon,
   the menu-bar icon, the Glance window and the widget.
 - **States:**

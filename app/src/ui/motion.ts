@@ -226,10 +226,55 @@ export function useReduceMotionLive(): boolean {
   return useSyncExternalStore(subscribeReduce, () => !!rmq?.matches, () => false)
 }
 
-/** True when ambient motion should run right now: motion allowed and the window visible. */
+// ---- attention: is Sahaj looking at Jarvis right now? (battery: Mac Energy Impact) ----
+/** After this long with no mouse, key, scroll or touch, ambient motion stops until the next input. */
+export const IDLE_MS = 90_000
+/** Pure: the window is in front and was used in the last IDLE_MS. */
+export const isAttentive = (focused: boolean, lastInput: number, now: number): boolean => focused && now - lastInput < IDLE_MS
+
+const att = { focused: true, lastInput: Date.now(), on: true, timer: 0 }
+const attSubs = new Set<() => void>()
+function attCheck() {
+  window.clearTimeout(att.timer)
+  const now = Date.now()
+  const on = isAttentive(att.focused, att.lastInput, now)
+  if (on !== att.on) {
+    att.on = on
+    attSubs.forEach((l) => l())
+  }
+  if (on) att.timer = window.setTimeout(attCheck, att.lastInput + IDLE_MS - now + 50)
+}
+let attWired = false
+function wireAttention() {
+  if (attWired || typeof window === 'undefined') return
+  attWired = true
+  att.focused = typeof document.hasFocus === 'function' ? document.hasFocus() : true
+  const input = () => {
+    att.lastInput = Date.now()
+    if (!att.on) attCheck() // cheap: only does work when waking up from idle
+  }
+  for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, input, { passive: true, capture: true })
+  window.addEventListener('focus', () => ((att.focused = true), input()))
+  window.addEventListener('blur', () => ((att.focused = false), attCheck()))
+  attCheck()
+}
+const subscribeAtt = (l: () => void) => {
+  wireAttention()
+  attSubs.add(l)
+  return () => void attSubs.delete(l)
+}
+/** True while the window is in front and was used in the last 90 s. */
+export function useAttentive(): boolean {
+  return useSyncExternalStore(subscribeAtt, () => att.on, () => true)
+}
+
+/** True when ambient motion should run right now: motion allowed, the window visible, in front and in use.
+ *  Everything ambient (haze, particles, scan lines, the idle core) stops otherwise, so a Jarvis window left
+ *  open behind other apps costs next to nothing. */
 export function useAmbient(): boolean {
   const reduce = useReduceMotionLive()
-  return usePageVisible() && !reduce
+  const attentive = useAttentive()
+  return usePageVisible() && attentive && !reduce
 }
 
 /** True when the card glow should run: a fine pointer that can hover, wide screen, motion allowed. */

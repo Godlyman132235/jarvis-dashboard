@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ANSWERED_MS, CORE_SPEED, breath, capDpr, coreEase, coreMood, coreTilt, lerp, makeParticles, motionLevel, nextCoreChange, particleCount, presetsFor, riseGroup, riseIn, scanTiming, smoothing, stepGlow, stepParticle } from './motion'
+import { ANSWERED_MS, IDLE_MS, isAttentive, CORE_SPEED, breath, capDpr, coreEase, coreMood, coreTilt, lerp, makeParticles, motionLevel, nextCoreChange, particleCount, presetsFor, riseGroup, riseIn, scanTiming, smoothing, stepGlow, stepParticle } from './motion'
 
 describe('card glow easing', () => {
   it('lerp moves a fraction of the way', () => {
@@ -183,5 +183,15 @@ describe('living core', () => {
     expect(coreTilt(5000, -5000)).toEqual({ rx: 14, ry: 14 })
     expect(coreTilt(0, 0).ry).toBe(0)
     expect(coreTilt(300, 0).ry).toBeCloseTo(7)
+  })
+})
+
+describe('attention (battery)', () => {
+  it('ambient motion runs only while the window is in front and was used in the last 90 s', () => {
+    const now = 1_000_000
+    expect(isAttentive(true, now - 1000, now)).toBe(true)
+    expect(isAttentive(true, now - IDLE_MS + 1, now)).toBe(true)
+    expect(isAttentive(true, now - IDLE_MS, now)).toBe(false)
+    expect(isAttentive(false, now, now)).toBe(false)
   })
 })

@@ -1,19 +1,22 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useStore } from '../lib/store'
 import {
-  ANSWERED_MS, CORE_SPEED, breath, coreEase, coreMood, coreTilt, lerp, nextCoreChange, smoothing, usePageVisible, useReduceMotionLive,
+  ANSWERED_MS, CORE_SPEED, coreMood, coreTilt, nextCoreChange, useAmbient, useAttentive, usePageVisible, useReduceMotionLive,
   type CoreMood,
 } from './motion'
 
 /**
- * The living core (DESIGN.md "The Living Core", icon A "Dial core" from the approved mock-ups).
- * Three thin rings (the outer one broken like a dial) turning at different speeds, four ticks and an
- * ice-white centre. One shared mood for every core on screen:
+ * The living core (DESIGN.md "The Living Core", icon A "Dial core" from the approved mock-ups, v2).
+ * Three thin rings turning at different speeds: the outer dial (with a travelling spark), the middle
+ * ring with a comet arc sweeping the other way, a notched inner ring; four ticks and an ice-white
+ * centre. One shared mood for every core on screen:
  *   idle      breathes on a 4 s cycle, rings turn slowly;
  *   thinking  spins up while Sahaj types or an ask was sent in the last 30 min;
  *   answered  a soft flash when Jarvis's answer arrives, then it winds back down to idle.
- * Only transform and opacity move. Reduce motion: no movement at all; the centre is just brighter
- * while thinking. Paused while the window is hidden.
+ * Battery: each ring is its own layer turned by a Web Animation (transform/opacity only, run by the
+ * graphics chip, no per-frame script). Idle motion stops when the window is in the background or
+ * unused for 90 s; thinking keeps going while the window is in front. Reduce motion: no movement at
+ * all; the centre is just brighter while thinking.
  */
 
 // ---- one shared signal: is Sahaj typing, and until when does "answered" last ----
@@ -81,56 +84,80 @@ export function useCoreMood(): CoreMood {
 
 /** Arc lengths for the outer dial ring (r 18.5): long runs with short gaps, like a dial. */
 const DIAL = '20 3 6 3 30 3 6 3'
+const ICE = '#e4fbff'
+const HOT = '#67e8ff'
+const ARC = '#1ccbe8'
 
-/** The core as plain SVG, no motion (icons, the Glance window, the widget and reduced motion). */
+/** Outer layer: the dial ring and its spark (turns clockwise). */
+const OuterRing = () => (
+  <>
+    <circle cx="20" cy="20" r="18.5" fill="none" stroke={ARC} strokeOpacity=".55" strokeWidth="1" strokeDasharray={DIAL} transform="rotate(-20 20 20)" />
+    <circle cx="29.25" cy="3.98" r="1" fill={ICE} />
+  </>
+)
+/** Middle layer: a faint full ring and a comet arc, bright head at the top, tail fading behind it
+ *  (turns anticlockwise, head first). */
+const MiddleRing = ({ id }: { id: string }) => (
+  <>
+    <defs>
+      <linearGradient id={`ct${id}`} gradientUnits="userSpaceOnUse" x1="26.5" y1="31.26" x2="20" y2="7">
+        <stop offset="0" stopColor={HOT} stopOpacity="0" />
+        <stop offset=".7" stopColor={HOT} stopOpacity=".7" />
+        <stop offset="1" stopColor={ICE} />
+      </linearGradient>
+    </defs>
+    <circle cx="20" cy="20" r="13" fill="none" stroke={HOT} strokeOpacity=".22" strokeWidth="1" />
+    <path d="M26.5 31.26A13 13 0 0 0 20 7" fill="none" stroke={`url(#ct${id})`} strokeWidth="1.6" strokeLinecap="round" />
+    <circle cx="20" cy="7" r="1.25" fill={ICE} />
+  </>
+)
+/** Inner layer: a notched ring (turns clockwise, slowest). */
+const InnerRing = () => <circle cx="20" cy="20" r="8.5" fill="none" stroke={ARC} strokeOpacity=".6" strokeWidth="1" strokeDasharray="11.3 2 11.3 2 11.3 2 11.3 2" />
+const Ticks = () => <path d="M20 .8v2.6M20 36.6v2.6M.8 20h2.6M36.6 20h2.6" stroke={HOT} strokeOpacity=".8" strokeWidth="1.4" strokeLinecap="round" />
+const Bloom = ({ id, r = 7 }: { id: string; r?: number }) => (
+  <>
+    <defs>
+      <radialGradient id={`cg${id}`} cx="50%" cy="50%" r="50%">
+        <stop offset="0" stopColor={ICE} />
+        <stop offset=".55" stopColor={HOT} />
+        <stop offset="1" stopColor={ARC} stopOpacity="0" />
+      </radialGradient>
+    </defs>
+    <circle cx="20" cy="20" r={r} fill={`url(#cg${id})`} />
+  </>
+)
+const Heart = () => <circle cx="20" cy="20" r="2.6" fill={ICE} />
+
+/** The core as plain SVG, no motion (icons, the Glance window, the widget). */
 export function CoreArt({ size = 28, className }: { size?: number; className?: string }) {
+  const id = useId().replace(/:/g, '')
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" className={className} aria-hidden focusable="false">
-      <CoreParts id={useId().replace(/:/g, '')} />
+      <OuterRing />
+      <Ticks />
+      <MiddleRing id={id} />
+      <InnerRing />
+      <Bloom id={id} />
+      <Heart />
     </svg>
   )
 }
 
-interface PartRefs {
-  outer?: React.Ref<SVGGElement>
-  middle?: React.Ref<SVGGElement>
-  glow?: React.Ref<SVGGElement>
-  flash?: React.Ref<SVGCircleElement>
-}
-
-function CoreParts({ id, refs = {} }: { id: string; refs?: PartRefs }) {
+/** One stacked layer of the core: its own small drawing, turned as a whole. */
+function Layer({ k, children }: { k?: React.Ref<HTMLSpanElement>; children: React.ReactNode }) {
   return (
-    <>
-      <defs>
-        <radialGradient id={`cg${id}`} cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#e4fbff" />
-          <stop offset=".55" stopColor="#67e8ff" />
-          <stop offset="1" stopColor="#1ccbe8" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      {/* outer dial ring + ticks at 12, 3, 6 and 9 */}
-      <g ref={refs.outer} className="core-spin">
-        <circle cx="20" cy="20" r="18.5" fill="none" stroke="#1ccbe8" strokeOpacity=".55" strokeWidth="1" strokeDasharray={DIAL} transform="rotate(-20 20 20)" />
-      </g>
-      <path d="M20 .8v2.6M20 36.6v2.6M.8 20h2.6M36.6 20h2.6" stroke="#67e8ff" strokeOpacity=".8" strokeWidth="1.4" strokeLinecap="round" />
-      {/* middle ring with one gap, turning the other way */}
-      <g ref={refs.middle} className="core-spin">
-        <circle cx="20" cy="20" r="13" fill="none" stroke="#67e8ff" strokeOpacity=".85" strokeWidth="1.2" strokeDasharray="58 6" transform="rotate(35 20 20)" />
-      </g>
-      <circle cx="20" cy="20" r="8.5" fill="none" stroke="#1ccbe8" strokeOpacity=".5" strokeWidth="1" />
-      {/* the centre: bloom (breathes) and the ice-white heart */}
-      <g ref={refs.glow} className="core-glow">
-        <circle cx="20" cy="20" r="7" fill={`url(#cg${id})`} />
-      </g>
-      <circle ref={refs.flash} cx="20" cy="20" r="9" fill={`url(#cg${id})`} opacity="0" className="core-spin" />
-      <circle cx="20" cy="20" r="2.6" fill="#e4fbff" />
-    </>
+    <span ref={k} className="core-layer">
+      <svg viewBox="0 0 40 40" focusable="false" overflow="visible">
+        {children}
+      </svg>
+    </span>
   )
 }
 
-/** Base ring speeds at idle, degrees per second: outer one turn per 40 s, middle one per 24 s the other way. */
-const OUTER_DPS = 9
-const MIDDLE_DPS = -15
+/** Idle ring speeds: outer one turn per 40 s, middle one per 24 s the other way, inner per 60 s. */
+const TURN_MS = { outer: 40_000, middle: 24_000, inner: 60_000 }
+const SPIN = [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }]
+const SPIN_BACK = [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-360deg)' }]
 /** True for a mouse or trackpad (tilting toward a finger makes no sense). */
 const finePointer = () => typeof matchMedia !== 'undefined' && matchMedia('(hover: hover) and (pointer: fine)').matches
 
@@ -138,90 +165,125 @@ const finePointer = () => typeof matchMedia !== 'undefined' && matchMedia('(hove
 export function Core({ size = 28, className = '' }: { size?: number; className?: string }) {
   const mood = useCoreMood()
   const reduce = useReduceMotionLive()
+  const ambient = useAmbient()
   const visible = usePageVisible()
+  const attentive = useAttentive()
+  const inFront = visible && attentive
+  // idle motion only while Sahaj is using Jarvis; thinking/answered keep going while the window is in front
+  const run = !reduce && (ambient || (mood !== 'idle' && inFront))
   const id = useId().replace(/:/g, '')
   const wrap = useRef<HTMLSpanElement>(null)
-  const outer = useRef<SVGGElement>(null)
-  const middle = useRef<SVGGElement>(null)
-  const glow = useRef<SVGGElement>(null)
-  const flash = useRef<SVGCircleElement>(null)
-  const moodRef = useRef(mood)
-  useEffect(() => {
-    moodRef.current = mood
-  }, [mood])
-  // ring angles and speed survive pauses and state changes, so nothing ever jumps
-  const st = useRef({ seen: 'idle' as CoreMood, flashAt: 0, a: Math.random() * 360, b: Math.random() * 360, speed: 1, t: 0, rx: 0, ry: 0, tx: 0, ty: 0 })
+  const outer = useRef<HTMLSpanElement>(null)
+  const middle = useRef<HTMLSpanElement>(null)
+  const inner = useRef<HTMLSpanElement>(null)
+  const glow = useRef<HTMLSpanElement>(null)
+  const ripple = useRef<HTMLSpanElement>(null)
+  const anims = useRef<{ rings: Animation[]; glow: Animation } | null>(null)
+  const speed = useRef(1)
 
+  // build the animations once (paused); random start angles so two cores never move in step
   useEffect(() => {
-    if (reduce || !visible) return
-    const s = st.current
-    const tilt = finePointer()
+    if (reduce || !outer.current?.animate) return
+    const ring = (el: HTMLSpanElement | null, ms: number, back = false) => {
+      const a = el!.animate(back ? SPIN_BACK : SPIN, { duration: ms, iterations: Infinity })
+      a.currentTime = Math.random() * ms
+      a.pause()
+      return a
+    }
+    const rings = [ring(outer.current, TURN_MS.outer), ring(middle.current, TURN_MS.middle, true), ring(inner.current, TURN_MS.inner)]
+    const g = glow.current!.animate(
+      [{ opacity: 0.7, transform: 'scale(0.94)' }, { opacity: 1, transform: 'scale(1.04)' }],
+      { duration: 2000, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' },
+    )
+    g.pause()
+    anims.current = { rings, glow: g }
+    speed.current = 1
+    return () => {
+      rings.forEach((a) => a.cancel())
+      g.cancel()
+      anims.current = null
+    }
+  }, [reduce])
+
+  // play / pause (holds its angle, so nothing jumps when it wakes)
+  useEffect(() => {
+    const a = anims.current
+    if (!a) return
+    for (const x of [...a.rings, a.glow]) run ? x.play() : x.pause()
+  }, [run, reduce])
+
+  // speed: ease between idle and thinking in a few steps over ~0.9 s (no per-frame work)
+  useEffect(() => {
+    const a = anims.current
+    if (!a || !run) return
+    const from = speed.current
+    const to = CORE_SPEED[mood]
+    if (from === to) return
+    const steps = 6
+    const timers: number[] = []
+    for (let i = 1; i <= steps; i++) {
+      timers.push(
+        window.setTimeout(() => {
+          const t = i / steps
+          const v = from + (to - from) * (1 - (1 - t) * (1 - t))
+          speed.current = v
+          a.rings.forEach((x) => x.updatePlaybackRate(v))
+          a.glow.updatePlaybackRate(Math.max(1, v / 2))
+        }, i * 150),
+      )
+    }
+    return () => timers.forEach((t) => window.clearTimeout(t))
+  }, [mood, run])
+
+  // answered: one ripple out from the centre
+  useEffect(() => {
+    if (mood !== 'answered' || reduce || !ripple.current?.animate) return
+    ripple.current.animate(
+      [{ opacity: 0.9, transform: 'scale(0.6)' }, { opacity: 0, transform: 'scale(1.9)' }],
+      { duration: 900, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' },
+    )
+  }, [mood, reduce])
+
+  // turns slightly toward the mouse (a CSS transition eases it; no animation loop)
+  useEffect(() => {
+    if (!run || !finePointer()) return
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse' || !wrap.current) return
       const r = wrap.current.getBoundingClientRect()
       const t = coreTilt(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2))
-      s.tx = t.rx
-      s.ty = t.ry
+      wrap.current.style.transform = `perspective(120px) rotateX(${t.rx.toFixed(1)}deg) rotateY(${t.ry.toFixed(1)}deg)`
     }
-    if (tilt) window.addEventListener('pointermove', onMove, { passive: true })
-    let raf = 0
-    let last = performance.now()
-    const frame = (nowMs: number) => {
-      const dt = Math.min(100, nowMs - last)
-      last = nowMs
-      const m = moodRef.current
-      if (m !== s.seen) {
-        if (m === 'answered') s.flashAt = nowMs
-        s.seen = m
-      }
-      s.speed = coreEase(s.speed, CORE_SPEED[m], dt)
-      s.a = (s.a + (OUTER_DPS * s.speed * dt) / 1000) % 360
-      s.b = (s.b + (MIDDLE_DPS * s.speed * dt) / 1000) % 360
-      // breathing: 4 s at rest, quicker as it spins up
-      const period = 4000 / Math.max(1, s.speed / 2)
-      s.t += dt * (4000 / period)
-      const br = breath(s.t, 4000)
-      const spun = Math.min(1, (s.speed - 1) / 5) // 0 at idle, 1 at full thinking speed
-      outer.current?.style.setProperty('transform', `rotate(${s.a.toFixed(2)}deg)`)
-      middle.current?.style.setProperty('transform', `rotate(${s.b.toFixed(2)}deg)`)
-      if (glow.current) {
-        glow.current.style.opacity = (0.7 + 0.3 * Math.max(br, spun)).toFixed(3)
-        glow.current.style.transform = `scale(${(0.94 + 0.1 * br + 0.08 * spun).toFixed(3)})`
-      }
-      if (flash.current) {
-        const p = s.flashAt ? (nowMs - s.flashAt) / 900 : 1 // flash fades over 0.9 s
-        flash.current.style.opacity = p < 1 ? (0.9 * (1 - p) * (1 - p)).toFixed(3) : '0'
-        flash.current.style.transform = `scale(${(1 + 0.9 * Math.min(1, p)).toFixed(3)})`
-      }
-      if (tilt && wrap.current) {
-        const k = smoothing(dt, 0.08)
-        s.rx = lerp(s.rx, s.tx, k)
-        s.ry = lerp(s.ry, s.ty, k)
-        wrap.current.style.transform = `perspective(120px) rotateX(${s.rx.toFixed(2)}deg) rotateY(${s.ry.toFixed(2)}deg)`
-      }
-      raf = requestAnimationFrame(frame)
-    }
-    raf = requestAnimationFrame(frame)
-    return () => {
-      cancelAnimationFrame(raf)
-      window.removeEventListener('pointermove', onMove)
-      // hand back to the still drawing (reduce motion switched on, or the window hidden)
-      for (const el of [glow.current, flash.current, wrap.current]) el?.removeAttribute('style')
-      if (wrap.current) Object.assign(wrap.current.style, { width: `${size}px`, height: `${size}px` })
-    }
-  }, [reduce, visible, size])
+    window.addEventListener('pointermove', onMove, { passive: true })
+    return () => window.removeEventListener('pointermove', onMove)
+  }, [run])
 
   return (
     <span
       ref={wrap}
       aria-hidden
       data-mood={mood}
-      className={`core inline-grid shrink-0 place-items-center ${className}`}
+      className={`core relative inline-block shrink-0 ${className}`}
       style={{ width: size, height: size }}
     >
-      <svg width={size} height={size} viewBox="0 0 40 40" focusable="false" overflow="visible">
-        <CoreParts id={id} refs={{ outer, middle, glow, flash }} />
-      </svg>
+      <Layer k={outer}>
+        <OuterRing />
+      </Layer>
+      <Layer>
+        <Ticks />
+      </Layer>
+      <Layer k={middle}>
+        <MiddleRing id={id} />
+      </Layer>
+      <Layer k={inner}>
+        <InnerRing />
+      </Layer>
+      <Layer k={glow}>
+        <Bloom id={`${id}g`} />
+      </Layer>
+      <span ref={ripple} className="core-layer core-ripple" />
+      <Layer>
+        <Heart />
+      </Layer>
     </span>
   )
 }
