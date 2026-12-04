@@ -47,7 +47,7 @@ function Group({ title, note, children }: { title: string; note?: string; childr
 function Categories() {
   const cats = useStore((s) => s.settings.categories)
   const [name, setName] = useState('')
-  const [color, setColor] = useState('#F26B2B')
+  const [color, setColor] = useState('#1ccbe8')
   const move = (i: number, d: number) => {
     const next = [...cats]
     const [x] = next.splice(i, 1)
@@ -213,7 +213,7 @@ function Filters() {
             const on = f.labels?.includes(l)
             return (
               <button type="button" key={l} aria-pressed={on} onClick={() => setF({ ...f, labels: on ? f.labels!.filter((x) => x !== l) : [...(f.labels ?? []), l] })}
-                className={`min-h-8 rounded-full border px-3 text-[12px] ${on ? 'border-ember text-ink' : 'border-rule text-mute'}`}>
+                className={`min-h-8 rounded-full border px-3 text-[12px] ${on ? 'border-arc text-ink' : 'border-rule text-mute'}`}>
                 @{l}
               </button>
             )
@@ -237,7 +237,7 @@ function Filters() {
               <option value="none">No date</option>
             </select>
           </label>
-          <button className="btn btn-ember ml-auto" disabled={!f.name.trim()}>Save filter</button>
+          <button className="btn btn-arc ml-auto" disabled={!f.name.trim()}>Save filter</button>
         </div>
       </form>
     </>
@@ -248,7 +248,7 @@ function Look() {
   const glow = useStore((s) => s.glow)
   const opts: { id: Glow; label: string; note: string }[] = [
     { id: 'calm', label: 'Calm', note: 'Barely there. Best late at night.' },
-    { id: 'default', label: 'Default', note: 'Faint corners, ember only where something needs you.' },
+    { id: 'default', label: 'Default', note: 'Faint corners, cyan only where something needs you.' },
     { id: 'bold', label: 'Bold', note: 'Stronger corner glow and edges.' },
   ]
   return (
@@ -256,7 +256,7 @@ function Look() {
       <div className="grid gap-2 sm:grid-cols-3">
         {opts.map((o) => (
           <button key={o.id} aria-pressed={glow === o.id} onClick={() => setGlow(o.id)}
-            className={`rounded-xl border p-4 text-left transition-colors ${glow === o.id ? 'border-ember/70 bg-ember/[0.07]' : 'border-rule hover:border-rule-2'}`}>
+            className={`rounded-xl border p-4 text-left transition-colors ${glow === o.id ? 'border-arc/70 bg-arc/[0.07]' : 'border-rule hover:border-rule-2'}`}>
             <span className="block font-medium">{o.label}</span>
             <span className="mt-1 block text-[12.5px] text-mute">{o.note}</span>
           </button>
@@ -291,7 +291,7 @@ function Sync() {
             <input className="field num text-[13px]" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder={DEFAULT_REPO} />
           </label>
           <div className="flex gap-2">
-            <button className="btn btn-ember">Save and sync</button>
+            <button className="btn btn-arc">Save and sync</button>
             <button type="button" className="btn" onClick={() => void syncNow()} disabled={!getToken()}>Sync now</button>
           </div>
         </form>
@@ -442,7 +442,7 @@ function SchedHoursPicker() {
         </select>
       </label>
       {(h.start !== DEFAULT_SCHED_HOURS.start || h.end !== DEFAULT_SCHED_HOURS.end) && (
-        <button type="button" className="btn btn-quiet text-[12.5px]" onClick={() => setSchedHours(DEFAULT_SCHED_HOURS)}>Back to 06:00–24:00</button>
+        <button type="button" className="btn btn-quiet text-[12.5px]" onClick={() => setSchedHours(DEFAULT_SCHED_HOURS)}>Back to the whole day</button>
       )}
     </div>
   )
@@ -492,7 +492,7 @@ function SchedCategories() {
 
 function Pins() {
   const pins = useStore((s) => s.pins)
-  const [f, setF] = useState({ name: '', icon: '📌', color: '#F26B2B', note: '' })
+  const [f, setF] = useState({ name: '', icon: '📌', color: '#1ccbe8', note: '' })
   return (
     <>
       <ul className="m-0 space-y-1.5 p-0">

@@ -1,6 +1,6 @@
 // Map data in the app: layer files from jarvis-data (written by jobs/map.ts every 3 h), live
 // quakes and military aircraft from /api/map/live while the map is open, device-only choices
-// (layers, time range, last view), and the pin ↔ story link.
+// (layers, time range), and the pin ↔ story link.
 import { useEffect, useSyncExternalStore } from 'react'
 import { apiUrl } from '../lib/api'
 import { getToken, readFile } from '../lib/sync'
@@ -23,13 +23,14 @@ const PKEY = 'jarvis.map.prefs.v1'
 export interface Prefs {
   on: LayerId[]
   window: Window
-  view: { lon: number; lat: number; zoom: number } | null
   globe: boolean
 }
-const DEFAULT: Prefs = { on: ['hotspots', 'natural', 'conflicts', 'weather', 'waterways', 'military'], window: '48h', view: null, globe: false }
+const DEFAULT: Prefs = { on: ['hotspots', 'natural', 'conflicts', 'weather', 'waterways', 'military'], window: '48h', globe: false }
 let prefs: Prefs = (() => {
   try {
-    return { ...DEFAULT, ...JSON.parse(localStorage.getItem(PKEY) ?? '{}') }
+    // drop the old saved view (the map now always opens on the whole world)
+    const { view: _old, ...saved } = JSON.parse(localStorage.getItem(PKEY) ?? '{}') as Partial<Prefs> & { view?: unknown }
+    return { ...DEFAULT, ...saved }
   } catch {
     return DEFAULT
   }

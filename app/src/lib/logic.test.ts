@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { streak, weekCells, type Habit } from './habits'
+import { createdDay, streak, weekCells, type Habit } from './habits'
 import { mergeItems, mergeLog } from './merge'
 import { compareTodos, dueInfo, nextDue, parseQuickAdd, parseRepeat, tabItems, type Todo } from './todo'
 
@@ -158,5 +158,21 @@ describe('three-way merge', () => {
   it('habit ticks merge per day', () => {
     expect(mergeLog({ d1: ['a'] }, { d1: ['b'] }, [])).toEqual({ d1: ['a', 'b'] })
     expect(mergeLog({}, { d1: ['b'] }, ['d1|b'])).toEqual({})
+  })
+})
+
+describe('sweep fixes', () => {
+  it('quick add: an earlier bare number does not hide the real time', () => {
+    expect(parseQuickAdd('Read chapter 3 fri 5pm', TODAY, CATS)).toMatchObject({ title: 'Read chapter 3', due: '2026-11-27', dueTime: '17:00' })
+    expect(parseQuickAdd('Buy 2 apples at 5pm', TODAY, CATS)).toMatchObject({ title: 'Buy 2 apples', dueTime: '17:00' })
+  })
+  it('quick add: "31 feb" is not a date', () => {
+    expect(parseQuickAdd('Pay 31 feb', TODAY, CATS).due).toBeNull()
+    expect(parseQuickAdd('Pay 28 feb', TODAY, CATS).due).toBe('2027-02-28')
+    expect(parseQuickAdd('Pay 29 feb', TODAY, CATS).due).toBe('2028-02-29') // next leap year
+  })
+  it('a habit made at 7am Perth counts from that Perth day, not the UTC day before', () => {
+    expect(createdDay({ created: '2026-11-23T23:00:00Z' })).toBe('2026-11-24') // 7am Perth, 24 Nov
+    expect(createdDay({ created: '2026-11-24' })).toBe('2026-11-24')
   })
 })

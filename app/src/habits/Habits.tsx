@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { DAY_LETTER, DAY_SHORT, todayPerth } from '../lib/dates'
 import { DEFAULT_HABIT_TIME } from '../lib/reminders'
 import { isDone, scheduledOn, streak, weekCells, type Habit } from '../lib/habits'
@@ -22,8 +22,8 @@ function DayPills({ days, onChange }: { days: number[]; onChange: (d: number[]) 
             aria-pressed={on}
             aria-label={DAY_SHORT[d]}
             onClick={() => onChange(on ? days.filter((x) => x !== d) : [...days, d].sort())}
-            className={`num grid h-7 w-7 place-items-center rounded-full border text-[11px] transition-colors pointer-coarse:h-9 pointer-coarse:w-9 ${
-              on ? 'border-ember bg-ember/15 text-ember-hot' : 'border-rule text-faint hover:text-mute'
+            className={`num grid aspect-square max-w-7 min-w-0 flex-1 place-items-center rounded-full border text-[11px] transition-colors pointer-coarse:max-w-9 ${
+              on ? 'border-arc bg-arc/15 text-arc-hot' : 'border-rule text-faint hover:text-mute'
             }`}
           >
             {DAY_LETTER[d]}
@@ -38,6 +38,7 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
   const log = useStore((s) => s.log)
   const today = todayPerth()
   const [edit, setEdit] = useState(false)
+  const editRef = useRef<HTMLDivElement>(null)
   const [name, setName] = useState(h.name)
   const due = scheduledOn(h, today)
   const done = isDone(log, today, h.id)
@@ -50,7 +51,7 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, height: 0 }}
-      className={`list-none rounded-lg px-2 py-2 ${due && !done ? 'needs' : ''}`}
+      className={`list-none rounded-lg px-2 ${wide ? 'py-2' : 'py-1.5'} ${due && !done ? 'needs' : ''}`}
     >
       <div className="flex items-center gap-2.5">
         <button
@@ -64,8 +65,8 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
           <motion.span
             className="grid h-[18px] w-[18px] place-items-center rounded-[6px] border-[1.5px]"
             animate={{
-              borderColor: done ? '#F26B2B' : due ? '#9A9AA8' : '#333548',
-              backgroundColor: done ? '#F26B2B' : 'rgba(0,0,0,0)',
+              borderColor: done ? '#1ccbe8' : due ? '#93adb8' : '#1b4252',
+              backgroundColor: done ? '#1ccbe8' : 'rgba(0,0,0,0)',
             }}
           >
             {done && (
@@ -73,7 +74,7 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
                 <motion.path
                   d="M2.5 6.2 5 8.5l4.5-5"
                   fill="none"
-                  stroke="#160a04"
+                  stroke="#021016"
                   strokeWidth={2}
                   strokeLinecap="round"
                   initial={{ pathLength: 0 }}
@@ -92,24 +93,24 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
           key={n}
           initial={{ y: -6, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          className={`num text-[12px] ${n ? 'text-ember-hot' : 'text-faint'}`}
+          className={`num text-[12px] ${n ? 'text-arc-hot' : 'text-faint'}`}
           title={`${n} scheduled days in a row`}
         >
           {n}d
         </motion.span>
       </div>
-      <div className={`mt-1.5 flex gap-1 pl-[30px] ${wide ? '' : ''}`} aria-label="This week">
+      <div className={`${wide ? 'mt-1.5' : 'mt-1'} flex gap-1 pl-[30px]`} aria-label="This week">
         {cells.map(({ date, cell }, i) => (
           <span key={date} className="flex flex-col items-center gap-0.5" title={`${DAY_SHORT[MON_FIRST[i]]} ${date}: ${cell}`}>
             {wide && <span className="num text-[9.5px] text-faint">{DAY_LETTER[MON_FIRST[i]]}</span>}
             <span
               className={`h-2 w-full min-w-[18px] rounded-sm ${
                 cell === 'done'
-                  ? 'bg-ember shadow-[0_0_8px_rgb(242_107_43/0.5)]'
+                  ? 'bg-arc shadow-[0_0_8px_rgb(28_203_232/0.5)]'
                   : cell === 'missed'
                     ? 'bg-down/40'
                     : cell === 'pending'
-                      ? 'border border-ember/60'
+                      ? 'border border-arc/60'
                       : cell === 'future'
                         ? 'border border-rule-2'
                         : 'bg-white/[0.04]'
@@ -124,6 +125,9 @@ function HabitRow({ h, wide }: { h: Habit; wide: boolean }) {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
+            // bring the whole editor into view when the habits list has to scroll
+            onAnimationComplete={(def) => { if (typeof def === 'object' && 'height' in def && def.height === 'auto') editRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }}
+            ref={editRef}
             className="overflow-hidden pl-[30px]"
           >
             <div className="space-y-2 pt-3 pb-1">
@@ -166,9 +170,9 @@ export function Habits({ wide = false }: { wide?: boolean }) {
   const shown = remind === undefined ? { time: defaultTime } : remind
 
   return (
-    <div>
-      <div className="flex items-center pb-1">
-        <h3 className="m-0 text-[15px] font-medium tracking-[-0.01em]">Habits</h3>
+    <div className="flex min-h-0 flex-col">
+      <div className="flex shrink-0 items-center pb-1">
+        <h3 className="hud m-0 text-[15px] leading-none text-ink">Habits</h3>
         <button className="btn btn-quiet ml-auto min-h-7! px-2 text-[12px]" onClick={() => setAdding((a) => !a)}>
           {adding ? 'Cancel' : 'New habit'}
         </button>
@@ -200,14 +204,14 @@ export function Habits({ wide = false }: { wide?: boolean }) {
               />
               <DayPills days={days} onChange={setDays} />
               <RemindField id="nh-remind" value={shown} habitDays={days} onChange={setRemind} />
-              <button className="btn btn-ember min-h-8! text-[12.5px]" disabled={!name.trim() || !days.length}>
+              <button className="btn btn-arc min-h-8! text-[12.5px]" disabled={!name.trim() || !days.length}>
                 Add habit
               </button>
             </div>
           </motion.form>
         )}
       </AnimatePresence>
-      <ul className="-mx-2 m-0 p-0">
+      <ul className="scroll-quiet -mx-2 m-0 min-h-0 overflow-y-auto p-0">
         <AnimatePresence initial={false}>
           {habits.map((h) => (
             <HabitRow key={h.id} h={h} wide={wide} />

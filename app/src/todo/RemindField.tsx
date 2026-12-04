@@ -63,7 +63,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       aria-pressed={on}
       onClick={onClick}
       className={`min-h-8 rounded-full border px-3 text-[12px] transition-colors pointer-coarse:min-h-10 ${
-        on ? 'border-ember/70 bg-ember/10 text-ink' : 'border-rule text-mute hover:border-rule-2 hover:text-ink'
+        on ? 'border-arc/70 bg-arc/10 text-ink' : 'border-rule text-mute hover:border-rule-2 hover:text-ink'
       }`}
     >
       {children}

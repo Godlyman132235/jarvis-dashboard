@@ -51,6 +51,7 @@ export function weekday(d: string): number {
 }
 
 export const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+export const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 export const DAY_LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -63,13 +64,20 @@ export function monthIndex(name: string): number {
   return MONTHS.findIndex((m) => name.toLowerCase().startsWith(m.toLowerCase()))
 }
 
-/** "17:30" -> "5:30pm", "09:00" -> "9am". */
+/** "17:30" -> "5:30pm", "09:00" -> "9am", "24:00" (end of day) -> "12am". */
 export function prettyTime(t: string): string {
-  const [h, m] = t.split(':').map(Number)
+  const [hRaw, m] = t.split(':').map(Number)
+  const h = hRaw % 24
   const suffix = h >= 12 ? 'pm' : 'am'
   const h12 = h % 12 === 0 ? 12 : h % 12
   return m === 0 ? `${h12}${suffix}` : `${h12}:${String(m).padStart(2, '0')}${suffix}`
 }
+
+/** "09:00", "10:30" -> "9am–10:30am" (schedule blocks; stored times stay 24-hour) */
+export const timeRange = (a: string, b: string) => `${prettyTime(a)}–${prettyTime(b)}`
+
+/** Every 15 minutes of the day as stored "HH:MM" values, for 12-hour pickers */
+export const QUARTER_HOURS: string[] = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`)
 
 export function longDatePerth(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-AU', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(now)
@@ -77,4 +85,10 @@ export function longDatePerth(now: Date = new Date()): string {
 
 export function clockPerth(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now)
+}
+
+/** Perth time now as a 12-hour clock, minutes always shown ("5:30pm", "5:00pm", "12:05am") */
+export function clock12Perth(now: Date = new Date()): string {
+  const [h, m] = clockPerth(now).split(':').map(Number)
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')}${h >= 12 ? 'pm' : 'am'}`
 }

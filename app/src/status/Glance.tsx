@@ -33,10 +33,11 @@ export default function Glance() {
   const h = useHoldings()
   const usd = useApi<Fx>(h.lots.length ? '/api/fx?base=USD&to=AUD&date=latest' : null, 3600_000)
   const blocksSaved = useStore((s) => s.blocks)
+  const routineEdits = useStore((s) => s.routineEdits)
   const todos = useStore((s) => s.todos)
   const { health, error } = useHealth()
   const today = todayPerth()
-  const blocks = blocksForDays(blocksSaved, addDays(today, -1), 3) // repeats expanded + routine
+  const blocks = blocksForDays(blocksSaved, addDays(today, -1), 3, routineEdits) // repeats expanded + routine
   const t = Date.now()
   const cur = currentBlock(blocks, t)
   const nxt = nextBlock(blocks.filter((b) => !(b.source === 'routine' && b.category === 'Rest')), t)
@@ -54,7 +55,7 @@ export default function Glance() {
   return (
     <main className="flex min-h-dvh flex-col bg-night text-ink">
       <header className="flex items-center gap-2 border-b border-rule px-3.5 py-2.5">
-        <svg width="16" height="16" viewBox="0 0 1024 1024" aria-hidden><circle cx="512" cy="512" r="232" fill="none" stroke="#262838" strokeWidth="60" /><path d="M 676 348 A 232 232 0 1 0 744 512" fill="none" stroke="#F26B2B" strokeWidth="110" strokeLinecap="round" /><circle cx="512" cy="512" r="80" fill="#F26B2B" /></svg>
+        <svg width="16" height="16" viewBox="0 0 1024 1024" aria-hidden><circle cx="512" cy="512" r="232" fill="none" stroke="#12303d" strokeWidth="60" /><path d="M 676 348 A 232 232 0 1 0 744 512" fill="none" stroke="#1ccbe8" strokeWidth="110" strokeLinecap="round" /><circle cx="512" cy="512" r="80" fill="#1ccbe8" /></svg>
         <span className="text-[13px] font-semibold tracking-[-0.01em]">Jarvis</span>
         <span className="num ml-auto text-[11px] text-faint">{new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Perth', hour: 'numeric', minute: '2-digit', hour12: true }).format(t).replace(' ', '').toLowerCase()} AWST</span>
       </header>
@@ -69,7 +70,7 @@ export default function Glance() {
             </p>
             <p className="num m-0 text-[11px] text-faint">
               {usdValue !== null ? `${money(usdValue, 'USD')} · ` : '[NO DATA: no USD rate] · '}
-              {h.fresh.stale && h.fresh.oldest ? <span className="text-ember-hot">stale {asOfLabel(h.fresh.oldest)}</span> : h.fresh.oldest ? `${h.fresh.source}, ${asOfLabel(h.fresh.oldest)}` : 'waiting for prices'}
+              {h.fresh.stale && h.fresh.oldest ? <span className="text-warn">stale {asOfLabel(h.fresh.oldest)}</span> : h.fresh.oldest ? `${h.fresh.source}, ${asOfLabel(h.fresh.oldest)}` : 'waiting for prices'}
             </p>
           </>
         ) : (
@@ -97,7 +98,7 @@ export default function Glance() {
           return (
             <p key={x.id} className="m-0 flex items-baseline gap-2 text-[13px]">
               <span className="min-w-0 flex-1 truncate">{x.title}</span>
-              {d && <span className={`num shrink-0 text-[11px] ${d.tone === 'overdue' ? 'text-down' : d.tone === 'today' ? 'text-ember-hot' : 'text-faint'}`}>{d.label}</span>}
+              {d && <span className={`num shrink-0 text-[11px] ${d.tone === 'overdue' ? 'text-down' : d.tone === 'today' ? 'text-arc-hot' : 'text-faint'}`}>{d.label}</span>}
             </p>
           )
         }) : <p className="m-0 text-[12.5px] text-faint">Nothing due today.</p>}
@@ -112,7 +113,7 @@ export default function Glance() {
         )) : <span className="col-span-4 text-faint">{error ?? 'Checking…'}</span>}
       </section>
       {/* a new window: in the Mac app this brings up the main Jarvis window instead of filling Glance */}
-      <a href="#/" target="_blank" rel="noopener" className="border-t border-rule px-3.5 py-2 text-[12px] text-ember-hot hover:text-ink">Open Jarvis</a>
+      <a href="#/" target="_blank" rel="noopener" className="border-t border-rule px-3.5 py-2 text-[12px] text-arc-hot hover:text-ink">Open Jarvis</a>
       <p className="m-0 px-3.5 pb-2 text-[10px] text-faint">Research only. Not financial advice.</p>
     </main>
   )

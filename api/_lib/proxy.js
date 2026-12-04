@@ -8,6 +8,7 @@
 // rejected, never patched; nothing is interpolated. Upstreams are fixed hosts only.
 
 const YAHOO = 'https://query2.finance.yahoo.com/v8/finance/chart/'
+const YAHOO_SEARCH = 'https://query2.finance.yahoo.com/v1/finance/search?'
 const FRANKFURTER = 'https://api.frankfurter.dev/v1/'
 const SEC_DATA = 'https://data.sec.gov/'
 const SEC_WWW = 'https://www.sec.gov/'
@@ -24,6 +25,8 @@ const SEC_UA = 'jarvis-dashboard personal-research-tool'
 const BROWSER_UA = 'Mozilla/5.0'
 
 export const SYMBOL = /^[A-Za-z0-9.^=-]{1,20}$/
+const SEARCH_TEXT = /^[\p{L}\p{N} .&'^=-]{1,40}$/u
+const SEARCH_KINDS = new Set(['EQUITY', 'ETF', 'INDEX', 'MUTUALFUND', 'CRYPTOCURRENCY', 'CURRENCY']) // not futures or options
 const RANGES = { '1d': '5m', '5d': '30m', '1mo': '1d', '6mo': '1d', '1y': '1d', '5y': '1wk', max: '1mo' }
 
 // ---------- tiny in-memory cache (per isolate / per dev server) ----------
@@ -61,6 +64,36 @@ async function getText(url, { ua = SEC_UA, ttl = 3600 } = {}) {
 
 // ---------- Yahoo chart -> one clean shape ----------
 
+/**
+ * Yesterday's close, from the most trustworthy field Yahoo gives:
+ * 1. `previousClose` (only on a 1-day range);
+ * 2. `chartPreviousClose` on a 1-day range;
+ * 3. price − `fulldayChange`, but not when it is exactly 0: Yahoo sends 0 for many US stocks
+ *    around the close (RTX showed 0.00% on a +1.17% day, 27 Nov 2026);
+ * 4. daily bars: the bar before today's (today = the day of regularMarketTime at the exchange);
+ * otherwise null, shown as [NO DATA] rather than a made-up 0.00%.
+ */
+export function previousClose(m, ts, closes, price) {
+  if (typeof m.previousClose === 'number' && m.previousClose > 0) return m.previousClose
+  if (m.range === '1d' && typeof m.chartPreviousClose === 'number' && m.chartPreviousClose > 0) return m.chartPreviousClose
+  if (typeof m.fulldayChange === 'number' && m.fulldayChange !== 0) return round(price - m.fulldayChange, 6)
+  if (m.dataGranularity === '1d' && typeof m.regularMarketTime === 'number') {
+    let tz = 'UTC'
+    try {
+      tz = new Intl.DateTimeFormat('en-CA', { timeZone: m.exchangeTimezoneName ?? 'UTC' }).resolvedOptions().timeZone
+    } catch {
+      /* unknown zone: UTC */
+    }
+    const day = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(t * 1000))
+    const today = day(m.regularMarketTime)
+    for (let i = ts.length - 1; i >= 0; i--) {
+      const c = closes[i]
+      if (typeof c === 'number' && c > 0 && day(ts[i]) < today) return round(c, 6)
+    }
+  }
+  return null
+}
+
 /** Turn Yahoo's chart JSON into {quote, points}. Rejects impossible quotes instead of guessing. */
 export function normaliseChart(raw, symbol, now = Date.now()) {
   const r = raw?.chart?.result?.[0]
@@ -68,17 +101,12 @@ export function normaliseChart(raw, symbol, now = Date.now()) {
   const m = r.meta
   const price = m.regularMarketPrice
   if (!(typeof price === 'number' && price > 0)) throw new Upstream('price missing or not positive')
-  // Previous close: price − today's change when Yahoo gives it, else chartPreviousClose on a 1-day range.
-  const prev =
-    typeof m.fulldayChange === 'number' ? round(price - m.fulldayChange, 6)
-    : typeof m.previousClose === 'number' ? m.previousClose
-    : m.range === '1d' && typeof m.chartPreviousClose === 'number' ? m.chartPreviousClose
-    : null
+  const q = r.indicators?.quote?.[0] ?? {}
+  const ts = r.timestamp ?? []
+  const prev = previousClose(m, ts, q.close ?? [], price)
   const change = prev ? round(price - prev, 6) : null
   const changePct = prev ? round(((price - prev) / prev) * 100, 4) : null
   const suspect = changePct !== null && Math.abs(changePct) > 60
-  const q = r.indicators?.quote?.[0] ?? {}
-  const ts = r.timestamp ?? []
   const points = []
   for (let i = 0; i < ts.length; i++) {
     const c = q.close?.[i]
@@ -120,6 +148,21 @@ async function chart(symbol, range) {
   const interval = RANGES[range]
   return cached(`chart:${symbol}:${range}`, range === '1d' ? 60 : 900, async () =>
     normaliseChart(await getJson(`${YAHOO}${encodeURIComponent(symbol)}?range=${range}&interval=${interval}&includePrePost=false`), symbol),
+  )
+}
+
+// ---------- ticker / company search (Yahoo, forgives typos: "nvidea" finds NVDA) ----------
+export function normaliseSearch(raw, now = Date.now()) {
+  const results = (raw?.quotes ?? [])
+    .filter((r) => SEARCH_KINDS.has(r?.quoteType) && typeof r.symbol === 'string' && SYMBOL.test(r.symbol))
+    .slice(0, 8)
+    .map((r) => ({ symbol: r.symbol, name: r.longname ?? r.shortname ?? null, exchange: r.exchDisp ?? r.exchange ?? null, type: r.quoteType }))
+  return { results, source: 'Yahoo Finance search', asOf: new Date(now).toISOString() }
+}
+
+async function search(q) {
+  return cached(`search:${q.toLowerCase()}`, 3600, async () =>
+    normaliseSearch(await getJson(`${YAHOO_SEARCH}q=${encodeURIComponent(q)}&quotesCount=8&newsCount=0&listsCount=0&enableFuzzyQuery=true`)),
   )
 }
 
@@ -309,6 +352,11 @@ export async function handle(request) {
         }),
       )
       return json(out)
+    }
+    if (path === '/search') {
+      const q = p('q').trim()
+      if (!SEARCH_TEXT.test(q)) return json({ error: 'bad search text' }, 400)
+      return json(await search(q), 200, 3600)
     }
     if (path === '/fx') {
       const base = p('base').toUpperCase()

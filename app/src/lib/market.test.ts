@@ -68,6 +68,15 @@ describe('two lots at different prices', () => {
     expect(t.dayPct).toBeCloseTo(1.3514, 3)
   })
 
+  it('a lot with no previous close is left out of the day change, not counted as 0%', () => {
+    // A has a day change (10 × 2 = US$20 on 1,480); B has no previous close.
+    // Old maths: 20 / (2,250 − 20) = 0.90%. Right: 20 / 1,480 = 1.35%, B named as missing.
+    const t = totals([lotResult(A, q, 1, 1), lotResult(B, quote({ price: 150, prevClose: null }), 1, 1)])
+    expect(t.dayAud).toBe(2000)
+    expect(t.dayPct).toBeCloseTo(1.3514, 3)
+    expect(t.dayMissing).toEqual(['AAPL'])
+  })
+
   it('AUD view: cost at the buy-date rate, value at today’s rate (incl. currency moves)', () => {
     // Bought when US$1 = A$1.50 → cost A$1,507.50. Today US$1 = A$1.52 → value A$2,280.00.
     const a = lotResult(A, q, 1.5, 1.52)

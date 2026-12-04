@@ -1,4 +1,11 @@
-import { addDays, weekday } from './dates'
+import { addDays, todayPerth, weekday } from './dates'
+
+/** The Perth day a habit was made (created is a UTC time; before 8am Perth its UTC date is the day before). */
+export function createdDay(h: { created: string }): string {
+  if (h.created.length <= 10) return h.created
+  const t = new Date(h.created)
+  return Number.isNaN(t.getTime()) ? h.created.slice(0, 10) : todayPerth(t)
+}
 
 /** jarvis-data habits/habits.json item. days: 0 = Sun … 6 = Sat. */
 export interface Habit {
@@ -33,14 +40,14 @@ export function streak(h: Habit, log: HabitLog, today: string): number {
   if (!h.days.length) return 0
   let n = 0
   let d = today
-  const createdDay = h.created.slice(0, 10)
+  const made = createdDay(h)
   for (let i = 0; i < 800; i++) {
     if (scheduledOn(h, d)) {
       if (isDone(log, d, h.id)) n++
       else if (d !== today) break
     }
     d = addDays(d, -1)
-    if (d < createdDay && !isDone(log, d, h.id)) break
+    if (d < made && !isDone(log, d, h.id)) break
   }
   return n
 }
@@ -58,7 +65,7 @@ export function weekCells(h: Habit, log: HabitLog, today: string): { date: strin
     else if (!scheduledOn(h, date)) cell = 'rest'
     else if (date > today) cell = 'future'
     else if (date === today) cell = 'pending'
-    else cell = date < h.created.slice(0, 10) ? 'rest' : 'missed'
+    else cell = date < createdDay(h) ? 'rest' : 'missed'
     return { date, cell }
   })
 }

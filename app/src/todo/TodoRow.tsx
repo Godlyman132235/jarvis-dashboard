@@ -23,16 +23,20 @@ export function Check({ todo, onTick }: { todo: Todo; onTick: () => void }) {
       onClick={(e) => {
         e.stopPropagation()
         if (todo.done) return onTick()
+        if (lit) return // a second tap during the tick animation would undo it
         setLit(true)
-        window.setTimeout(onTick, reduce ? 0 : 380)
+        window.setTimeout(() => {
+          onTick()
+          setLit(false) // a repeating to-do stays on screen and must be tickable again
+        }, reduce ? 0 : 380)
       }}
       className="relative -m-2 grid h-9 w-9 shrink-0 place-items-center rounded-full p-2 pointer-coarse:h-11 pointer-coarse:w-11"
     >
       <motion.span
         className="grid h-[18px] w-[18px] place-items-center rounded-full border-[1.5px]"
         animate={{
-          borderColor: on ? '#F26B2B' : color,
-          backgroundColor: on ? '#F26B2B' : todo.priority < 4 ? `${color}1A` : 'rgba(0,0,0,0)',
+          borderColor: on ? '#1ccbe8' : color,
+          backgroundColor: on ? '#1ccbe8' : todo.priority < 4 ? `${color}1A` : 'rgba(0,0,0,0)',
           scale: lit && !reduce ? [1, 0.82, 1.08, 1] : 1,
         }}
         transition={{ duration: 0.35 }}
@@ -41,7 +45,7 @@ export function Check({ todo, onTick }: { todo: Todo; onTick: () => void }) {
           <motion.path
             d="M2.5 6.2 5 8.5l4.5-5"
             fill="none"
-            stroke="#160a04"
+            stroke="#021016"
             strokeWidth={2}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -55,8 +59,8 @@ export function Check({ todo, onTick }: { todo: Todo; onTick: () => void }) {
         <motion.span
           aria-hidden
           className="pointer-events-none absolute top-1/2 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full"
-          initial={{ y: -2, opacity: 1, backgroundColor: '#FF8A3D', scale: 1 }}
-          animate={{ y: -22, opacity: 0, backgroundColor: '#1A2240', scale: 0.4 }}
+          initial={{ y: -2, opacity: 1, backgroundColor: '#67e8ff', scale: 1 }}
+          animate={{ y: -22, opacity: 0, backgroundColor: '#0c2238', scale: 0.4 }}
           transition={{ duration: 0.6, ease: 'easeOut' }}
         />
       )}
@@ -87,7 +91,7 @@ export function Chips({ names, max = 3 }: { names: string[]; max?: number }) {
   return (
     <>
       {names.slice(0, max).map((n) => {
-        const color = cats.find((c) => c.name === n)?.color ?? '#9A9AA8'
+        const color = cats.find((c) => c.name === n)?.color ?? '#93adb8'
         return (
           <span key={n} className="inline-flex items-center gap-1 rounded-full border border-rule px-1.5 py-px text-[11px] text-mute">
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
@@ -132,19 +136,20 @@ export function TodoRow({ todo, today, big = false, selected = false, onEdit }: 
         dragConstraints={{ left: 0, right: 0 }}
         dragElastic={0.5}
         onDragEnd={onDragEnd}
-        className={`group relative flex items-start gap-2.5 rounded-lg ${big ? 'px-3 py-3' : 'px-2 py-2'} ${
+        className={`group relative flex items-start gap-2.5 rounded-lg ${big ? 'px-3 py-2' : 'px-2 py-1.5'} ${
           glow ? `needs ${due.tone === 'overdue' ? 'overdue' : ''}` : ''
         } ${selected ? 'bg-white/[0.05]' : 'hover:bg-white/[0.025]'} transition-colors`}
       >
-        <div className={big ? 'pt-0.5' : ''}>
+        <div className={big ? 'pt-0.5' : 'pt-px'}>
           <Check todo={todo} onTick={() => tick(todo)} />
         </div>
         <button
           onClick={onEdit}
+          title={big ? undefined : todo.title}
           className="min-w-0 flex-1 text-left"
         >
           <span
-            className={`${big ? 'block text-[16px] font-medium' : 'line-clamp-2 text-[13.5px]'} ${
+            className={`${big ? 'block text-[16px] leading-snug font-medium' : 'line-clamp-3 text-[13.5px] leading-snug'} ${
               todo.done ? 'text-faint line-through' : 'text-ink'
             }`}
           >
@@ -153,11 +158,11 @@ export function TodoRow({ todo, today, big = false, selected = false, onEdit }: 
           {big && todo.desc && (
             <span className="mt-1 block text-[15px] leading-relaxed whitespace-pre-wrap text-mute">{todo.desc}</span>
           )}
-          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className={`mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1`}>
             {due.label && (
               <span
                 className={`num text-[11.5px] ${
-                  due.tone === 'overdue' ? 'text-down' : due.tone === 'today' ? 'text-ember-hot' : 'text-mute'
+                  due.tone === 'overdue' ? 'text-down' : due.tone === 'today' ? 'text-arc-hot' : 'text-mute'
                 }`}
               >
                 {due.label}
@@ -194,10 +199,10 @@ export function TodoRow({ todo, today, big = false, selected = false, onEdit }: 
           <button
             onClick={onEdit}
             aria-label={`Edit ${todo.title}`}
-            className={`absolute top-2 right-2 inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-medium shadow-[0_0_0_4px_#0f1017] transition-[opacity,color,border-color,background-color] duration-150 pointer-coarse:static pointer-coarse:self-center pointer-coarse:shadow-none ${
+            className={`absolute top-2 right-2 inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-medium shadow-[0_0_0_4px_#08111a] transition-[opacity,color,border-color,background-color] duration-150 pointer-coarse:static pointer-coarse:self-center pointer-coarse:shadow-none ${
               selected
-                ? 'border-ember/70 bg-[#2a170f] text-ember-hot opacity-100'
-                : 'border-rule-2 bg-[#14151e] text-mute opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:border-ember/70 hover:text-ember-hot focus-visible:opacity-100 pointer-coarse:opacity-100'
+                ? 'border-arc/70 bg-[#2a170f] text-arc-hot opacity-100'
+                : 'border-rule-2 bg-[#08111a] text-mute opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:border-arc/70 hover:text-arc-hot focus-visible:opacity-100 pointer-coarse:opacity-100'
             }`}
           >
             <Pencil className="h-3 w-3" />

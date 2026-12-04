@@ -3,34 +3,44 @@
 @import '@fontsource/newsreader/400-italic.css';
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/rajdhani/latin-500.css';
+@import '@fontsource/rajdhani/latin-600.css';
 
-/* Tokens: docs/spec/phase-1.md (approved). */
+/* Tokens: DESIGN.md (UI upgrade stage 2, 3 Dec 2026): one cyan family (ice → hot → arc → teal → dim-arc) on a
+   blue-black night, frosted-glass cards. Green / red / amber only mean up / down / warning. */
 @theme {
-  --color-night: #0b0b10;
-  --color-slate: #1a1b26;
-  --color-slate-2: #14151e;
-  --color-rule: #262838;
-  --color-rule-2: #333548;
-  --color-ember: #f26b2b;
-  --color-ember-hot: #ff8a3d;
-  --color-navy: #1a2240;
-  --color-dim-ember: #3a1a0e;
-  --color-ink: #f2f2f2;
-  --color-mute: #9a9aa8;
-  --color-faint: #83849a; /* 4.96:1 on the bubble, 4.67:1 on cards (WCAG AA) */
+  --color-night: #04080c;
+  --color-slate: #0a141c;
+  --color-slate-2: #08111a;
+  --color-rule: #12303d;
+  --color-rule-2: #1b4252;
+  --color-ice: #e4fbff;
+  --color-arc: #1ccbe8;
+  --color-arc-hot: #67e8ff;
+  --color-navy: #0c2238;
+  --color-teal: #0e7f92;
+  --color-dim-arc: #0a2a35;
+  --color-ink: #e4f4f8;
+  --color-mute: #93adb8;
+  --color-faint: #6e8b98; /* ≥4.5:1 on cards and sheets (WCAG AA) */
   --color-up: #2bb673;
   --color-down: #e5484d;
-  --color-sheet: #11121a; /* popups, stories, full pages: one step under the cards */
+  --color-warn: #ff8a3d; /* stale / not counted / errors: amber, apart from the cyan accent */
+  --color-sheet: #071019; /* popups, stories, full pages: one step under the cards */
+
+  --radius-card: 14px;
 
   /* Depth: a 1px top highlight (light from above) plus a soft drop. Cards sit low, popups float. */
-  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.035), 0 1px 0 rgb(0 0 0 / 0.35), 0 18px 36px -24px rgb(0 0 0 / 0.8);
+  --shadow-card: inset 0 1px 0 rgb(103 232 255 / 0.06), 0 18px 36px -24px rgb(0 0 0 / 0.85);
   --shadow-pop: inset 0 1px 0 rgb(255 255 255 / 0.045), 0 0 0 1px rgb(0 0 0 / 0.35), 0 28px 70px -16px rgb(0 0 0 / 0.75);
 
   --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Rajdhani', ui-sans-serif, system-ui, sans-serif; /* headings and big numbers */
   --font-serif: 'Newsreader', Georgia, serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 :root {
@@ -61,42 +71,125 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* The two corner glows from the mood screenshot: navy bottom-left (calm), ember top-right. */
-.sky::before,
-.sky::after {
-  content: '';
-  position: fixed;
-  pointer-events: none;
-  z-index: 0;
-  border-radius: 50%;
+/* The backdrop (haze, dot grid, cursor light, particles) is ui/Backdrop.tsx: one fixed layer behind everything. */
+/* Strengths from the approved mock-up (Desktop B): haze 16%, dots 22%, cursor light 20%; scaled by Settings → Look. */
+.backdrop { --k: calc(var(--glow) / 0.85); }
+.backdrop-haze {
+  background:
+    radial-gradient(60% 55% at 78% 8%, rgb(28 203 232 / calc(0.16 * var(--k))), transparent 70%),
+    radial-gradient(55% 60% at 8% 100%, rgb(14 127 146 / calc(0.19 * var(--k))), transparent 70%);
+  animation: haze-drift 38s ease-in-out infinite alternate;
 }
-.sky::before {
-  width: 80vmax; height: 80vmax; left: -32vmax; bottom: -40vmax;
-  background: radial-gradient(closest-side, rgb(26 34 64 / calc(0.95 * var(--glow))), transparent);
+@keyframes haze-drift {
+  from { transform: translate3d(-1.5%, 0, 0) scale(1); }
+  to { transform: translate3d(1.5%, -2%, 0) scale(1.05); }
 }
-.sky::after {
-  width: 70vmax; height: 70vmax; right: -30vmax; top: -36vmax;
-  background: radial-gradient(closest-side, rgb(58 26 14 / calc(1 * var(--glow))), rgb(58 26 14 / calc(0.25 * var(--glow))) 55%, transparent);
-  animation: ignite 1.1s var(--ease-out-soft) both;
+.backdrop-dots {
+  background-image: radial-gradient(rgb(103 232 255 / 0.22) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+  -webkit-mask: radial-gradient(75% 70% at 50% 45%, #000 30%, transparent 100%);
+  mask: radial-gradient(75% 70% at 50% 45%, #000 30%, transparent 100%);
 }
-.sky.seen::after { animation: none; }
-@keyframes ignite {
-  from { opacity: 0; transform: scale(0.85); }
-  to { opacity: 1; transform: scale(1); }
-}
+.backdrop-cursor { background: radial-gradient(closest-side, rgb(103 232 255 / calc(0.2 * var(--k))), transparent 70%); }
+/* a hidden window pauses everything ambient (the canvas stops itself) */
+:root:has(.backdrop[data-paused]) .backdrop-haze,
+:root:has(.backdrop[data-paused]) .card-scan::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .backdrop-haze { animation: none; } }
 
 @layer components {
 .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-.subtitle { font-family: var(--font-serif); font-style: italic; color: var(--color-mute); }
+.subtitle { font-family: var(--font-mono); font-size: 0.86em; letter-spacing: 0.02em; color: var(--color-mute); }
+/* Headings: Rajdhani capitals (panel and page titles, the brand). */
+.hud { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.12em; font-weight: 600; }
+/* Big live numbers: Rajdhani, same-width digits so values roll without jitter. */
+.display-num { font-family: var(--font-display); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+/* Readout: tiny mono capitals in faint cyan, for labels only (never sentences). */
+.readout { font-family: var(--font-mono); font-size: 10.5px; font-weight: 500; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(103 232 255 / 0.6); }
 
-/* Cards (middle columns). The edge light follows the cursor on desktop: the one signature move. */
+/* Cards: frosted glass (DESIGN.md). Slate at 55% with a 14px blur, a 1px cyan edge fading from 18% to 4%,
+   and a top highlight. Blur lives on the cards only, never on a full-screen layer (keeps the Mac app smooth). */
 .card {
   position: relative;
-  background: linear-gradient(180deg, rgb(26 27 38 / 0.92), rgb(20 21 30 / 0.92));
-  border: 1px solid var(--color-rule);
-  border-radius: 12px;
-  box-shadow: var(--shadow-card);
-  transition: --glow-on 0.45s var(--ease-out-soft), border-color 0.3s;
+  background: rgb(10 20 28 / 0.55);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card), 0 0 28px -8px rgb(28 203 232 / calc(0.35 * var(--glow-on) * var(--glow) / 0.85));
+  transition: --glow-on 0.45s var(--ease-out-soft);
+}
+/* the resting edge: a 1px gradient line drawn with a mask, so it follows the rounded corners */
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(28 203 232 / 0.18), rgb(28 203 232 / 0.04));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+/* A 2px scan line runs along the top edge every 8–12 s; each card has its own timing (set in Panel.tsx).
+   The track is masked so the light fades out towards both ends (no hard cut at the corners), and each pass
+   eases in, fades up, glides across and fades away before it leaves. */
+.card-scan {
+  position: absolute;
+  top: 0;
+  left: var(--radius-card);
+  right: var(--radius-card);
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
+}
+.card-scan::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgb(103 232 255 / calc(0.9 * (0.4 + 0.6 * var(--glow) / 1.25))), transparent);
+  translate: -100% 0;
+  opacity: 0;
+  animation: card-scan var(--scan-every, 10s) linear var(--scan-delay, 0s) infinite;
+}
+@keyframes card-scan {
+  0% { translate: -100% 0; opacity: 0; animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  4% { opacity: 1; }
+  10% { opacity: 1; }
+  16% { translate: 300% 0; opacity: 0; } /* a 1.3–1.9 s pass, then rest until the next one */
+  100% { translate: 300% 0; opacity: 0; }
+}
+/* phones: lighter motion (00-core B2): no scan lines */
+@media (max-width: 767px), (pointer: coarse) { .card-scan { display: none; } }
+/* scrolling: a card rises 12px, goes from blurred to sharp and fades in as it enters the view (scroll-linked;
+   static where unsupported). `translate` and `filter`, so it never fights motion's transform. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .card {
+      animation: card-in linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+  }
+}
+@keyframes card-in {
+  from { opacity: 0; translate: 0 12px; filter: blur(6px); }
+  to { opacity: 1; translate: 0 0; filter: none; }
+}
+/* Opening a page: one cyan scan line sweeps down the sheet as it settles. */
+.hud-sweep {
+  position: absolute; inset: 0 0 auto; height: 2px; z-index: 5; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--color-arc-hot) 30%, var(--color-arc-hot) 70%, transparent);
+  box-shadow: 0 0 18px 2px rgb(28 203 232 / 0.55);
+  animation: sweep 0.95s cubic-bezier(0.55, 0, 0.3, 1) 0.15s both;
+}
+@keyframes sweep {
+  from { transform: translateY(0); opacity: 1; }
+  80% { opacity: 0.8; }
+  to { transform: translateY(calc(100dvh - 48px)); opacity: 0; }
 }
 /* keyboard focus inside a card lights its edge too, so the signature is not mouse-only */
 .card:has(:focus-visible) { --glow-on: 1; }
@@ -106,11 +199,11 @@ body {
   --glow-on: inherit;
   content: '';
   position: absolute;
-  inset: -1px;
+  inset: 0;
   border-radius: inherit;
   padding: 1px;
   pointer-events: none;
-  background: radial-gradient(280px circle at var(--mx) var(--my), rgb(255 138 61 / calc(0.75 * var(--glow))), rgb(242 107 43 / calc(0.25 * var(--glow))) 45%, transparent 70%);
+  background: radial-gradient(320px 220px at var(--mx) var(--my), rgb(103 232 255 / calc(1.1 * var(--glow))), rgb(28 203 232 / calc(0.25 * var(--glow))) 45%, transparent 70%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -122,8 +215,8 @@ body {
 
 /* "Needs you": overdue / due today / unticked habit. The only place ember glows at rest. */
 .needs {
-  box-shadow: inset 2px 0 0 var(--color-ember);
-  background-image: linear-gradient(90deg, rgb(242 107 43 / calc(0.10 * var(--glow))), transparent 55%);
+  box-shadow: inset 2px 0 0 var(--color-arc);
+  background-image: linear-gradient(90deg, rgb(28 203 232 / calc(0.10 * var(--glow))), transparent 55%);
 }
 .needs.overdue { box-shadow: inset 2px 0 0 var(--color-down); background-image: linear-gradient(90deg, rgb(229 72 77 / calc(0.10 * var(--glow))), transparent 55%); }
 
@@ -131,13 +224,16 @@ body {
 .ghost { background: rgb(255 255 255 / 0.045); border-radius: 6px; }
 
 /* Focus: always visible for keyboard users; the outline follows each element's own corners. */
-:focus-visible { outline: 2px solid var(--color-ember-hot); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--color-arc-hot); outline-offset: 2px; }
 button { cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: not-allowed; }
 input, textarea, select { font: inherit; color: inherit; }
 select { background-color: var(--color-slate-2); }
 ::placeholder { color: var(--color-faint); }
-::selection { background: rgb(242 107 43 / 0.35); }
+::selection { background: rgb(28 203 232 / 0.35); color: #f4fdff; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-rule-2); }
+html { caret-color: var(--color-arc-hot); accent-color: var(--color-arc); }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 
 /* Keyboard hints (Q, /, l): a flat key cap with a 1px bottom lip. */
 kbd { box-shadow: inset 0 -1px 0 var(--color-rule-2); border-radius: 4px; line-height: 1.6; }
@@ -148,7 +244,7 @@ kbd { box-shadow: inset 0 -1px 0 var(--color-rule-2); border-radius: 4px; line-h
 
 .field {
   width: 100%;
-  background: rgb(11 11 16 / 0.6);
+  background: rgb(4 8 12 / 0.6);
   border: 1px solid var(--color-rule);
   border-radius: 8px;
   padding: 8px 10px;
@@ -156,7 +252,7 @@ kbd { box-shadow: inset 0 -1px 0 var(--color-rule-2); border-radius: 4px; line-h
   transition: border-color 0.16s, box-shadow 0.16s, background-color 0.16s;
 }
 .field:hover { border-color: var(--color-rule-2); }
-.field:focus { border-color: rgb(242 107 43 / 0.6); box-shadow: 0 0 0 3px rgb(242 107 43 / 0.14); background-color: rgb(11 11 16 / 0.85); }
+.field:focus { border-color: rgb(28 203 232 / 0.6); box-shadow: 0 0 0 3px rgb(28 203 232 / 0.14); background-color: rgb(4 8 12 / 0.85); }
 .field[aria-invalid='true'] { border-color: rgb(229 72 77 / 0.7); }
 .field[aria-invalid='true']:focus { box-shadow: 0 0 0 3px rgb(229 72 77 / 0.16); }
 
@@ -168,20 +264,20 @@ kbd { box-shadow: inset 0 -1px 0 var(--color-rule-2); border-radius: 4px; line-h
   font-weight: 500; letter-spacing: -0.005em; white-space: nowrap; user-select: none;
   transition: border-color 0.16s, background-color 0.16s, color 0.16s, box-shadow 0.16s, scale 0.12s var(--ease-out-soft);
 }
-.btn:hover { border-color: #4a4c63; background: rgb(255 255 255 / 0.055); }
+.btn:hover { border-color: rgb(28 203 232 / 0.35); background: rgb(28 203 232 / 0.06); }
 .btn:active { scale: 0.97; background: rgb(255 255 255 / 0.08); }
 .btn:disabled, .btn[aria-disabled='true'] { opacity: 0.4; scale: 1; pointer-events: none; }
-.btn[aria-pressed='true'] { border-color: rgb(242 107 43 / 0.55); background: rgb(242 107 43 / 0.12); color: var(--color-ember-hot); }
+.btn[aria-pressed='true'] { border-color: rgb(28 203 232 / 0.55); background: rgb(28 203 232 / 0.12); color: var(--color-arc-hot); }
 
-.btn-ember {
-  background: var(--color-ember); border-color: var(--color-ember); color: #160a04; font-weight: 600;
+.btn-arc {
+  background: var(--color-arc); border-color: var(--color-arc); color: #021016; font-weight: 600;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28);
 }
-.btn-ember:hover {
-  background: var(--color-ember-hot); border-color: var(--color-ember-hot);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.32), 0 6px 20px -6px rgb(242 107 43 / 0.6);
+.btn-arc:hover {
+  background: var(--color-arc-hot); border-color: var(--color-arc-hot);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.32), 0 6px 20px -6px rgb(28 203 232 / 0.6);
 }
-.btn-ember:active { background: #e35f22; border-color: #e35f22; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.25); }
+.btn-arc:active { background: #12a9c7; border-color: #12a9c7; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.25); }
 
 .btn-quiet { border-color: transparent; background: transparent; color: var(--color-mute); }
 .btn-quiet:hover { color: var(--color-ink); border-color: transparent; background: rgb(255 255 255 / 0.06); }
@@ -197,17 +293,18 @@ kbd { box-shadow: inset 0 -1px 0 var(--color-rule-2); border-radius: 4px; line-h
 
 /* Popups, stories and full pages: one surface, floating above the cards. */
 .sheet { background-color: var(--color-sheet); border-color: var(--color-rule-2); box-shadow: var(--shadow-pop); }
-.scrim { background: rgb(11 11 16 / 0.78); }
+.scrim { background: rgb(4 8 12 / 0.78); }
 
-/* Empty states: a quiet serif note (same voice as the date under "Jarvis"), never a grey box. */
-.empty { font-family: var(--font-serif); font-style: italic; font-size: 14.5px; line-height: 1.5; color: var(--color-mute); }
+/* Empty states: a plain sentence in the reading font (mono is for labels only), never a grey box. */
+.empty { font-family: var(--font-sans); font-size: 13px; line-height: 1.5; color: var(--color-mute); }
 
 }
 
+/* Reduce motion: everything still and readable. No scan lines, no edge light, no sweep. */
 @media (prefers-reduced-motion: reduce) {
-  .sky::after { animation: none; }
-  .card { transition: border-color 0.3s; }
-  .card::after { display: none; } /* the edge light is motion: off entirely */
+  .card { transition: none; }
+  .card::after, .card-scan { display: none; } /* the edge light is motion: off entirely */
+  .hud-sweep { animation: none; display: none; }
   .btn, .btn:active { scale: 1; }
 }
 
@@ -224,20 +321,18 @@ kbd { box-shadow: inset 0 -1px 0 var(--color-rule-2); border-radius: 4px; line-h
 :root { --ask-space: calc(76px + env(safe-area-inset-bottom, 0px)); }
 html { scroll-padding-bottom: var(--ask-space); }
 
-/* Jarvis orb: a small sphere of light. Navy = calm, warms while you type. */
-.orb {
-  background:
-    radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.55), transparent 22%),
-    radial-gradient(circle at 50% 55%, #3a4a86 0%, #1a2240 55%, #0b0b10 100%);
-  box-shadow: 0 0 0 1px rgb(91 120 220 / 0.35), 0 0 14px rgb(60 90 200 / 0.35);
-  transition: box-shadow 0.3s, background 0.3s;
-}
-.orb[data-warm] {
-  background:
-    radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.6), transparent 22%),
-    radial-gradient(circle at 50% 55%, #ff8a3d 0%, #b2481a 50%, #3a1a0e 100%);
-  box-shadow: 0 0 0 1px rgb(242 107 43 / 0.5), 0 0 16px rgb(242 107 43 / 0.45);
-}
+/* The living core (ui/Core.tsx). Each ring is its own stacked layer turned by a Web Animation about its
+   centre (transform/opacity only, so the graphics chip does it). The tilt eases with a transition. With no
+   motion (reduce motion), thinking just brightens the centre. */
+.core { transition: transform 0.35s var(--ease-out-soft, ease-out); transform-style: preserve-3d; }
+.core-layer { position: absolute; inset: 0; display: block; transform-origin: 50% 50%; will-change: transform; }
+.core-layer svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 4px rgb(28 203 232 / 0.55)); }
+.core-ripple { inset: 18%; border-radius: 50%; border: 1px solid rgb(103 232 255 / 0.9); box-shadow: 0 0 8px rgb(28 203 232 / 0.6); opacity: 0; }
+.core [class~='core-layer']:nth-child(5) { opacity: 0.8; }
+.core:is([data-mood='thinking'], [data-mood='answered']) .core-layer:nth-child(5),
+.ask-pill:focus-within .core .core-layer:nth-child(5) { opacity: 1; }
+.ask-pill:focus-within .core .core-layer svg { filter: drop-shadow(0 0 6px rgb(28 203 232 / 0.8)); }
+@media (prefers-reduced-motion: reduce) { .core { transition: none; } }
 
 /* Phones: inputs at 16px stop iOS zooming in on focus; small buttons get a 44px touch area. */
 @media (pointer: coarse) {

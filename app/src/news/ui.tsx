@@ -61,7 +61,7 @@ export const LeanBar = memo(function LeanBar({ story, outlets, size = 'sm' }: { 
             title={raterLine(d.outlet)}
             aria-label={raterLine(d.outlet)}
             onClick={(e) => { e.stopPropagation(); setTapped(tapped === d.outlet.id ? null : d.outlet.id) }}
-            className={`absolute -translate-x-1/2 rounded-full border p-0 ${d.outlet.questionable ? 'border-mute bg-transparent' : 'border-night bg-[#c9cad4]'} ${tapped === d.outlet.id ? 'ring-2 ring-ember-hot' : ''} ${lg ? 'h-[9px] w-[9px]' : 'h-[7px] w-[7px]'} pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']`}
+            className={`absolute -translate-x-1/2 rounded-full border p-0 ${d.outlet.questionable ? 'border-mute bg-transparent' : 'border-night bg-[#c9cad4]'} ${tapped === d.outlet.id ? 'ring-2 ring-arc-hot' : ''} ${lg ? 'h-[9px] w-[9px]' : 'h-[7px] w-[7px]'} pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']`}
             style={{ left: `${((d.value + 1) / 2) * 100}%`, bottom: (lg ? 0 : 1) + rows[i] * (lg ? 9 : 6) }}
           />
         ))}
@@ -99,7 +99,7 @@ export const SentimentBar = memo(function SentimentBar({ story, outlets, claude,
         <span className="absolute inset-x-0 bottom-[3px] h-[3px] rounded-full bg-gradient-to-r from-white/[0.10] via-white/[0.04] to-white/[0.10]" />
         <span className="absolute bottom-0 left-1/2 h-[9px] w-px -translate-x-1/2 bg-white/25" aria-hidden />
         {pts.map((p, i) => (
-          <span key={i} title={p.t} className={`absolute -translate-x-1/2 rounded-full border border-night ${by === 'Claude’s read' ? 'bg-ember-hot' : 'bg-[#c9cad4]'} ${lg ? 'h-[9px] w-[9px]' : 'h-[7px] w-[7px]'}`}
+          <span key={i} title={p.t} className={`absolute -translate-x-1/2 rounded-full border border-night ${by === 'Claude’s read' ? 'bg-arc-hot' : 'bg-[#c9cad4]'} ${lg ? 'h-[9px] w-[9px]' : 'h-[7px] w-[7px]'}`}
             style={{ left: `${((p.v + 1) / 2) * 100}%`, bottom: (lg ? 0 : 1) + rows[i] * (lg ? 9 : 6) }} />
         ))}
       </div>

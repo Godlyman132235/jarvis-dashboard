@@ -71,6 +71,7 @@ schedule/blocks.json  [{id,title,category,start,end,source:"app|jarvis|reconnect
 schedule/template.json    standard week blocks
 schedule/categories.json  [{name,color}]  default: School, Study, Training, Work, Gym, Projects, Social, Rest (all editable)
 schedule/pins.json    [{id,name,icon,color,note}]  custom pins; blocks carry pins[] (B8)
+schedule/routine.json [{id,kind:"sleep|school|muaythai|work",weekday,from,startMin,endMin,updated}]  routine changed by dragging: from `from` on, that weekday's block uses these minutes after its own midnight (newest change wins)
 holdings/lots.json    [{id,ticker,exchange,date,units,price,fees,currency,source:"manual|cmc-email"}]
 watchlist.json        [{ticker|null,name,industry,listed:bool,tier:"major|emerging",note}]
 market/quotes.json, market/history/{ticker}.json, market/fx.json
