@@ -114,6 +114,57 @@ test('map live route: allow-list only, aircraft trimmed to known fields', async 
   }
 })
 
+test('search route: only real instruments, tidy names, fixed host, cached for an hour', async () => {
+  clearCache()
+  const real = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (u) => {
+    calls.push(String(u))
+    return Response.json({
+      quotes: [
+        { symbol: 'CBA.AX', quoteType: 'EQUITY', shortname: 'COMMONWEALTH BANK OF AUSTRALIA', longname: 'Commonwealth Bank of Australia', exchDisp: 'ASX', exchange: 'ASX' },
+        { symbol: 'SXB=F', quoteType: 'FUTURE', shortname: 'E-mini Banks', exchDisp: 'CME' },
+        { symbol: 'CBA240119C00100000', quoteType: 'OPTION', shortname: 'CBA call' },
+        { symbol: 'BAD SYMBOL!', quoteType: 'EQUITY', shortname: 'Odd' },
+        { symbol: 'NVDA', quoteType: 'EQUITY', shortname: 'NVIDIA Corporation', exchange: 'NMS' },
+        { symbol: 'BTC-USD', quoteType: 'CRYPTOCURRENCY' },
+      ],
+    })
+  }
+  try {
+    const j = await (await handle(new Request('http://x/api/search?q=%20Comonwealth%20bank%20'))).json()
+    assert.deepEqual(j.results, [
+      { symbol: 'CBA.AX', name: 'Commonwealth Bank of Australia', exchange: 'ASX', type: 'EQUITY' },
+      { symbol: 'NVDA', name: 'NVIDIA Corporation', exchange: 'NMS', type: 'EQUITY' },
+      { symbol: 'BTC-USD', name: null, exchange: null, type: 'CRYPTOCURRENCY' },
+    ])
+    assert.equal(j.source, 'Yahoo Finance search')
+    assert.ok(!Number.isNaN(Date.parse(j.asOf)))
+    assert.equal(calls.length, 1)
+    assert.ok(calls[0].startsWith('https://query2.finance.yahoo.com/v1/finance/search?q=Comonwealth%20bank&quotesCount=8&newsCount=0&listsCount=0&enableFuzzyQuery=true'))
+    const again = await handle(new Request('http://x/api/search?q=comonwealth%20BANK'))
+    assert.equal(again.headers.get('Cache-Control'), 'private, max-age=3600')
+    assert.equal(calls.length, 1) // same words in any letter case: answered from the cache
+  } finally {
+    globalThis.fetch = real
+  }
+})
+
+test('search route: refuses empty, long or odd text before any upstream call; upstream failure is an error', async () => {
+  clearCache()
+  const real = globalThis.fetch
+  globalThis.fetch = async () => new Response('nope', { status: 500 })
+  try {
+    for (const q of ['', '%20%20', 'a%3Cb', 'x%26quotesCount%3D99%3B', 'a'.repeat(41)])
+      assert.equal((await handle(new Request(`http://x/api/search?q=${q}`))).status, 400, q)
+    assert.equal((await handle(new Request('http://x/api/search'))).status, 400)
+    assert.equal((await handle(new Request('http://x/api/search?q=BRK-B'))).status, 502)
+    assert.equal((await handle(new Request(`http://x/api/search?q=${'a'.repeat(40)}`))).status, 502) // 40 is allowed
+  } finally {
+    globalThis.fetch = real
+  }
+})
+
 // ---------- Vercel: api/price.js (every /api/* path is rewritten to it) ----------
 import price, { originalRequest } from '../api/price.js'
 

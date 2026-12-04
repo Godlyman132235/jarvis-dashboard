@@ -8,6 +8,7 @@
 // rejected, never patched; nothing is interpolated. Upstreams are fixed hosts only.
 
 const YAHOO = 'https://query2.finance.yahoo.com/v8/finance/chart/'
+const YAHOO_SEARCH = 'https://query2.finance.yahoo.com/v1/finance/search?'
 const FRANKFURTER = 'https://api.frankfurter.dev/v1/'
 const SEC_DATA = 'https://data.sec.gov/'
 const SEC_WWW = 'https://www.sec.gov/'
@@ -24,6 +25,8 @@ const SEC_UA = 'jarvis-dashboard personal-research-tool'
 const BROWSER_UA = 'Mozilla/5.0'
 
 export const SYMBOL = /^[A-Za-z0-9.^=-]{1,20}$/
+const SEARCH_TEXT = /^[\p{L}\p{N} .&'^=-]{1,40}$/u
+const SEARCH_KINDS = new Set(['EQUITY', 'ETF', 'INDEX', 'MUTUALFUND', 'CRYPTOCURRENCY', 'CURRENCY']) // not futures or options
 const RANGES = { '1d': '5m', '5d': '30m', '1mo': '1d', '6mo': '1d', '1y': '1d', '5y': '1wk', max: '1mo' }
 
 // ---------- tiny in-memory cache (per isolate / per dev server) ----------
@@ -145,6 +148,21 @@ async function chart(symbol, range) {
   const interval = RANGES[range]
   return cached(`chart:${symbol}:${range}`, range === '1d' ? 60 : 900, async () =>
     normaliseChart(await getJson(`${YAHOO}${encodeURIComponent(symbol)}?range=${range}&interval=${interval}&includePrePost=false`), symbol),
+  )
+}
+
+// ---------- ticker / company search (Yahoo, forgives typos: "nvidea" finds NVDA) ----------
+export function normaliseSearch(raw, now = Date.now()) {
+  const results = (raw?.quotes ?? [])
+    .filter((r) => SEARCH_KINDS.has(r?.quoteType) && typeof r.symbol === 'string' && SYMBOL.test(r.symbol))
+    .slice(0, 8)
+    .map((r) => ({ symbol: r.symbol, name: r.longname ?? r.shortname ?? null, exchange: r.exchDisp ?? r.exchange ?? null, type: r.quoteType }))
+  return { results, source: 'Yahoo Finance search', asOf: new Date(now).toISOString() }
+}
+
+async function search(q) {
+  return cached(`search:${q.toLowerCase()}`, 3600, async () =>
+    normaliseSearch(await getJson(`${YAHOO_SEARCH}q=${encodeURIComponent(q)}&quotesCount=8&newsCount=0&listsCount=0&enableFuzzyQuery=true`)),
   )
 }
 
@@ -334,6 +352,11 @@ export async function handle(request) {
         }),
       )
       return json(out)
+    }
+    if (path === '/search') {
+      const q = p('q').trim()
+      if (!SEARCH_TEXT.test(q)) return json({ error: 'bad search text' }, 400)
+      return json(await search(q), 200, 3600)
     }
     if (path === '/fx') {
       const base = p('base').toUpperCase()
