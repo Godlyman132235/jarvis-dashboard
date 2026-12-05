@@ -3,7 +3,8 @@
 //   node jarvis-dashboard/jobs/check-summaries.mjs news/summaries/2026-11-29.json news/stories.json
 // Prints every problem and exits 1, or prints "ok" and exits 0. Same rules as
 // schemas/news.summary.schema.json, plus: every story has a ~200-word "long" summary (150-260 words), and
-// every source is one of that story's own articles or an https page the task read (at most 12).
+// every source is one of that story's own articles or an https page the task read (at most 12), and
+// no source is behind a paywall (the list in app/src/news/paywalled.json, same rules as paywall.ts).
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
@@ -12,6 +13,22 @@ const isIso = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(
 const strOrNull = (v, max) => v === null || (typeof v === 'string' && v.length <= max)
 export const LONG_WORDS = { min: 150, max: 260 }
 const words = (t) => t.trim().split(/\s+/).filter(Boolean).length
+
+export const PAYWALL = JSON.parse(readFileSync(new URL('../app/src/news/paywalled.json', import.meta.url), 'utf8'))
+const onSite = (host, domain) => host === domain || host.endsWith(`.${domain}`)
+/** same rules as app/src/news/paywall.ts */
+export function isPaywalled(url, l = PAYWALL) {
+  let u
+  try {
+    u = new URL(url)
+  } catch {
+    return true
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return true
+  const host = u.hostname.toLowerCase().replace(/\.$/, '').replace(/^www\./, '')
+  if (l.domains.some((d) => onSite(host, d.domain))) return true
+  return l.premiumPaths.some((p) => onSite(host, p.domain) && u.pathname.includes(p.path))
+}
 
 /** @returns {string[]} problems (empty = ok) */
 export function checkDay(day, stories = null) {
@@ -51,6 +68,7 @@ export function checkDay(day, stories = null) {
         if (!x || typeof x.outlet !== 'string' || !x.outlet || typeof x.url !== 'string' || !/^https?:\/\//.test(x.url)) bad('each source needs "outlet" (name) and "url" (http/https)')
         else if (urls && !urls.has(x.url) && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(x.url)) bad(`source ${x.url} is neither one of this story's articles nor an https web page`)
         if (x && Object.keys(x).some((k) => k !== 'outlet' && k !== 'url')) bad('a source may only have "outlet" and "url"')
+        if (x && typeof x.url === 'string' && isPaywalled(x.url)) bad(`source ${x.url} is behind a paywall (see app/src/news/paywalled.json): use a free page instead`)
       }
     }
     if (!isIso(s.written)) bad('"written" must be an ISO date-time')

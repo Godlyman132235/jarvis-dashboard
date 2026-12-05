@@ -1,6 +1,7 @@
 // Fetch every outlet feed (plain code) and, if a free Alpha Vantage key is set, add its
 // bearish↔bullish scores. Used by the hourly job (jobs/news.ts) and the Mac dev server.
 import { buildStories, neutralPick, parseFeed, sentimentLabel, unratedOutlet, type Article, type Outlet, type Story, type WatchName } from './core'
+import { isPaywalled } from './paywall'
 export { unratedOutlet }
 
 const UA = 'Mozilla/5.0 (compatible; jarvis-news/1.0; personal reader)'
@@ -116,7 +117,10 @@ export interface Collected {
 
 export async function collect(o: { outlets: Outlet[]; watch: WatchName[]; held: string[]; previous?: Story[]; avKey?: string | null; now?: Date; fetch?: typeof fetch; extraOutlets?: Record<string, string> }): Promise<Collected & { avCalled: boolean }> {
   const now = o.now ?? new Date()
-  const { articles, feeds } = await fetchAll(o.outlets, o.fetch)
+  // free news only: paywalled outlets are not fetched, and paid-only pages are dropped (paywall.ts)
+  const fetched = await fetchAll(o.outlets.filter((x) => !isPaywalled(x.url)), o.fetch)
+  const feeds = fetched.feeds
+  const articles = fetched.articles.filter((a) => !isPaywalled(a.url))
   const extraOutlets: Record<string, string> = {}
   // Alpha Vantage allows ~25 calls a day: it is called only when the job passes a key (once a day),
   // and earlier scores are carried forward from the previous stories by URL.
@@ -126,6 +130,7 @@ export async function collect(o: { outlets: Outlet[]; watch: WatchName[]; held: 
   {
     const byUrl = new Map(articles.map((a) => [a.url, a]))
     for (const s of scored) {
+      if (isPaywalled(s.url)) continue
       const same = byUrl.get(s.url)
       if (same) Object.assign(same, { sentiment: s.sentiment, sentimentLabel: s.sentimentLabel, sentimentBy: s.sentimentBy })
       else {
