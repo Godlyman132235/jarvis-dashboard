@@ -2,6 +2,7 @@
 import FullCalendar, { type CalendarApi, type CalendarRef } from '@fullcalendar/react'
 import dayGridPlugin from '@fullcalendar/react/daygrid'
 import interactionPlugin from '@fullcalendar/react/interaction'
+import listPlugin from '@fullcalendar/react/list'
 import pulseTheme from '@fullcalendar/react/themes/pulse'
 import timeGridPlugin from '@fullcalendar/react/timegrid'
 import { AnimatePresence, motion } from 'motion/react'
@@ -16,7 +17,7 @@ import { BlockEditor, catColor, draftFrom, HoursChart, PinChips, remember, runUn
 import './blocks.css'
 import './schedule.css'
 
-type ViewKind = 'timeGridWeek' | 'timeGrid3' | 'timeGridDay' | 'dayGridMonth'
+type ViewKind = 'timeGridWeek' | 'timeGrid3' | 'timeGridDay' | 'dayGridMonth' | 'list7'
 
 /** FullCalendar strings -> our Perth ISO (adds +08:00 when FullCalendar gives wall time). */
 export function fcIso(s: string): string {
@@ -62,7 +63,7 @@ export function SchedulePage() {
   const cal = useRef<CalendarRef>(null)
   const api = (): CalendarApi | undefined => cal.current?.getApi()
   const [ready, setReady] = useState(false)
-  const [view, setView] = useState<ViewKind>(narrow ? 'timeGrid3' : 'timeGridWeek')
+  const [view, setView] = useState<ViewKind>(narrow ? 'timeGridDay' : 'timeGridWeek')
   const [title, setTitle] = useState('')
   const [rangeStart, setRangeStart] = useState(startOfWeek(todayPerth()))
   // what FullCalendar has on screen (month view shows parts of other months too)
@@ -91,7 +92,13 @@ export function SchedulePage() {
 
   const events = useMemo(() => {
     const month = view === 'dayGridMonth'
-    const ev = shown.filter((b) => !(month && b.source === 'routine' && b.category === 'Rest')).map((b) => {
+    // phone grid: routine (sleep, school, training) sits behind as a shaded band, so the lessons
+    // and plans inside it get the full column width instead of a sliver beside it
+    // (only where it overlaps a plan of yours: Sleep or Muay Thai alone stay normal blocks you can drag)
+    const behind = narrow && view.startsWith('timeGrid')
+    const own = shown.filter((o) => o.source !== 'routine' && !o.allDay)
+    const covers = (b: (typeof shown)[number]) => own.some((o) => ms(o.start) < ms(b.end) && ms(o.end) > ms(b.start))
+    const ev = shown.filter((b) => !((month || view === 'list7') && b.source === 'routine' && b.category === 'Rest')).map((b) => {
       const routine = b.source === 'routine'
       const dim = filter ? !(b.pins ?? []).includes(filter) : false
       const sd = wall(b.start).date
@@ -104,6 +111,7 @@ export function SchedulePage() {
         // routine blocks drag and resize too: the change is kept for every week (moveRoutine)
         startEditable: true,
         durationEditable: true,
+        ...(behind && routine && covers(b) ? { display: 'background' } : {}),
         extendedProps: { kind: 'block', routine, dim, color: catColor(cats, b), pins: (b.pins ?? []).map((p) => pinById.get(p)?.icon ?? '').join(''), repeats: !!b.recurrenceId, location: b.location ?? null },
       }
     })
@@ -121,7 +129,7 @@ export function SchedulePage() {
         }
       })
     return [...ev, ...mk]
-  }, [shown, marks, cats, pinById, filter, view])
+  }, [shown, marks, cats, pinById, filter, view, narrow])
 
   usePopupOpen(!!(armed || pending || draft))
   // Esc first stops placing a pin, then closes the editor, before it can close the page
@@ -154,6 +162,7 @@ export function SchedulePage() {
       else if (k === 'w') changeView('timeGridWeek')
       else if (k === 'm') changeView('dayGridMonth')
       else if (k === 'x') changeView('timeGrid3')
+      else if (k === 'a') changeView('list7')
       else if (k === 'c') newAt(todayPerth(), nextHalfHour())
       else if (k === 'z') runUndo()
       else if ((k === 'delete' || k === 'backspace') && draft?.id) {
@@ -213,8 +222,8 @@ export function SchedulePage() {
     else commitMove(p, 'one')
   }
 
-  const viewLabel: Record<ViewKind, string> = { timeGridDay: 'Day', timeGrid3: '3 days', timeGridWeek: 'Week', dayGridMonth: 'Month' }
-  const views: ViewKind[] = narrow ? ['timeGridDay', 'timeGrid3', 'dayGridMonth'] : ['timeGridDay', 'timeGridWeek', 'dayGridMonth']
+  const viewLabel: Record<ViewKind, string> = { timeGridDay: 'Day', timeGrid3: '3 days', timeGridWeek: 'Week', dayGridMonth: 'Month', list7: 'List' }
+  const views: ViewKind[] = narrow ? ['timeGridDay', 'timeGrid3', 'list7', 'dayGridMonth'] : ['timeGridDay', 'timeGridWeek', 'dayGridMonth']
   const today = todayPerth()
 
   return (
@@ -261,7 +270,7 @@ export function SchedulePage() {
           )}
         </AnimatePresence>
 
-        {view !== 'dayGridMonth' && (
+        {view !== 'dayGridMonth' && view !== 'list7' && (
           <DayPins
             from={rangeStart}
             days={view === 'timeGridDay' ? 1 : view === 'timeGrid3' ? 3 : 7}
@@ -273,10 +282,10 @@ export function SchedulePage() {
           {ready ? (
             <FullCalendar
               ref={cal}
-              plugins={[pulseTheme, timeGridPlugin, dayGridPlugin, interactionPlugin]}
+              plugins={[pulseTheme, timeGridPlugin, dayGridPlugin, listPlugin, interactionPlugin]}
               colorScheme="dark"
               initialView={view}
-              views={{ timeGrid3: { type: 'timeGrid', duration: { days: 3 } } }}
+              views={{ timeGrid3: { type: 'timeGrid', duration: { days: 3 } }, list7: { type: 'list', duration: { days: 7 } } }}
               timeZone="Australia/Perth"
               firstDay={1}
               height="100%"
@@ -284,7 +293,9 @@ export function SchedulePage() {
               allDayText="All day"
               slotMinTime={hours.min}
               slotMaxTime={hours.max}
-              expandRows
+              // desktop: the chosen hours fill the panel. Phone: each half hour gets real height and the grid scrolls
+              expandRows={!narrow}
+              noEventsContent="Nothing planned these days."
               nowIndicator
               scrollTime={minToHm(Math.max(hmToMin(hours.min), wall(Date.now()).min - 120))}
               slotDuration={narrow ? '00:30:00' : '01:00:00'}
@@ -301,7 +312,7 @@ export function SchedulePage() {
               selectLongPressDelay={350}
               // a 30-minute block never drops below the 10px minimum, so it can't bump its neighbour
               // into a half-width column; on short windows the grid scrolls a little instead
-              slotMinHeight={narrow ? undefined : 22}
+              slotMinHeight={narrow ? 30 : 22}
               eventMinHeight={10}
               slotEventOverlap={false}
               dayMaxEvents={3}
@@ -328,10 +339,23 @@ export function SchedulePage() {
                   </div>
                 )
               }}
-              eventContent={(arg: { view: { type: string }; event: { id: string; title: string; startStr: string; endStr: string; allDay: boolean; extendedProps: Record<string, unknown> } }) => {
+              eventContent={(arg: { view: { type: string }; event: { id: string; title: string; display?: string; startStr: string; endStr: string; allDay: boolean; extendedProps: Record<string, unknown> } }) => {
                 const x = arg.event.extendedProps
                 const style = { ['--c' as string]: x.color as string }
                 if (x.kind === 'mark') return <div className="jb mark" style={style}>{arg.event.title}</div>
+                // phone grid: routine drawn behind, labelled in the corner
+                if (arg.event.display === 'background') return <div className="jb-bg" style={style}>{arg.event.title}</div>
+                // List view: FullCalendar shows the time; we show the title, repeat mark, pins and place
+                if (view === 'list7')
+                  return (
+                    <span className={`jl ${x.routine ? 'routine' : ''}`}>
+                      <span className="jl-time">{arg.event.allDay ? 'All day' : timeRange(wall(fcIso(arg.event.startStr)).hm, wall(fcIso(arg.event.endStr || arg.event.startStr)).hm)}</span>
+                      <span className="jl-title">{arg.event.title}</span>
+                      {x.repeats ? <span className="jb-rep" aria-label="repeats"> ↻</span> : null}
+                      {x.pins ? <span className="jb-pins"> {x.pins as string}</span> : null}
+                      {x.location ? <span className="jl-loc"> · {x.location as string}</span> : null}
+                    </span>
+                  )
                 const rep = x.repeats ? <span className="jb-rep" aria-label="repeats">↻</span> : null
                 if (arg.event.allDay) return <div className={`jb allday ${x.dim ? 'dim' : ''} ${draft?.id === arg.event.id ? 'selected' : ''}`} style={style}><span className="jb-title">{arg.event.title}</span>{rep}{x.pins ? <span className="jb-pins">{x.pins as string}</span> : null}</div>
                 const s = fcIso(arg.event.startStr)

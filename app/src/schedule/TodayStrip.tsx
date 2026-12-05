@@ -153,6 +153,11 @@ export function NowStrip() {
   const dayStart = ms(iso(today, '00:00'))
   const pct = (min: number) => (Math.min(Math.max(min, START), END) - START) / (END - START) * 100
   const items = blocksOn(blocks, today).filter((b) => !(b.source === 'routine' && b.category === 'Rest'))
+  // the rest of today as a readable list (the bar above only shows the shape of the day)
+  const ahead = items
+    .filter((b) => ms(b.end) > t && !(b.source === 'routine' && items.some((o) => o.source !== 'routine' && ms(o.start) < ms(b.end) && ms(o.end) > ms(b.start))))
+    .sort((a, b) => ms(a.start) - ms(b.start))
+  const MAX = 5
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-start justify-between gap-3">
@@ -169,10 +174,28 @@ export function NowStrip() {
           )
         })}
         {[3, 6, 9, 12, 15, 18, 21].filter((h) => h * 60 >= START && h * 60 < END).map((h) => (
-          <span key={h} className="num absolute -top-1 -translate-x-1/2 text-[9.5px] text-faint" style={{ left: `${pct(h * 60)}%` }}>{prettyTime(`${h}:00`)}</span>
+          <span key={h} className="num absolute -top-1.5 -translate-x-1/2 text-[11px] text-faint" style={{ left: `${pct(h * 60)}%` }}>{prettyTime(`${h}:00`)}</span>
         ))}
         <span className="absolute top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-full bg-down shadow-[0_0_8px_#E5484D]" style={{ left: `${pct(wall(t).min)}%` }} />
       </div>
+      {ahead.length > 0 && (
+        <ul className="m-0 mt-1 grid list-none gap-1 p-0" aria-label="Rest of today">
+          {ahead.slice(0, MAX).map((b) => {
+            const now = ms(b.start) <= t
+            return (
+              <li key={b.id} className={`flex min-w-0 items-baseline gap-2.5 rounded-lg px-2 py-1.5 ${now ? 'bg-white/[0.05]' : ''}`}>
+                <span className="h-2 w-2 shrink-0 self-center rounded-full" style={{ background: catColor(cats, b), opacity: b.source === 'routine' ? 0.6 : 1 }} aria-hidden />
+                <span className="num w-[116px] shrink-0 text-[12.5px] text-mute">{timeRange(wall(b.start).hm, wall(b.end).hm)}</span>
+                <span className={`min-w-0 truncate text-[14px] ${b.source === 'routine' ? 'text-mute' : 'text-ink'}`}>
+                  {b.title}
+                  {b.location ? <span className="text-faint"> · {b.location}</span> : null}
+                </span>
+              </li>
+            )
+          })}
+          {ahead.length > MAX && <li className="px-2 text-[12.5px] text-faint">+{ahead.length - MAX} more today</li>}
+        </ul>
+      )}
     </div>
   )
 }

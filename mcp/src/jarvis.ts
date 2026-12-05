@@ -139,8 +139,6 @@ export interface Request {
   result?: string | null
 }
 
-const iso = () => new Date().toISOString()
-
 export class Jarvis {
   readonly finance: Finance
   readonly map: MapTools
@@ -155,6 +153,11 @@ export class Jarvis {
 
   private today() {
     return todayPerth(this.now())
+  }
+
+  /** "updated"/"created" times come from the same clock as everything else (tests pin it). */
+  private stamp() {
+    return this.now().toISOString()
   }
 
   // ---------- reading ----------
@@ -292,8 +295,8 @@ export class Jarvis {
       subtasks: [],
       done: false,
       doneAt: null,
-      created: iso(),
-      updated: iso(),
+      created: this.stamp(),
+      updated: this.stamp(),
     }
     if (remind !== undefined) t.remind = remind
     this.checkRemindWorks(t)
@@ -338,7 +341,7 @@ export class Jarvis {
       [],
       (cur) => {
         const t = this.find(cur, i.task)
-        const next: Todo = { ...t, updated: iso() }
+        const next: Todo = { ...t, updated: this.stamp() }
         if (i.title !== undefined) next.title = i.title.trim()
         if (i.description !== undefined) next.desc = i.description?.trim() || null
         if (due !== undefined) next.due = due
@@ -383,8 +386,8 @@ export class Jarvis {
         }
         const rule = parseRepeat(t.repeat)
         const next: Todo = rule
-          ? { ...t, due: nextDue(rule, t.due, this.today()), subtasks: t.subtasks.map((s) => ({ ...s, done: false })), updated: iso() }
-          : { ...t, done: true, doneAt: iso(), updated: iso() }
+          ? { ...t, due: nextDue(rule, t.due, this.today()), subtasks: t.subtasks.map((s) => ({ ...s, done: false })), updated: this.stamp() }
+          : { ...t, done: true, doneAt: this.stamp(), updated: this.stamp() }
         msg = rule ? `Done for now: ${t.title}. It repeats ${t.repeat}, next ${dueInfo(next, this.today()).label}.` : `Completed: ${t.title}.`
         return cur.map((x) => (x.id === t.id ? next : x))
       },
@@ -420,8 +423,8 @@ export class Jarvis {
       days: [...new Set(days)].sort(),
       remindAt,
       ...(every ? { remindEvery: every } : {}),
-      created: iso(),
-      updated: iso(),
+      created: this.stamp(),
+      updated: this.stamp(),
     }
     await this.data.update<Habit[]>(
       HABITS,
@@ -483,7 +486,7 @@ export class Jarvis {
     await this.data.update<Request>(
       path,
       data,
-      (cur) => ({ ...cur, status: 'done', doneAt: iso(), result: i.result.trim().slice(0, 500) }),
+      (cur) => ({ ...cur, status: 'done', doneAt: this.stamp(), result: i.result.trim().slice(0, 500) }),
       validate,
       `jarvis: complete request`,
     )
@@ -588,7 +591,7 @@ ${uniq.join('\n')}`
     } else end = toPerthIso(ms(start) + (i.minutes ?? 60) * 60000)
     if (ms(end) - ms(start) > 16 * 3600_000) throw new DataError('A block can be at most 16 hours long.')
     const repeat = this.ruleOf(i, date)
-    const stamp = iso()
+    const stamp = this.stamp()
     const base: Block = {
       id: newId('b'), title: i.title.trim(), category, start, end, source: 'jarvis', templateId: null, seriesId: null, color: null,
       note: i.note?.trim() || null, pins: [], ...(i.location?.trim() ? { location: i.location.trim() } : {}),
@@ -629,7 +632,7 @@ ${uniq.join('\n')}`
         const cur = migrateSeries(cur0)
         const e = make(cur)
         if (!e) throw new DataError('That block is no longer there. Use list_blocks to see ids.')
-        return applyEdit(cur, e, iso())
+        return applyEdit(cur, e, this.stamp())
       },
       validate,
       msg,
