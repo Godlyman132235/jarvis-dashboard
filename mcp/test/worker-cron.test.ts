@@ -267,6 +267,7 @@ describe('reply done', () => {
     const h = await healthBody(w.kv)
     expect(h.doneReplies?.note).toContain('(Missing Access)')
     expect(h.doneReplies?.since).toBe(new Date(P('2026-12-01', '17:05')).toISOString())
+    expect(w.kv.data.has('channel')).toBe(false) // relearned from the webhook next run (it may have moved)
     // Sahaj fixes the permission: the next read works, the problem is gone, the hint is back
     w.o.channel = { status: 200 }
     await w.run('17:35')

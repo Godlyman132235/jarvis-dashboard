@@ -273,6 +273,9 @@ async function checkReplies(env: RunEnv, now: number, f: typeof fetch, sleep?: (
       signal: AbortSignal.timeout(8000),
     })
     if (!res.ok) {
+      // the channel is learned once from the webhook: if the webhook was re-made in another channel,
+      // that old id would be refused forever, so forget it and learn it again next run
+      if (res.status === 403 || res.status === 404) await kv.delete(KV_CHANNEL)
       const problem = await discordProblem(res)
       return { acked, note: `done replies: ${problem}`, problem }
     }
