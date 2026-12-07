@@ -32,6 +32,24 @@ function save(key: string, v: unknown) {
   }
 }
 
+/**
+ * Save, dropping the oldest entries until it fits. An iPhone allows about 5 MB per site and one
+ * company's filings are about 0.5 MB: saving everything at once failed silently, so nothing was kept.
+ */
+export function saveFitting(key: string, v: Record<string, unknown>, store: Pick<Storage, 'setItem'> | undefined = typeof localStorage !== 'undefined' ? localStorage : undefined): number {
+  if (!store) return 0
+  for (;;) {
+    try {
+      store.setItem(key, JSON.stringify(v))
+      return Object.keys(v).length
+    } catch {
+      const oldest = Object.keys(v)[0]
+      if (oldest === undefined) return 0
+      delete v[oldest]
+    }
+  }
+}
+
 // on load every saved quote is old until refreshed
 for (const s of Object.keys(quotes)) if (quotes[s].quote) quotes[s] = { ...quotes[s], quote: { ...quotes[s].quote!, stale: true } }
 
@@ -185,7 +203,7 @@ export function fetchApi(url: string, maxAgeMs: number): Promise<void> {
         persisted[url] = { data: body, at }
         const keys = Object.keys(persisted)
         if (keys.length > 60) delete persisted[keys[0]]
-        save(AKEY, persisted)
+        saveFitting(AKEY, persisted)
       }
     } catch (e) {
       const old = api.get(url)

@@ -186,3 +186,46 @@ test('a good answer is shared on Vercel\'s CDN for its own max-age; errors are n
   assert.equal(bad.status, 400)
   assert.equal(bad.headers.get('Vercel-CDN-Cache-Control'), null)
 })
+
+// ---------- SEC: www.sec.gov refuses Jarvis (403), data.sec.gov answers ----------
+import { slimTickers } from '../jobs/sec-tickers.mjs'
+
+test('stock filings use the saved ticker list: no call to the refusing www.sec.gov', async () => {
+  clearCache()
+  const real = globalThis.fetch
+  const hosts = []
+  globalThis.fetch = async (u) => {
+    const url = new URL(String(u))
+    hosts.push(url.hostname)
+    if (url.hostname === 'www.sec.gov') return new Response('Request Rate Threshold Exceeded', { status: 403 })
+    if (url.pathname.includes('companyfacts')) return new Response(JSON.stringify({ facts: {} }))
+    return new Response(JSON.stringify({ name: 'Apple Inc.', filings: { recent: { form: [] } } }))
+  }
+  try {
+    const r = await handle(new Request('http://x/api/sec/company?ticker=AAPL'))
+    const j = await r.json()
+    assert.equal(r.status, 200)
+    assert.equal(j.cik, '0000320193')
+    assert.equal(j.name, 'Apple Inc.')
+    assert.ok(!hosts.includes('www.sec.gov'))
+  } finally {
+    globalThis.fetch = real
+  }
+})
+
+test('a ticker missing from the saved list + SEC refusing = a plain reason, not "upstream 403"', async () => {
+  clearCache()
+  const real = globalThis.fetch
+  globalThis.fetch = async () => new Response('nope', { status: 403 })
+  try {
+    const j = await (await handle(new Request('http://x/api/sec/company?ticker=ZZZQX'))).json()
+    assert.match(j.error, /not in Jarvis's saved SEC list .* SEC refused the live lookup/)
+  } finally {
+    globalThis.fetch = real
+  }
+})
+
+test('slimTickers keeps clean tickers and whole-number CIKs only, first class wins', () => {
+  const m = slimTickers({ 0: { cik_str: 320193, ticker: 'AAPL' }, 1: { cik_str: 1, ticker: 'BRK-B' }, 2: { cik_str: 2, ticker: 'AAPL' }, 3: { cik_str: 'x', ticker: 'BAD' }, 4: { cik_str: 5, ticker: '<script>' } })
+  assert.deepEqual(m, { AAPL: 320193, 'BRK-B': 1 })
+})

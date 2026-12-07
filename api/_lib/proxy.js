@@ -7,6 +7,8 @@
 // Rules (skill market-data-integrity): every figure carries source + asOf; a bad quote is
 // rejected, never patched; nothing is interpolated. Upstreams are fixed hosts only.
 
+import SEC_TICKERS, { SEC_TICKERS_DATE } from './sec-tickers.js'
+
 const YAHOO = 'https://query2.finance.yahoo.com/v8/finance/chart/'
 const YAHOO_SEARCH = 'https://query2.finance.yahoo.com/v1/finance/search?'
 const FRANKFURTER = 'https://api.frankfurter.dev/v1/'
@@ -192,9 +194,22 @@ async function fxSeries(base, to, from) {
 }
 
 // ---------- SEC EDGAR ----------
+/**
+ * Ticker -> CIK. First the list saved in the code (sec-tickers.js): www.sec.gov refuses Jarvis
+ * (403, it wants a contact email in every request) while data.sec.gov still answers. Only a ticker
+ * missing from that list (a new listing) asks www.sec.gov, and a refusal is said in plain words.
+ */
 async function cikFor(ticker) {
-  const all = await cached('sec:tickers', 86400, () => getJson(`${SEC_WWW}files/company_tickers.json`, { ua: SEC_UA, ttl: 86400 }))
   const t = ticker.toUpperCase().replace(/\.US$/, '')
+  const saved = SEC_TICKERS[t] ?? SEC_TICKERS[t.replace(/-/g, '.')] ?? SEC_TICKERS[t.replace(/\./g, '-')]
+  if (saved) return { cik: String(saved).padStart(10, '0'), name: null }
+  let all
+  try {
+    all = await cached('sec:tickers', 86400, () => getJson(`${SEC_WWW}files/company_tickers.json`, { ua: SEC_UA, ttl: 86400 }))
+  } catch (e) {
+    if (e instanceof Upstream && e.status !== 404) throw new Upstream(`${t} is not in Jarvis's saved SEC list (${SEC_TICKERS_DATE}) and SEC refused the live lookup; refresh the list with jobs/sec-tickers.mjs`)
+    throw e
+  }
   for (const k in all) if (all[k].ticker === t) return { cik: String(all[k].cik_str).padStart(10, '0'), name: all[k].title }
   return null
 }

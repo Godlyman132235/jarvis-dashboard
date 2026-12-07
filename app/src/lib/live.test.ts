@@ -1,6 +1,6 @@
 // Phase-4 check "Worker off → shows stale": the last good price stays, marked stale, never 0.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { peekQuote, refreshQuotes } from './live'
+import { peekQuote, refreshQuotes, saveFitting } from './live'
 
 const good = { symbol: 'AAPL', price: 355.58, prevClose: 354.55, changePct: 0.29, currency: 'USD', asOf: '2026-11-25T21:00:02Z', source: 'Yahoo Finance', suspect: false }
 
@@ -26,5 +26,24 @@ describe('quotes when the price service fails', () => {
     await refreshQuotes(['ZZZ'])
     expect(peekQuote('ZZZ')?.quote).toBeNull()
     expect(peekQuote('ZZZ')?.error).toMatch(/60%/)
+  })
+})
+
+describe('saveFitting (iPhone storage is about 5 MB)', () => {
+  it('drops the oldest saved answers until the rest fit, instead of saving nothing', () => {
+    const limit = 2500
+    const kept: Record<string, string> = {}
+    const store = {
+      setItem(k: string, v: string) {
+        if (v.length > limit) throw new Error('QuotaExceededError')
+        kept[k] = v
+      },
+    }
+    const big = 'x'.repeat(1000)
+    const v: Record<string, unknown> = { '/api/sec/company?ticker=A': big, '/api/sec/company?ticker=B': big, '/api/sec/company?ticker=C': big }
+    expect(saveFitting('k', v, store)).toBe(2)
+    expect(Object.keys(JSON.parse(kept.k))).toEqual(['/api/sec/company?ticker=B', '/api/sec/company?ticker=C'])
+    expect(saveFitting('k', { huge: 'x'.repeat(5000) }, store)).toBe(0)
+    expect(saveFitting('k', {}, undefined)).toBe(0)
   })
 })
