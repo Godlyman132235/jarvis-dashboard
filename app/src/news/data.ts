@@ -5,6 +5,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { getToken, readFile } from '../lib/sync'
 import { addDays, todayPerth } from '../lib/dates'
 import { unratedOutlet, type Outlet, type Story } from './core'
+import { freeStories } from './paywall'
 
 export interface Summary {
   short: string
@@ -48,7 +49,8 @@ function fromCache(): NewsState {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null
     if (!raw) return empty
     const c = JSON.parse(raw)
-    return { ...empty, stories: c.stories, outlets: withExtras(c.outlets, c.meta), meta: c.meta, source: c.source, summarised: new Set(c.summarised ?? []), stale: true }
+    const outlets = withExtras(c.outlets, c.meta)
+    return { ...empty, stories: freeStories(c.stories as Story[], outlets), outlets, meta: c.meta, source: c.source, summarised: new Set(c.summarised ?? []), stale: true }
   } catch {
     return empty
   }
@@ -109,7 +111,8 @@ export function refreshNews(): Promise<void> {
           // keep only summaries of stories still listed, so the saved copy doesn't grow forever
           const ids = new Set(s.data.map((x) => x.id))
           summaries = Object.fromEntries(Object.entries({ ...summaries, ...fresh }).filter(([k]) => ids.has(k)))
-          set({ stories: s.data, outlets: withExtras(o.data, m.data), meta: m.data, source: 'jarvis-data', summarised: new Set(Object.keys(summaries)), error: null, stale: !!m.data?.stale || isOld(m.data) })
+          const outlets = withExtras(o.data, m.data)
+          set({ stories: freeStories(s.data, outlets), outlets, meta: m.data, source: 'jarvis-data', summarised: new Set(Object.keys(summaries)), error: null, stale: !!m.data?.stale || isOld(m.data) })
           sVersion++
           sListeners.forEach((l) => l())
           got = true
@@ -120,7 +123,8 @@ export function refreshNews(): Promise<void> {
         const r = await fetch('/api/news', { cache: 'no-store' }).catch(() => null)
         const body = r?.ok ? await r.json().catch(() => null) : null
         if (body?.stories) {
-          set({ stories: body.stories, outlets: withExtras(body.outlets, body.meta), meta: body.meta, source: 'live (Mac dev server)', error: null, stale: false })
+          const outlets = withExtras(body.outlets, body.meta)
+          set({ stories: freeStories(body.stories as Story[], outlets), outlets, meta: body.meta, source: 'live (Mac dev server)', error: null, stale: false })
           got = true
         }
       }

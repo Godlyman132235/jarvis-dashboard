@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import seed from '../../../jobs/news-outlets.json'
-import { isPaywalled, PAYWALL } from './paywall'
+import { freeStories, isPaywalled, PAYWALL } from './paywall'
 import type { Outlet } from './core'
 
 describe('free news only', () => {
@@ -35,5 +35,19 @@ describe('free news only', () => {
     const free = (seed as Outlet[]).filter((o) => !isPaywalled(o.url))
     for (const r of ['AU', 'US', 'IN', 'INTL']) expect(free.some((o) => o.region === r && o.desk === 'general')).toBe(true)
     for (const r of ['AU', 'US', 'IN']) expect(free.some((o) => o.region === r && o.desk === 'finance')).toBe(true)
+  })
+  it('freeStories: paid outlets leave the bars and counts, all-paid stories go', () => {
+    const outlets = new Map([
+      ['wsj', { url: 'https://www.wsj.com' }],
+      ['apnews', { url: 'https://apnews.com' }],
+    ])
+    const a = (outlet: string, url: string) => ({ outlet, url })
+    const mixed = { id: 's1', articles: [a('wsj', 'https://news.google.com/rss/articles/x'), a('apnews', 'https://apnews.com/article/1')] }
+    const allPaid = { id: 's2', articles: [a('wsj', 'https://www.wsj.com/a')] }
+    const free = { id: 's3', articles: [a('apnews', 'https://apnews.com/article/2')] }
+    const out = freeStories([mixed, allPaid, free], outlets)
+    expect(out.map((s) => s.id)).toEqual(['s1', 's3'])
+    expect(out[0].articles.map((x) => x.outlet)).toEqual(['apnews'])
+    expect(out[1]).toBe(free) // untouched stories are not copied
   })
 })

@@ -42,12 +42,8 @@ const leanText = (o: Outlet | undefined) => (!o ? 'not rated' : o.lean === null 
 function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }) {
   const sum = useSummary(story.id)
   const claude = sum && typeof sum.sentiment === 'number' ? { score: sum.sentiment, reason: sum.sentimentReason } : null
-  // free news only: stories saved before the paywall list hide their paid articles too
-  const paid = (a: Story['articles'][number]) => {
-    const o = outlets.get(a.outlet)
-    return isPaywalled(a.url) || (!!o && isPaywalled(o.url)) // Google News links carry the outlet, not its address
-  }
-  const arts = story.articles.filter((a) => !paid(a)).sort((a, b) => {
+  // paid articles were already taken out when the news loaded (freeStories in data.ts)
+  const arts = [...story.articles].sort((a, b) => {
     const la = outlets.get(a.outlet)?.lean ?? 9
     const lb = outlets.get(b.outlet)?.lean ?? 9
     return la - lb || (a.time < b.time ? 1 : -1)

@@ -30,3 +30,24 @@ export function isPaywalled(url: string, l: PaywallList = PAYWALL): boolean {
   if (l.domains.some((d) => onSite(host, d.domain))) return true
   return l.premiumPaths.some((p) => onSite(host, p.domain) && u.pathname.includes(p.path))
 }
+
+/** A paid article: its own address, or (Google News links carry the outlet, not its address) its outlet's site. */
+export function isPaidArticle(a: { url: string; outlet: string }, outlets: Map<string, { url: string }>, l: PaywallList = PAYWALL): boolean {
+  const o = outlets.get(a.outlet)
+  return isPaywalled(a.url, l) || (!!o && isPaywalled(o.url, l))
+}
+
+/**
+ * Free news only, everywhere in the app: each story keeps only its free articles, so paid outlets
+ * never reach the far-left/far-right bar, the market-tone bar or the outlet count; a story with
+ * nothing free left is dropped. Covers stories saved before the news job filtered paid outlets.
+ */
+export function freeStories<S extends { articles: { url: string; outlet: string }[] }>(stories: S[], outlets: Map<string, { url: string }>, l: PaywallList = PAYWALL): S[] {
+  const out: S[] = []
+  for (const s of stories) {
+    const articles = s.articles.filter((a) => !isPaidArticle(a, outlets, l))
+    if (!articles.length) continue
+    out.push(articles.length === s.articles.length ? s : { ...s, articles })
+  }
+  return out
+}

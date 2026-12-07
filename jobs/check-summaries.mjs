@@ -2,7 +2,9 @@
 // Plain Node, no packages, so the cloud task can run it straight from the jarvis-dashboard checkout:
 //   node jarvis-dashboard/jobs/check-summaries.mjs news/summaries/2026-11-29.json news/stories.json
 // Prints every problem and exits 1, or prints "ok" and exits 0. Same rules as
-// schemas/news.summary.schema.json, plus: every story has a ~200-word "long" summary (150-260 words), and
+// schemas/news.summary.schema.json, plus: every "long" summary is BRIEF (50-120 words, less important stories)
+// or FULL (180-310 words, the important ones); a finance story with no Alpha Vantage score has Claude's
+// bearish-bullish "sentiment" (and other stories leave it null); and
 // every source is one of that story's own articles or an https page the task read (at most 12), and
 // no source is behind a paywall (the list in app/src/news/paywalled.json, same rules as paywall.ts).
 import { readFileSync } from 'node:fs'
@@ -11,7 +13,9 @@ import { pathToFileURL } from 'node:url'
 const KEYS = ['short', 'long', 'framing', 'sentiment', 'sentimentReason', 'sources', 'written']
 const isIso = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/.test(s) && !Number.isNaN(Date.parse(s))
 const strOrNull = (v, max) => v === null || (typeof v === 'string' && v.length <= max)
-export const LONG_WORDS = { min: 150, max: 260 }
+/** BRIEF (aim 60-110) and FULL (aim 200-300) summaries; anything in between is neither */
+export const LONG_WORDS = { brief: { min: 50, max: 120 }, full: { min: 180, max: 310 } }
+const inBand = (n, b) => n >= b.min && n <= b.max
 const words = (t) => t.trim().split(/\s+/).filter(Boolean).length
 
 export const PAYWALL = JSON.parse(readFileSync(new URL('../app/src/news/paywalled.json', import.meta.url), 'utf8'))
@@ -47,8 +51,12 @@ export function checkDay(day, stories = null) {
     }
     for (const k of Object.keys(s)) if (!KEYS.includes(k)) bad(`unexpected key "${k}"`)
     if (typeof s.short !== 'string' || s.short.length < 1 || s.short.length > 400) bad('"short" must be text, 1-400 characters')
-    if (typeof s.long !== 'string' || s.long.length > 2500) bad('"long" must be text (about 200 words), up to 2500 characters')
-    else if (words(s.long) < LONG_WORDS.min || words(s.long) > LONG_WORDS.max) bad(`"long" has ${words(s.long)} words; it must be ${LONG_WORDS.min}-${LONG_WORDS.max} (about 200)`)
+    if (typeof s.long !== 'string' || s.long.length > 2500) bad('"long" must be text, up to 2500 characters')
+    else {
+      const n = words(s.long)
+      const { brief, full } = LONG_WORDS
+      if (!inBand(n, brief) && !inBand(n, full)) bad(`"long" has ${n} words; a BRIEF summary is ${brief.min}-${brief.max} words, a FULL one ${full.min}-${full.max}`)
+    }
     if (s.framing !== undefined && s.framing !== null) {
       if (typeof s.framing !== 'object' || Array.isArray(s.framing)) bad('"framing" must be {"left": ..., "right": ...} or null (did a sentiment number land here?)')
       else {
@@ -59,6 +67,13 @@ export function checkDay(day, stories = null) {
     }
     if (s.sentiment !== undefined && s.sentiment !== null && !(typeof s.sentiment === 'number' && s.sentiment >= -1 && s.sentiment <= 1)) bad('"sentiment" must be a number from -1 to 1, or null')
     if (s.sentimentReason !== undefined && !strOrNull(s.sentimentReason, 200)) bad('"sentimentReason" must be text up to 200 characters, or null')
+    const story = byId?.get(id)
+    if (story) {
+      const needs = story.section === 'finance' && !(story.articles ?? []).some((a) => a?.sentimentBy === 'alphavantage' && typeof a.sentiment === 'number')
+      if (needs && typeof s.sentiment !== 'number') bad('finance story with no Alpha Vantage score: "sentiment" (-1 bearish .. 1 bullish) is required')
+      if (needs && !(typeof s.sentimentReason === 'string' && s.sentimentReason.trim())) bad('finance story with no Alpha Vantage score: a one-line "sentimentReason" is required')
+      if (!needs && s.sentiment != null) bad('"sentiment" is only for finance stories with no Alpha Vantage score; use null')
+    }
     if (!Array.isArray(s.sources) || s.sources.length < 1 || s.sources.length > 12) bad('"sources" must list 1-12 {"outlet", "url"}, the story\'s own articles first')
     else {
       const urls = byId?.get(id) ? new Set(byId.get(id).articles.map((a) => a.url)) : null
