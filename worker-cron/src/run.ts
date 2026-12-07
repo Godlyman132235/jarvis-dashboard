@@ -17,6 +17,7 @@ import type { Todo } from '../../app/src/lib/todo'
 export interface KvLike {
   get(key: string): Promise<string | null>
   put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void>
+  delete(key: string): Promise<void>
 }
 
 export interface RunEnv {
@@ -40,6 +41,8 @@ export const KV_ACKED = 'acked'
 export const KV_CHANNEL = 'channel'
 /** newest channel message already read for replies (so old replies are never re-read) */
 export const KV_SEEN = 'seen'
+/** why `done` replies can't be read right now ({since, note}); gone once a read works again */
+export const KV_REPLY_PROBLEM = 'replyProblem'
 /** at most this many pages of 100 channel messages per run */
 export const MAX_PAGES = 3
 export const OPEN_TTL_MS = 48 * 3600_000
@@ -108,14 +111,20 @@ export async function runReminders(env: RunEnv, o: RunOptions = {}): Promise<Run
   const replies = canReply(env)
   let acked: Record<string, number> = {}
   let doneNote = ''
+  let replyProblem: string | null = null
   if (replies) {
+    let problem: string | null | undefined
     try {
       const r = await checkReplies(env, now, f, o.sleep)
       acked = r.acked
       doneNote = r.note
+      problem = r.problem
     } catch (e) {
       doneNote = redact(`done replies skipped (${(e as Error).message})`, env.DISCORD_WEBHOOK_URL_2)
+      problem = doneNote
     }
+    // never silent again: one warning in #reminders, and the app's Status shows it until it works
+    replyProblem = await noteReplyProblem(env, problem, now, f, o.sleep)
   }
 
   // 2. what is due (cheap check first: most runs stop here)
@@ -143,7 +152,7 @@ export async function runReminders(env: RunEnv, o: RunOptions = {}): Promise<Run
   const keep = Object.fromEntries(Object.entries(sent).filter(([, t]) => now - t < SENT_TTL_S * 1000))
   const marked = { ...keep, ...Object.fromEntries(ids.map((id) => [id, now])) }
   await kv.put(KV_SENT, JSON.stringify(marked), { expirationTtl: SENT_TTL_S })
-  const message = buildReminderMessage(items, now, { replies })
+  const message = buildReminderMessage(items, now, { replies: replies && !replyProblem }) // no "reply done" hint while replies can't be read
   if (!message) return { alive: true, sent: 0, note: 'nothing left to say (habits already ticked)' }
   const url = env.DISCORD_WEBHOOK_URL_2
   if (!isWebhookUrl(url)) {
@@ -239,7 +248,7 @@ async function rewriteJson<T>(env: RunEnv, path: string, f: typeof fetch, change
  * Look for `done` replies under open pings, tick what they name in jarvis-data, say so in one
  * line, and return every key ticked so far (the caller leaves those out of what it sends).
  */
-async function checkReplies(env: RunEnv, now: number, f: typeof fetch, sleep?: (ms: number) => Promise<void>): Promise<{ acked: Record<string, number>; note: string }> {
+async function checkReplies(env: RunEnv, now: number, f: typeof fetch, sleep?: (ms: number) => Promise<void>): Promise<{ acked: Record<string, number>; note: string; problem?: string | null }> {
   const kv = env.REMINDERS_KV
   const acked = Object.fromEntries(Object.entries(parse<Record<string, number>>(await kv.get(KV_ACKED)) ?? {}).filter(([, t]) => now - t < SENT_TTL_S * 1000))
   const stored = parse<OpenMap>(await kv.get(KV_OPEN)) ?? {}
@@ -250,7 +259,7 @@ async function checkReplies(env: RunEnv, now: number, f: typeof fetch, sleep?: (
     return { acked, note: '' }
   }
   const channel = await channelId(env, f)
-  if (!channel) return { acked, note: 'done replies: could not find the #reminders channel' }
+  if (!channel) return { acked, note: 'done replies: could not find the #reminders channel', problem: 'Could not find the #reminders channel from its webhook.' }
   const big = (x: string) => BigInt(x)
   const max = (a: string, b: string) => (big(a) > big(b) ? a : b)
   const oldest = ids.reduce((a, b) => (big(a) < big(b) ? a : b))
@@ -263,7 +272,10 @@ async function checkReplies(env: RunEnv, now: number, f: typeof fetch, sleep?: (
       headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN!.trim()}`, 'User-Agent': 'DiscordBot (https://discord.com, 1)' },
       signal: AbortSignal.timeout(8000),
     })
-    if (!res.ok) return { acked, note: `done replies: Discord said ${res.status}${res.status === 401 || res.status === 403 ? ' (check the bot token and that the bot can see #reminders)' : ''}` }
+    if (!res.ok) {
+      const problem = await discordProblem(res)
+      return { acked, note: `done replies: ${problem}`, problem }
+    }
     const got = ((await res.json()) as DiscordMessage[]).filter((m) => typeof m?.id === 'string' && /^\d{5,25}$/.test(m.id))
     messages.push(...got)
     if (got.length < 100) break
@@ -291,7 +303,7 @@ async function checkReplies(env: RunEnv, now: number, f: typeof fetch, sleep?: (
   }
   if (!answered.size) {
     await saveSeen()
-    return { acked, note: '' }
+    return { acked, note: '', problem: null }
   }
   const ackedBefore = JSON.stringify(acked)
 
@@ -340,19 +352,63 @@ async function checkReplies(env: RunEnv, now: number, f: typeof fetch, sleep?: (
     const line = ticked.length === 1 ? `✅ ${cleanName(ticked[0])} ticked.` : `✅ Ticked: ${ticked.map(cleanName).join(', ')}.`
     await sendWebhook(env.DISCORD_WEBHOOK_URL_2, { content: line }, { fetch: f, sleep })
   }
-  return { acked, note: ok ? `done replies ticked ${ticked.length}` : 'done replies: jarvis-data changed or refused the write; trying again next run' }
+  return { acked, note: ok ? `done replies ticked ${ticked.length}` : 'done replies: jarvis-data changed or refused the write; trying again next run', problem: null }
+}
+
+/** Discord's refusal in plain words (its JSON error code says which permission is missing). */
+async function discordProblem(res: Response): Promise<string> {
+  let code: number | undefined
+  try {
+    const j = (await res.json()) as { code?: unknown }
+    if (typeof j.code === 'number') code = j.code
+  } catch {
+    /* not JSON */
+  }
+  if (res.status === 401) return 'Discord said 401: the bot token is wrong or was reset. Redo steps 3 and 6 of docs/reminders-setup.md.'
+  if (res.status === 403 && code === 50013) return 'Discord said 403 (Missing Permissions): give the Jarvis reminders bot "Read Message History" in #reminders.'
+  if (res.status === 403) return `Discord said 403${code === 50001 ? ' (Missing Access)' : ''}: the Jarvis reminders bot can't see #reminders. In Discord: #reminders → Edit Channel → Permissions → add the bot with View Channel + Read Message History (or invite it to the server first).`
+  return `Discord said ${res.status}; trying again next run.`
+}
+
+interface ReplyProblem {
+  since: string
+  note: string
+}
+
+/**
+ * Remember whether `done` replies can be read. undefined = not checked this run (no open ping):
+ * keep what we knew. A new problem posts one warning line in #reminders; a read that works clears it.
+ * KV writes only on change. Returns the problem still standing, or null.
+ */
+async function noteReplyProblem(env: RunEnv, problem: string | null | undefined, now: number, f: typeof fetch, sleep?: (ms: number) => Promise<void>): Promise<string | null> {
+  const kv = env.REMINDERS_KV
+  const stored = parse<ReplyProblem>(await kv.get(KV_REPLY_PROBLEM))
+  if (problem === undefined) return stored?.note ?? null
+  if (problem === null) {
+    if (stored) await kv.delete(KV_REPLY_PROBLEM)
+    return null
+  }
+  const note = redact(problem, env.DISCORD_WEBHOOK_URL_2).slice(0, 300)
+  if (stored?.note === note) return note
+  await kv.put(KV_REPLY_PROBLEM, JSON.stringify({ since: stored?.since ?? new Date(now).toISOString(), note }))
+  if (!stored) {
+    await sendWebhook(env.DISCORD_WEBHOOK_URL_2, { content: `⚠️ Jarvis can't read replies here, so replying done won't tick anything yet. ${note}` }, { fetch: f, sleep })
+  }
+  return note
 }
 
 const cleanName = (s: string) => cleanText(s, 60) || 'Untitled'
 
-/** What GET /health says: only the last-run time. */
-export async function healthBody(kv: KvLike): Promise<{ lastRun: string | null }> {
-  return { lastRun: (await kv.get(KV_LAST_RUN)) ?? null }
+/** What GET /health says: the last-run time, and (only while it is broken) why `done` replies can't be read. */
+export async function healthBody(kv: KvLike): Promise<{ lastRun: string | null; doneReplies?: ReplyProblem }> {
+  const lastRun = (await kv.get(KV_LAST_RUN)) ?? null
+  const problem = parse<ReplyProblem>(await kv.get(KV_REPLY_PROBLEM))
+  return problem?.note ? { lastRun, doneReplies: { since: problem.since, note: problem.note } } : { lastRun }
 }
 
 const JSON_HEADERS = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }
 
-/** The only page: GET /health, open to anyone, {"lastRun": ...}. No secrets, no reminders. */
+/** The only page: GET /health, open to anyone, {"lastRun": ...} (+ doneReplies while broken). No secrets, no reminders. */
 export async function handleRequest(request: Request, kv: KvLike): Promise<Response> {
   const url = new URL(request.url)
   if (request.method === 'GET' && url.pathname === '/health') return new Response(JSON.stringify(await healthBody(kv)), { headers: JSON_HEADERS })

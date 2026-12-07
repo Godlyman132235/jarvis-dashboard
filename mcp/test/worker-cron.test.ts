@@ -1,6 +1,6 @@
 // The reminders timer (worker-cron/): fake GitHub, fake Discord, fake KV. No live calls, no real secrets.
 import { describe, expect, it } from 'vitest'
-import { handleRequest, KV_LAST_RUN, KV_SENT, runReminders, SENT_TTL_S, type KvLike, type RunEnv } from '../../worker-cron/src/run'
+import { handleRequest, healthBody, KV_LAST_RUN, KV_SENT, runReminders, SENT_TTL_S, type KvLike, type RunEnv } from '../../worker-cron/src/run'
 import { planReminders } from '../../app/src/lib/reminders'
 import type { Queue } from '../../app/src/lib/remindersend'
 
@@ -21,6 +21,10 @@ class FakeKv implements KvLike {
     this.ops.push(`put ${k}`)
     this.data.set(k, v)
     this.ttl.set(k, o?.expirationTtl)
+  }
+  async delete(k: string) {
+    this.ops.push(`delete ${k}`)
+    this.data.delete(k)
   }
 }
 
@@ -198,7 +202,7 @@ describe('reply done', () => {
   const laundry = { id: 't1', title: 'Laundry', desc: null, due: '2026-12-01', dueTime: null, priority: 4 as const, categories: [], labels: [], section: null, repeat: null, subtasks: [], done: false, doneAt: null, created: OLD, updated: OLD, remind: { time: '17:00', every: 30 as const } }
   const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64')
 
-  function world(o: { owner?: string; putStatus?: number } = {}) {
+  function world(o: { owner?: string; putStatus?: number; channel?: { status: number; code?: number } } = {}) {
     const kv = new FakeKv()
     const files: Record<string, string> = { 'todos/items.json': JSON.stringify([laundry]), 'habits/log.json': '{}' }
     let queue: Queue = planReminders({ blocks: [], todos: [laundry], habits: [], habitLog: {}, now: P('2026-12-01', '16:00') })
@@ -226,6 +230,7 @@ describe('reply done', () => {
         return files[path] ? new Response(JSON.stringify({ sha: 'abc', content: b64(files[path]) })) : new Response('{}', { status: 404 })
       }
       if (u.includes('/channels/')) {
+        if (o.channel && o.channel.status !== 200) return new Response(JSON.stringify({ message: 'nope', code: o.channel.code ?? 0 }), { status: o.channel.status })
         // like Discord: up to `limit` messages after `after`, newest first
         const q = new URL(u).searchParams
         const after = BigInt(q.get('after') ?? '0')
@@ -241,8 +246,43 @@ describe('reply done', () => {
     const env: RunEnv = { JARVIS_READ_TOKEN: TOKEN, DISCORD_WEBHOOK_URL_2: WEBHOOK, JARVIS_DATA_REPO: 'me/jarvis-data', REMINDERS_KV: kv, DISCORD_BOT_TOKEN: BOT, JARVIS_WRITE_TOKEN: WRITE, ...(o.owner ? { DISCORD_OWNER_ID: o.owner } : {}) }
     const run = (hm: string) => runReminders(env, { now: P('2026-12-01', hm), fetch: f, sleep })
     const reply = (content: string, to: string, author: { id: string; bot?: boolean } = { id: '42' }, extra = {}) => replies.push({ id: String(++msgId), content, author, message_reference: { message_id: to }, ...extra })
-    return { kv, files, posts, puts, reads, calls, run, reply, env, setQueue: (q: Queue) => (queue = q), lastPingId: () => String(msgId), filler: (n: number) => { for (let k = 0; k < n; k++) replies.push({ id: String(++msgId), content: 'chat', author: { id: '42' } }) } }
+    return { kv, files, posts, puts, reads, calls, run, reply, env, o, setQueue: (q: Queue) => (queue = q), lastPingId: () => String(msgId), filler: (n: number) => { for (let k = 0; k < n; k++) replies.push({ id: String(++msgId), content: 'chat', author: { id: '42' } }) } }
   }
+
+  it('bot locked out of #reminders (403): one warning in Discord, no "reply done" hint, shown on /health, cleared once fixed', async () => {
+    const w = world({ channel: { status: 403, code: 50001 } })
+    await w.run('17:00') // the ping (hint on: nothing known to be wrong yet)
+    const r = await w.run('17:05')
+    expect(r.note).toContain("can't see #reminders")
+    const warn = w.posts.filter((p) => p.content.startsWith('⚠️'))
+    expect(warn).toHaveLength(1)
+    expect(warn[0].content).toContain('Edit Channel → Permissions')
+    expect(warn[0].content).not.toContain(BOT)
+    expect(warn[0].mentions).toEqual({ parse: [] })
+    await w.run('17:10')
+    expect(w.posts.filter((p) => p.content.startsWith('⚠️'))).toHaveLength(1) // said once, not every 5 minutes
+    await w.run('17:30') // the repeat: no hint while replies can't be read
+    const repeat = w.posts.find((p) => p.content.includes('still not done'))!
+    expect(repeat.content).not.toContain('Reply **done**')
+    const h = await healthBody(w.kv)
+    expect(h.doneReplies?.note).toContain('(Missing Access)')
+    expect(h.doneReplies?.since).toBe(new Date(P('2026-12-01', '17:05')).toISOString())
+    // Sahaj fixes the permission: the next read works, the problem is gone, the hint is back
+    w.o.channel = { status: 200 }
+    await w.run('17:35')
+    expect(await healthBody(w.kv)).toEqual({ lastRun: new Date(P('2026-12-01', '17:35')).toISOString() })
+    await w.run('18:00')
+    expect(w.posts.at(-1)!.content).toContain('Reply **done** to tick it.')
+  })
+
+  it('missing Read Message History (403, code 50013) and a reset token (401) get their own plain fix', async () => {
+    const a = world({ channel: { status: 403, code: 50013 } })
+    await a.run('17:00')
+    expect((await a.run('17:05')).note).toContain('Read Message History')
+    const b = world({ channel: { status: 401 } })
+    await b.run('17:00')
+    expect((await b.run('17:05')).note).toContain('bot token is wrong or was reset')
+  })
 
   it('pings at 17:00 with the reply hint, asks Discord for the message id and remembers it', async () => {
     const w = world()

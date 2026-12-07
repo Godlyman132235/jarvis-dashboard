@@ -126,6 +126,16 @@ describe('reminders timer heartbeat', () => {
     expect(r.status).toBe('bad')
     expect(r.detail).toMatch(/did not answer/)
   })
+  it('a working timer that cannot read done replies is a warning with the fix', async () => {
+    const now = new Date('2026-12-07T08:00:00Z')
+    const r = healthOf({ ...none, reminders: { lastRun: ago(now, 2 / 60), doneReplies: "Discord said 403: the Jarvis reminders bot can't see #reminders." } }, now).reminders
+    expect(r).toMatchObject({ status: 'warn', label: 'Reply done is not working' })
+    expect(r.detail).toContain("can't see #reminders")
+    const body = { lastRun: '2026-12-07T07:58:00Z', doneReplies: { since: '2026-12-05T11:45:00Z', note: 'Discord said 403.' } }
+    const f = (async () => new Response(JSON.stringify(body))) as unknown as typeof fetch
+    expect(await heartbeat('https://x.workers.dev/health', f)).toEqual({ lastRun: '2026-12-07T07:58:00.000Z', doneReplies: 'Discord said 403.' })
+  })
+
   it('heartbeat(): reads only {lastRun}; empty address = not set up; failures never throw', async () => {
     const ok = (async () => new Response(JSON.stringify({ lastRun: '2026-11-26T05:58:00.000Z' }))) as unknown as typeof fetch
     expect(await heartbeat('', ok)).toBeNull()
