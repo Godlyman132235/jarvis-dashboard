@@ -38,7 +38,7 @@ export interface HealthInputs {
   prices: { newest: string } | null
   alerts: { lastRun: string; held?: number } | null
   /** the reminders timer's heartbeat (its /health page). null = no address saved yet; lastRun null = it did not answer */
-  reminders: { lastRun: string | null; problem?: string; doneReplies?: string } | null
+  reminders: { lastRun: string | null; problem?: string } | null
   /** newest summaries day file: its Perth date and when it was written */
   summaries: { day: string; written: string } | null
   /** `written:` line of snapshot.md */
@@ -156,9 +156,7 @@ export function healthOf(i: HealthInputs, now: Date = new Date()): Health {
     const a = age(i.reminders.lastRun)
     const stopped = 'No heartbeat from the 5-minute timer. In Cloudflare, check the Worker "jarvis-reminders" is deployed and its secrets are set (JARVIS_READ_TOKEN may have expired).'
     reminders = a < T.remindersOkMin * 60000
-      ? i.reminders.doneReplies
-        ? { status: 'warn', label: 'Reply done is not working', at: i.reminders.lastRun, detail: i.reminders.doneReplies }
-        : { status: 'ok', label: `Checked ${ageText(a)}`, at: i.reminders.lastRun }
+      ? { status: 'ok', label: `Checked ${ageText(a)}`, at: i.reminders.lastRun }
       : a < T.remindersWarnMin * 60000
         ? { status: 'warn', label: `Reminders timer stopped (last check ${ageText(a)})`, at: i.reminders.lastRun, detail: stopped }
         : { status: 'bad', label: `Reminders timer stopped (last check ${ageText(a)})`, at: i.reminders.lastRun, detail: stopped }
@@ -209,11 +207,9 @@ export async function heartbeat(url: string | null | undefined, f: typeof fetch 
   try {
     const res = await f(u, { cache: 'no-store', signal: AbortSignal.timeout(8000) })
     if (!res.ok) return { lastRun: null, problem: `Its health page answered HTTP ${res.status}. Check the address in Settings → Alerts.` }
-    const body = (await res.json()) as { lastRun?: unknown; doneReplies?: { note?: unknown } }
+    const body = (await res.json()) as { lastRun?: unknown }
     const t = typeof body.lastRun === 'string' ? Date.parse(body.lastRun) : NaN
-    const note = body.doneReplies?.note
-    const doneReplies = typeof note === 'string' && note.trim() ? { doneReplies: note.slice(0, 300) } : {}
-    return Number.isFinite(t) ? { lastRun: new Date(t).toISOString(), ...doneReplies } : { lastRun: null, problem: 'The timer is deployed but has not saved a heartbeat yet. Wait 5 minutes, then check again.' }
+    return Number.isFinite(t) ? { lastRun: new Date(t).toISOString() } : { lastRun: null, problem: 'The timer is deployed but has not saved a heartbeat yet. Wait 5 minutes, then check again.' }
   } catch {
     return { lastRun: null, problem: 'Its health page did not answer. Check the address in Settings → Alerts and that the Worker is deployed.' }
   }

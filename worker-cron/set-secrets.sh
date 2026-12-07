@@ -1,5 +1,5 @@
 #!/bin/bash
-# Saves the reminders timer's secrets on Cloudflare under the right names (Part 2c; Part 3e adds the optional 'reply done' ones).
+# Saves the reminders timer's two secrets on Cloudflare under the right names (Part 2c).
 # Run it in the Mac Terminal app:  cd ~/Developer/jarvis-dashboard/worker-cron && npm run secrets
 # It asks for each value (hidden while you paste), checks it looks right, then sends it to
 # Cloudflare through stdin, so the value never becomes a secret's name and never shows on screen.
@@ -60,17 +60,6 @@ while :; do
   need DISCORD_WEBHOOK_URL_2 "$V" && break
 done
 save DISCORD_WEBHOOK_URL_2 "$V" address; unset V
-
-echo
-echo "For 'reply done' (optional, see docs/reminders-setup.md, 'Reply done to tick'):"
-V="$(ask 'Paste the Discord BOT token (from the Bot page, three parts with dots), then press Return:' '^[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{20,}$' 'letters and numbers with two dots')"
-save DISCORD_BOT_TOKEN "$V" 'bot token'; unset V
-
-V="$(ask 'Paste the READ-AND-WRITE GitHub token jarvis-reminders-write (starts with github_pat_), then press Return:' '^github_pat_[A-Za-z0-9_]{20,}$' 'github_pat_')"
-save JARVIS_WRITE_TOKEN "$V" token; unset V
-
-V="$(ask 'Only count YOUR replies? Paste your Discord user ID (numbers only), or press Return to skip:' '^[0-9]{15,22}$' 'numbers only')"
-save DISCORD_OWNER_ID "$V" 'user ID'; unset V
 
 echo
 echo "Secrets now on Cloudflare (names only):"

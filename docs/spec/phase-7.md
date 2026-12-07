@@ -64,22 +64,14 @@ pauses everything.
   times, at most 12 a day, stopping at sleep. A to-do not done keeps going each day at its
   reminder time (overdue); a habit only on its own day. Items `chain` = the first one's id,
   `n` = repeat number. Planned inside the 48 h queue like everything else.
-- **Reply "done"** (Discord #reminders): a reply to a to-do/habit ping whose text starts with
-  `done` ticks it. `done` alone = everything in that ping; `done laundry` = only the ones
-  whose name has words starting with the words after `done` (3+ letters; shorter words like
-  "it" name nothing, so `done it` = all; a name with "and" is tried whole before splitting). The Worker reads replies with a free Discord
-  bot (read-only: View Channel + Read Message History, Message Content toggle on; channel
-  found from the webhook itself), only while a ping is open (≤ 48 h), reading only messages
-  newer than the last one it read (KV `seen`, ≤ 3 pages of 100 a run); KV writes only on change.
-  On a match it ticks the to-do in `todos/items.json` (repeating ones move to their next
-  date, as in the app) or the habit in `habits/log.json`, with `JARVIS_WRITE_TOKEN`
-  (Contents read/write on jarvis-data only; conditional write on the file's sha, retried
-  next run on a clash), remembers the chain in KV so no repeat is sent, and posts one line
-  "✅ Laundry ticked." Bots, webhooks and (if `DISCORD_OWNER_ID` is set) other people are
-  ignored. Ticking in the app also stops repeats (the queue is replanned).
+- **Stopping repeats**: only by ticking in Jarvis (app, Mac app, phone or Jarvis/MCP). The queue
+  is replanned on the tick, and before each to-do/habit send the Worker re-reads
+  `todos/items.json` / `habits/log.json` and drops anything done, deleted or (repeating) moved
+  to its next date. ("Reply done" in Discord was built, then removed on 7 Dec 2026 at Sahaj's
+  request: the Worker never reads Discord and never writes to GitHub.)
 - **Text** (no mentions, ever): "⏰ Laundry, not done yet (due today)"; repeats "⏰ Laundry,
   still not done (reminder 3)"; held "(was due 17:00)"; habits "⏰ Habits not ticked yet:
-  Read, Gym"; a ping with to-dos/habits ends "Reply done to tick it."
+  Read, Gym".
 
 ## Discord client (`app/src/lib/discord.ts`)
 `allowed_mentions {parse: []}` always (feed text must never ping); only the 15% wake line uses
@@ -97,8 +89,8 @@ DST-change day in New York and Sydney; alert thresholds 4.99/5.00/14.99/15.00, b
 hold/release, dedupe, suspect skip, mention stripping, 429 retry; reminders: lead time,
 routine skipped, held to-do, habit only unticked, no duplicates on double trigger, snooze;
 Part 3: date-only to-do, ticked on another device, held by school, edited after due, `before`
-follows a moved time, two habits one time, repeats skip quiet time and cap at 12, reply
-`done` / `done <name>` / other text / bot author / stranger with owner set, write clash retry.
+follows a moved time, two habits one time, repeats skip quiet time and cap at 12, a tick in
+Jarvis after the queue was built stops the next repeat (done, deleted, repeating moved on).
 
 **Checks (Sahaj):**
 - [ ] 5% test at 23:00 arrives 07:45

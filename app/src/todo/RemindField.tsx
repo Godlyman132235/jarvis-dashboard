@@ -1,5 +1,5 @@
 // "Remind me on Discord if not done": when to ping (No / two quick times / 1 h before / Custom) and
-// how often to repeat until Sahaj replies "done". Shared by New task, the task editor and Habits
+// how often to repeat until Sahaj ticks it in Jarvis. Shared by New task, the task editor and Habits
 // (docs/spec/phase-7.md "Reminders"). A to-do passes its TodoRemind (undefined = never touched,
 // null = No); a habit passes {time, every} built from remindAt / remindEvery and has no "1 h before".
 import { useEffect, useState, type ReactNode } from 'react'
@@ -173,7 +173,7 @@ export function RemindField({ id, value, onChange, todo, habitDays }: Props) {
         {(value || (value === undefined && todo?.dueTime)) && (
           <div className="grid gap-1.5">
             <span id={`${id}-every`} className="text-[12px] text-mute">
-              Repeat until I reply done
+              Repeat until I tick it
             </span>
             <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={`${id}-every`}>
               {[null, ...REPEAT_EVERY].map((n) => (

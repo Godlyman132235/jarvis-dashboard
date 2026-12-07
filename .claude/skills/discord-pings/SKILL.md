@@ -13,11 +13,9 @@ advice; never invent a number; free only; secrets never in the repo or logs.
   (underscore before the 2), `JARVIS_GITHUB_TOKEN` (read/write jarvis-data; was missing on
   26 Nov), optional `ALPHAVANTAGE_API_KEY`.
 - Cloudflare Worker secrets (`npm run secrets` in worker-cron/): `DISCORD_WEBHOOK_URL_2`,
-  `JARVIS_READ_TOKEN` (read-only fine-grained token, Contents: read on jarvis-data),
-  `DISCORD_BOT_TOKEN` (read-only bot for `done` replies: View Channel + Read Message History,
-  Message Content toggle) and `JARVIS_WRITE_TOKEN` (Contents read/write on jarvis-data, only
-  used to tick what a `done` reply names). Optional var `DISCORD_OWNER_ID`. KV namespace for
-  sent ids and open pings. Never commit `.dev.vars`. Bot tokens are passwords like webhooks.
+  `JARVIS_READ_TOKEN` (read-only fine-grained token, Contents: read on jarvis-data). KV
+  namespace for sent ids + heartbeat. Never commit `.dev.vars`. No Discord bot and no write
+  token: "reply done" was removed 7 Dec 2026 (Sahaj's choice); repeats stop only by ticking in Jarvis.
 - A webhook URL is a password: never print it (log `webhook …***`), never put it in an
   error message, regenerate in Discord if it leaks. 404 from Discord = webhook deleted: stop.
 
@@ -38,8 +36,7 @@ Strip markdown, links and `@`/`<@…>` from feed text (story titles are untruste
 - Reminders: Cloudflare Worker cron every 5 min (`worker-cron/`). Free plan: 10 ms CPU,
   50 subrequests, 5 cron triggers: read only `reminders/queue.json`, `alerts/settings.json`,
   `schedule/terms.json`.
-  Also (Part 3): 1 Discord read of replies while a ping is open; on `done`, tick in
-  `todos/items.json` / `habits/log.json` (sha-conditional write) and post one "✅ ticked" line. Skills: workers-best-practices, wrangler, workers-profiling.
+  Before a to-do/habit send it re-reads `todos/items.json` / `habits/log.json` (drop ticked). Skills: workers-best-practices, wrangler, workers-profiling.
 - Actions budget ≈ 2,000 min/month; keep total ≈ 1,300 (news 2-hourly, map 6-hourly).
 
 ## Quiet hours (Perth; compute from `ROUTINE`/`routineAt`, NOT stored blocks)

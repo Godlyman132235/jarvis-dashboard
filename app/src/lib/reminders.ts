@@ -6,8 +6,8 @@
 //  - a block, `remindLead` minutes before it starts (routine and all-day blocks never; remindMin null = none)
 //  - a to-do at its reminder time (todoRemind: own time, minutes before dueTime, or dueTime), not done
 //  - each habit at its own remindAt; habits sharing a time on a day come in one message
-//  - "repeat until done": again every 15/30/60 min in free time (max 12 a day), until ticked or a
-//    `done` reply in Discord (the Worker remembers that chain and sends no more of it)
+//  - "repeat until done": again every 15/30/60 min in free time (max 12 a day), until it is ticked
+//    in Jarvis (the Worker re-reads todos/items.json and habits/log.json before each send)
 // Quiet hours (00-core B1.5, quiet.ts) decide each item once, from its due time:
 //  - block reminder: dropped when Sahaj is not free
 //  - to-do: held to the next free time, text "(was due 10:00)"

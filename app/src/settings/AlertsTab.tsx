@@ -157,8 +157,6 @@ interface Runs {
   alerts: string | null
   timer: string | null
   problem: string | null
-  /** why `done` replies in Discord can't be read (from the timer's /health), or null */
-  replies: string | null
   checked: string | null
 }
 
@@ -180,7 +178,7 @@ function Status() {
       }
     }
     const hb = await heartbeat(address)
-    setRuns({ alerts, timer: hb?.lastRun ?? null, problem: hb && !hb.lastRun ? hb.problem ?? null : null, replies: hb?.doneReplies ?? null, checked: new Date().toISOString() })
+    setRuns({ alerts, timer: hb?.lastRun ?? null, problem: hb && !hb.lastRun ? hb.problem ?? null : null, checked: new Date().toISOString() })
   }, [])
   useEffect(() => { void check(url) }, [check, url])
 
@@ -197,12 +195,6 @@ function Status() {
           <dd className="m-0">
             {!runs ? 'Checking…' : !url.trim() ? '[NO DATA: reminders timer not set up]' : runs.timer ? asOfLabel(runs.timer) : runs.problem ?? '[NO DATA: the timer did not answer]'}
           </dd>
-          {runs?.replies && (
-            <>
-              <dt className="text-mute">Reply done</dt>
-              <dd className="m-0 text-arc-hot" role="alert">Not working: {runs.replies}</dd>
-            </>
-          )}
         </dl>
         <form
           className="mt-4 grid max-w-xl gap-2"
