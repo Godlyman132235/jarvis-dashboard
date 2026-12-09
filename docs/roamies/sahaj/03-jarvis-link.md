@@ -1,7 +1,7 @@
 # 03 Jarvis link (Roamies <-> Jarvis dashboard)
 
-Status: **options only. Sahaj must confirm before any code is built.**
-This changes his 26 Nov decision ("the Ask Jarvis bar stays a request queue, no live Roamies chat").
+Status: **Decided 9 Dec 2026: Option A now, Option B later** (replaces his 26 Nov "bar stays a plain queue" decision).
+The "malleable" dashboard part below still needs his yes before any code.
 
 ## What exists today (dashboard repo, merged)
 - `jarvis-mcp` (dashboard `mcp/`): tools Roamies already uses through `~/Roamies/Data/mcp.json`:
