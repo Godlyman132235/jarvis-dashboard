@@ -16,6 +16,7 @@ middleware.js (password lock), vercel.json (hosting), mcp/ (jarvis-mcp),
 jobs/ (GitHub Actions scripts), tauri/ (Mac app, menu bar), widgets/ (iPhone Scriptable
 widget), docs/spec/ (the spec), docs/mac-app.md + docs/widget-setup.md (Sahaj's guides).
 Data lives in the separate private repo jarvis-data (shapes in 00-core B3).
+Roamies fork (Phase 9): its context files are in docs/roamies/ (CLAUDE.md + sahaj/01-06); read 03-jarvis-link.md before any bar-to-Roamies or layout work.
 Phase order: 0 set-up, 1 look+home+todo+habits, 2 Jarvis connection, 3 schedule,
 4 finance, 5 news, 6 map, 7 alerts, 8 Mac app+widget, 9 Roamies fork.
 When this file and a phase file disagree, the phase file wins for that phase's detail.
