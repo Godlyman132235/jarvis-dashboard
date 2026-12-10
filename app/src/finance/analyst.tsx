@@ -93,7 +93,7 @@ export function ResearchNumbers({ symbol, r, why, div, price, currency }: { symb
 export function Headlines({ stories, outlets, builtAt, error, title = 'Latest headlines' }: { stories: Story[]; outlets: Map<string, Outlet>; builtAt: string | null; error: string | null; title?: string }) {
   return (
     <Box label="Latest headlines">
-      <Head title={title} source={builtAt ? `Jarvis news · built ${asOfLabel(builtAt)} · bar scored by Alpha Vantage` : 'Jarvis news'} />
+      <Head title={title} source={builtAt ? `Jarvis news · built ${asOfLabel(builtAt)} · bars scored by Alpha Vantage when available` : 'Jarvis news'} />
       {stories.length ? (
         <ul className="m-0 p-0">
           {stories.map((s) => {
@@ -149,7 +149,7 @@ export function SectorContext({ symbol, bench, sectorLine, move1y, benchMove, be
           <div><div className="truncate text-[10.5px] text-faint" title={bench.label}>{bench.label}</div><div className="num text-[14px]">{benchMove !== null ? <Move value={benchMove} /> : benchLoading ? <span className="ghost inline-block h-3 w-14" /> : <NoData reason="benchmark not answering" />}</div></div>
           <div><div className="text-[10.5px] text-faint">Difference</div><div className={`num text-[14px] ${tone(gap)}`}>{gap !== null ? `${gap > 0 ? '+' : gap < 0 ? '−' : ''}${Math.abs(gap).toFixed(1)} pts` : '—'}</div></div>
         </div>
-        <div className="mt-1 text-[10.5px] text-faint">Benchmark chosen from {bench.why}.</div>
+        <div className="mt-1 text-[10.5px] text-faint">Why this benchmark: {bench.why}.</div>
       </div>
       {peers.length > 0 ? (
         <div className="scroll-quiet overflow-x-auto">
@@ -199,7 +199,7 @@ export function BullBearBox({ symbol, name, bull, bear, skipped }: { symbol: str
         <Points pts={bear} side="bear" />
       </div></div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-rule px-3 py-2">
-        <button className="btn btn-quiet min-h-8! text-[12px]" onClick={ask} disabled={sent || already}>{sent || already ? 'Asked Jarvis ✓ (answer arrives as a card)' : 'Ask Jarvis for a written bull/bear case'}</button>
+        <button className="btn min-h-8! text-[12px]" onClick={ask} disabled={sent || already}>{sent || already ? 'Asked Jarvis ✓ (answer arrives as a card)' : 'Ask Jarvis for a written bull/bear case'}</button>
         <span className="text-[10.5px] text-faint">Each point is one measured fact. Facts near the middle go on neither side.{skipped.length ? ` Not checked (no data): ${skipped.join(', ')}.` : ''}</span>
       </div>
     </Box>

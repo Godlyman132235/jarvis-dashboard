@@ -216,6 +216,6 @@ export function benchmarkFor(symbol: string, industry: Industry | null, sector: 
     return { symbol: s, label: l, why: `Alpha Vantage sector: ${sector}` }
   }
   return asx
-    ? { symbol: '^AXJO', label: 'ASX 200', why: 'no sector known, so the whole ASX 200' }
-    : { symbol: 'SPY', label: 'S&P 500 (SPY fund)', why: 'no sector known, so the whole US market' }
+    ? { symbol: '^AXJO', label: 'ASX 200', why: 'sector not known (not on the watchlist, and no free ASX sector data), so the whole ASX 200' }
+    : { symbol: 'SPY', label: 'S&P 500 (SPY fund)', why: 'sector not known, so the whole US market' }
 }
