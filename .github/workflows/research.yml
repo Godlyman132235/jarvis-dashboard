@@ -1,0 +1,30 @@
+# Research job once a day, 06:37 Perth (Step 6, stock pages). Plain code: Alpha Vantage free tier
+# (1 earnings-calendar call + at most 18 company overviews; the news job uses 2 of the ~25 a day)
+# → research/stocks.json in jarvis-data. No model runs here.
+# Secrets (repo Settings → Secrets and variables → Actions):
+#   JARVIS_GITHUB_TOKEN    fine-grained token, Contents read/write on jarvis-data only (required)
+#   ALPHAVANTAGE_API_KEY   free key (without it the job fetches nothing and the page says "no data")
+name: research
+on:
+  schedule:
+    - cron: '37 22 * * *' # 06:37 Perth (UTC+8)
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: research
+  cancel-in-progress: false
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix mcp --no-audit --no-fund
+      - run: npm run research
+        env:
+          JARVIS_GITHUB_TOKEN: ${{ secrets.JARVIS_GITHUB_TOKEN }}
+          ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
