@@ -184,6 +184,7 @@ async function dividends(symbol) {
 }
 
 // ---------- private companies: SEC Form D (money raised without a stock-market listing) ----------
+// forms=D already returns D and D/A (amendments); "D,D/A" narrows it to amendments only (checked 10 Dec 2026)
 const VEHICLE = /\b(series|llc|l\.l\.c|fund|spv|vc|capital|partners|lp|l\.p|ventures|investors|holdings|opportunit(y|ies)|a series of)\b/i
 /** SEC full-text search hits → Form D rows; funds named after the company are marked as such. */
 export function normaliseFormD(raw, q, now = Date.now()) {
@@ -201,7 +202,7 @@ export function normaliseFormD(raw, q, now = Date.now()) {
 
 async function formD(q) {
   return cached(`formd:${q}`, 6 * 3600, async () =>
-    normaliseFormD(await getJson(`${SEC_EFTS}q=${encodeURIComponent(`"${q}"`)}&forms=D,D/A`, { ua: SEC_UA, ttl: 6 * 3600 }), q),
+    normaliseFormD(await getJson(`${SEC_EFTS}q=${encodeURIComponent(`"${q}"`)}&forms=D`, { ua: SEC_UA, ttl: 6 * 3600 }), q),
   )
 }
 
