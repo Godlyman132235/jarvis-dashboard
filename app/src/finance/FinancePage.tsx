@@ -14,6 +14,7 @@ import { Box, DelayedPill, Footer, Head, LivePrice, Move, QuoteCell, StalePill }
 import { Watchlist } from './Watchlist'
 import { usePopupOpen } from '../ui/popup'
 const StockPage = lazy(() => import('./StockPage'))
+const PrivatePage = lazy(() => import('./PrivatePage'))
 const Congress = lazy(() => import('./Congress'))
 
 const STRIP = [...INDEXES.map((i) => ({ symbol: i.symbol, label: i.short })), { symbol: 'AUDUSD=X', label: 'AUD/USD' }]
@@ -312,7 +313,7 @@ export default function FinancePage({ onSettings }: { onSettings: () => void }) 
       <CommandBar onOpen={setStock} inputRef={search} />
       {stock ? (
         <Suspense fallback={<div className="h-[60vh] animate-pulse rounded-[10px] bg-white/[0.02]" aria-label="Loading the stock page" />}>
-          <StockPage symbol={stock} onBack={() => setStock(null)} onOpen={setStock} />
+          {stock.startsWith('private:') ? <PrivatePage id={stock.slice(8)} onBack={() => setStock(null)} onOpen={setStock} /> : <StockPage symbol={stock} onBack={() => setStock(null)} onOpen={setStock} />}
         </Suspense>
       ) : (
         <>

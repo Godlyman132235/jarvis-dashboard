@@ -55,11 +55,11 @@ function ListedRow({ w, onOpen }: { w: WatchItem; onOpen: (s: string) => void })
   )
 }
 
-function PrivateRow({ w }: { w: WatchItem }) {
+function PrivateRow({ w, onOpen }: { w: WatchItem; onOpen: (s: string) => void }) {
   return (
     <tr className="group border-b border-rule/60 hover:bg-white/[0.03]">
       <td className="py-1.5 pr-2 pl-3 text-left"><span className="rounded-[4px] border border-rule-2 px-1 text-[10px] text-faint">private</span></td>
-      <td className="px-2 text-left font-sans text-[12.5px] text-ink">{w.name}</td>
+      <td className="px-2 text-left font-sans text-[12.5px]"><button className="text-left text-ink hover:text-arc-hot" onClick={() => onOpen(`private:${w.id}`)}>{w.name}</button></td>
       <td colSpan={3} className="px-2 text-left font-sans text-[11.5px] text-mute">
         <span className={w.ipo && /filed|priced|listed|expected/i.test(w.ipo) ? 'text-arc-hot' : ''}>IPO: {w.ipo ?? 'no filing found'}</span>
         <span className="text-faint"> · news only (no live price)</span>
@@ -144,7 +144,7 @@ export function Watchlist({ onOpen }: { onOpen: (s: string) => void }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((w) => (w.listed && w.ticker ? <ListedRow key={w.id} w={w} onOpen={onOpen} /> : <PrivateRow key={w.id} w={w} />))}
+              {rows.map((w) => (w.listed && w.ticker ? <ListedRow key={w.id} w={w} onOpen={onOpen} /> : <PrivateRow key={w.id} w={w} onOpen={onOpen} />))}
               {!rows.length && <tr><td colSpan={8} className="px-3 py-3 text-left font-sans text-[13px] text-faint">Nothing in {INDUSTRIES.find((i) => i.id === ind)!.label} yet. Add a company below.</td></tr>}
             </tbody>
           </table>

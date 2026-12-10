@@ -1,0 +1,82 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "research.stocks",
+  "title": "research/stocks.json — slow-changing company numbers from Alpha Vantage's free tier (Step 6, written daily by jobs/research.ts)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["built", "avDate", "avCalls", "note", "names"],
+  "definitions": {
+    "num": { "type": ["number", "null"] },
+    "date": { "type": ["string", "null"], "format": "date" },
+    "str": { "type": ["string", "null"] }
+  },
+  "properties": {
+    "built": { "type": "string", "format": "date-time" },
+    "avDate": { "type": ["string", "null"], "format": "date", "description": "Perth date Alpha Vantage was last called (once a day)" },
+    "avCalls": { "type": "integer", "minimum": 0 },
+    "note": { "type": ["string", "null"], "description": "last problem, e.g. free limit reached" },
+    "names": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z][A-Z0-9.^=-]{0,11}$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "overview": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["fetched", "source", "name", "sector", "industry", "currency", "marketCap", "eps", "peTrailing", "peForward", "peg", "beta", "dividendPerShare", "dividendYield", "exDividendDate", "targetPrice", "ratings", "profitMargin", "revenueGrowthYoY", "earningsGrowthYoY", "latestQuarter"],
+            "properties": {
+              "fetched": { "type": "string", "format": "date-time" },
+              "source": { "type": "string" },
+              "name": { "$ref": "#/definitions/str" },
+              "sector": { "$ref": "#/definitions/str" },
+              "industry": { "$ref": "#/definitions/str" },
+              "currency": { "$ref": "#/definitions/str" },
+              "marketCap": { "$ref": "#/definitions/num" },
+              "eps": { "$ref": "#/definitions/num" },
+              "peTrailing": { "$ref": "#/definitions/num" },
+              "peForward": { "$ref": "#/definitions/num" },
+              "peg": { "$ref": "#/definitions/num" },
+              "beta": { "$ref": "#/definitions/num" },
+              "dividendPerShare": { "$ref": "#/definitions/num" },
+              "dividendYield": { "$ref": "#/definitions/num" },
+              "exDividendDate": { "$ref": "#/definitions/date" },
+              "targetPrice": { "$ref": "#/definitions/num" },
+              "ratings": {
+                "type": ["object", "null"],
+                "additionalProperties": false,
+                "required": ["strongBuy", "buy", "hold", "sell", "strongSell"],
+                "properties": {
+                  "strongBuy": { "type": "number", "minimum": 0 },
+                  "buy": { "type": "number", "minimum": 0 },
+                  "hold": { "type": "number", "minimum": 0 },
+                  "sell": { "type": "number", "minimum": 0 },
+                  "strongSell": { "type": "number", "minimum": 0 }
+                }
+              },
+              "profitMargin": { "$ref": "#/definitions/num" },
+              "revenueGrowthYoY": { "$ref": "#/definitions/num" },
+              "earningsGrowthYoY": { "$ref": "#/definitions/num" },
+              "latestQuarter": { "$ref": "#/definitions/date" }
+            }
+          },
+          "earnings": {
+            "type": ["object", "null"],
+            "description": "null = Alpha Vantage lists no report in the next 3 months",
+            "additionalProperties": false,
+            "required": ["fetched", "source", "reportDate", "fiscalDateEnding", "estimate", "currency"],
+            "properties": {
+              "fetched": { "type": "string", "format": "date-time" },
+              "source": { "type": "string" },
+              "reportDate": { "type": "string", "format": "date" },
+              "fiscalDateEnding": { "$ref": "#/definitions/date" },
+              "estimate": { "$ref": "#/definitions/num" },
+              "currency": { "$ref": "#/definitions/str" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

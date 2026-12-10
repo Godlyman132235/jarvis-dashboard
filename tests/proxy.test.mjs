@@ -1,7 +1,7 @@
 // Price/filings proxy: fixed fixtures, no live calls.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { normaliseChart, parseForm4, slimFilings, handle, clearCache } from '../api/_lib/proxy.js'
+import { normaliseChart, normaliseDividends, normaliseFormD, parseForm4, slimFilings, handle, clearCache } from '../api/_lib/proxy.js'
 
 const chart = (meta, close = [10, null, 11], ts = [1, 2, 3]) => ({
   chart: { result: [{ meta, timestamp: ts, indicators: { quote: [{ close, open: close, high: close, low: close, volume: [5, 6, 7] }] } }] },
@@ -228,4 +228,42 @@ test('a ticker missing from the saved list + SEC refusing = a plain reason, not 
 test('slimTickers keeps clean tickers and whole-number CIKs only, first class wins', () => {
   const m = slimTickers({ 0: { cik_str: 320193, ticker: 'AAPL' }, 1: { cik_str: 1, ticker: 'BRK-B' }, 2: { cik_str: 2, ticker: 'AAPL' }, 3: { cik_str: 'x', ticker: 'BAD' }, 4: { cik_str: 5, ticker: '<script>' } })
   assert.deepEqual(m, { AAPL: 320193, 'BRK-B': 1 })
+})
+
+test('dividends: last 12 months summed, older and bad entries left out, source named', () => {
+  const now = Date.parse('2026-12-10T00:00:00Z')
+  const t = (d) => Date.parse(d) / 1000
+  const raw = { chart: { result: [{ meta: { currency: 'AUD' }, events: { dividends: {
+    a: { amount: 2.25, date: t('2025-02-19') }, // older than a year
+    b: { amount: 2.6, date: t('2026-02-20') },
+    c: { amount: 2.35, date: t('2026-08-19') },
+    d: { amount: -1, date: t('2026-09-01') }, // bad: ignored
+  } } }] } }
+  const d = normaliseDividends(raw, 'CBA.AX', now)
+  assert.equal(d.trailing12, 4.95)
+  assert.equal(d.count12, 2)
+  assert.deepEqual(d.last, { date: '2026-08-19', amount: 2.35 })
+  assert.equal(d.currency, 'AUD')
+  assert.match(d.source, /Yahoo Finance dividend history/)
+  // no dividends: null, never 0
+  const none = normaliseDividends({ chart: { result: [{ meta: { currency: 'USD' } }] } }, 'TSLA', now)
+  assert.equal(none.trailing12, null)
+  assert.equal(none.last, null)
+  assert.throws(() => normaliseDividends({ chart: { result: [] } }, 'X', now))
+})
+
+test('Form D: newest first, link built from the accession number, funds named after the company marked', () => {
+  const raw = { hits: { total: { value: 2 }, hits: [
+    { _id: '0001878888-21-000001:primary_doc.xml', _source: { display_names: ['MWSI VC Anduril Industries-I, LLC  (CIK 0001878888)'], ciks: ['0001878888'], file_date: '2021-08-18', form: 'D', biz_locations: ['Los Angeles, CA'] } },
+    { _id: '0001234567-24-000009:primary_doc.xml', _source: { display_names: ['Anduril Industries, Inc.  (CIK 0001234567)'], ciks: ['0001234567'], file_date: '2024-08-07', form: 'D', biz_locations: ['Costa Mesa, CA'] } },
+    { _id: 'junk', _source: {} },
+  ] } }
+  const d = normaliseFormD(raw, 'Anduril Industries', 0)
+  assert.equal(d.rows.length, 2)
+  assert.equal(d.rows[0].date, '2024-08-07')
+  assert.equal(d.rows[0].vehicle, false)
+  assert.equal(d.rows[0].name, 'Anduril Industries, Inc.')
+  assert.equal(d.rows[0].url, 'https://www.sec.gov/Archives/edgar/data/1234567/000123456724000009/0001234567-24-000009-index.htm')
+  assert.equal(d.rows[1].vehicle, true)
+  assert.match(d.source, /Form D/)
 })
