@@ -396,3 +396,11 @@ describe('runNews: most feeds down', () => {
     expect(meta.avNote).toMatch(/feeds were down/)
   })
 })
+
+describe('avDue: Alpha Vantage says the news feed is premium', () => {
+  it('waits a week before trying again, instead of spending calls every day', () => {
+    const prev = { built: NOW.toISOString(), feeds: [], avDate: '2026-11-25', avRuns: 0, avTries: 1, avAt: '2026-11-25T00:00:00Z', avNote: 'financial_markets: Thank you for using Alpha Vantage! This is a premium endpoint.' }
+    expect(avDue(prev, '2026-11-26', NOW)).toBe(false)
+    expect(avDue(prev, '2026-12-02', new Date('2026-12-02T01:00:00Z'))).toBe(true)
+  })
+})

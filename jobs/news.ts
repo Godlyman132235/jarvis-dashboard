@@ -34,6 +34,8 @@ interface Meta {
 
 /** Alpha Vantage: at most 2 good runs and 3 attempts a Perth day, at least 5 h apart (~25 free calls a day, shared with the research job). */
 export function avDue(prev: Meta | null | undefined, today: string, now: Date): boolean {
+  // the free key can't use the news feed (Alpha Vantage calls it premium): check again weekly, not daily
+  if (prev?.avNote && /premium/i.test(prev.avNote) && prev.avAt && now.getTime() - Date.parse(prev.avAt) < 7 * 86400_000) return false
   if (!prev || prev.avDate !== today) return true
   if ((prev.avRuns ?? 1) >= 2 || (prev.avTries ?? 1) >= 3) return false
   return !prev.avAt || now.getTime() - Date.parse(prev.avAt) >= 5 * 3600_000
