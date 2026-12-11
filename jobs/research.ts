@@ -1,5 +1,5 @@
 // Daily research job (Step 6, stock pages): Alpha Vantage free tier → research/stocks.json.
-// Budget: the free key allows about 25 calls a day; the news job uses 2. This job uses at most
+// Budget: the free key allows about 25 calls a day; the news job uses up to 6 (3 topics, twice a day). This job uses at most
 // 1 earnings-calendar call + MAX_OVERVIEWS overview calls, once a Perth day, and stops at the
 // first "limit reached" answer. Plain code, no model.
 // Run in GitHub Actions (JARVIS_GITHUB_TOKEN + ALPHAVANTAGE_API_KEY) or on the Mac: `npm run research`.
@@ -10,7 +10,7 @@ import { avRefusal, isUSListing, parseEarningsCsv, parseOverview, pickOverviewTa
 import { DataClient, noTokenHelp, readToken } from '../mcp/src/github'
 import { validate } from '../mcp/src/validate'
 
-export const MAX_OVERVIEWS = 18
+export const MAX_OVERVIEWS = 15
 const AV = 'https://www.alphavantage.co/query?'
 const PATH = 'research/stocks.json'
 

@@ -374,23 +374,23 @@ describe('research job', () => {
   })
 
   describe('the call budget', () => {
-    it('makes at most 1 + 18 calls even with 40 US watchlist names', async () => {
-      expect(MAX_OVERVIEWS).toBe(18)
+    it('makes at most 1 + 15 calls even with 40 US watchlist names', async () => {
+      expect(MAX_OVERVIEWS).toBe(15) // the news job may use up to 9 of the key's 25 calls a day (3 tries x 3 topics): 9 + 1 + 15 = 25
       const list = tickers(40)
       const { gh, data } = setup([], list.map((t) => watch(t)))
       const av = fakeAv()
       await go(data, av)
       expect(av.calendars()).toBe(1)
-      expect(av.overviews()).toHaveLength(18)
-      expect(av.calls.length).toBeLessThanOrEqual(1 + 18)
+      expect(av.overviews()).toHaveLength(15)
+      expect(av.calls.length).toBeLessThanOrEqual(1 + 15)
       const file = gh.json<ResearchFile>(PATH)
-      expect(file.avCalls).toBe(19)
+      expect(file.avCalls).toBe(16)
       expect(Object.keys(file.names)).toHaveLength(40) // every name gets its earnings entry (null here)
-      expect(Object.values(file.names).filter((n) => n.overview)).toHaveLength(18)
+      expect(Object.values(file.names).filter((n) => n.overview)).toHaveLength(15)
       expect(Object.values(file.names).every((n) => n.earnings === null)).toBe(true)
       expect(validate(PATH, file)).toBeNull()
       // never-fetched names go in alphabetical order
-      expect(av.overviews()).toEqual(list.slice(0, 18))
+      expect(av.overviews()).toEqual(list.slice(0, 15))
     })
 
     it('rotates through everyone over the following days (never-fetched first, then oldest)', async () => {
@@ -400,10 +400,15 @@ describe('research job', () => {
       for (let day = 0; day < 3; day++) {
         const av = fakeAv()
         await go(data, av, { now: new Date(NOW.getTime() + day * 24 * 3600_000) })
-        expect(av.calls.length).toBeLessThanOrEqual(19)
+        expect(av.calls.length).toBeLessThanOrEqual(1 + 15)
         seen.push(av.overviews())
       }
-      expect(seen[1].some((t) => seen[0].includes(t))).toBe(false) // day 2 goes to the 22 never fetched
+      expect(seen[0]).toHaveLength(15)
+      expect(seen[1]).toHaveLength(15)
+      expect(seen[1].some((t) => seen[0].includes(t))).toBe(false) // day 2 goes to 15 of the 25 never fetched
+      expect(seen[2].filter((t) => !seen[0].includes(t) && !seen[1].includes(t))).toHaveLength(10) // day 3: the last 10 never fetched, then the oldest 5 again
+      expect(seen[2].filter((t) => seen[0].includes(t))).toHaveLength(5) // ...topped up with the oldest copies (day 1's), not day 2's
+      expect(seen[2].some((t) => seen[1].includes(t))).toBe(false)
       expect(new Set(seen.flat()).size).toBe(40)
       expect(Object.values(gh.json<ResearchFile>(PATH).names).filter((n) => n.overview)).toHaveLength(40)
     })
@@ -434,9 +439,9 @@ describe('research job', () => {
       const av = fakeAv()
       await go(data, av)
       const asked = av.overviews()
-      expect(asked).toHaveLength(18)
+      expect(asked).toHaveLength(15)
       expect([...asked.slice(0, 2)].sort()).toEqual(['ZY', 'ZZ'])
-      expect(asked.slice(2)).toEqual(list.slice(0, 16)) // then the watchlist, alphabetically
+      expect(asked.slice(2)).toEqual(list.slice(0, 13)) // then the watchlist, alphabetically
       expect(asked.filter((t) => t === 'ZZ')).toHaveLength(1) // held + watched = one call
       const file = gh.json<ResearchFile>(PATH)
       expect(file.names.ZZ.overview).toBeTruthy()

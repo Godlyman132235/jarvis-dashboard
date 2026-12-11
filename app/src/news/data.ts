@@ -17,9 +17,12 @@ export interface Summary {
   written: string
 }
 
-interface Meta {
+export interface Meta {
   built: string
   stale?: boolean
+  avAt?: string | null
+  avNote?: string | null
+  avScored?: number
   feeds: { outlet: string; ok: boolean; count: number; error?: string }[]
   extraOutlets?: Record<string, string>
   sentiment?: string
@@ -80,6 +83,44 @@ function persist() {
 }
 
 /** News is stale when the job has not finished a run for 3 hours (a dead job, not just a failed fetch). */
+/**
+ * Story ids change when the news job regroups (or when the summary task read an older stories
+ * file), which used to orphan Claude's summaries and scores. A story with no summary of its own
+ * takes the summary that shares the most source links with its articles (at least one).
+ */
+export function attachByUrl(sums: Record<string, Summary>, stories: Pick<Story, 'id' | 'articles'>[]): Record<string, Summary> {
+  const byUrl = new Map<string, string[]>()
+  for (const [id, v] of Object.entries(sums)) for (const src of v.sources ?? []) byUrl.set(src.url, [...(byUrl.get(src.url) ?? []), id])
+  const out = { ...sums }
+  for (const st of stories) {
+    if (out[st.id]) continue
+    const votes = new Map<string, number>()
+    for (const a of st.articles) for (const id of byUrl.get(a.url) ?? []) votes.set(id, (votes.get(id) ?? 0) + 1)
+    const best = [...votes.entries()].sort((a, b) => b[1] - a[1] || (sums[b[0]].written ?? '').localeCompare(sums[a[0]].written ?? ''))[0]
+    if (best) out[st.id] = sums[best[0]]
+  }
+  return out
+}
+
+/** Why a finance card has no dots, in plain words (shown on hover/tap of "No score yet"). */
+export function noScoreWhy(meta: Pick<Meta, 'sentiment' | 'avNote' | 'avAt' | 'avScored'> | null, at: (iso: string) => string): string {
+  if (!meta) return 'No score yet: the news job has not reported in.'
+  if (meta.sentiment === 'none') return 'No score yet: the Alpha Vantage key is not set on GitHub, and Claude’s daily read has not scored this story.'
+  if (meta.avNote) return `No score yet. Alpha Vantage${meta.avAt ? ` (${at(meta.avAt)})` : ''} said: ${meta.avNote.replace(/[.\s]+$/, '')}. Claude’s daily read has not scored this story either.`
+  return 'No score yet: this story is not in Alpha Vantage’s feed, and Claude’s daily read has not scored it.'
+}
+
+/** news/meta.json without the refresh side effects of useNews (for every card's bar). */
+export function useNewsMeta(): Meta | null {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => state.meta,
+  )
+}
+
 export function isOld(meta: { built: string } | null, now = Date.now()): boolean {
   return !!meta && now - Date.parse(meta.built) > 3 * 3600_000
 }
@@ -110,7 +151,7 @@ export function refreshNews(): Promise<void> {
         if (s.data?.length && o.data?.length) {
           // keep only summaries of stories still listed, so the saved copy doesn't grow forever
           const ids = new Set(s.data.map((x) => x.id))
-          summaries = Object.fromEntries(Object.entries({ ...summaries, ...fresh }).filter(([k]) => ids.has(k)))
+          summaries = Object.fromEntries(Object.entries(attachByUrl({ ...summaries, ...fresh }, s.data)).filter(([k]) => ids.has(k)))
           const outlets = withExtras(o.data, m.data)
           set({ stories: freeStories(s.data, outlets), outlets, meta: m.data, source: 'jarvis-data', summarised: new Set(Object.keys(summaries)), error: null, stale: !!m.data?.stale || isOld(m.data) })
           sVersion++

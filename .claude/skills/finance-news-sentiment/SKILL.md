@@ -40,8 +40,14 @@ front and tone shown on a scale, not mixed into the words. Research only, not ad
   ("alphavantage" | "claude"), `tickers[]`.
 
 ## Limits
-- Alpha Vantage free tier is small (about 25 calls a day): batch tickers per call,
-  fetch once or twice a day, cache. If out of calls, show "No score yet".
+- Alpha Vantage free tier is small (about 25 calls a day, shared with the research job).
+  **Never list several tickers or topics in one call:** `tickers=A,B` and `topics=x,y` mean
+  articles about A **and** B at once, which returns nothing (this broke the bar until 11 Dec
+  2026). Use one topic per call (`financial_markets`, `economy_macro`, `earnings`,
+  `limit=1000`) and read each article's `ticker_sentiment` for our tickers. Keep only
+  articles that match Jarvis news (same URL or same event) or name our tickers. At most
+  twice a day; record Alpha Vantage's own message in news/meta.json `avNote`, and show
+  the reason on "No score yet".
 
 ## Tests
 Fixtures: score → label mapping at each band edge; per-ticker preferred over overall;

@@ -2,7 +2,8 @@
 // Neutral colours on purpose (no red/blue team colours); every dot names its outlet and rater.
 import { memo, useState } from 'react'
 import { leanDots, sentimentLabel, type Outlet, type Story } from './core'
-import { useSummary } from './data'
+import { asOfLabel } from '../lib/market'
+import { noScoreWhy, useNewsMeta, useSummary } from './data'
 
 export const TOPIC_LABEL: Record<Story['topic'], string> = {
   politics: 'Politics & policy', elections: 'Elections', conflict: 'Conflict & geopolitics', disaster: 'Disasters', economy: 'Economy', health: 'Public health', courts: 'Courts', other: 'Other',
@@ -82,6 +83,7 @@ export const LeanBar = memo(function LeanBar({ story, outlets, size = 'sm' }: { 
 
 /** Bearish ↔ bullish: one dot per scored article, plus who scored it. Never mixes the two scorers silently. */
 export const SentimentBar = memo(function SentimentBar({ story, outlets, claude, size = 'sm' }: { story: Pick<Story, 'articles'>; outlets: Map<string, Outlet>; claude?: { score: number; reason?: string | null } | null; size?: 'sm' | 'lg' }) {
+  const meta = useNewsMeta()
   const av = story.articles.filter((a) => a.sentimentBy === 'alphavantage' && typeof a.sentiment === 'number')
   const lg = size === 'lg'
   const pts = av.length
@@ -104,7 +106,7 @@ export const SentimentBar = memo(function SentimentBar({ story, outlets, claude,
         ))}
       </div>
       <span className={`shrink-0 text-faint ${lg ? 'text-[11px]' : 'text-[10px]'}`}>Bullish</span>
-      <span className="shrink-0 rounded-full border border-rule-2 px-1.5 text-[10px] leading-4 text-faint" title={by ? `Scored by ${by}` : 'No sentiment score yet: Alpha Vantage key not set, and the daily summary has not scored it'}>
+      <span className="shrink-0 rounded-full border border-rule-2 px-1.5 text-[10px] leading-4 text-faint" title={by ? `Scored by ${by}` : noScoreWhy(meta, (iso) => asOfLabel(iso))}>
         {by ?? 'No score yet'}
       </span>
     </div>

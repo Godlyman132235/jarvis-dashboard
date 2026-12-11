@@ -182,6 +182,20 @@ const CASES = {
   'news.meta': {
     good: { built: T, feeds: [{ outlet: 'abc-au', ok: true, count: 25 }], extraOutlets: {}, sentiment: 'none' },
     bad:  { feeds: [] },
+    more: [
+      { built: T, feeds: [], avRuns: -1 },
+      { built: T, feeds: [], avTries: 1.5 },
+      { built: T, feeds: [], avScored: -1 },
+      { built: T, feeds: [], avAt: 'yesterday' },
+      { built: T, feeds: [], avNote: 'x'.repeat(401) },
+      { built: T, feeds: [], avNote: 5 },
+    ],
+  },
+  'news.meta (Alpha Vantage runs)': {
+    schema: 'news.meta',
+    good: { built: T, tried: T, feeds: [], sentiment: 'alphavantage', avDate: '2026-11-26', avRuns: 1, avTries: 2, avAt: T, avNote: 'financial_markets: rate limit | earnings: 0 articles', avScored: 3 },
+    bad:  { built: T, feeds: [], avDate: '2026-11-26', avRuns: '1' },
+    more: [{ built: T, feeds: [], avDate: '2026-11-26', avRuns: 1, avTries: 1, avAt: T, avNote: null, avScored: 0, avExtra: true }],
   },
   'news.summary': {
     good: { short: 'The RBA left the cash rate unchanged, according to its statement.', long: null, framing: { left: null, right: null }, sentiment: null, sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T },
