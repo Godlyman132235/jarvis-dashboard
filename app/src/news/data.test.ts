@@ -1,7 +1,8 @@
 // Pure helpers of the news data layer: summaries that follow their stories by source link, and the
-// plain-English reason a finance card has no bearish/bullish score. No network, no browser storage.
+// plain-English reason a finance card has no bearish/bullish score, and Claude's per-source scores by article
+// link. No network, no browser storage.
 import { describe, expect, it } from 'vitest'
-import { attachByUrl, noScoreWhy, type Summary } from './data'
+import { attachByUrl, claudeByUrl, noScoreWhy, type Summary } from './data'
 import type { Article, Story } from './core'
 
 const sum = (short: string, urls: string[], written = '2026-11-26T01:00:00Z'): Summary => ({ short, sources: urls.map((url, i) => ({ outlet: `o${i}`, url })), written })
@@ -123,5 +124,91 @@ describe('noScoreWhy: the reason shown on "No score yet"', () => {
       noScoreWhy({ sentiment: 'alphavantage' }, at),
     ]
     expect(new Set(all).size).toBe(4)
+  })
+})
+
+describe('claudeByUrl: Claude’s per-source scores, found by article link', () => {
+  const W1 = '2026-11-25T01:00:00Z'
+  const W2 = '2026-11-26T01:00:00Z'
+  const withPer = (perSource: Summary['perSource'], written = W1): Summary => ({ short: 'x', sources: [], perSource, written })
+  const dot = (url: string, sentiment: number, outlet = 'Outlet') => ({ url, outlet, sentiment })
+
+  it('maps each article link to its score, outlet and when it was written', () => {
+    const m = claudeByUrl({ s1: withPer([dot(U(1), -0.4, 'ABC News'), dot(U(2), 0.35, 'SBS News')], W1) })
+    expect(m.size).toBe(2)
+    expect(m.get(U(1))).toEqual({ score: -0.4, outlet: 'ABC News', written: W1 })
+    expect(m.get(U(2))).toEqual({ score: 0.35, outlet: 'SBS News', written: W1 })
+    expect(m.get(U(3))).toBeUndefined()
+  })
+
+  it('collects scores from every summary, not just the first', () => {
+    const m = claudeByUrl({ a: withPer([dot(U(1), 0.1)]), b: withPer([dot(U(2), 0.2)]), c: withPer([dot(U(3), 0.3)]) })
+    expect([...m.keys()].sort()).toEqual([U(1), U(2), U(3)])
+  })
+
+  it('clamps to -1..1 and keeps the edges and zero', () => {
+    const m = claudeByUrl({ s1: withPer([dot(U(1), 1.7), dot(U(2), -3), dot(U(3), 1), dot(U(4), -1), dot(U(5), 0), dot(U(6), -0)]) })
+    expect(m.get(U(1))?.score).toBe(1)
+    expect(m.get(U(2))?.score).toBe(-1)
+    expect(m.get(U(3))?.score).toBe(1)
+    expect(m.get(U(4))?.score).toBe(-1)
+    expect(m.get(U(5))?.score).toBe(0) // a neutral read is a real score, not "no score"
+    expect(m.has(U(6))).toBe(true)
+  })
+
+  it('the newest written summary wins when two have scored the same article, whichever order they are listed in', () => {
+    const older = withPer([dot(U(1), -0.5, 'Old outlet')], W1)
+    const newer = withPer([dot(U(1), 0.6, 'New outlet')], W2)
+    for (const sums of [{ a: older, b: newer }, { b: newer, a: older }]) {
+      expect(claudeByUrl(sums).get(U(1))).toEqual({ score: 0.6, outlet: 'New outlet', written: W2 })
+    }
+    // an article only the older summary scored keeps that score
+    const m = claudeByUrl({ a: withPer([dot(U(1), -0.5), dot(U(2), 0.2)], W1), b: withPer([dot(U(1), 0.6)], W2) })
+    expect(m.get(U(1))?.score).toBe(0.6)
+    expect(m.get(U(2))).toEqual({ score: 0.2, outlet: 'Outlet', written: W1 })
+  })
+
+  it('a summary with no written time is treated as the oldest', () => {
+    const undated = { short: 'x', sources: [], perSource: [dot(U(1), -0.9, 'Undated')] } as unknown as Summary
+    const dated = withPer([dot(U(1), 0.4, 'Dated')], W1)
+    expect(claudeByUrl({ a: undated, b: dated }).get(U(1))?.score).toBe(0.4)
+    expect(claudeByUrl({ a: dated, b: undated }).get(U(1))?.score).toBe(0.4)
+    expect(claudeByUrl({ a: undated }).get(U(1))).toEqual({ score: -0.9, outlet: 'Undated', written: '' })
+  })
+
+  it('skips entries whose sentiment is not a real number (text, null, NaN, missing)', () => {
+    const bad = [
+      { url: U(1), outlet: 'a', sentiment: '0.4' },
+      { url: U(2), outlet: 'a', sentiment: null },
+      { url: U(3), outlet: 'a', sentiment: Number.NaN },
+      { url: U(4), outlet: 'a' },
+      { url: U(5), outlet: 'a', sentiment: true },
+    ] as unknown as Summary['perSource']
+    const m = claudeByUrl({ s1: withPer([...bad!, dot(U(6), 0.5)]) })
+    expect([...m.keys()]).toEqual([U(6)])
+  })
+
+  it('skips entries with no usable link, and null or junk list entries, without throwing', () => {
+    const junk = [null, undefined, 'x', 7, { outlet: 'a', sentiment: 0.1 }, { url: 5, outlet: 'a', sentiment: 0.1 }] as unknown as Summary['perSource']
+    const m = claudeByUrl({ s1: withPer([...junk!, dot(U(1), 0.2)]) })
+    expect([...m.keys()]).toEqual([U(1)])
+  })
+
+  it('one bad entry does not hide the good ones beside it, or the next summary', () => {
+    const m = claudeByUrl({ a: withPer([{ url: U(1), outlet: 'a', sentiment: Number.NaN }, dot(U(2), 0.2)]), b: withPer([dot(U(3), 0.3)]) })
+    expect([...m.keys()].sort()).toEqual([U(2), U(3)])
+  })
+
+  it('summaries with no perSource (world news, Alpha Vantage-scored stories, old files) add nothing', () => {
+    const plain: Summary = { short: 'x', sources: [{ outlet: 'o', url: U(1) }], written: W1 }
+    expect(claudeByUrl({}).size).toBe(0)
+    expect(claudeByUrl({ a: plain, b: withPer(null), c: withPer([]), d: withPer(undefined) }).size).toBe(0)
+  })
+
+  it('does not change what it is given', () => {
+    const sums = { a: withPer([dot(U(1), 5)]) }
+    const before = JSON.stringify(sums)
+    claudeByUrl(sums)
+    expect(JSON.stringify(sums)).toBe(before)
   })
 })

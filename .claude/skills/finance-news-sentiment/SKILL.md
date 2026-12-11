@@ -31,8 +31,13 @@ front and tone shown on a scale, not mixed into the words. Research only, not ad
   Their bands: <=−0.35 Bearish, −0.35..−0.15 Somewhat bearish, −0.15..0.15 Neutral,
   0.15..0.35 Somewhat bullish, >=0.35 Bullish. Prefer the per-ticker score when the
   card is about one ticker.
-- **Fallback** when no score exists: the 07:00 summary task may assign one with a
-  one-line reason, labelled "Claude's read" in the UI. Never mix the two silently.
+- **Alpha Vantage's news feed became premium-only** (live answer, 11 Dec 2026: "This is a
+  premium endpoint"), so on the free key it gives nothing; the news job then waits a week
+  before asking again. Its scores are used only if a key ever has access.
+- **Claude's read (the working source):** the 07:00 summary task scores EACH article of a
+  finance story from its headline + description (`perSource`: url, outlet, sentiment), one
+  dot per source, plus an overall `sentiment` with a one-line reason. Matched to articles by
+  URL, so scores survive story regrouping. Labelled "Claude's read". Never mix the two silently.
 - Each outlet covering the story is a dot (same pattern as the news source bar). Show
   the label and who scored it on hover/tap. No green/red team colours for outlets;
   bar end labels only.

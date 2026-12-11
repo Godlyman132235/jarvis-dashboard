@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-const KEYS = ['short', 'long', 'framing', 'sentiment', 'sentimentReason', 'sources', 'written']
+const KEYS = ['short', 'long', 'framing', 'sentiment', 'sentimentReason', 'perSource', 'sources', 'written']
 const isIso = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/.test(s) && !Number.isNaN(Date.parse(s))
 const strOrNull = (v, max) => v === null || (typeof v === 'string' && v.length <= max)
 /** BRIEF (aim 60-110) and FULL (aim 200-300) summaries; anything in between is neither */
@@ -67,12 +67,37 @@ export function checkDay(day, stories = null) {
     }
     if (s.sentiment !== undefined && s.sentiment !== null && !(typeof s.sentiment === 'number' && s.sentiment >= -1 && s.sentiment <= 1)) bad('"sentiment" must be a number from -1 to 1, or null')
     if (s.sentimentReason !== undefined && !strOrNull(s.sentimentReason, 200)) bad('"sentimentReason" must be text up to 200 characters, or null')
+    if (s.perSource !== undefined && s.perSource !== null && (!Array.isArray(s.perSource) || s.perSource.length > 30)) bad('"perSource" must be a list of up to 30 {"url", "outlet", "sentiment"}, or null')
+    else if (Array.isArray(s.perSource)) {
+      // shape is checked even without stories.json; one score per article
+      const seen = new Set()
+      for (const x of s.perSource) {
+        if (!x || typeof x !== 'object' || Object.keys(x).some((k) => !['url', 'outlet', 'sentiment'].includes(k)) || typeof x.url !== 'string' || !/^https?:\/\//.test(x.url) || typeof x.outlet !== 'string' || !x.outlet || !(typeof x.sentiment === 'number' && x.sentiment >= -1 && x.sentiment <= 1))
+          bad('each "perSource" entry is exactly {"url": http(s) address, "outlet": name, "sentiment": -1 to 1}')
+        else if (seen.has(x.url)) bad(`"perSource" scores ${x.url} twice: one score per article`)
+        else seen.add(x.url)
+      }
+    }
     const story = byId?.get(id)
     if (story) {
       const needs = story.section === 'finance' && !(story.articles ?? []).some((a) => a?.sentimentBy === 'alphavantage' && typeof a.sentiment === 'number')
       if (needs && typeof s.sentiment !== 'number') bad('finance story with no Alpha Vantage score: "sentiment" (-1 bearish .. 1 bullish) is required')
       if (needs && !(typeof s.sentimentReason === 'string' && s.sentimentReason.trim())) bad('finance story with no Alpha Vantage score: a one-line "sentimentReason" is required')
       if (!needs && s.sentiment != null) bad('"sentiment" is only for finance stories with no Alpha Vantage score; use null')
+      // one dot per source: every article of the story (up to 30) gets its own score
+      const own = [...new Map((story.articles ?? []).map((a) => [a.url, a])).values()].slice(-30)
+      if (needs) {
+        if (!Array.isArray(s.perSource)) bad('finance story with no Alpha Vantage score: "perSource" is required, one {"url", "outlet", "sentiment"} for each of the story\'s articles')
+        else {
+          const got = new Set(s.perSource.map((x) => x?.url))
+          const missing = own.filter((a) => !got.has(a.url))
+          if (missing.length) bad(`"perSource" is missing ${missing.length} of the story's articles, e.g. ${missing[0].url}`)
+        }
+      } else if (s.perSource != null) bad('"perSource" is only for finance stories with no Alpha Vantage score; use null')
+      if (Array.isArray(s.perSource)) {
+        const urls = new Set(own.map((a) => a.url))
+        for (const x of s.perSource) if (x && typeof x.url === 'string' && /^https?:\/\//.test(x.url) && !urls.has(x.url)) bad(`"perSource" url ${x.url} is not one of this story's articles`)
+      }
     }
     if (!Array.isArray(s.sources) || s.sources.length < 1 || s.sources.length > 12) bad('"sources" must list 1-12 {"outlet", "url"}, the story\'s own articles first')
     else {

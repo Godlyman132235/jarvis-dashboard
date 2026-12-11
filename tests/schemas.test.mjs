@@ -7,6 +7,9 @@ import { buildAjv, schemaIds, validateDataDir, MAP, DATA_DIR } from './validate.
 const T = '2026-11-23T01:00:00Z'
 // a minimal valid to-do; reminder cases spread it and change only `remind`
 const R = { id: 'r0', title: 'Laundry', priority: 4, categories: [], due: '2026-11-30', done: false, created: T, updated: T }
+// a minimal valid news summary (the perSource cases spread it and change only perSource), and n valid perSource entries
+const PS_ITEM = { short: 'Shares fell, according to the exchange.', sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T }
+const perSourceList = (n) => Array.from({ length: n }, (_, i) => ({ url: `https://news.example/${i}`, outlet: `Outlet ${i}`, sentiment: 0 }))
 
 // good = must validate; bad = must be rejected.
 const CASES = {
@@ -200,10 +203,53 @@ const CASES = {
   'news.summary': {
     good: { short: 'The RBA left the cash rate unchanged, according to its statement.', long: null, framing: { left: null, right: null }, sentiment: null, sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T },
     bad:  { short: 'The RBA left the cash rate unchanged.', sources: [], written: T },
+    more: [
+      // perSource: one dot per source (finance stories with no Alpha Vantage score)
+      { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: 1.5 }] },
+      { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: -1.01 }] },
+      { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: '0.2' }] },
+      { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: null }] },
+      { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News' }] },
+      { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', sentiment: 0.1 }] },
+      { ...PS_ITEM, perSource: [{ outlet: 'ABC News', sentiment: 0.1 }] },
+      { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: '', sentiment: 0.1 }] },
+      { ...PS_ITEM, perSource: [{ url: 'not a url', outlet: 'ABC News', sentiment: 0.1 }] },
+      { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: 0.1, reason: 'extra key' }] },
+      { ...PS_ITEM, perSource: [null] },
+      { ...PS_ITEM, perSource: 'ABC News: 0.1' },
+      { ...PS_ITEM, perSource: { url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: 0.1 } },
+      { ...PS_ITEM, perSource: perSourceList(31) },
+    ],
+  },
+  'news.summary (perSource)': {
+    schema: 'news.summary',
+    good: { ...PS_ITEM, long: null, framing: null, sentiment: -0.4, sentimentReason: 'Profit fell 12%, the company said.', perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: -1 }, { url: 'https://www.sbs.com.au/b', outlet: 'SBS News', sentiment: 1 }, { url: 'https://www.sbs.com.au/c', outlet: 'SBS News', sentiment: 0 }] },
+    bad:  { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: 1.0001 }] },
+  },
+  'news.summary (perSource null)': {
+    schema: 'news.summary',
+    good: { ...PS_ITEM, perSource: null },
+    bad:  { ...PS_ITEM, perSource: 'null' },
+  },
+  'news.summary (perSource 30 entries)': {
+    schema: 'news.summary',
+    good: { ...PS_ITEM, perSource: perSourceList(30) },
+    bad:  { ...PS_ITEM, perSource: perSourceList(31) },
   },
   'news.summaries.day': {
-    good: { written: T, items: { s1abc: { short: 'The RBA left the cash rate unchanged, according to its statement.', sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T } } },
+    good: { written: T, items: {
+      s1abc: { short: 'The RBA left the cash rate unchanged, according to its statement.', sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T },
+      s2abc: { ...PS_ITEM, sentiment: -0.4, sentimentReason: 'Profit fell 12%, the company said.', perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: -0.4 }, { url: 'https://www.sbs.com.au/b', outlet: 'SBS News', sentiment: 1 }] },
+      s3abc: { ...PS_ITEM, perSource: null },
+      s4abc: { ...PS_ITEM, perSource: perSourceList(30) },
+    } },
     bad:  { written: T, items: { 'not an id': { short: 'x', sources: [], written: T } } },
+    more: [
+      { written: T, items: { s1abc: { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: 2 }] } } },
+      { written: T, items: { s1abc: { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: 0.1, extra: true }] } } },
+      { written: T, items: { s1abc: { ...PS_ITEM, perSource: perSourceList(31) } } },
+      { written: T, items: { s1abc: PS_ITEM, s2abc: { ...PS_ITEM, perSource: 'nope' } } },
+    ],
   },
   'map.layer': {
     good: { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [142.4, 38.3] }, properties: { layer: 'natural', id: 'usgs:x1', title: 'M6.1 earthquake', place: 'off Honshu, Japan', time: T, severity: 2, value: 6.1, unit: 'magnitude', source: 'USGS', sourceUrl: 'https://earthquake.usgs.gov/x', asOf: T } }] },

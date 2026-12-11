@@ -6,7 +6,7 @@ Get ready (the checkout may be on a detached HEAD): in jarvis-data run `git fetc
 
 Pick the stories:
 1. Skip any story id already present in the last 7 day files news/summaries/YYYY-MM-DD.json. Never change an earlier summary.
-2. Summarise every remaining story in the top 120, best first; stories whose tickers[] include a holding or watchlist ticker come first.
+2. Summarise every remaining story in the top 120, best first; stories whose tickers[] include a holding or watchlist ticker come first, then the other finance stories (they carry the bar's scores).
 3. Give each story a tier before you start:
    - FULL (the important ones, at most 30): stories whose tickers[] include a holding or watchlist ticker; stories with the "Confirmed" badge or 3+ outlets; and the first 20 stories in stories.json order.
    - BRIEF: every other story.
@@ -27,12 +27,17 @@ Write each SUMMARY:
 - No loaded adjectives, no guessing motives, no predictions, no advice. Never buy/sell/hold, price targets or "you should". No filler: if the facts truly run out for a FULL story, write it as BRIEF (never invent to reach 200).
 - "short": 1–2 plain sentences (≤400 chars) for the news card; must not repeat the long text's first sentence word for word.
 - "framing" (when outlets on both sides covered it): one sentence each for how left-rated and right-rated outlets frame it, quoting their own words. Use null for a side with no coverage; null for both if no side differs.
-- REQUIRED for every finance story (section "finance") with no Alpha Vantage score (no article has sentimentBy "alphavantage"): "sentiment" −1..1 (bearish→bullish: −1 very bearish, −0.35 bearish, 0 neutral, 0.35 bullish, 1 very bullish, for the companies or market the story is about) and a one-line "sentimentReason" (≤200 chars) based only on the reported facts. The app shows it as "Claude's read" on the bearish↔bullish bar. The checker rejects a finance story without it. Every other story: both null.
+- REQUIRED for every finance story (section "finance") with no Alpha Vantage score (no article has sentimentBy "alphavantage"):
+  - "perSource": ONE DOT PER SOURCE on the app's bearish↔bullish bar. For EACH article in the story's articles[] (up to 30), {"url": that article's exact url, "outlet": its outlet name, "sentiment": −1..1}. Score that article's own headline and description only: how bearish or bullish that outlet's report is for the companies or market the story is about (−1 very bearish, −0.35 bearish, 0 neutral, 0.35 bullish, 1 very bullish). Different outlets may differ; do not copy one score to all. This needs no web access, so it is ALWAYS possible: never skip it because websites are blocked.
+  - "sentiment": your overall read for the story (same scale) and a one-line "sentimentReason" (≤200 chars) based only on the reported facts.
+  The app shows these as "Claude's read". The checker rejects a finance story without them. Every other story: "perSource", "sentiment" and "sentimentReason" are all null.
+- NEVER WRITE NOTHING: if web research is blocked or thin, still write BRIEF summaries (from the story's own headlines and descriptions, attributed to those outlets) and the finance scores above for every story you can. Stopping with zero summaries is a failure.
 - "sources": every free page you actually used: the story's own articles first, then the web pages you read (outlet name + exact https URL), at most 12.
 
 Output: ONE file for today (Perth date), news/summaries/YYYY-MM-DD.json, compact JSON (schemas/news.summaries.day.schema.json):
 {"written":"ISO time now","items":{"<story id>":SUMMARY,...}}; if today's file exists, add to its items. SUMMARY is exactly:
-{"short":"…","long":"…","framing":{"left":"…","right":"…"} or null,"sentiment":null,"sentimentReason":null,"sources":[{"outlet":"name","url":"https://…"}],"written":"ISO time now"}
+{"short":"…","long":"…","framing":{"left":"…","right":"…"} or null,"sentiment":null,"sentimentReason":null,"perSource":null,"sources":[{"outlet":"name","url":"https://…"}],"written":"ISO time now"}
+(finance stories with no Alpha Vantage score: "sentiment": 0.2, "sentimentReason": "…", "perSource": [{"url":"https://…","outlet":"CNBC","sentiment":0.3}, …one per article])
 Build each SUMMARY as an object with those named keys (never a list or positional values).
 Save the file every 20 stories, run the checker, then commit and push it ("summaries: {date} (partial, {n} so far)"), so a run that stops early still delivers what it wrote. A later run the same day adds to the same file.
 Before committing, run: node ../jarvis-dashboard/jobs/check-summaries.mjs news/summaries/YYYY-MM-DD.json news/stories.json (path to the jarvis-dashboard checkout may differ). It must print "ok"; if it lists problems, fix them and run it again. Never push a file that fails it.

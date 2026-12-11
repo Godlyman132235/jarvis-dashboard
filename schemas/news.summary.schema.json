@@ -86,6 +86,38 @@
     "written": {
       "type": "string",
       "format": "date-time"
+    },
+    "perSource": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "maxItems": 30,
+      "description": "finance only, when Alpha Vantage gave no score: Claude's read of EACH article in the story (one dot per source on the bearish↔bullish bar), from its headline and description",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "url",
+          "outlet",
+          "sentiment"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "outlet": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sentiment": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          }
+        }
+      }
     }
   }
 }

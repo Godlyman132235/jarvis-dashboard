@@ -13,6 +13,8 @@ export interface Summary {
   framing?: { left?: string | null; right?: string | null } | null
   sentiment?: number | null
   sentimentReason?: string | null
+  /** Claude's read of each article (finance stories with no Alpha Vantage score): one dot per source */
+  perSource?: { url: string; outlet: string; sentiment: number }[] | null
   sources: { outlet: string; url: string }[]
   written: string
 }
@@ -119,6 +121,33 @@ export function useNewsMeta(): Meta | null {
     },
     () => state.meta,
   )
+}
+
+/** Claude's per-source scores by article URL, so they follow an article into whichever story it is now in. */
+export function claudeByUrl(sums: Record<string, Summary>): Map<string, { score: number; outlet: string; written: string }> {
+  const out = new Map<string, { score: number; outlet: string; written: string }>()
+  for (const v of Object.values(sums)) {
+    for (const p of v.perSource ?? []) {
+      if (typeof p?.sentiment !== 'number' || !Number.isFinite(p.sentiment) || typeof p.url !== 'string') continue
+      const prev = out.get(p.url)
+      if (!prev || (v.written ?? '') > prev.written) out.set(p.url, { score: Math.max(-1, Math.min(1, p.sentiment)), outlet: p.outlet, written: v.written ?? '' })
+    }
+  }
+  return out
+}
+let byUrlCache: { v: number; map: ReturnType<typeof claudeByUrl> } | null = null
+
+/** All of Claude's per-source scores (re-built when summaries change). */
+export function useClaudeByUrl(): ReturnType<typeof claudeByUrl> {
+  const v = useSyncExternalStore(
+    (l) => {
+      sListeners.add(l)
+      return () => sListeners.delete(l)
+    },
+    () => sVersion,
+  )
+  if (!byUrlCache || byUrlCache.v !== v) byUrlCache = { v, map: claudeByUrl(summaries) }
+  return byUrlCache.map
 }
 
 export function isOld(meta: { built: string } | null, now = Date.now()): boolean {

@@ -3,7 +3,7 @@
 import { memo, useState } from 'react'
 import { leanDots, sentimentLabel, type Outlet, type Story } from './core'
 import { asOfLabel } from '../lib/market'
-import { noScoreWhy, useNewsMeta, useSummary } from './data'
+import { noScoreWhy, useClaudeByUrl, useNewsMeta, useSummary } from './data'
 
 export const TOPIC_LABEL: Record<Story['topic'], string> = {
   politics: 'Politics & policy', elections: 'Elections', conflict: 'Conflict & geopolitics', disaster: 'Disasters', economy: 'Economy', health: 'Public health', courts: 'Courts', other: 'Other',
@@ -84,14 +84,20 @@ export const LeanBar = memo(function LeanBar({ story, outlets, size = 'sm' }: { 
 /** Bearish ↔ bullish: one dot per scored article, plus who scored it. Never mixes the two scorers silently. */
 export const SentimentBar = memo(function SentimentBar({ story, outlets, claude, size = 'sm' }: { story: Pick<Story, 'articles'>; outlets: Map<string, Outlet>; claude?: { score: number; reason?: string | null } | null; size?: 'sm' | 'lg' }) {
   const meta = useNewsMeta()
+  const perUrl = useClaudeByUrl()
   const av = story.articles.filter((a) => a.sentimentBy === 'alphavantage' && typeof a.sentiment === 'number')
   const lg = size === 'lg'
+  const name = (id: string) => outlets.get(id)?.name ?? id
+  // one dot per source: Alpha Vantage's scores, else Claude's read of each article, else Claude's one read of the story
+  const mine = av.length ? [] : story.articles.flatMap((a) => (perUrl.has(a.url) ? [{ a, c: perUrl.get(a.url)! }] : []))
   const pts = av.length
-    ? av.map((a) => ({ v: a.sentiment as number, t: `${outlets.get(a.outlet)?.name ?? a.outlet}: ${a.sentimentLabel ?? sentimentLabel(a.sentiment as number)} (${(a.sentiment as number).toFixed(2)}) · scored by Alpha Vantage` }))
-    : claude
-      ? [{ v: claude.score, t: `Claude's read: ${sentimentLabel(claude.score)} (${claude.score.toFixed(2)})${claude.reason ? ` · ${claude.reason}` : ''}` }]
-      : []
-  const by = av.length ? 'Alpha Vantage' : claude ? 'Claude’s read' : null
+    ? av.map((a) => ({ v: a.sentiment as number, t: `${name(a.outlet)}: ${a.sentimentLabel ?? sentimentLabel(a.sentiment as number)} (${(a.sentiment as number).toFixed(2)}) · scored by Alpha Vantage` }))
+    : mine.length
+      ? mine.map(({ a, c }) => ({ v: c.score, t: `${name(a.outlet)}: ${sentimentLabel(c.score)} (${c.score.toFixed(2)}) · Claude’s read of this article` }))
+      : claude
+        ? [{ v: claude.score, t: `Claude's read: ${sentimentLabel(claude.score)} (${claude.score.toFixed(2)})${claude.reason ? ` · ${claude.reason}` : ''}` }]
+        : []
+  const by = av.length ? 'Alpha Vantage' : mine.length || claude ? 'Claude’s read' : null
   const rows = stack(pts.map((p) => p.v))
   const h = (lg ? 10 : 4) + Math.max(0, ...rows) * (lg ? 9 : 6)
   return (
