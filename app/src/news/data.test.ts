@@ -212,3 +212,11 @@ describe('claudeByUrl: Claude’s per-source scores, found by article link', () 
     expect(JSON.stringify(sums)).toBe(before)
   })
 })
+
+describe('noScoreWhy: paid-only feed', () => {
+  it('says it plainly instead of quoting Alpha Vantage’s sales text', () => {
+    const t = noScoreWhy({ sentiment: 'alphavantage', avNote: 'financial_markets: Thank you for using Alpha Vantage! This is a premium endpoint.', avAt: '2026-12-11T02:18:00Z', avScored: 0 }, () => '10:18am')
+    expect(t).toMatch(/need a paid plan/)
+    expect(t).not.toMatch(/Thank you/)
+  })
+})

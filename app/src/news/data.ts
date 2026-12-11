@@ -108,6 +108,7 @@ export function attachByUrl(sums: Record<string, Summary>, stories: Pick<Story, 
 export function noScoreWhy(meta: Pick<Meta, 'sentiment' | 'avNote' | 'avAt' | 'avScored'> | null, at: (iso: string) => string): string {
   if (!meta) return 'No score yet: the news job has not reported in.'
   if (meta.sentiment === 'none') return 'No score yet: the Alpha Vantage key is not set on GitHub, and Claude’s daily read has not scored this story.'
+  if (meta.avNote && /premium/i.test(meta.avNote)) return 'No score yet: Alpha Vantage’s news scores now need a paid plan (it said so when asked), and Claude’s daily read has not scored this story yet.'
   if (meta.avNote) return `No score yet. Alpha Vantage${meta.avAt ? ` (${at(meta.avAt)})` : ''} said: ${meta.avNote.replace(/[.\s]+$/, '')}. Claude’s daily read has not scored this story either.`
   return 'No score yet: this story is not in Alpha Vantage’s feed, and Claude’s daily read has not scored it.'
 }

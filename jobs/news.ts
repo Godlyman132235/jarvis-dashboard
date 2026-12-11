@@ -92,7 +92,7 @@ export async function runNews(data: DataClient, o: { avKey?: string | null; now?
   // 3. fetch and build
   const c = await collect({ outlets: outlets.filter((x) => x.feed), watch, held, previous, avKey, now, fetch: o.fetch, extraOutlets: prevMeta?.extraOutlets, avPauseMs: o.avPauseMs })
   if (c.av) log(`alpha vantage: ${c.av.calls} calls, ${c.av.kept} articles matched our news, ${c.avScored} finance articles scored${c.av.notes.length ? `; said: ${c.av.notes.join(' | ')}` : ''}`)
-  else if (o.avKey) log('alpha vantage: not due (twice a day at most)')
+  else if (o.avKey) log(prevMeta?.avNote && /premium/i.test(prevMeta.avNote) ? 'alpha vantage: skipped (its news feed is paid-only; asking again weekly)' : 'alpha vantage: not due (twice a day at most)')
   const bad = c.feeds.filter((f) => !f.ok)
   const okShare = c.feeds.length ? (c.feeds.length - bad.length) / c.feeds.length : 0
   log(`feeds: ${c.feeds.length - bad.length}/${c.feeds.length} ok${bad.length ? ` (failed: ${bad.map((b) => `${b.outlet} ${b.error}`).join('; ')})` : ''}`)
