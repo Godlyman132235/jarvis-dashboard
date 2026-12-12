@@ -62,11 +62,42 @@
         "null"
       ],
       "format": "date",
-      "description": "Perth date Alpha Vantage was last called (once a day)"
+      "description": "Perth date Alpha Vantage was last called (up to twice a day, see avRuns/avTries)"
     },
     "stale": {
       "type": "boolean",
       "description": "true when the last run kept the previous stories because under 70% of feeds worked"
+    },
+    "avRuns": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Alpha Vantage runs that brought articles back on avDate (max 2)"
+    },
+    "avTries": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Alpha Vantage attempts on avDate (max 3)"
+    },
+    "avAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "last Alpha Vantage attempt"
+    },
+    "avNote": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 400,
+      "description": "what Alpha Vantage said when it gave nothing (rate limit, 0 articles); null when fine"
+    },
+    "avScored": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "finance articles in stories.json with an Alpha Vantage score"
     }
   }
 }

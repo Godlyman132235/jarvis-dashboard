@@ -191,170 +191,78 @@ describe('heartbeat and /health', () => {
   })
 })
 
-// ---------- Part 3e: repeat until a "done" reply ----------
-describe('reply done', () => {
-  const BOT = 'BOTsecret.token'
-  const WRITE = 'github_pat_WRITEsecret'
-  const laundry = { id: 't1', title: 'Laundry', desc: null, due: '2026-12-01', dueTime: null, priority: 4 as const, categories: [], labels: [], section: null, repeat: null, subtasks: [], done: false, doneAt: null, created: OLD, updated: OLD, remind: { time: '17:00', every: 30 as const } }
-  const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64')
+// ---------- repeat until ticked in Jarvis (no "reply done") ----------
+describe('repeat until ticked in Jarvis', () => {
+  const laundry = { id: 't1', title: 'Laundry', desc: null, due: '2026-12-01', dueTime: null, priority: 4 as const, categories: [], labels: [], section: null, repeat: null as string | null, subtasks: [], done: false, doneAt: null, created: OLD, updated: OLD, remind: { time: '17:00', every: 30 as const } }
 
-  function world(o: { owner?: string; putStatus?: number } = {}) {
+  function world(todo = laundry) {
     const kv = new FakeKv()
-    const files: Record<string, string> = { 'todos/items.json': JSON.stringify([laundry]), 'habits/log.json': '{}' }
-    let queue: Queue = planReminders({ blocks: [], todos: [laundry], habits: [], habitLog: {}, now: P('2026-12-01', '16:00') })
-    const replies: { id: string; content: string; author: { id: string; bot?: boolean }; webhook_id?: string; message_reference?: { message_id: string } }[] = []
-    const posts: { url: string; content: string; mentions: unknown }[] = []
-    const puts: string[] = []
-    const reads: string[] = []
-    const calls: { url: string; auth: string | null; method: string }[] = []
-    let msgId = 1_000_000
+    const files: Record<string, unknown> = { 'todos/items.json': [todo], 'habits/log.json': {} }
+    // the queue is built once, early: the timer itself must notice a tick made after that
+    const queue: Queue = planReminders({ blocks: [], todos: [todo], habits: [], habitLog: {}, now: P('2026-12-01', '16:00') })
+    const posts: string[] = []
+    const calls: { url: string; method: string }[] = []
     const f = (async (url: string | URL, init?: RequestInit) => {
       const u = String(url)
-      const method = init?.method ?? 'GET'
-      calls.push({ url: u, auth: new Headers(init?.headers).get('Authorization'), method })
+      calls.push({ url: u, method: init?.method ?? 'GET' })
       if (u.includes('api.github.com')) {
         const path = u.split('/contents/')[1]
         if (path === 'reminders/queue.json') return new Response(JSON.stringify(queue))
-        if (method === 'PUT') {
-          if (o.putStatus) return new Response('{}', { status: o.putStatus })
-          const body = JSON.parse(String(init?.body))
-          files[path] = Buffer.from(body.content, 'base64').toString('utf8')
-          puts.push(path)
-          return new Response('{}', { status: 200 })
-        }
-        if (init && new Headers(init.headers).get('Accept') === 'application/vnd.github.raw') return files[path] ? new Response(files[path]) : new Response('{}', { status: 404 })
-        return files[path] ? new Response(JSON.stringify({ sha: 'abc', content: b64(files[path]) })) : new Response('{}', { status: 404 })
+        return path in files ? new Response(JSON.stringify(files[path])) : new Response('{}', { status: 404 })
       }
-      if (u.includes('/channels/')) {
-        // like Discord: up to `limit` messages after `after`, newest first
-        const q = new URL(u).searchParams
-        const after = BigInt(q.get('after') ?? '0')
-        const page = replies.filter((m) => BigInt(m.id) > after).slice(0, Number(q.get('limit') ?? 50))
-        reads.push(u)
-        return new Response(JSON.stringify(page.reverse()))
-      }
-      if (method === 'GET' && u.startsWith(WEBHOOK)) return new Response(JSON.stringify({ channel_id: '555555555555' }))
-      const body = JSON.parse(String(init?.body))
-      posts.push({ url: u, content: body.content, mentions: body.allowed_mentions })
-      return new Response(JSON.stringify({ id: String(++msgId) }), { status: 200 })
+      posts.push(JSON.parse(String(init?.body)).content)
+      return new Response(null, { status: 204 })
     }) as unknown as typeof fetch
-    const env: RunEnv = { JARVIS_READ_TOKEN: TOKEN, DISCORD_WEBHOOK_URL_2: WEBHOOK, JARVIS_DATA_REPO: 'me/jarvis-data', REMINDERS_KV: kv, DISCORD_BOT_TOKEN: BOT, JARVIS_WRITE_TOKEN: WRITE, ...(o.owner ? { DISCORD_OWNER_ID: o.owner } : {}) }
+    const env: RunEnv = { JARVIS_READ_TOKEN: TOKEN, DISCORD_WEBHOOK_URL_2: WEBHOOK, JARVIS_DATA_REPO: 'me/jarvis-data', REMINDERS_KV: kv }
     const run = (hm: string) => runReminders(env, { now: P('2026-12-01', hm), fetch: f, sleep })
-    const reply = (content: string, to: string, author: { id: string; bot?: boolean } = { id: '42' }, extra = {}) => replies.push({ id: String(++msgId), content, author, message_reference: { message_id: to }, ...extra })
-    return { kv, files, posts, puts, reads, calls, run, reply, env, setQueue: (q: Queue) => (queue = q), lastPingId: () => String(msgId), filler: (n: number) => { for (let k = 0; k < n; k++) replies.push({ id: String(++msgId), content: 'chat', author: { id: '42' } }) } }
+    return { kv, files, posts, calls, run }
   }
 
-  it('pings at 17:00 with the reply hint, asks Discord for the message id and remembers it', async () => {
+  it('repeats every 30 min (17:00, 17:30, 18:00) while not ticked, with no "reply done" line', async () => {
     const w = world()
-    expect(await w.run('17:00')).toMatchObject({ sent: 1 })
-    expect(w.posts[0].url).toBe(`${WEBHOOK}?wait=true`)
-    expect(w.posts[0].content).toContain('⏰ Laundry, not done yet (due today)')
-    expect(w.posts[0].content).toContain('Reply **done** to tick it.')
-    expect(w.posts[0].mentions).toEqual({ parse: [] })
-    expect(Object.keys(JSON.parse(w.kv.data.get('open')!))).toEqual([w.lastPingId()])
+    for (const hm of ['17:00', '17:05', '17:30', '17:35', '18:00']) await w.run(hm)
+    expect(w.posts).toHaveLength(3)
+    expect(w.posts[0]).toContain('⏰ Laundry, not done yet (due today)')
+    expect(w.posts[1]).toContain('still not done (reminder 2)')
+    expect(w.posts[2]).toContain('still not done (reminder 3)')
+    for (const p of w.posts) expect(p).not.toMatch(/reply|done\*\*/i)
   })
 
-  it('repeats at 17:30; a "done" reply ticks it in todos/items.json, says so, and no more repeats come', async () => {
+  it('ticked in Jarvis after the queue was built: the next repeat is not sent', async () => {
     const w = world()
     await w.run('17:00')
-    const first = w.lastPingId()
-    await w.run('17:30')
-    expect(w.posts[1].content).toContain('still not done (reminder 2)')
-    w.reply('Done!', first) // a reply to the first ping still counts
-    await w.run('17:35')
-    expect(w.puts).toEqual(['todos/items.json'])
-    expect(JSON.parse(w.files['todos/items.json'])[0]).toMatchObject({ done: true })
-    expect(w.posts[2].content).toBe('✅ Laundry ticked.')
-    // the GitHub write used the write token; the bot token went only to Discord
-    expect(w.calls.filter((c) => c.method === 'PUT').every((c) => c.auth === 'Bearer github_pat_WRITEsecret')).toBe(true)
-    expect(w.calls.filter((c) => c.auth === `Bot ${BOT}`).every((c) => c.url.startsWith('https://discord.com/api/v10/channels/'))).toBe(true)
-    // the app has not replanned yet, so the queue still has 18:00: the timer leaves it out anyway
-    const before = w.posts.length
+    w.files['todos/items.json'] = [{ ...laundry, done: true, doneAt: '2026-12-01T09:10:00.000Z' }]
+    const r = await w.run('17:30')
+    expect(w.posts).toHaveLength(1)
+    expect(r.note).toMatch(/already ticked in Jarvis/)
     await w.run('18:00')
-    await w.run('18:30')
-    expect(w.posts.length).toBe(before)
-    // a second "done" under another ping never ticks twice
-    w.reply('done', first)
-    await w.run('18:35')
-    expect(w.puts).toEqual(['todos/items.json'])
+    expect(w.posts).toHaveLength(1)
   })
 
-  it('ignores other text, bots, webhooks and (with an owner set) other people', async () => {
-    const w = world({ owner: '42' })
+  it('a repeating to-do ticked today (moved on to its next date) and a deleted one stop too', async () => {
+    const daily = { ...laundry, repeat: 'every day' }
+    const w = world(daily)
     await w.run('17:00')
-    const ping = w.lastPingId()
-    w.reply('ok will do', ping)
-    w.reply('done', ping, { id: '7', bot: true })
-    w.reply('done', ping, { id: '8' }, { webhook_id: '9' })
-    w.reply('done', ping, { id: '99' }) // a stranger
-    await w.run('17:05')
-    expect(w.puts).toEqual([])
-    w.reply('done', ping, { id: '42' })
-    await w.run('17:10')
-    expect(w.puts).toEqual(['todos/items.json'])
+    w.files['todos/items.json'] = [{ ...daily, due: '2026-12-02' }]
+    await w.run('17:30')
+    expect(w.posts).toHaveLength(1)
+    const gone = world()
+    gone.files['todos/items.json'] = []
+    await gone.run('17:00')
+    expect(gone.posts).toHaveLength(0)
   })
 
-  it('a write clash keeps the ping open and tries again next run (repeats still stop)', async () => {
-    const w = world({ putStatus: 409 })
-    await w.run('17:00')
-    w.reply('done', w.lastPingId())
-    const r = await w.run('17:05')
-    expect(r.note).toContain('trying again next run')
-    expect(Object.keys(JSON.parse(w.kv.data.get('open')!))).toHaveLength(1)
-  })
-
-  it('habit ping: "done read" ticks only Read in habits/log.json', async () => {
+  it('to-dos file unreadable: the queue list is used (a reminder is never lost to a GitHub blip)', async () => {
     const w = world()
-    const habits = [
-      { id: 'h1', name: 'Read', days: [0, 1, 2, 3, 4, 5, 6], remindAt: '17:00', created: OLD },
-      { id: 'h2', name: 'Gym', days: [0, 1, 2, 3, 4, 5, 6], remindAt: '17:00', created: OLD },
-    ]
-    w.setQueue(planReminders({ blocks: [], todos: [], habits, habitLog: {}, now: P('2026-12-01', '16:00') }))
+    delete w.files['todos/items.json']
     await w.run('17:00')
-    expect(w.posts[0].content).toContain('tick them all')
-    w.reply('done read', w.lastPingId())
-    await w.run('17:05')
-    expect(JSON.parse(w.files['habits/log.json'])).toEqual({ '2026-12-01': ['h1'] })
-    expect(w.posts.at(-1)!.content).toBe('✅ Read ticked.')
+    expect(w.posts).toHaveLength(1)
   })
 
-  it('without the bot set up nothing changes: no hint, no wait, no Discord reads', async () => {
+  it('never calls Discord except the webhook post, and never writes to GitHub', async () => {
     const w = world()
-    delete w.env.DISCORD_BOT_TOKEN
-    await w.run('17:00')
-    expect(w.posts[0].url).toBe(WEBHOOK)
-    expect(w.posts[0].content).not.toContain('Reply')
-    expect(w.calls.some((c) => c.url.includes('/channels/'))).toBe(false)
-  })
-
-  it('a partly ticked ping does not re-read or re-write anything on later runs (KV writes stay low)', async () => {
-    const w = world()
-    const habits = [
-      { id: 'h1', name: 'Read', days: [0, 1, 2, 3, 4, 5, 6], remindAt: '17:00', created: OLD },
-      { id: 'h2', name: 'Gym', days: [0, 1, 2, 3, 4, 5, 6], remindAt: '17:00', created: OLD },
-    ]
-    w.setQueue(planReminders({ blocks: [], todos: [], habits, habitLog: {}, now: P('2026-12-01', '16:00') }))
-    await w.run('17:00')
-    w.reply('done read', w.lastPingId())
-    await w.run('17:05')
-    const puts = () => w.kv.ops.filter((o) => o.startsWith('put ') && o !== 'put lastRun').length
-    const before = puts()
-    for (const hm of ['17:10', '17:15', '17:20', '17:25']) await w.run(hm)
-    expect(puts()).toBe(before) // Gym still open, but nothing new: no KV writes
-    expect(w.puts).toEqual(['habits/log.json']) // and no second GitHub write
-  })
-
-  it('reads past 100 messages: a done reply after lots of chat is still seen', async () => {
-    const w = world()
-    await w.run('17:00')
-    const ping = w.lastPingId()
-    w.filler(150)
-    w.reply('done', ping)
-    await w.run('17:05')
-    expect(w.reads.length).toBe(2) // two pages
-    expect(w.puts).toEqual(['todos/items.json'])
-    expect(w.kv.data.get('seen')).toBe(String(BigInt(ping) + 151n)) // next time it starts after what it already read
-    await w.run('17:10')
-    expect(w.reads.length).toBe(2) // nothing open any more: no Discord reads at all
+    for (const hm of ['17:00', '17:30']) await w.run(hm)
+    expect(w.calls.filter((c) => c.url.includes('discord.com') && !c.url.startsWith(WEBHOOK))).toHaveLength(0)
+    expect(w.calls.filter((c) => c.method !== 'GET' && c.url.includes('api.github.com'))).toHaveLength(0)
   })
 })

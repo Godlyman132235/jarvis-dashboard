@@ -80,6 +80,9 @@ news/outlets.json     [{name,url,feed,country,lean:-1.0..1.0|null,rater,raterLab
 news/stories.json     [{id,title,section,topic,articles[{outlet,url,time,headline,sentiment?,sentimentLabel?,sentimentBy?}],badges[],tickers[],geo?}]
                       finance articles: sentiment -1..1 bearish→bullish, sentimentBy alphavantage|claude (B8)
 news/summaries/{id}.json  {short,long,sources[],written}
+research/stocks.json  {built,avDate,avCalls,note,names:{TICKER:{overview?{fetched,source,sector,industry,eps,peTrailing,peForward,peg,beta,
+                       dividendPerShare,dividendYield,targetPrice,ratings,…},earnings?{reportDate,estimate,…}|null}}}  daily, Alpha Vantage free
+                       tier, US names only (Step 6, jobs/research.ts; schema schemas/research.stocks.schema.json)
 map/layers/{layer}.geojson
 requests/*.json       queued asks from the app (school time / Claude unreachable)
 snapshot.md           <=1 page context for Jarvis (built by script)

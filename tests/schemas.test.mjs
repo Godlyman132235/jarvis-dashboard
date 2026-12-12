@@ -7,6 +7,9 @@ import { buildAjv, schemaIds, validateDataDir, MAP, DATA_DIR } from './validate.
 const T = '2026-11-23T01:00:00Z'
 // a minimal valid to-do; reminder cases spread it and change only `remind`
 const R = { id: 'r0', title: 'Laundry', priority: 4, categories: [], due: '2026-11-30', done: false, created: T, updated: T }
+// a minimal valid news summary (the perSource cases spread it and change only perSource), and n valid perSource entries
+const PS_ITEM = { short: 'Shares fell, according to the exchange.', sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T }
+const perSourceList = (n) => Array.from({ length: n }, (_, i) => ({ url: `https://news.example/${i}`, outlet: `Outlet ${i}`, sentiment: 0 }))
 
 // good = must validate; bad = must be rejected.
 const CASES = {
@@ -182,14 +185,71 @@ const CASES = {
   'news.meta': {
     good: { built: T, feeds: [{ outlet: 'abc-au', ok: true, count: 25 }], extraOutlets: {}, sentiment: 'none' },
     bad:  { feeds: [] },
+    more: [
+      { built: T, feeds: [], avRuns: -1 },
+      { built: T, feeds: [], avTries: 1.5 },
+      { built: T, feeds: [], avScored: -1 },
+      { built: T, feeds: [], avAt: 'yesterday' },
+      { built: T, feeds: [], avNote: 'x'.repeat(401) },
+      { built: T, feeds: [], avNote: 5 },
+    ],
+  },
+  'news.meta (Alpha Vantage runs)': {
+    schema: 'news.meta',
+    good: { built: T, tried: T, feeds: [], sentiment: 'alphavantage', avDate: '2026-11-26', avRuns: 1, avTries: 2, avAt: T, avNote: 'financial_markets: rate limit | earnings: 0 articles', avScored: 3 },
+    bad:  { built: T, feeds: [], avDate: '2026-11-26', avRuns: '1' },
+    more: [{ built: T, feeds: [], avDate: '2026-11-26', avRuns: 1, avTries: 1, avAt: T, avNote: null, avScored: 0, avExtra: true }],
   },
   'news.summary': {
     good: { short: 'The RBA left the cash rate unchanged, according to its statement.', long: null, framing: { left: null, right: null }, sentiment: null, sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T },
     bad:  { short: 'The RBA left the cash rate unchanged.', sources: [], written: T },
+    more: [
+      // perSource: one dot per source (finance stories with no Alpha Vantage score)
+      { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: 1.5 }] },
+      { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: -1.01 }] },
+      { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: '0.2' }] },
+      { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: null }] },
+      { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News' }] },
+      { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', sentiment: 0.1 }] },
+      { ...PS_ITEM, perSource: [{ outlet: 'ABC News', sentiment: 0.1 }] },
+      { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: '', sentiment: 0.1 }] },
+      { ...PS_ITEM, perSource: [{ url: 'not a url', outlet: 'ABC News', sentiment: 0.1 }] },
+      { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: 0.1, reason: 'extra key' }] },
+      { ...PS_ITEM, perSource: [null] },
+      { ...PS_ITEM, perSource: 'ABC News: 0.1' },
+      { ...PS_ITEM, perSource: { url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: 0.1 } },
+      { ...PS_ITEM, perSource: perSourceList(31) },
+    ],
+  },
+  'news.summary (perSource)': {
+    schema: 'news.summary',
+    good: { ...PS_ITEM, long: null, framing: null, sentiment: -0.4, sentimentReason: 'Profit fell 12%, the company said.', perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: -1 }, { url: 'https://www.sbs.com.au/b', outlet: 'SBS News', sentiment: 1 }, { url: 'https://www.sbs.com.au/c', outlet: 'SBS News', sentiment: 0 }] },
+    bad:  { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: 1.0001 }] },
+  },
+  'news.summary (perSource null)': {
+    schema: 'news.summary',
+    good: { ...PS_ITEM, perSource: null },
+    bad:  { ...PS_ITEM, perSource: 'null' },
+  },
+  'news.summary (perSource 30 entries)': {
+    schema: 'news.summary',
+    good: { ...PS_ITEM, perSource: perSourceList(30) },
+    bad:  { ...PS_ITEM, perSource: perSourceList(31) },
   },
   'news.summaries.day': {
-    good: { written: T, items: { s1abc: { short: 'The RBA left the cash rate unchanged, according to its statement.', sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T } } },
+    good: { written: T, items: {
+      s1abc: { short: 'The RBA left the cash rate unchanged, according to its statement.', sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T },
+      s2abc: { ...PS_ITEM, sentiment: -0.4, sentimentReason: 'Profit fell 12%, the company said.', perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: -0.4 }, { url: 'https://www.sbs.com.au/b', outlet: 'SBS News', sentiment: 1 }] },
+      s3abc: { ...PS_ITEM, perSource: null },
+      s4abc: { ...PS_ITEM, perSource: perSourceList(30) },
+    } },
     bad:  { written: T, items: { 'not an id': { short: 'x', sources: [], written: T } } },
+    more: [
+      { written: T, items: { s1abc: { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: 2 }] } } },
+      { written: T, items: { s1abc: { ...PS_ITEM, perSource: [{ url: 'https://www.abc.net.au/a', outlet: 'ABC News', sentiment: 0.1, extra: true }] } } },
+      { written: T, items: { s1abc: { ...PS_ITEM, perSource: perSourceList(31) } } },
+      { written: T, items: { s1abc: PS_ITEM, s2abc: { ...PS_ITEM, perSource: 'nope' } } },
+    ],
   },
   'map.layer': {
     good: { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [142.4, 38.3] }, properties: { layer: 'natural', id: 'usgs:x1', title: 'M6.1 earthquake', place: 'off Honshu, Japan', time: T, severity: 2, value: 6.1, unit: 'magnitude', source: 'USGS', sourceUrl: 'https://earthquake.usgs.gov/x', asOf: T } }] },
@@ -207,6 +267,19 @@ const CASES = {
     schema: 'widget',
     good: { v: 1, written: T, portfolio: { aud: 1512.4, usd: 993.6, pctToday: 0.4, asOf: T, stale: false }, blocks: [{ title: 'Study', start: '2026-11-26T15:00:00+08:00', end: '2026-11-26T16:00:00+08:00', category: 'Study', routine: false }], now: { block: 'Study', until: '16:00' }, next: { block: 'Gym', at: '2026-11-26T16:30:00+08:00' }, todos: [{ title: 'Essay', due: 'due Fri', p: 1 }], headline: { title: 'RBA holds', outlet: 'ABC News', section: 'finance' }, health: { news: { status: 'ok', label: 'Updated 20 min ago', at: T }, alerts: { status: 'off', label: 'Not set up yet (Phase 7)' } } },
     bad:  { v: 1, health: { news: { status: 'great', label: 'x' } } },
+  },
+  'research.stocks': {
+    good: { built: T, avDate: '2026-12-10', avCalls: 19, note: null, names: {
+      NVDA: { overview: { fetched: T, source: 'Alpha Vantage company overview', name: 'NVIDIA', sector: 'Technology', industry: 'Semiconductors', currency: 'USD', marketCap: 4.3e12, eps: 2.94, peTrailing: 60.1, peForward: 38.2, peg: 1.1, beta: 1.7, dividendPerShare: 0.04, dividendYield: 0.0002, exDividendDate: '2026-12-04', targetPrice: 220, ratings: { strongBuy: 10, buy: 40, hold: 5, sell: 1, strongSell: 0 }, profitMargin: 0.53, revenueGrowthYoY: 0.62, earningsGrowthYoY: 0.6, latestQuarter: '2026-10-31' },
+        earnings: { fetched: T, source: 'Alpha Vantage earnings calendar', reportDate: '2027-02-25', fiscalDateEnding: '2027-01-31', estimate: 0.85, currency: 'USD' } },
+      'BRK.B': { earnings: null },
+    } },
+    bad: { built: T, avDate: '2026-12-10', avCalls: 1, note: null, names: { nvda: { earnings: null } } },
+    more: [
+      { built: T, avDate: '2026-12-10', avCalls: -1, note: null, names: {} },
+      { built: T, avDate: '2026-12-10', avCalls: 1, note: null, names: { NVDA: { earnings: { reportDate: 'soon' } } } },
+      { built: T, avDate: '2026-12-10', avCalls: 1, note: null, names: { NVDA: { secret: 'x' } } },
+    ],
   },
 
 }
@@ -261,7 +334,7 @@ test('empty objects and arrays are valid (the Phase 0 skeleton)', () => {
   for (const id of schemaIds()) {
     const validate = ajv.getSchema(id)
     const empty = Array.isArray(CASES[id].good) ? [] : {}
-    if (id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer' || id === 'reminders.queue') continue // one-item files, meta written only by the news job, and the queue (always has a header)
+    if (id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer' || id === 'reminders.queue' || id === 'research.stocks') continue // one-item files, meta written only by the news job, the queue (always has a header) and the research file (job-written, always has a header)
     assert.ok(validate(empty), `${id} rejected the empty skeleton:\n${ajv.errorsText(validate.errors)}`)
   }
 })

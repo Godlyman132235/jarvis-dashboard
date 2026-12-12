@@ -39,6 +39,7 @@ export const MAP = [
   { dir:  'news/summaries',           schema: 'news.summaries.day' },
   { dir:  'map/layers',               schema: 'map.layer', optional: true },
   { file: 'map/meta.json',            schema: 'map.meta', optional: true },
+  { file: 'research/stocks.json',     schema: 'research.stocks', optional: true }, // daily research job (Step 6)
   { dir:  'requests',                 schema: 'requests.request' },
 ]
 

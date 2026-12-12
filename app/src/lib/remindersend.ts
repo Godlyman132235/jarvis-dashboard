@@ -36,11 +36,11 @@ export interface QueueItem {
   habits?: QueueHabit[]
   /** habit message: the Perth date it is for (the Worker re-checks that day's ticks) */
   date?: string
-  /** to-do/habit: the first ping's id; every repeat of it shares this (a `done` reply stops the chain) */
+  /** to-do/habit: the first ping's id; every repeat of it shares this */
   chain?: string
-  /** 0 = first ping, 1.. = repeat number (repeat until done) */
+  /** 0 = first ping, 1.. = repeat number (repeats until it is ticked in Jarvis) */
   n?: number
-  /** to-do: its id in todos/items.json (what a `done` reply ticks) */
+  /** to-do: its id in todos/items.json (the Worker re-checks it is still not done before sending) */
   ref?: string
   /** to-do: its due date, for "due today" / "overdue since" */
   due?: string
@@ -85,6 +85,19 @@ export function withoutTicked(items: QueueItem[], log: Record<string, string[]>)
     .filter((i) => i.kind !== 'habit' || (i.habits ?? []).length > 0)
 }
 
+/**
+ * Drop to-do pings for to-dos ticked since the queue was built (todos: todos/items.json): done,
+ * deleted, or (repeating) already moved on to their next date. Repeats stop the moment it is ticked.
+ */
+export function withoutDoneTodos(items: QueueItem[], todos: { id: string; done: boolean; due: string | null }[]): QueueItem[] {
+  const byId = new Map(todos.map((t) => [t.id, t]))
+  return items.filter((i) => {
+    if (i.kind !== 'todo' || !i.ref) return true
+    const t = byId.get(i.ref)
+    return !!t && !t.done && (!i.due || t.due === i.due)
+  })
+}
+
 const word = (s: string, max: number) => cleanText(s, max) || 'Untitled'
 
 /**
@@ -108,28 +121,24 @@ function todoLine(i: QueueItem, now: number): string {
 /**
  * One message for everything due now (bundled). Text from titles is untrusted: cleanText strips
  * mentions, links and markup, and the sender always posts allowed_mentions {parse: []}.
- * `replies`: the timer can read `done` replies (bot set up), so the ping says how to tick.
+ * To-dos and habits come again at their repeat time until they are ticked in Jarvis.
  */
-export function buildReminderMessage(items: QueueItem[], now: number, o: { replies?: boolean } = {}): WebhookMessage | null {
+export function buildReminderMessage(items: QueueItem[], now: number): WebhookMessage | null {
   if (!items.length) return null
   const lines: string[] = []
-  let tickable = 0
   for (const i of items) {
     if (i.kind === 'block') {
       const mins = Math.max(1, Math.round(((i.start ? time(i.start) : now) - now) / 60_000))
       lines.push(`• ${word(i.title, 80)} starts at ${perthHm(i.start ?? i.at)} (in ${mins} min)`)
     } else if (i.kind === 'todo') {
       lines.push(`• ${todoLine(i, now)}`)
-      tickable++
     } else {
       const names = (i.habits ?? []).map((h) => cleanText(h.name, 40)).filter(Boolean)
       if (!names.length) continue
       lines.push(i.n ? `• ⏰ Habits still not ticked: ${names.join(', ')} (reminder ${i.n + 1})` : `• ⏰ Habits not ticked yet: ${names.join(', ')}`)
-      tickable += names.length
     }
   }
   if (!lines.length) return null
-  if (tickable && o.replies) lines.push(tickable > 1 ? '_Reply **done** to tick them all, or **done** and a name for one._' : '_Reply **done** to tick it._')
   const content = `**Reminders** (Perth time)\n${lines.join('\n')}`
   return { content: content.length <= 2000 ? content : `${content.slice(0, 1990).trimEnd()}…` }
 }

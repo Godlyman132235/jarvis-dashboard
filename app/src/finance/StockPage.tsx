@@ -9,6 +9,13 @@ import { Chart, type Line } from './Chart'
 import { useHoldings, useStockChart } from './data'
 import { liquidityHistory, peHistory, periods, quarters, REVENUE, STATEMENT, statementTable, stats, type Company } from './fundamentals'
 import { Box, DelayedPill, Head, LivePrice, Move, NoData, StalePill } from './ui'
+import { BullBearBox, EarningsChip, Headlines, ResearchNumbers, SectorContext, type Dividends } from './analyst'
+import { benchmarkFor, bullBear, median, type Fact } from './bullbear'
+import { newsTone, storiesFor } from './headlines'
+import { isUSListing } from './stockResearch'
+import { useResearch } from './useResearch'
+import { useNews } from '../news/data'
+import { INDUSTRIES } from '../lib/watchlist'
 
 interface InsiderRow {
   owner: string | null
@@ -51,7 +58,7 @@ function Ranges({ value, onChange }: { value: RangeId; onChange: (r: RangeId) =>
   )
 }
 
-export default function StockPage({ symbol, onBack }: { symbol: string; onBack: () => void; onOpen: (s: string) => void }) {
+export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; onBack: () => void; onOpen: (s: string) => void }) {
   const [range, setRange] = useState<RangeId>('1Y')
   const { quote, error } = useQuote(symbol)
   const chart = useStockChart(symbol, range)
@@ -118,6 +125,67 @@ export default function StockPage({ symbol, onBack }: { symbol: string; onBack: 
   const sec = (fresh: ReactNode) => (facts ? fresh : co.loading ? <span className="ghost inline-block h-3 w-24" /> : <NoData reason={secWhy ?? 'no SEC data'} />)
   const asOfSec = co.data ? `SEC EDGAR · fetched ${asOfLabel(co.data.asOf)}` : undefined
 
+  // ---------- analyst sections (Step 6) ----------
+  const research = useResearch()
+  const rn = research.file?.names[symbol]
+  const ov = rn?.overview
+  const avWhy = !isUSListing(symbol) ? (symbol.endsWith('.AX') ? 'not available free for ASX' : 'Alpha Vantage covers US listings only') : research.error ?? (research.file ? 'research job has not fetched this name yet' : research.loading ? 'loading' : 'research job has not run yet')
+  const div = useApi<Dividends>(`/api/dividends?s=${encodeURIComponent(symbol)}`, 6 * 3600_000)
+  const year = useApi<{ points: { t: number; c: number }[] }>(`/api/chart?s=${encodeURIComponent(symbol)}&range=1y`, 60 * 60_000)
+  const watch = useStore((s) => s.watch)
+  const me = watch.find((w) => w.ticker?.toUpperCase() === symbol)
+  const bench = benchmarkFor(symbol, me?.industry ?? null, ov?.sector ?? null)
+  const benchYear = useApi<{ points: { t: number; c: number }[] }>(`/api/chart?s=${encodeURIComponent(bench.symbol)}&range=1y`, 60 * 60_000)
+  const move = (pts?: { c: number }[]) => (pts && pts.length > 1 && pts[0].c > 0 ? (pts.at(-1)!.c / pts[0].c - 1) * 100 : null)
+  const move1y = move(year.data?.points)
+  const benchMove = move(benchYear.data?.points)
+  const peers = me ? watch.filter((w) => w.industry === me.industry && w.listed && w.ticker && w.ticker.toUpperCase() !== symbol).map((w) => ({ t: w.ticker!.toUpperCase(), name: w.name })).slice(0, 8) : []
+  const news = useNews()
+  const mine = useMemo(() => storiesFor(news.stories, { ticker: symbol }), [news.stories, symbol])
+  const toneNow = useMemo(() => newsTone(storiesFor(news.stories, { ticker: symbol }, 50), new Date()), [news.stories, symbol])
+  const sectorLine = [me ? `Watchlist industry: ${INDUSTRIES.find((i) => i.id === me.industry)?.label}` : null, ov?.sector ? `Sector: ${ov.sector}${ov.industry ? ` · ${ov.industry}` : ''} (Alpha Vantage)` : null].filter(Boolean).join(' · ') || null
+  const peMed = useMemo(() => {
+    if (!facts || !fiveYear.data) return null
+    const h5 = peHistory(facts, fiveYear.data.points).filter((x) => x.pe !== null && x.pe > 0)
+    const m = median(h5.map((x) => x.pe!))
+    return m !== null && h5.length >= 8 ? { value: m, source: 'Yahoo weekly closes ÷ SEC EPS', asOf: h5.at(-1)!.end } : null
+  }, [facts, fiveYear.data])
+  const divChange = useMemo(() => {
+    const pays = div.data?.payments ?? []
+    const now = Date.now()
+    const sum = (a: number, b: number) => pays.filter((p) => { const t = Date.parse(p.date); return t > now - b * 86400000 && t <= now - a * 86400000 }).reduce((x, p) => x + p.amount, 0)
+    const last = sum(0, 365), prev = sum(365, 730)
+    return prev > 0 && div.data ? { value: (last / prev - 1) * 100, source: 'Yahoo dividend history', asOf: div.data.asOf } : null
+  }, [div.data])
+  const cases = useMemo(() => {
+    const f = (v: number | null | undefined, source: string, asOf: string | null | undefined): Fact | null => (v === null || v === undefined || !Number.isFinite(v) || !asOf ? null : { value: v, source, asOf })
+    const avAt = ov?.latestQuarter ?? ov?.fetched
+    const yq = quote ? `Yahoo Finance` : ''
+    return bullBear({
+      currency: quote?.currency ?? null,
+      price: f(quote?.price, yq, quote?.asOf),
+      revenueGrowth: f(ov?.revenueGrowthYoY != null ? ov.revenueGrowthYoY * 100 : null, 'Alpha Vantage (latest quarter vs a year ago)', avAt),
+      earningsGrowth: f(ov?.earningsGrowthYoY != null ? ov.earningsGrowthYoY * 100 : qtrs[0]?.yoy ?? null, ov?.earningsGrowthYoY != null ? 'Alpha Vantage (latest quarter vs a year ago)' : 'SEC 10-Q diluted EPS', ov?.earningsGrowthYoY != null ? avAt : qtrs[0]?.end),
+      pe: f(st?.pe ?? null, 'Yahoo price ÷ SEC EPS', st?.ttmEps?.end),
+      peMedian5y: peMed,
+      target: quote?.currency === 'USD' ? f(ov?.targetPrice, 'Alpha Vantage analysts’ average', ov?.fetched) : null,
+      high52: f(quote?.high52, yq, quote?.asOf),
+      low52: f(quote?.low52, yq, quote?.asOf),
+      move1y: f(move1y, 'Yahoo 1-year closes', quote?.asOf ?? null),
+      sectorMove1y: benchMove !== null ? { value: benchMove, source: 'Yahoo 1-year closes', asOf: quote?.asOf ?? new Date().toISOString(), label: bench.label } : null,
+      netMargin: f(st?.netMargin?.val ?? (ov?.profitMargin != null ? ov.profitMargin * 100 : null), st?.netMargin ? 'SEC 10-K/10-Q' : 'Alpha Vantage', st?.netMargin?.end ?? avAt),
+      debtToEquity: f(st?.debtToEquity?.val, 'SEC balance sheet', st?.debtToEquity?.end),
+      currentRatio: f(st?.current?.val, 'SEC balance sheet', st?.current?.end),
+      dividendChange: divChange,
+      dividendYield: null,
+      beta: f(ov?.beta, 'Alpha Vantage', ov?.fetched),
+      newsSentiment: toneNow ? { value: toneNow.value, stories: toneNow.stories, source: 'Alpha Vantage news scores', asOf: toneNow.asOf } : null,
+      insiderBuys: ins.data ? { value: value(buys), source: 'SEC Form 4', asOf: ins.data.asOf } : null,
+      insiderSells: ins.data ? { value: value(sells), source: 'SEC Form 4', asOf: ins.data.asOf } : null,
+      bank: me?.industry === 'banking-fintech' || /financ|bank/i.test(ov?.sector ?? ''),
+    })
+  }, [quote?.price, quote?.asOf, ov, st, peMed, move1y, benchMove, divChange, toneNow, ins.data, qtrs, me?.industry])
+
   return (
     <div className="flex flex-col gap-3">
       {/* header */}
@@ -128,7 +196,10 @@ export default function StockPage({ symbol, onBack }: { symbol: string; onBack: 
             <h3 className="m-0 font-sans text-[24px] leading-none font-semibold tracking-[-0.02em]">{displayTicker(symbol)}</h3>
             <span className="truncate text-[14px] text-mute">{quote?.name ?? co.data?.name ?? ''}</span>
           </div>
-          <div className="mt-1 text-[11.5px] text-faint">{quote?.exchange ?? ''}{co.data?.sic ? ` · ${co.data.sic} (SEC industry code)` : ''}</div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-faint">
+            <span>{quote?.exchange ?? ''}{ov?.sector ? ` · ${ov.sector}` : co.data?.sic ? ` · ${co.data.sic} (SEC industry code)` : ''}</span>
+            <EarningsChip e={rn?.earnings} />
+          </div>
         </div>
         <div className="ml-auto flex items-baseline gap-3">
           {quote ? (
@@ -175,6 +246,17 @@ export default function StockPage({ symbol, onBack }: { symbol: string; onBack: 
             <Stat label="Quick ratio" value={sec(st?.quick ? `${st.quick.val.toFixed(2)}×` : <NoData reason="needs inventory and current assets" />)} sub={st?.quick ? `(current assets − inventory) ÷ current liabilities` : undefined} />
           </div>
         </Box>
+      </div>
+
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <ResearchNumbers symbol={symbol} r={rn} why={avWhy} div={div} price={quote?.price ?? null} currency={quote?.currency ?? null} />
+        <SectorContext symbol={symbol} bench={bench} sectorLine={sectorLine} move1y={move1y} benchMove={benchMove} benchAsOf={quote?.asOf ?? null} benchLoading={!benchYear.data && !benchYear.error}
+          peers={peers} peOf={(t) => research.file?.names[t]?.overview?.peTrailing ?? null} onOpen={onOpen} />
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Headlines stories={mine} outlets={news.outlets} builtAt={news.meta?.built ?? null} error={news.error} />
+        <BullBearBox symbol={symbol} name={quote?.name ?? ov?.name ?? null} bull={cases.bull} bear={cases.bear} skipped={cases.skipped} />
       </div>
 
       {myRows.length > 0 && (

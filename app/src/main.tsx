@@ -2,7 +2,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { ErrorBoundary } from './ui/ErrorBoundary'
+import { installMacLinks } from './lib/maclinks'
 import './index.css'
+
+// Mac app: plain clicks on outside links open the browser (see lib/maclinks.ts)
+installMacLinks()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -47,6 +47,9 @@ export interface DataClientOptions {
   fetch?: typeof fetch
   /** for tests: how many times to retry a write clash */
   retries?: number
+  /** retries after a dropped connection, and the pause before each (grows: 2 s, 4 s, 6 s) */
+  netRetries?: number
+  netPauseMs?: number
 }
 
 export interface Validator {
@@ -61,27 +64,41 @@ export class DataClient {
   private repo: string
   private f: typeof fetch
   private retries: number
+  private netRetries: number
+  private netPauseMs: number
 
   constructor(o: DataClientOptions) {
     this.token = o.token
     this.repo = o.repo ?? DEFAULT_REPO
     this.f = o.fetch ?? fetch
     this.retries = o.retries ?? 3
+    this.netRetries = o.netRetries ?? 3
+    this.netPauseMs = o.netPauseMs ?? 2000
   }
 
   private async gh(path: string, init: RequestInit = {}): Promise<Response> {
     if (!this.token) throw new DataError(NO_TOKEN)
-    const res = await this.f(`https://api.github.com/repos/${this.repo}/contents/${path}`, {
-      ...init,
-      headers: {
-        Authorization: `Bearer ${this.token}`,
-        Accept: 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'jarvis-mcp',
-        ...(init.headers ?? {}),
-      },
-      signal: AbortSignal.timeout(20_000),
-    })
+    // a dropped connection ("fetch failed") is retried: about 1 in 3 news-job runs died on one while
+    // saving. Safe for PUT too: a write that did land makes the retry a 409, and writeText re-reads.
+    let res: Response | undefined
+    for (let attempt = 0; !res; attempt++) {
+      try {
+        res = await this.f(`https://api.github.com/repos/${this.repo}/contents/${path}`, {
+          ...init,
+          headers: {
+            Authorization: `Bearer ${this.token}`,
+            Accept: 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28',
+            'User-Agent': 'jarvis-mcp',
+            ...(init.headers ?? {}),
+          },
+          signal: AbortSignal.timeout(20_000),
+        })
+      } catch (e) {
+        if (attempt >= this.netRetries) throw e
+        await new Promise((r) => setTimeout(r, this.netPauseMs * (attempt + 1)))
+      }
+    }
     if (res.status === 401) throw new DataError('GitHub refused the token (401). Make a new fine-grained token and save it in the Keychain again.')
     if (res.status === 403) throw new DataError('GitHub said no (403): the token may lack Contents read/write on jarvis-data, or the rate limit was hit. Wait a minute and try again.')
     return res

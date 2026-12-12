@@ -5,6 +5,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { getToken, readFile } from '../lib/sync'
 import { addDays, todayPerth } from '../lib/dates'
 import { unratedOutlet, type Outlet, type Story } from './core'
+import { freeStories } from './paywall'
 
 export interface Summary {
   short: string
@@ -12,13 +13,18 @@ export interface Summary {
   framing?: { left?: string | null; right?: string | null } | null
   sentiment?: number | null
   sentimentReason?: string | null
+  /** Claude's read of each article (finance stories with no Alpha Vantage score): one dot per source */
+  perSource?: { url: string; outlet: string; sentiment: number }[] | null
   sources: { outlet: string; url: string }[]
   written: string
 }
 
-interface Meta {
+export interface Meta {
   built: string
   stale?: boolean
+  avAt?: string | null
+  avNote?: string | null
+  avScored?: number
   feeds: { outlet: string; ok: boolean; count: number; error?: string }[]
   extraOutlets?: Record<string, string>
   sentiment?: string
@@ -48,7 +54,8 @@ function fromCache(): NewsState {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null
     if (!raw) return empty
     const c = JSON.parse(raw)
-    return { ...empty, stories: c.stories, outlets: withExtras(c.outlets, c.meta), meta: c.meta, source: c.source, summarised: new Set(c.summarised ?? []), stale: true }
+    const outlets = withExtras(c.outlets, c.meta)
+    return { ...empty, stories: freeStories(c.stories as Story[], outlets), outlets, meta: c.meta, source: c.source, summarised: new Set(c.summarised ?? []), stale: true }
   } catch {
     return empty
   }
@@ -78,6 +85,72 @@ function persist() {
 }
 
 /** News is stale when the job has not finished a run for 3 hours (a dead job, not just a failed fetch). */
+/**
+ * Story ids change when the news job regroups (or when the summary task read an older stories
+ * file), which used to orphan Claude's summaries and scores. A story with no summary of its own
+ * takes the summary that shares the most source links with its articles (at least one).
+ */
+export function attachByUrl(sums: Record<string, Summary>, stories: Pick<Story, 'id' | 'articles'>[]): Record<string, Summary> {
+  const byUrl = new Map<string, string[]>()
+  for (const [id, v] of Object.entries(sums)) for (const src of v.sources ?? []) byUrl.set(src.url, [...(byUrl.get(src.url) ?? []), id])
+  const out = { ...sums }
+  for (const st of stories) {
+    if (out[st.id]) continue
+    const votes = new Map<string, number>()
+    for (const a of st.articles) for (const id of byUrl.get(a.url) ?? []) votes.set(id, (votes.get(id) ?? 0) + 1)
+    const best = [...votes.entries()].sort((a, b) => b[1] - a[1] || (sums[b[0]].written ?? '').localeCompare(sums[a[0]].written ?? ''))[0]
+    if (best) out[st.id] = sums[best[0]]
+  }
+  return out
+}
+
+/** Why a finance card has no dots, in plain words (shown on hover/tap of "No score yet"). */
+export function noScoreWhy(meta: Pick<Meta, 'sentiment' | 'avNote' | 'avAt' | 'avScored'> | null, at: (iso: string) => string): string {
+  if (!meta) return 'No score yet: the news job has not reported in.'
+  if (meta.sentiment === 'none') return 'No score yet: the Alpha Vantage key is not set on GitHub, and Claude’s daily read has not scored this story.'
+  if (meta.avNote && /premium/i.test(meta.avNote)) return 'No score yet: Alpha Vantage’s news scores now need a paid plan (it said so when asked), and Claude’s daily read has not scored this story yet.'
+  if (meta.avNote) return `No score yet. Alpha Vantage${meta.avAt ? ` (${at(meta.avAt)})` : ''} said: ${meta.avNote.replace(/[.\s]+$/, '')}. Claude’s daily read has not scored this story either.`
+  return 'No score yet: this story is not in Alpha Vantage’s feed, and Claude’s daily read has not scored it.'
+}
+
+/** news/meta.json without the refresh side effects of useNews (for every card's bar). */
+export function useNewsMeta(): Meta | null {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => state.meta,
+  )
+}
+
+/** Claude's per-source scores by article URL, so they follow an article into whichever story it is now in. */
+export function claudeByUrl(sums: Record<string, Summary>): Map<string, { score: number; outlet: string; written: string }> {
+  const out = new Map<string, { score: number; outlet: string; written: string }>()
+  for (const v of Object.values(sums)) {
+    for (const p of v.perSource ?? []) {
+      if (typeof p?.sentiment !== 'number' || !Number.isFinite(p.sentiment) || typeof p.url !== 'string') continue
+      const prev = out.get(p.url)
+      if (!prev || (v.written ?? '') > prev.written) out.set(p.url, { score: Math.max(-1, Math.min(1, p.sentiment)), outlet: p.outlet, written: v.written ?? '' })
+    }
+  }
+  return out
+}
+let byUrlCache: { v: number; map: ReturnType<typeof claudeByUrl> } | null = null
+
+/** All of Claude's per-source scores (re-built when summaries change). */
+export function useClaudeByUrl(): ReturnType<typeof claudeByUrl> {
+  const v = useSyncExternalStore(
+    (l) => {
+      sListeners.add(l)
+      return () => sListeners.delete(l)
+    },
+    () => sVersion,
+  )
+  if (!byUrlCache || byUrlCache.v !== v) byUrlCache = { v, map: claudeByUrl(summaries) }
+  return byUrlCache.map
+}
+
 export function isOld(meta: { built: string } | null, now = Date.now()): boolean {
   return !!meta && now - Date.parse(meta.built) > 3 * 3600_000
 }
@@ -108,8 +181,9 @@ export function refreshNews(): Promise<void> {
         if (s.data?.length && o.data?.length) {
           // keep only summaries of stories still listed, so the saved copy doesn't grow forever
           const ids = new Set(s.data.map((x) => x.id))
-          summaries = Object.fromEntries(Object.entries({ ...summaries, ...fresh }).filter(([k]) => ids.has(k)))
-          set({ stories: s.data, outlets: withExtras(o.data, m.data), meta: m.data, source: 'jarvis-data', summarised: new Set(Object.keys(summaries)), error: null, stale: !!m.data?.stale || isOld(m.data) })
+          summaries = Object.fromEntries(Object.entries(attachByUrl({ ...summaries, ...fresh }, s.data)).filter(([k]) => ids.has(k)))
+          const outlets = withExtras(o.data, m.data)
+          set({ stories: freeStories(s.data, outlets), outlets, meta: m.data, source: 'jarvis-data', summarised: new Set(Object.keys(summaries)), error: null, stale: !!m.data?.stale || isOld(m.data) })
           sVersion++
           sListeners.forEach((l) => l())
           got = true
@@ -120,7 +194,8 @@ export function refreshNews(): Promise<void> {
         const r = await fetch('/api/news', { cache: 'no-store' }).catch(() => null)
         const body = r?.ok ? await r.json().catch(() => null) : null
         if (body?.stories) {
-          set({ stories: body.stories, outlets: withExtras(body.outlets, body.meta), meta: body.meta, source: 'live (Mac dev server)', error: null, stale: false })
+          const outlets = withExtras(body.outlets, body.meta)
+          set({ stories: freeStories(body.stories as Story[], outlets), outlets, meta: body.meta, source: 'live (Mac dev server)', error: null, stale: false })
           got = true
         }
       }

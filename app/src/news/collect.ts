@@ -1,6 +1,7 @@
 // Fetch every outlet feed (plain code) and, if a free Alpha Vantage key is set, add its
 // bearish↔bullish scores. Used by the hourly job (jobs/news.ts) and the Mac dev server.
-import { buildStories, neutralPick, parseFeed, sentimentLabel, unratedOutlet, type Article, type Outlet, type Story, type WatchName } from './core'
+import { buildStories, neutralPick, parseFeed, sameStory, sentimentLabel, tokens, unratedOutlet, type Article, type Outlet, type Story, type WatchName } from './core'
+import { isPaywalled } from './paywall'
 export { unratedOutlet }
 
 const UA = 'Mozilla/5.0 (compatible; jarvis-news/1.0; personal reader)'
@@ -58,13 +59,15 @@ const avTime = (t: string) => {
   return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6] ?? '00'}Z` : null
 }
 
+export type AvArticle = Article & { outletName: string; /** mentions one of our tickers (relevance >= 0.3) */ ours: boolean }
+
 /**
  * Alpha Vantage feed → finance articles with a score. When the article is about one of our tickers,
  * the per-ticker score is used (more specific than the overall one).
  */
-export function avArticles(json: { feed?: AvItem[] }, watch: WatchName[]): (Article & { outletName: string })[] {
+export function avArticles(json: { feed?: AvItem[] }, watch: WatchName[]): AvArticle[] {
   const ours = new Map(watch.map((w) => [w.ticker.replace(/\.AX$/i, '').toUpperCase(), w.ticker]))
-  const out: (Article & { outletName: string })[] = []
+  const out: AvArticle[] = []
   for (const it of json.feed ?? []) {
     const time = avTime(it.time_published)
     if (!time || !/^https?:\/\//.test(it.url) || !it.title) continue
@@ -74,6 +77,7 @@ export function avArticles(json: { feed?: AvItem[] }, watch: WatchName[]): (Arti
     out.push({
       outlet: `av:${it.source.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
       outletName: it.source,
+      ours: !!mine && Number(mine.relevance_score) >= 0.3,
       url: it.url,
       time,
       headline: it.title,
@@ -87,22 +91,62 @@ export function avArticles(json: { feed?: AvItem[] }, watch: WatchName[]): (Arti
   return out
 }
 
-export async function fetchSentiment(key: string, watch: WatchName[], f: typeof fetch = fetch): Promise<(Article & { outletName: string })[]> {
-  // one batched call for listed tickers (US symbols only), one for macro topics: 2 of the ~25 daily calls
-  const us = watch.map((w) => w.ticker).filter((t) => /^[A-Z.-]{1,6}$/.test(t) && !t.endsWith('.AX')).slice(0, 30)
-  const urls = [
-    us.length ? `https://www.alphavantage.co/query?function=NEWS_SENTIMENT&tickers=${us.join(',')}&limit=200&apikey=${encodeURIComponent(key)}` : null,
-    `https://www.alphavantage.co/query?function=NEWS_SENTIMENT&topics=economy_macro,financial_markets&limit=200&apikey=${encodeURIComponent(key)}`,
-  ].filter(Boolean) as string[]
-  const out: (Article & { outletName: string })[] = []
-  for (const u of urls) {
+/**
+ * Keep only Alpha Vantage articles that belong with Jarvis's own news: the same URL, the same
+ * event (headline match), or about one of our tickers. A topic feed has up to 1,000 articles;
+ * the rest would flood the finance column with single-source stories.
+ */
+export function matchAv(av: AvArticle[], ours: Pick<Article, 'url' | 'headline'>[]): AvArticle[] {
+  const urls = new Set(ours.map((a) => a.url))
+  const index = new Map<string, number[]>()
+  ours.forEach((a, i) => {
+    for (const t of tokens(a.headline)) index.set(t, [...(index.get(t) ?? []), i])
+  })
+  return av.filter((a) => {
+    if (urls.has(a.url) || a.ours) return true
+    const hits = new Map<number, number>()
+    for (const t of tokens(a.headline)) for (const i of index.get(t) ?? []) hits.set(i, (hits.get(i) ?? 0) + 1)
+    for (const [i, n] of hits) if (n >= 2 && sameStory(a.headline, ours[i].headline)) return true
+    return false
+  })
+}
+
+/** One topic per call: Alpha Vantage reads "a,b" as "articles about a AND b" (same for tickers). */
+export const AV_TOPICS = ['financial_markets', 'economy_macro', 'earnings'] as const
+
+export interface AvResult {
+  articles: AvArticle[]
+  calls: number
+  /** what went wrong, in Alpha Vantage's words ("rate limit…", "earnings: 0 articles"); empty when fine */
+  notes: string[]
+}
+
+export async function fetchSentiment(key: string, watch: WatchName[], f: typeof fetch = fetch, pauseMs = 1500): Promise<AvResult> {
+  const out: AvResult = { articles: [], calls: 0, notes: [] }
+  for (const topic of AV_TOPICS) {
+    if (out.calls) await new Promise((r) => setTimeout(r, pauseMs)) // free tier also limits calls per second
+    out.calls++
     try {
-      const j = (await (await f(u, { signal: AbortSignal.timeout(30_000) })).json()) as { feed?: AvItem[] }
-      out.push(...avArticles(j, watch))
-    } catch {
-      /* out of calls or down: cards show "No score yet" */
+      const res = await f(`https://www.alphavantage.co/query?function=NEWS_SENTIMENT&topics=${topic}&sort=LATEST&limit=1000&apikey=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(30_000) })
+      if (!res.ok) {
+        out.notes.push(`${topic}: HTTP ${res.status}`)
+        continue
+      }
+      const j = (await res.json()) as { feed?: AvItem[]; Information?: string; Note?: string; 'Error Message'?: string }
+      const refused = j.Information ?? j.Note ?? j['Error Message']
+      if (refused) {
+        out.notes.push(`${topic}: ${String(refused).slice(0, 160)}`)
+        break // a limit message means the next call would be refused too
+      }
+      const got = avArticles(j, watch)
+      if (!got.length) out.notes.push(`${topic}: 0 articles`)
+      out.articles.push(...got)
+    } catch (e) {
+      out.notes.push(`${topic}: ${(e as Error).message}`)
     }
   }
+  // never let the key reach a note (notes are saved to jarvis-data and shown in the app)
+  out.notes = out.notes.map((n) => n.split(key).join('[key]').split(encodeURIComponent(key)).join('[key]'))
   return out
 }
 
@@ -114,23 +158,29 @@ export interface Collected {
   extraOutlets: Record<string, string>
 }
 
-export async function collect(o: { outlets: Outlet[]; watch: WatchName[]; held: string[]; previous?: Story[]; avKey?: string | null; now?: Date; fetch?: typeof fetch; extraOutlets?: Record<string, string> }): Promise<Collected & { avCalled: boolean }> {
+export async function collect(o: { outlets: Outlet[]; watch: WatchName[]; held: string[]; previous?: Story[]; avKey?: string | null; now?: Date; fetch?: typeof fetch; extraOutlets?: Record<string, string>; avPauseMs?: number }): Promise<Collected & { av: (Omit<AvResult, 'articles'> & { kept: number }) | null; avScored: number }> {
   const now = o.now ?? new Date()
-  const { articles, feeds } = await fetchAll(o.outlets, o.fetch)
+  // free news only: paywalled outlets are not fetched, and paid-only pages are dropped (paywall.ts)
+  const fetched = await fetchAll(o.outlets.filter((x) => !isPaywalled(x.url)), o.fetch)
+  const feeds = fetched.feeds
+  const articles = fetched.articles.filter((a) => !isPaywalled(a.url))
   const extraOutlets: Record<string, string> = {}
   // Alpha Vantage allows ~25 calls a day: it is called only when the job passes a key (once a day),
   // and earlier scores are carried forward from the previous stories by URL.
   const carried = (o.previous ?? []).flatMap((s) => s.articles).filter((a) => a.sentimentBy === 'alphavantage')
   const scored: (Article & { outletName?: string })[] = carried.map((a) => ({ ...a, outletName: o.extraOutlets?.[a.outlet] }))
-  if (o.avKey) scored.push(...(await fetchSentiment(o.avKey, o.watch, o.fetch)))
+  const avr = o.avKey ? await fetchSentiment(o.avKey, o.watch, o.fetch, o.avPauseMs) : null
+  const kept = avr ? matchAv(avr.articles, articles) : []
+  scored.push(...kept)
   {
     const byUrl = new Map(articles.map((a) => [a.url, a]))
     for (const s of scored) {
+      if (isPaywalled(s.url)) continue
       const same = byUrl.get(s.url)
       if (same) Object.assign(same, { sentiment: s.sentiment, sentimentLabel: s.sentimentLabel, sentimentBy: s.sentimentBy })
       else {
         if (s.outlet.startsWith('av:')) extraOutlets[s.outlet] = s.outletName ?? s.outlet.slice(3)
-        const { outletName: _n, ...a } = s
+        const { outletName: _n, ours: _o, ...a } = s as AvArticle
         articles.push(a)
         byUrl.set(a.url, a)
       }
@@ -144,5 +194,6 @@ export async function collect(o: { outlets: Outlet[]; watch: WatchName[]; held: 
     const keep = neutralPick(s.articles, omap, (a) => !!a.description)
     s.articles = s.articles.map((a) => (a === keep ? a : { ...a, description: undefined }))
   }
-  return { stories, feeds, built: now.toISOString(), extraOutlets, avCalled: !!o.avKey }
+  const scoredNow = stories.filter((x) => x.section === 'finance').reduce((n, x) => n + x.articles.filter((a) => a.sentimentBy === 'alphavantage').length, 0)
+  return { stories, feeds, built: now.toISOString(), extraOutlets, av: avr ? { calls: avr.calls, notes: avr.notes, kept: kept.length } : null, avScored: scoredNow }
 }

@@ -31,8 +31,13 @@ front and tone shown on a scale, not mixed into the words. Research only, not ad
   Their bands: <=−0.35 Bearish, −0.35..−0.15 Somewhat bearish, −0.15..0.15 Neutral,
   0.15..0.35 Somewhat bullish, >=0.35 Bullish. Prefer the per-ticker score when the
   card is about one ticker.
-- **Fallback** when no score exists: the 07:00 summary task may assign one with a
-  one-line reason, labelled "Claude's read" in the UI. Never mix the two silently.
+- **Alpha Vantage's news feed became premium-only** (live answer, 11 Dec 2026: "This is a
+  premium endpoint"), so on the free key it gives nothing; the news job then waits a week
+  before asking again. Its scores are used only if a key ever has access.
+- **Claude's read (the working source):** the 07:00 summary task scores EACH article of a
+  finance story from its headline + description (`perSource`: url, outlet, sentiment), one
+  dot per source, plus an overall `sentiment` with a one-line reason. Matched to articles by
+  URL, so scores survive story regrouping. Labelled "Claude's read". Never mix the two silently.
 - Each outlet covering the story is a dot (same pattern as the news source bar). Show
   the label and who scored it on hover/tap. No green/red team colours for outlets;
   bar end labels only.
@@ -40,8 +45,14 @@ front and tone shown on a scale, not mixed into the words. Research only, not ad
   ("alphavantage" | "claude"), `tickers[]`.
 
 ## Limits
-- Alpha Vantage free tier is small (about 25 calls a day): batch tickers per call,
-  fetch once or twice a day, cache. If out of calls, show "No score yet".
+- Alpha Vantage free tier is small (about 25 calls a day, shared with the research job).
+  **Never list several tickers or topics in one call:** `tickers=A,B` and `topics=x,y` mean
+  articles about A **and** B at once, which returns nothing (this broke the bar until 11 Dec
+  2026). Use one topic per call (`financial_markets`, `economy_macro`, `earnings`,
+  `limit=1000`) and read each article's `ticker_sentiment` for our tickers. Keep only
+  articles that match Jarvis news (same URL or same event) or name our tickers. At most
+  twice a day; record Alpha Vantage's own message in news/meta.json `avNote`, and show
+  the reason on "No score yet".
 
 ## Tests
 Fixtures: score → label mapping at each band edge; per-ticker preferred over overall;

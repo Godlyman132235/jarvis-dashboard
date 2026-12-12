@@ -21,7 +21,24 @@ interface Meta {
   extraOutlets?: Record<string, string>
   sentiment?: string
   avDate?: string | null
+  /** Alpha Vantage runs that brought articles back today (max 2), attempts today (max 3), last attempt */
+  avRuns?: number
+  avTries?: number
+  avAt?: string | null
+  /** what Alpha Vantage said when it gave nothing (rate limit, 0 articles); null when fine */
+  avNote?: string | null
+  /** finance articles in the stories file that carry an Alpha Vantage score */
+  avScored?: number
   stale?: boolean
+}
+
+/** Alpha Vantage: at most 2 good runs and 3 attempts a Perth day, at least 5 h apart (~25 free calls a day, shared with the research job). */
+export function avDue(prev: Meta | null | undefined, today: string, now: Date): boolean {
+  // the free key can't use the news feed (Alpha Vantage calls it premium): check again weekly, not daily
+  if (prev?.avNote && /premium/i.test(prev.avNote) && prev.avAt && now.getTime() - Date.parse(prev.avAt) < 7 * 86400_000) return false
+  if (!prev || prev.avDate !== today) return true
+  if ((prev.avRuns ?? 1) >= 2 || (prev.avTries ?? 1) >= 3) return false
+  return !prev.avAt || now.getTime() - Date.parse(prev.avAt) >= 5 * 3600_000
 }
 
 /** Validate, then write only if the file changed (an unchanged hour makes no commit). Big files compact. */
@@ -31,7 +48,24 @@ async function save(data: DataClient, path: string, value: unknown, message: str
   await data.writeText(path, (compact ? JSON.stringify(value) : JSON.stringify(value, null, 2)) + '\n', message)
 }
 
-export async function runNews(data: DataClient, o: { avKey?: string | null; now?: Date; fetch?: typeof fetch; log?: (s: string) => void } = {}) {
+/** The Alpha Vantage part of news/meta.json after this run. */
+export function avMeta(prev: Meta | null | undefined, av: { calls: number; notes: string[]; kept: number } | null, today: string, now: Date, hasKey: boolean, scored = 0): Pick<Meta, 'avDate' | 'avRuns' | 'avTries' | 'avAt' | 'avNote' | 'avScored'> {
+  const sameDay = prev?.avDate === today
+  const base = { avDate: prev?.avDate ?? null, avRuns: sameDay ? prev?.avRuns ?? 1 : 0, avTries: sameDay ? prev?.avTries ?? 1 : 0, avAt: prev?.avAt ?? null, avNote: prev?.avNote ?? null, avScored: scored }
+  if (!hasKey) return { ...base, avNote: 'no ALPHAVANTAGE_API_KEY on GitHub' }
+  if (!av) return base
+  const good = av.kept > 0 || (av.notes.length === 0 && av.calls > 0)
+  return {
+    avDate: today,
+    avRuns: base.avRuns + (good ? 1 : 0),
+    avTries: base.avTries + 1,
+    avAt: now.toISOString(),
+    avNote: good ? null : av.notes.join(' | ').slice(0, 300) || 'no articles matched Jarvis news',
+    avScored: scored,
+  }
+}
+
+export async function runNews(data: DataClient, o: { avKey?: string | null; now?: Date; fetch?: typeof fetch; log?: (s: string) => void; avPauseMs?: number } = {}) {
   const log = o.log ?? ((s: string) => console.error(s))
   // 1. outlets: seed once, then add any new seed outlets; ratings edited in jarvis-data win
   const have = (await data.readJson<Outlet[]>('news/outlets.json')).data ?? []
@@ -53,10 +87,12 @@ export async function runNews(data: DataClient, o: { avKey?: string | null; now?
   const prevMeta = (await data.readJson<Meta>('news/meta.json')).data
   const now = o.now ?? new Date()
   const today = todayPerth(now)
-  // Alpha Vantage: once a Perth day (2 calls), never on every hourly run
-  const avKey = o.avKey && prevMeta?.avDate !== today ? o.avKey : null
+  // Alpha Vantage: up to twice a Perth day (3 calls each), never on every run
+  const avKey = o.avKey && avDue(prevMeta, today, now) ? o.avKey : null
   // 3. fetch and build
-  const c = await collect({ outlets: outlets.filter((x) => x.feed), watch, held, previous, avKey, now, fetch: o.fetch, extraOutlets: prevMeta?.extraOutlets })
+  const c = await collect({ outlets: outlets.filter((x) => x.feed), watch, held, previous, avKey, now, fetch: o.fetch, extraOutlets: prevMeta?.extraOutlets, avPauseMs: o.avPauseMs })
+  if (c.av) log(`alpha vantage: ${c.av.calls} calls, ${c.av.kept} articles matched our news, ${c.avScored} finance articles scored${c.av.notes.length ? `; said: ${c.av.notes.join(' | ')}` : ''}`)
+  else if (o.avKey) log(prevMeta?.avNote && /premium/i.test(prevMeta.avNote) ? 'alpha vantage: skipped (its news feed is paid-only; asking again weekly)' : 'alpha vantage: not due (twice a day at most)')
   const bad = c.feeds.filter((f) => !f.ok)
   const okShare = c.feeds.length ? (c.feeds.length - bad.length) / c.feeds.length : 0
   log(`feeds: ${c.feeds.length - bad.length}/${c.feeds.length} ok${bad.length ? ` (failed: ${bad.map((b) => `${b.outlet} ${b.error}`).join('; ')})` : ''}`)
@@ -78,11 +114,12 @@ export async function runNews(data: DataClient, o: { avKey?: string | null; now?
     feeds: c.feeds,
     extraOutlets: { ...(prevMeta?.extraOutlets ?? {}), ...c.extraOutlets },
     sentiment: o.avKey ? 'alphavantage' : 'none',
-    avDate: c.avCalled ? today : prevMeta?.avDate ?? null,
+    // feeds mostly down: the stories (and the Alpha Vantage matches) were not saved, so this was a try, not a run
+    ...avMeta(prevMeta, c.av && partial ? { ...c.av, kept: 0, notes: ['most news feeds were down, so the scores were not saved'] } : c.av, today, now, !!o.avKey, c.avScored),
     stale: partial,
   }
   const old = prevMeta ? now.getTime() - Date.parse(prevMeta.tried ?? prevMeta.built) > 2 * 3600_000 : true
-  if (!prevMeta || old || partial !== !!prevMeta.stale || failing !== prevFailing || meta.avDate !== prevMeta.avDate) await save(data, 'news/meta.json', meta, 'news: meta')
+  if (!prevMeta || old || partial !== !!prevMeta.stale || failing !== prevFailing || meta.avTries !== prevMeta.avTries || meta.avDate !== prevMeta.avDate || meta.avAt !== prevMeta.avAt) await save(data, 'news/meta.json', meta, 'news: meta')
   // 6. widget.json (iPhone widget, Mac menu bar, Status board): best effort, never fails the job
   await writeWidget(data, { now, stories: partial ? undefined : c.stories }).then((r) => log(`widget: ${r}`)).catch((e) => log(`widget: not written (${(e as Error).message})`))
   // 7. reminders/queue.json: replanned every run, so the timer's file is never more than ~2 h old (best effort)

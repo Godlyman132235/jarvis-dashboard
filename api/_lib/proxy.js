@@ -7,11 +7,14 @@
 // Rules (skill market-data-integrity): every figure carries source + asOf; a bad quote is
 // rejected, never patched; nothing is interpolated. Upstreams are fixed hosts only.
 
+import SEC_TICKERS, { SEC_TICKERS_DATE } from './sec-tickers.js'
+
 const YAHOO = 'https://query2.finance.yahoo.com/v8/finance/chart/'
 const YAHOO_SEARCH = 'https://query2.finance.yahoo.com/v1/finance/search?'
 const FRANKFURTER = 'https://api.frankfurter.dev/v1/'
 const SEC_DATA = 'https://data.sec.gov/'
 const SEC_WWW = 'https://www.sec.gov/'
+const SEC_EFTS = 'https://efts.sec.gov/LATEST/search-index?'
 const HOUSE = 'https://disclosures-clerk.house.gov/public_disc/financial-pdfs/'
 // Map layers that stay live while the map is open (allow-list; fixed hosts)
 const MAP_LIVE = {
@@ -151,6 +154,58 @@ async function chart(symbol, range) {
   )
 }
 
+// ---------- dividends (Yahoo dividend history; works for ASX and US, no key) ----------
+/** Sum of dividends paid in the last 365 days, from Yahoo's chart `events.dividends`. */
+export function normaliseDividends(raw, symbol, now = Date.now()) {
+  const r = raw?.chart?.result?.[0]
+  if (!r?.meta) throw new Upstream(`no data for ${symbol}`, 404)
+  const all = Object.values(r.events?.dividends ?? {})
+    .filter((d) => typeof d?.amount === 'number' && d.amount > 0 && typeof d?.date === 'number')
+    .sort((a, b) => a.date - b.date)
+  const yearAgo = now / 1000 - 365 * 86400
+  const ttm = all.filter((d) => d.date > yearAgo)
+  const day = (t) => new Date(t * 1000).toISOString().slice(0, 10)
+  return {
+    symbol,
+    currency: r.meta.currency ?? null,
+    trailing12: ttm.length ? round(ttm.reduce((s, d) => s + d.amount, 0), 6) : null,
+    count12: ttm.length,
+    last: all.length ? { date: day(all.at(-1).date), amount: all.at(-1).amount } : null,
+    payments: all.slice(-12).map((d) => ({ date: day(d.date), amount: d.amount })),
+    source: 'Yahoo Finance dividend history (cash paid per share, before tax; franking not included)',
+    asOf: new Date(now).toISOString(),
+  }
+}
+
+async function dividends(symbol) {
+  return cached(`div:${symbol}`, 6 * 3600, async () =>
+    normaliseDividends(await getJson(`${YAHOO}${encodeURIComponent(symbol)}?range=2y&interval=1mo&events=div&includePrePost=false`), symbol),
+  )
+}
+
+// ---------- private companies: SEC Form D (money raised without a stock-market listing) ----------
+// forms=D already returns D and D/A (amendments); "D,D/A" narrows it to amendments only (checked 10 Dec 2026)
+const VEHICLE = /\b(series|llc|l\.l\.c|fund|spv|vc|capital|partners|lp|l\.p|ventures|investors|holdings|opportunit(y|ies)|a series of)\b/i
+/** SEC full-text search hits → Form D rows; funds named after the company are marked as such. */
+export function normaliseFormD(raw, q, now = Date.now()) {
+  const hits = raw?.hits?.hits ?? []
+  const rows = hits.slice(0, 25).map((h) => {
+    const src = h?._source ?? {}
+    const name = String(src.display_names?.[0] ?? '').replace(/\s*\(CIK \d+\)\s*$/, '').trim()
+    const cik = String(src.ciks?.[0] ?? '').replace(/^0+/, '')
+    const [acc, file] = String(h?._id ?? '').split(':')
+    const url = cik && /^\d{10}-\d{2}-\d{6}$/.test(acc ?? '') ? `${SEC_WWW}Archives/edgar/data/${cik}/${acc.replace(/-/g, '')}/${acc}-index.htm` : null
+    return { name, cik, date: src.file_date ?? null, form: src.form ?? null, location: src.biz_locations?.[0] ?? null, url, vehicle: VEHICLE.test(name.replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), '')) }
+  }).filter((r) => r.name && r.date).sort((a, b) => b.date.localeCompare(a.date))
+  return { q, rows, total: raw?.hits?.total?.value ?? rows.length, source: 'SEC EDGAR full-text search, Form D', asOf: new Date(now).toISOString() }
+}
+
+async function formD(q) {
+  return cached(`formd:${q}`, 6 * 3600, async () =>
+    normaliseFormD(await getJson(`${SEC_EFTS}q=${encodeURIComponent(`"${q}"`)}&forms=D`, { ua: SEC_UA, ttl: 6 * 3600 }), q),
+  )
+}
+
 // ---------- ticker / company search (Yahoo, forgives typos: "nvidea" finds NVDA) ----------
 export function normaliseSearch(raw, now = Date.now()) {
   const results = (raw?.quotes ?? [])
@@ -192,9 +247,22 @@ async function fxSeries(base, to, from) {
 }
 
 // ---------- SEC EDGAR ----------
+/**
+ * Ticker -> CIK. First the list saved in the code (sec-tickers.js): www.sec.gov refuses Jarvis
+ * (403, it wants a contact email in every request) while data.sec.gov still answers. Only a ticker
+ * missing from that list (a new listing) asks www.sec.gov, and a refusal is said in plain words.
+ */
 async function cikFor(ticker) {
-  const all = await cached('sec:tickers', 86400, () => getJson(`${SEC_WWW}files/company_tickers.json`, { ua: SEC_UA, ttl: 86400 }))
   const t = ticker.toUpperCase().replace(/\.US$/, '')
+  const saved = SEC_TICKERS[t] ?? SEC_TICKERS[t.replace(/-/g, '.')] ?? SEC_TICKERS[t.replace(/\./g, '-')]
+  if (saved) return { cik: String(saved).padStart(10, '0'), name: null }
+  let all
+  try {
+    all = await cached('sec:tickers', 86400, () => getJson(`${SEC_WWW}files/company_tickers.json`, { ua: SEC_UA, ttl: 86400 }))
+  } catch (e) {
+    if (e instanceof Upstream && e.status !== 404) throw new Upstream(`${t} is not in Jarvis's saved SEC list (${SEC_TICKERS_DATE}) and SEC refused the live lookup; refresh the list with jobs/sec-tickers.mjs`)
+    throw e
+  }
   for (const k in all) if (all[k].ticker === t) return { cik: String(all[k].cik_str).padStart(10, '0'), name: all[k].title }
   return null
 }
@@ -353,6 +421,11 @@ export async function handle(request) {
       )
       return json(out)
     }
+    if (path === '/dividends') {
+      const s = p('s')
+      if (!SYMBOL.test(s)) return json({ error: 'bad symbol' }, 400)
+      return json(await dividends(s), 200, 6 * 3600)
+    }
     if (path === '/search') {
       const q = p('q').trim()
       if (!SEARCH_TEXT.test(q)) return json({ error: 'bad search text' }, 400)
@@ -399,6 +472,11 @@ export async function handle(request) {
       const t = p('ticker')
       if (!/^[A-Za-z.-]{1,10}$/.test(t)) return json({ error: 'bad ticker' }, 400)
       return json(await company(t), 200, 3600)
+    }
+    if (path === '/sec/formd') {
+      const q = p('q').trim()
+      if (!SEARCH_TEXT.test(q) || q.length < 3) return json({ error: 'bad company name' }, 400)
+      return json(await formD(q), 200, 6 * 3600)
     }
     if (path === '/sec/insiders') {
       const t = p('ticker')
