@@ -27,5 +27,7 @@ story ticker tags come from the same lists, so his app re-tags stories from his 
 watchlist (news/data.ts ownTickers). Without FEEDS_TOKEN it answers 503 (Sahaj's site).
 If a new shared job file is added, add it to the list in feeds.js and to the test.
 
-Still to do: reviews (step 3),
-Vercel set-up for Sahaj (step 4), docs/friend-setup.md for the friend (step 5).
+The password page also uses the site name (api/_lib/lock.js siteName reads VITE_EDITION at runtime).
+His site: Vercel project mate-dashboard-1389 (env: VITE_EDITION, SITE_PASSWORD, SESSION_KEY, FEEDS_TOKEN).
+His guide: docs/friend-setup.md.
+

@@ -75,10 +75,14 @@ export function safeNext(raw) {
 
 const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-function loginPage(next, { wrong = false, status = 401 } = {}) {
+/** The friend's copy (VITE_EDITION=dashboard, docs/friend-edition.md) never says Jarvis, here either. */
+export const siteName = (env) => (String(env.VITE_EDITION ?? "").trim().toLowerCase() === "dashboard" ? "Dashboard" : "Jarvis");
+
+function loginPage(env, next, { wrong = false, status = 401 } = {}) {
+  const name = siteName(env);
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>Jarvis · locked</title><style>
+<title>${name} · locked</title><style>
 :root{--bg:#0B0B10;--card:#1A1B26;--border:#262838;--text:#F2F2F2;--muted:#9A9AA8;--accent:#F26B2B;--down:#E5484D}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;
 background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
@@ -88,7 +92,7 @@ h1{margin:0 0 4px;font-size:26px}h1 span{color:var(--accent)}p{margin:0 0 20px;c
 input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:16px}
 button{margin-top:12px;width:100%;padding:12px;border:0;border-radius:10px;background:var(--accent);color:#0B0B10;font-weight:600;font-size:16px;cursor:pointer}
 .err{margin-top:12px;color:var(--down);font-size:14px}</style></head><body>
-<form method="post" action="${LOGIN_PATH}"><h1>Jarvis<span>.</span></h1><p>Locked. This device will be remembered.</p>
+<form method="post" action="${LOGIN_PATH}"><h1>${name}<span>.</span></h1><p>Locked. This device will be remembered.</p>
 <input type="hidden" name="next" value="${escapeHtml(next)}">
 <input type="password" name="password" autocomplete="current-password" placeholder="Password" autofocus required>
 <button type="submit">Unlock</button>${wrong ? '<div class="err">Wrong password.</div>' : ""}</form></body></html>`;
@@ -124,13 +128,13 @@ export async function lock(request, env, now = Math.floor(Date.now() / 1000)) {
       });
     }
     await new Promise((r) => setTimeout(r, env.WRONG_PASSWORD_DELAY_MS ?? WRONG_PASSWORD_DELAY_MS));
-    return loginPage(target, { wrong: true });
+    return loginPage(env, target, { wrong: true });
   }
 
   const issuedAt = await checkToken(env, readCookie(request, COOKIE), now);
   if (issuedAt === null) {
     const back = url.pathname === LOGIN_PATH ? "/" : url.pathname + url.search;
-    return loginPage(safeNext(back));
+    return loginPage(env, safeNext(back));
   }
   if (url.pathname === LOGIN_PATH) return Response.redirect(new URL("/", url), 303);
 
