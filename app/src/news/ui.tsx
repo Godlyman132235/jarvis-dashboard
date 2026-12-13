@@ -85,36 +85,53 @@ export const LeanBar = memo(function LeanBar({ story, outlets, size = 'sm' }: { 
 export const SentimentBar = memo(function SentimentBar({ story, outlets, claude, size = 'sm' }: { story: Pick<Story, 'articles'>; outlets: Map<string, Outlet>; claude?: { score: number; reason?: string | null } | null; size?: 'sm' | 'lg' }) {
   const meta = useNewsMeta()
   const perUrl = useClaudeByUrl()
+  const [tapped, setTapped] = useState<string | null>(null)
   const av = story.articles.filter((a) => a.sentimentBy === 'alphavantage' && typeof a.sentiment === 'number')
   const lg = size === 'lg'
   const name = (id: string) => outlets.get(id)?.name ?? id
   // one dot per source: Alpha Vantage's scores, else Claude's read of each article, else Claude's one read of the story
   const mine = av.length ? [] : story.articles.flatMap((a) => (perUrl.has(a.url) ? [{ a, c: perUrl.get(a.url)! }] : []))
   const pts = av.length
-    ? av.map((a) => ({ v: a.sentiment as number, t: `${name(a.outlet)}: ${a.sentimentLabel ?? sentimentLabel(a.sentiment as number)} (${(a.sentiment as number).toFixed(2)}) · scored by Alpha Vantage` }))
+    ? av.map((a) => ({ k: a.url, v: a.sentiment as number, t: `${name(a.outlet)}: ${a.sentimentLabel ?? sentimentLabel(a.sentiment as number)} (${(a.sentiment as number).toFixed(2)}) · scored by Alpha Vantage` }))
     : mine.length
-      ? mine.map(({ a, c }) => ({ v: c.score, t: `${name(a.outlet)}: ${sentimentLabel(c.score)} (${c.score.toFixed(2)}) · Claude’s read of this article` }))
+      ? mine.map(({ a, c }) => ({ k: a.url, v: c.score, t: `${name(a.outlet)}: ${sentimentLabel(c.score)} (${c.score.toFixed(2)}) · Claude’s read of this article` }))
       : claude
-        ? [{ v: claude.score, t: `Claude's read: ${sentimentLabel(claude.score)} (${claude.score.toFixed(2)})${claude.reason ? ` · ${claude.reason}` : ''}` }]
+        ? [{ k: 'claude', v: claude.score, t: `Claude's read: ${sentimentLabel(claude.score)} (${claude.score.toFixed(2)})${claude.reason ? ` · ${claude.reason}` : ''}` }]
         : []
   const by = av.length ? 'Alpha Vantage' : mine.length || claude ? 'Claude’s read' : null
   const rows = stack(pts.map((p) => p.v))
   const h = (lg ? 10 : 4) + Math.max(0, ...rows) * (lg ? 9 : 6)
+  const shown = pts.find((p) => p.k === tapped)
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-0.5">
+    <div className="flex items-center gap-2" aria-label={pts.length ? `Market tone by source: ${pts.map((p) => p.t).join('; ')}` : undefined}>
       <span className={`shrink-0 text-faint ${lg ? 'text-[11px]' : 'text-[10px]'}`}>Bearish</span>
       <div className="relative flex-1" style={{ height: h + (lg ? 10 : 6) }}>
         <span className="absolute inset-x-0 bottom-[3px] h-[3px] rounded-full bg-gradient-to-r from-white/[0.10] via-white/[0.04] to-white/[0.10]" />
         <span className="absolute bottom-0 left-1/2 h-[9px] w-px -translate-x-1/2 bg-white/25" aria-hidden />
         {pts.map((p, i) => (
-          <span key={i} title={p.t} className={`absolute -translate-x-1/2 rounded-full border border-night ${by === 'Claude’s read' ? 'bg-arc-hot' : 'bg-[#c9cad4]'} ${lg ? 'h-[9px] w-[9px]' : 'h-[7px] w-[7px]'}`}
-            style={{ left: `${((p.v + 1) / 2) * 100}%`, bottom: (lg ? 0 : 1) + rows[i] * (lg ? 9 : 6) }} />
+          <button
+            type="button"
+            key={`${p.k}-${i}`}
+            title={p.t}
+            aria-label={p.t}
+            aria-pressed={tapped === p.k}
+            onClick={(e) => { e.stopPropagation(); setTapped(tapped === p.k ? null : p.k) }}
+            className={`absolute -translate-x-1/2 rounded-full border border-night p-0 ${by === 'Claude’s read' ? 'bg-arc-hot' : 'bg-[#c9cad4]'} ${tapped === p.k ? 'ring-2 ring-arc-hot' : ''} ${lg ? 'h-[9px] w-[9px]' : 'h-[7px] w-[7px]'} pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']`}
+            style={{ left: `${((p.v + 1) / 2) * 100}%`, bottom: (lg ? 0 : 1) + rows[i] * (lg ? 9 : 6) }}
+          />
         ))}
       </div>
       <span className={`shrink-0 text-faint ${lg ? 'text-[11px]' : 'text-[10px]'}`}>Bullish</span>
       <span className="shrink-0 rounded-full border border-rule-2 px-1.5 text-[10px] leading-4 text-faint" title={by ? `Scored by ${by}` : noScoreWhy(meta, (iso) => asOfLabel(iso))}>
         {by ?? 'No score yet'}
       </span>
+    </div>
+    {pts.length > 0 && (
+      <p className="m-0 text-[10px] leading-snug text-faint">
+        {shown ? shown.t : `Scored by ${by} · tap a dot for its source`}
+      </p>
+    )}
     </div>
   )
 })
