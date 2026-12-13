@@ -133,6 +133,83 @@ describe('series', () => {
     expect(s[1].value).toBeCloseTo(10, 6)
   })
 
+  // Two holdings in one "Mine" line: NVDA (US$) and CBA.AX (A$).
+  // fxFor(currency, date) = AUD per 1 unit of that currency (AUD itself = 1).
+  // The line is time-weighted: value = (chained growth − 1) × 100; price = AUD value of the lots held.
+  const AUD_PER_USD: Record<string, number> = { '2025-01-01': 1.5, '2025-01-02': 1.6, '2025-01-03': 1.6 }
+  const fxTwo = (c: string, d: string) => (c === 'AUD' ? 1 : (AUD_PER_USD[d] ?? null))
+  const dayTwo = (t: number) => `2025-01-0${t}`
+  const nvda = (p: Partial<Lot> = {}) => lot({ id: 'n', ticker: 'NVDA', units: 10, date: '2025-01-01', ...p }) // currency USD
+  const cba = (p: Partial<Lot> = {}) => lot({ id: 'c', ticker: 'CBA.AX', exchange: 'ASX', currency: 'AUD', units: 20, date: '2025-01-01', ...p })
+
+  it('one USD + one AUD holding combine into one AUD line (FX only on the USD one)', () => {
+    // Day 1: NVDA 10 × US$100 × 1.5 = A$1,500;  CBA 20 × A$50 × 1 = A$1,000;  total A$2,500 → 0%
+    // Day 2: NVDA 10 × US$110 × 1.6 = A$1,760;  CBA 20 × A$55 × 1 = A$1,100;  total A$2,860
+    //        growth = 2,860 / 2,500 = 1.144 → +14.4%
+    // Day 3: NVDA 10 × US$99  × 1.6 = A$1,584;  CBA 20 × A$55 × 1 = A$1,100;  total A$2,684
+    //        growth = 1.144 × (2,684 / 2,860) = 2,684 / 2,500 = 1.0736 → +7.36%
+    const prices = {
+      NVDA: [{ t: 1, c: 100 }, { t: 2, c: 110 }, { t: 3, c: 99 }],
+      'CBA.AX': [{ t: 1, c: 50 }, { t: 2, c: 55 }, { t: 3, c: 55 }],
+    }
+    const s = portfolioSeries([nvda(), cba()], prices, fxTwo, dayTwo)
+    expect(s.map((p) => p.time)).toEqual([1, 2, 3])
+    expect(s.map((p) => p.price)).toEqual([2500, 2860, 2684])
+    expect(s[0].value).toBe(0)
+    expect(s[1].value).toBeCloseTo(14.4, 9)
+    expect(s[2].value).toBeCloseTo(7.36, 9)
+  })
+
+  it('the AUD holding is not hit by FX: only the US$ one moves with the rate', () => {
+    // Both prices flat; AUD per USD 1.5 → 1.6. Only NVDA's A$1,500 becomes A$1,600.
+    // Day 2 total = 1,600 + 1,000 = 2,600 vs 2,500 → +4% (not the +6.67% NVDA alone would show).
+    const prices = { NVDA: [{ t: 1, c: 100 }, { t: 2, c: 100 }], 'CBA.AX': [{ t: 1, c: 50 }, { t: 2, c: 50 }] }
+    const s = portfolioSeries([nvda(), cba()], prices, fxTwo, dayTwo)
+    expect(s.map((p) => p.price)).toEqual([2500, 2600])
+    expect(s[1].value).toBeCloseTo(4, 9)
+  })
+
+  it('a holding bought later joins without showing as a gain (time-weighted, two tickers)', () => {
+    // NVDA held from day 1; CBA bought on day 2.
+    // Day 1: only NVDA: 10 × 100 × 1.5 = 1,500 → 0%
+    // Day 2: NVDA moves 1,500 → 10 × 110 × 1.6 = 1,760 (×1.17333); growth 1.17333 → +17.333%.
+    //        Then CBA joins: held value 1,760 + 20 × 55 = 2,860 (the buy itself adds no return).
+    // Day 3: both held: NVDA 10 × 99 × 1.6 = 1,584, CBA 20 × 60 = 1,200 → 2,784.
+    //        growth = 1.17333 × (2,784 / 2,860) = (1,760 / 1,500) × (2,784 / 2,860) = 1.142154 → +14.2154%
+    const prices = {
+      NVDA: [{ t: 1, c: 100 }, { t: 2, c: 110 }, { t: 3, c: 99 }],
+      'CBA.AX': [{ t: 1, c: 50 }, { t: 2, c: 55 }, { t: 3, c: 60 }],
+    }
+    const s = portfolioSeries([nvda(), cba({ date: '2025-01-02' })], prices, fxTwo, dayTwo)
+    expect(s.map((p) => p.price)).toEqual([1500, 2860, 2784])
+    expect(s[0].value).toBe(0)
+    expect(s[1].value).toBeCloseTo((1760 / 1500 - 1) * 100, 9) // 17.3333…
+    expect(s[2].value).toBeCloseTo(((1760 / 1500) * (2784 / 2860) - 1) * 100, 9) // 14.2154…
+  })
+
+  it('a ticker with no close on a day carries its last close (ASX shut), not a guess', () => {
+    // CBA has closes on days 1 and 3 only; day 2 carries A$50. NVDA flat at US$100, AUD per USD 1.5 → 1.6 → 1.6.
+    // Day 1: 1,500 + 1,000 = 2,500.  Day 2: 1,600 + 1,000 (carried) = 2,600 → +4%.
+    // Day 3: 1,600 + 20 × 60 = 2,800; growth = 2,800 / 2,500 = 1.12 → +12%
+    const prices = {
+      NVDA: [{ t: 1, c: 100 }, { t: 2, c: 100 }, { t: 3, c: 100 }],
+      'CBA.AX': [{ t: 1, c: 50 }, { t: 3, c: 60 }],
+    }
+    const s = portfolioSeries([nvda(), cba()], prices, fxTwo, dayTwo)
+    expect(s.map((p) => p.price)).toEqual([2500, 2600, 2800])
+    expect(s[1].value).toBeCloseTo(4, 9)
+    expect(s[2].value).toBeCloseTo(12, 9)
+  })
+
+  it('missing exchange rate for the US$ holding leaves no point (never A$-only by stealth)', () => {
+    // Day 1 has no USD rate → the whole combined value is unknown, so no point (the AUD lot alone is not shown as "Mine").
+    const prices = { NVDA: [{ t: 1, c: 100 }, { t: 2, c: 110 }], 'CBA.AX': [{ t: 1, c: 50 }, { t: 2, c: 55 }] }
+    const fxLate = (c: string, d: string) => (c === 'AUD' ? 1 : d === '2025-01-02' ? 1.6 : null)
+    const s = portfolioSeries([nvda(), cba()], prices, fxLate, dayTwo)
+    // Day 2 is the first point: 1,760 + 1,100 = 2,860, and growth starts at 1 → 0%
+    expect(s).toEqual([{ time: 2, value: 0, price: 2860 }])
+  })
+
   it('picks the finest range that covers the first buy', () => {
     expect(rangeSince('2026-11-01', '2026-11-26')).toBe('1mo')
     expect(rangeSince('2024-01-01', '2026-11-26')).toBe('5y')
