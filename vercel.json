@@ -10,6 +10,7 @@
   },
   "rewrites": [
     { "source": "/api/house/ptr", "destination": "/api/house/ptr" },
+    { "source": "/api/feeds", "destination": "/api/feeds" },
     { "source": "/api/:path*", "destination": "/api/price?route=:path*" },
     { "source": "/:path*", "destination": "/index.html" }
   ],

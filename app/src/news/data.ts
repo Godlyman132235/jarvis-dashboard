@@ -2,11 +2,12 @@
 // summary task). On the Mac before the first job run, `npm run dev` builds the same stories live
 // at /api/news. Last good copy is kept in this browser; a failed refresh marks it stale.
 import { useEffect, useSyncExternalStore } from 'react'
-import { getToken, readFile } from '../lib/sync'
+import { readFile } from '../lib/sync'
 import { addDays, todayPerth } from '../lib/dates'
 import { unratedOutlet, type Outlet, type Story } from './core'
 import { freeStories } from './paywall'
-import { DATA_REPO_WORD } from '../edition'
+import { IS_JARVIS } from '../edition'
+import { feedMissing, feedsReady, readFeed } from '../lib/feeds'
 
 export interface Summary {
   short: string
@@ -166,15 +167,16 @@ export function refreshNews(): Promise<void> {
   running = (async () => {
     try {
       let got = false
-      if (getToken()) {
+      if (feedsReady()) {
         const today = todayPerth()
         const days = [today, addDays(today, -1), addDays(today, -2)]
         const [s, o, m, ...sums] = await Promise.all([
-          readFile<Story[]>('news/stories.json'),
-          readFile<Outlet[]>('news/outlets.json'),
-          readFile<Meta>('news/meta.json'),
+          readFeed<Story[]>('news/stories.json'),
+          readFeed<Outlet[]>('news/outlets.json'),
+          readFeed<Meta>('news/meta.json'),
           // summaries: one file per Perth day (last 3 days cover the 48 h of stories)
-          ...days.map((d) => readFile<{ items: Record<string, Summary> }>(`news/summaries/${d}.json`).catch(() => ({ data: null }))),
+          // (Jarvis only: the friend's Dashboard has nothing Claude writes)
+          ...(IS_JARVIS ? days : []).map((d) => readFile<{ items: Record<string, Summary> }>(`news/summaries/${d}.json`).catch(() => ({ data: null }))),
         ])
         // fresh files win over the saved copy (a re-written summary updates); today's file wins over older days
         let fresh: Record<string, Summary> = {}
@@ -200,7 +202,7 @@ export function refreshNews(): Promise<void> {
           got = true
         }
       }
-      if (!got) set({ error: getToken() ? 'the news job has not run yet' : `connect ${DATA_REPO_WORD} in Settings → Sync`, stale: state.stories.length > 0 })
+      if (!got) set({ error: feedMissing('news'), stale: state.stories.length > 0 })
       else {
         persist()
         try {
