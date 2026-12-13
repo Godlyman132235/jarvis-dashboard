@@ -110,3 +110,14 @@ test("Vercel middleware: locked → login page; unlocked → continue (x-middlew
     for (const k of ["SITE_PASSWORD", "SESSION_KEY"]) if (k in saved) process.env[k] = saved[k]; else delete process.env[k];
   }
 });
+
+test("the password page says Jarvis, or Dashboard on the friend's site (VITE_EDITION=dashboard)", async () => {
+  const env = { SITE_PASSWORD: "pw", SESSION_KEY: "k".repeat(64) };
+  const page = async (e) => (await lock(new Request("https://site.example/"), e)).text();
+  const mine = await page(env);
+  assert.match(mine, /<title>Jarvis · locked<\/title>/);
+  assert.match(mine, /<h1>Jarvis<span>/);
+  const friend = await page({ ...env, VITE_EDITION: "dashboard" });
+  assert.match(friend, /<title>Dashboard · locked<\/title>/);
+  assert.doesNotMatch(friend, /jarvis/i);
+});
