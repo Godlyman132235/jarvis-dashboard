@@ -35,15 +35,17 @@ export function useHoldings() {
 }
 
 /** Symbols the chart follows: holdings, or until there are any, the first listed watchlist majors. */
-export function useChartSymbols(): { symbols: string[]; fromWatchlist: boolean } {
+/** Holdings drawn as their own lines (up to 8; the combined "Mine" line always counts every lot). No holdings: none, the chart shows only the 3 benchmarks. */
+export function chartSymbols(lots: Pick<Lot, 'ticker'>[]): string[] {
+  return [...new Set(lots.map((l) => l.ticker.toUpperCase()))].slice(0, 8)
+}
+
+export function useChartSymbols(): { symbols: string[]; noHoldings: boolean } {
   const lots = useStore((s) => s.lots)
-  const watch = useStore((s) => s.watch)
   return useMemo(() => {
-    const held = [...new Set(lots.map((l) => l.ticker.toUpperCase()))]
-    if (held.length) return { symbols: held.slice(0, 8), fromWatchlist: false }
-    const top = watch.filter((w) => w.listed && w.ticker && w.tier === 'major').slice(0, 4).map((w) => w.ticker!.toUpperCase())
-    return { symbols: top, fromWatchlist: true }
-  }, [lots, watch])
+    const symbols = chartSymbols(lots)
+    return { symbols, noHoldings: symbols.length === 0 }
+  }, [lots])
 }
 
 interface ChartBody {
@@ -88,7 +90,13 @@ export function useBenchmark(range: RangeId, symbols: string[], withMine: boolea
     run()
     if (y !== '1d') return
     const t = window.setInterval(() => document.visibilityState === 'visible' && run(), 60_000)
-    return () => window.clearInterval(t)
+    // back on screen (phone app reopened, Mac window shown): refresh now, not at the next minute tick
+    const onShow = () => document.visibilityState === 'visible' && run()
+    document.addEventListener('visibilitychange', onShow)
+    return () => {
+      window.clearInterval(t)
+      document.removeEventListener('visibilitychange', onShow)
+    }
   }, [urls, fxUrls, y])
 
   return useMemo(() => {

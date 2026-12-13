@@ -4,6 +4,7 @@ import { arrow, RANGES, tone, type RangeId } from '../lib/market'
 import { Chart } from './Chart'
 import { MINE, useBenchmark, useChartSymbols } from './data'
 import { asOfShort, readings, timeLabel } from './hover'
+import { lineMarket, session, type Session } from './session'
 import { Head, NoData } from './ui'
 import { useNews, usePickedTicker } from '../news/data'
 
@@ -23,7 +24,7 @@ export function RangeKeys({ value, onChange }: { value: RangeId; onChange: (r: R
 export function Performance({ range, setRange, height = 380, compact = false, onOpen, onLinePick }: { range: RangeId; setRange?: (r: RangeId) => void; height?: number | '100%'; compact?: boolean; onOpen?: (s: string) => void; onLinePick?: (s: string) => void }) {
   const { stories } = useNews()
   const picked = usePickedTicker()
-  const { symbols, fromWatchlist } = useChartSymbols()
+  const { symbols, noHoldings } = useChartSymbols()
   const b = useBenchmark(range, symbols, true)
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   const [hoverT, setHoverT] = useState<number | null>(null) // time under the crosshair (UTC seconds)
@@ -41,6 +42,17 @@ export function Performance({ range, setRange, height = 380, compact = false, on
   }, [stories])
   const toggle = (id: string) => setHidden((h) => { const n = new Set(h); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const read = useMemo(() => new Map(readings(b.lines, hoverT, b.intraday).map((r) => [r.id, r])), [b.lines, hoverT, b.intraday])
+  // which markets are on the chart, and whether each is trading (so a 5:00am US price reads as "closed", not as a lag)
+  const minute = Math.floor(Date.now() / 60_000)
+  const sessions = useMemo(() => {
+    const out = new Map<string, Session>()
+    for (const l of b.lines) {
+      const m = lineMarket(l.id)
+      if (m && !out.has(m)) out.set(m, session(m, minute * 60_000))
+    }
+    return out
+  }, [b.lines, minute])
+  const status = [...sessions.values()].map((x) => x.text).join('; ')
   const legend = [...b.lines].sort((a, z) => (a.id === MINE.id ? -1 : z.id === MINE.id ? 1 : 0))
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -51,21 +63,27 @@ export function Performance({ range, setRange, height = 380, compact = false, on
       )}
       <div className={compact ? 'pb-1.5' : 'px-3 pt-2'}>
         <p className="m-0 pb-1 text-[10.5px] text-faint" aria-live="off">
-          {hoverT === null ? 'Latest price of each line, at its own time (Perth). Hover the chart for any moment.' : timeLabel(hoverT, b.intraday)}
+          {hoverT === null ? `Latest price of each line, at its own time (Perth).${status ? ` ${status}.` : ''} Hover the chart for any moment.` : timeLabel(hoverT, b.intraday)}
         </p>
+        {[
+          { key: 'bench', title: 'Benchmarks (market indexes)', rows: legend.filter((l) => l.id.startsWith('^')) },
+          { key: 'mine', title: 'Your holdings · Mine = all of them combined', rows: legend.filter((l) => !l.id.startsWith('^')) },
+        ].filter((g) => g.rows.length).map((g) => (
+        <div key={g.key} className="pb-0.5">
+        <p className="m-0 text-[9.5px] tracking-[0.08em] text-faint uppercase">{g.title}</p>
         <div className="grid gap-x-4 gap-y-0.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
-          {legend.map((l) => {
+          {g.rows.map((l) => {
             const r = read.get(l.id)
             return (
               <button key={l.id} onClick={() => toggle(l.id)} aria-pressed={!hidden.has(l.id)} title={hidden.has(l.id) ? 'Show line' : 'Hide line'}
                 className={`flex items-center gap-1.5 text-left text-[11.5px] ${hidden.has(l.id) ? 'opacity-40' : ''}`}>
                 <span className="w-3 shrink-0 rounded-full" style={{ background: l.color, height: l.width === 3 ? 3 : 2 }} />
-                <span className={`w-14 shrink-0 truncate ${l.id === MINE.id || l.id === picked ? 'font-medium text-ink' : 'text-mute'}`}>{l.id === MINE.id ? MINE.label : l.label}</span>
+                <span className={`w-14 shrink-0 truncate ${l.id === MINE.id || l.id === picked ? 'font-medium text-ink' : 'text-mute'}`}>{l.label}</span>
                 {r?.ok ? (
                   <>
                     <span className="num text-ink">{r.price}</span>
                     <span className={`num ${tone(r.change)}`}>{arrow(r.change)} {r.pct}</span>
-                    {hoverT === null && <span className="num text-[10px] text-faint">{asOfShort(r.at, b.intraday)}</span>}
+                    {hoverT === null && <span className="num text-[10px] text-faint">{asOfShort(r.at, b.intraday)}{b.intraday && lineMarket(l.id) && sessions.get(lineMarket(l.id)!)?.open === false ? ' · closed' : ''}</span>}
                   </>
                 ) : (
                   <span className="text-[10.5px] text-faint">[NO DATA: {r?.reason ?? 'no prices'}]</span>
@@ -74,6 +92,8 @@ export function Performance({ range, setRange, height = 380, compact = false, on
             )
           })}
         </div>
+        </div>
+        ))}
       </div>
       <div className={`relative min-h-0 flex-1 ${compact ? '' : 'px-1'}`}>
         <Chart lines={shown} mode="percent" height={height} intraday={b.intraday} onPick={onOpen || onLinePick ? pick : undefined} endLabels={!compact} markers={markers} onHover={setHoverT} />
@@ -86,7 +106,7 @@ export function Performance({ range, setRange, height = 380, compact = false, on
       {compact ? (
         b.missing.length > 0 && <p className="m-0 pt-1 text-[10.5px] text-faint">[NO DATA: {b.missing.join(', ')}]</p>
       ) : <p className="m-0 px-3 pb-2 text-[11px] text-faint">
-        {fromWatchlist ? 'No holdings yet, so the chart shows the first watchlist names. ' : symbols.length ? 'Mine = your holdings in AUD incl. currency moves, price only (dividends not included). ' : ''}
+        {noHoldings ? 'No holdings yet: add one in Settings and it appears here, with a combined “Mine” line for all of them. ' : 'Mine = all your holdings combined, in AUD incl. currency moves, price only (dividends not included). '}
         {b.mineNote && `Mine: ${b.mineNote}. `}
         {b.missing.length > 0 && `[NO DATA: ${b.missing.join(', ')}] `}
         Indexes in their own currency{range === '1D' ? '; ASX and US trade at different hours (Perth time on the axis)' : ''}.
