@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { handleApi } from '../api/_lib/router.js'
@@ -8,6 +8,25 @@ import seedOutlets from '../jobs/news-outlets.json'
 import { RESEARCH } from './src/finance/research'
 import { geocode, type Place } from './src/map/core'
 import gazetteer from '../jobs/gazetteer.json'
+import manifestBase from './manifest.json'
+import { appNameOf, editionOf } from './src/editionCore'
+
+/** The home-screen manifest with this edition's name (Jarvis or Dashboard), in dev and in the build. */
+function appManifest(name: string): Plugin {
+  const body = JSON.stringify({ ...manifestBase, name, short_name: name }, null, 2)
+  return {
+    name: 'app-manifest',
+    configureServer(server) {
+      server.middlewares.use('/manifest.webmanifest', (_req, res) => {
+        res.setHeader('Content-Type', 'application/manifest+json')
+        res.end(body)
+      })
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: body })
+    },
+  }
+}
 
 /** On the Mac only: the one-off Todoist import file (personal data, never copied into a build). */
 function devSeed(): Plugin {
@@ -116,7 +135,15 @@ function priceProxy(): Plugin {
   }
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), devSeed(), liveNews(), devMap(), priceProxy()],
-  server: { port: 5173 },
+export default defineConfig(({ mode }) => {
+  // VITE_EDITION comes from the Vercel project's environment variables (or a local .env file)
+  const edition = editionOf(loadEnv(mode, new URL('.', import.meta.url).pathname, 'VITE_').VITE_EDITION)
+  const name = appNameOf(edition)
+  return {
+    plugins: [react(), tailwindcss(), appManifest(name), devSeed(), liveNews(), devMap(), priceProxy()],
+    // index.html uses %VITE_APP_NAME% for the tab title and the iPhone home-screen name
+    // edition.ts reads __APP_EDITION__ (Jarvis or Dashboard)
+    define: { 'import.meta.env.VITE_APP_NAME': JSON.stringify(name), __APP_EDITION__: JSON.stringify(edition) },
+    server: { port: 5173 },
+  }
 })

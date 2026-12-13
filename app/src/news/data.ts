@@ -6,6 +6,7 @@ import { getToken, readFile } from '../lib/sync'
 import { addDays, todayPerth } from '../lib/dates'
 import { unratedOutlet, type Outlet, type Story } from './core'
 import { freeStories } from './paywall'
+import { DATA_REPO_WORD } from '../edition'
 
 export interface Summary {
   short: string
@@ -199,7 +200,7 @@ export function refreshNews(): Promise<void> {
           got = true
         }
       }
-      if (!got) set({ error: getToken() ? 'the news job has not run yet' : 'connect jarvis-data in Settings → Sync', stale: state.stories.length > 0 })
+      if (!got) set({ error: getToken() ? 'the news job has not run yet' : `connect ${DATA_REPO_WORD} in Settings → Sync`, stale: state.stories.length > 0 })
       else {
         persist()
         try {

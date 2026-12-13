@@ -4,13 +4,14 @@ import App from './App'
 import { ErrorBoundary } from './ui/ErrorBoundary'
 import { installMacLinks } from './lib/maclinks'
 import './index.css'
+import { APP_NAME } from './edition'
 
 // Mac app: plain clicks on outside links open the browser (see lib/maclinks.ts)
 installMacLinks()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ErrorBoundary label="Jarvis">
+    <ErrorBoundary label={APP_NAME}>
       <App />
     </ErrorBoundary>
   </StrictMode>,

@@ -5,6 +5,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { apiUrl } from '../lib/api'
 import { getToken, readFile } from '../lib/sync'
 import { dedupeQuakes, fromAdsb, fromUsgs, LAYERS, type Layer, type LayerId, type Pin, type Place, type Window } from './core'
+import { DATA_REPO_WORD } from '../edition'
 
 export interface LayerMeta {
   asOf: string
@@ -95,7 +96,7 @@ export function loadMap(): Promise<void> {
           got = true
         }
       }
-      if (!got) set({ error: getToken() ? 'the map job has not run yet' : 'connect jarvis-data in Settings → Sync' })
+      if (!got) set({ error: getToken() ? 'the map job has not run yet' : `connect ${DATA_REPO_WORD} in Settings → Sync` })
     } catch (e) {
       set({ error: (e as Error).message })
     } finally {

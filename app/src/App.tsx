@@ -35,6 +35,7 @@ import { riseGroup } from './ui/motion'
 import { ToastHost } from './ui/Toast'
 import { useReducedMotionSafe } from './ui/motion'
 import { AskJarvis } from './ask/AskJarvis'
+import { APP_NAME, FEATURES } from './edition'
 import { Core } from './ui/Core'
 
 const TITLES: Record<PageId, string> = {
@@ -92,7 +93,7 @@ function TopBar() {
       <div className="min-w-0">
         <h1 className="hud m-0 flex items-center gap-2.5 text-[19px] leading-none tracking-[0.28em] text-ice [text-shadow:0_0_18px_rgb(28_203_232/0.45)]">
           <Core size={22} />
-          Jarvis
+          {APP_NAME}
         </h1>
         <p className="readout m-0 mt-1.5 truncate">{longDatePerth()}</p>
       </div>
@@ -182,8 +183,9 @@ export default function App() {
     document.documentElement.dataset.glow = glow
   }, [glow])
   useEffect(() => startSync(), [])
-  useEffect(() => startReminderSync(), [])
-  useEffect(() => topUpRoutine(todayPerth()), [])
+  // Discord reminders and the routine are Sahaj's only (edition.ts)
+  useEffect(() => (FEATURES.discord ? startReminderSync() : undefined), [])
+  useEffect(() => { if (FEATURES.routine) topUpRoutine(todayPerth()) }, [])
   useEffect(() => {
     sessionStorage.setItem('jarvis.seen', '1')
   }, [])
@@ -304,10 +306,10 @@ export default function App() {
             {page && <FullPage key={page} id={page} onClose={() => go(null)} onNewTask={newTask} onGo={go} initialTask={page === 'todo' ? task : null} />}
           </AnimatePresence>
         </LayoutGroup>
-        <AskJarvis />
+        {FEATURES.ask && <AskJarvis />}
         <ErrorBoundary label="Story" compact><Suspense fallback={null}><StoryHost /></Suspense></ErrorBoundary>
         {/* keeps widget.json fresh for the phone widget and the Mac menu bar (only when connected) */}
-        <ErrorBoundary label="Widget" compact><Suspense fallback={null}><WidgetWriter /></Suspense></ErrorBoundary>
+        {FEATURES.widget && <ErrorBoundary label="Widget" compact><Suspense fallback={null}><WidgetWriter /></Suspense></ErrorBoundary>}
         <ToastHost />
       </div>
     </MotionConfig>

@@ -4,6 +4,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { getToken, readFile } from '../lib/sync'
 import type { ResearchFile } from './stockResearch'
+import { DATA_REPO_WORD } from '../edition'
 
 interface State {
   file: ResearchFile | null
@@ -33,7 +34,7 @@ export function loadResearch(force = false): Promise<void> {
   if (pending) return pending
   if (!force && Date.now() - last < 30 * 60_000 && state.file) return Promise.resolve()
   if (!getToken()) {
-    set({ error: 'connect jarvis-data in Settings → Sync' })
+    set({ error: `connect ${DATA_REPO_WORD} in Settings → Sync` })
     return Promise.resolve()
   }
   last = Date.now()

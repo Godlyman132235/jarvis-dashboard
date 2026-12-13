@@ -2,6 +2,7 @@
 // status dots, from the same code as the rest of the app. Research only, not advice.
 import { useEffect, useState } from 'react'
 import { useHoldings } from '../finance/data'
+import { APP_NAME } from '../edition'
 import { addDays, todayPerth } from '../lib/dates'
 import { useApi } from '../lib/live'
 import { asOfLabel, money, pct, tone, type Fx } from '../lib/market'
@@ -56,7 +57,7 @@ export default function Glance() {
     <main className="flex min-h-dvh flex-col bg-night text-ink">
       <header className="flex items-center gap-2 border-b border-rule px-3.5 py-2.5">
         <svg width="16" height="16" viewBox="0 0 1024 1024" aria-hidden><circle cx="512" cy="512" r="232" fill="none" stroke="#12303d" strokeWidth="60" /><path d="M 676 348 A 232 232 0 1 0 744 512" fill="none" stroke="#1ccbe8" strokeWidth="110" strokeLinecap="round" /><circle cx="512" cy="512" r="80" fill="#1ccbe8" /></svg>
-        <span className="text-[13px] font-semibold tracking-[-0.01em]">Jarvis</span>
+        <span className="text-[13px] font-semibold tracking-[-0.01em]">{APP_NAME}</span>
         <span className="num ml-auto text-[11px] text-faint">{new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Perth', hour: 'numeric', minute: '2-digit', hour12: true }).format(t).replace(' ', '').toLowerCase()} AWST</span>
       </header>
 
@@ -113,7 +114,7 @@ export default function Glance() {
         )) : <span className="col-span-4 text-faint">{error ?? 'Checking…'}</span>}
       </section>
       {/* a new window: in the Mac app this brings up the main Jarvis window instead of filling Glance */}
-      <a href="#/" target="_blank" rel="noopener" className="border-t border-rule px-3.5 py-2 text-[12px] text-arc-hot hover:text-ink">Open Jarvis</a>
+      <a href="#/" target="_blank" rel="noopener" className="border-t border-rule px-3.5 py-2 text-[12px] text-arc-hot hover:text-ink">Open {APP_NAME}</a>
       <p className="m-0 px-3.5 pb-2 text-[10px] text-faint">Research only. Not financial advice.</p>
     </main>
   )

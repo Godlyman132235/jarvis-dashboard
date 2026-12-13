@@ -10,6 +10,7 @@ import { ago, SentimentBar } from '../news/ui'
 import type { Benchmark, Point } from './bullbear'
 import { daysUntil, type NextEarnings, type ResearchName } from './stockResearch'
 import { Box, Head, Move, NoData } from './ui'
+import { APP_NAME, FEATURES } from '../edition'
 
 export interface Dividends {
   currency: string | null
@@ -93,7 +94,7 @@ export function ResearchNumbers({ symbol, r, why, div, price, currency }: { symb
 export function Headlines({ stories, outlets, builtAt, error, title = 'Latest headlines' }: { stories: Story[]; outlets: Map<string, Outlet>; builtAt: string | null; error: string | null; title?: string }) {
   return (
     <Box label="Latest headlines">
-      <Head title={title} source={builtAt ? `Jarvis news · built ${asOfLabel(builtAt)} · bars scored by Alpha Vantage when available` : 'Jarvis news'} />
+      <Head title={title} source={builtAt ? `${APP_NAME} news · built ${asOfLabel(builtAt)} · bars scored by Alpha Vantage when available` : `${APP_NAME} news`} />
       {stories.length ? (
         <ul className="m-0 p-0">
           {stories.map((s) => {
@@ -109,7 +110,7 @@ export function Headlines({ stories, outlets, builtAt, error, title = 'Latest he
           })}
         </ul>
       ) : (
-        <div className="p-3 text-[12px] text-mute">{error ? <NoData reason={error} /> : 'No Jarvis news story has mentioned it in the last few days.'}</div>
+        <div className="p-3 text-[12px] text-mute">{error ? <NoData reason={error} /> : `No ${APP_NAME} news story has mentioned it in the last few days.`}</div>
       )}
     </Box>
   )
@@ -193,13 +194,13 @@ export function BullBearBox({ symbol, name, bull, bear, skipped }: { symbol: str
   }
   return (
     <Box label="Bull case vs bear case">
-      <Head title="Bull case vs bear case" source="Built by Jarvis from the numbers on this page · research, not advice" />
+      <Head title="Bull case vs bear case" source={`Built by ${APP_NAME} from the numbers on this page · research, not advice`} />
       <div className="@container"><div className="grid gap-4 px-3 py-2.5 @xl:grid-cols-2">
         <Points pts={bull} side="bull" />
         <Points pts={bear} side="bear" />
       </div></div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-rule px-3 py-2">
-        <button className="btn min-h-8! text-[12px]" onClick={ask} disabled={sent || already}>{sent || already ? 'Asked Jarvis ✓ (answer arrives as a card)' : 'Ask Jarvis for a written bull/bear case'}</button>
+        {FEATURES.ask && <button className="btn min-h-8! text-[12px]" onClick={ask} disabled={sent || already}>{sent || already ? 'Asked Jarvis ✓ (answer arrives as a card)' : 'Ask Jarvis for a written bull/bear case'}</button>}
         <span className="text-[10.5px] text-faint">Each point is one measured fact. Facts near the middle go on neither side.{skipped.length ? ` Not checked (no data): ${skipped.join(', ')}.` : ''}</span>
       </div>
     </Box>

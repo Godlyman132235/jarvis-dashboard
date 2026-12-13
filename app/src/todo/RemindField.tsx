@@ -11,6 +11,7 @@ import { iso, ms, wall } from '../lib/schedule'
 import { useStore } from '../lib/store'
 import { REPEAT_EVERY, type RepeatEvery, type TodoRemind } from '../lib/todo'
 import { Field } from './fields'
+import { FEATURES } from '../edition'
 
 const KIND_WORD = { sleep: 'sleep', school: 'school', muaythai: 'Muay Thai', work: 'work' }
 
@@ -81,7 +82,12 @@ interface Props {
   habitDays?: number[]
 }
 
-export function RemindField({ id, value, onChange, todo, habitDays }: Props) {
+/** Discord reminders are Jarvis-only (edition.ts): the friend's copy shows no reminder field. */
+export function RemindField(props: Props) {
+  return FEATURES.discord ? <RemindChoice {...props} /> : null
+}
+
+function RemindChoice({ id, value, onChange, todo, habitDays }: Props) {
   const times = remindTimesOf(useStore((s) => s.alertSettings))
   const terms = useStore((s) => s.terms)
   const own = value && 'time' in value && !times.includes(value.time) ? value.time : null

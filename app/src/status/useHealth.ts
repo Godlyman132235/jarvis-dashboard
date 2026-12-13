@@ -3,6 +3,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { gatherHealth, healthOf, type Health, type Reader } from '../lib/health'
 import { getToken, listDir, readFile, readText } from '../lib/sync'
+import { DATA_REPO_WORD } from '../edition'
 
 export const reader: Reader = {
   json: async <T>(p: string) => (await readFile<T>(p)).data,
@@ -26,7 +27,7 @@ export function refreshHealth(): Promise<void> {
   running = (async () => {
     try {
       if (!getToken()) {
-        state = { health: null, checked: new Date().toISOString(), error: 'Connect jarvis-data in Settings → Sync to see the status of each part.' }
+        state = { health: null, checked: new Date().toISOString(), error: `Connect ${DATA_REPO_WORD} in Settings → Sync to see the status of each part.` }
       } else {
         const inputs = await gatherHealth(reader)
         state = { health: healthOf(inputs), checked: new Date().toISOString(), error: null }

@@ -1,3 +1,4 @@
+import { IS_JARVIS } from '../edition'
 import { addDays, addMonths, DAY_SHORT, diffDays, monthIndex, prettyTime, shortDate, weekday } from './dates'
 
 export type Priority = 1 | 2 | 3 | 4
@@ -58,14 +59,24 @@ export interface TodoSettings {
 }
 
 export const DEFAULT_SETTINGS: TodoSettings = {
-  categories: [
-    { name: 'School', color: '#5B8CFF' },
-    { name: 'AI', color: '#F26B2B' },
-    { name: 'Finance', color: '#2BB673' },
-    { name: 'Muay Thai', color: '#E5484D' },
-    { name: 'Personal', color: '#B38CFF' },
-    { name: 'Other', color: '#9A9AA8' },
-  ],
+  // the friend's copy starts with general categories, not Sahaj's (edition.ts); he can rename them
+  categories: IS_JARVIS
+    ? [
+        { name: 'School', color: '#5B8CFF' },
+        { name: 'AI', color: '#F26B2B' },
+        { name: 'Finance', color: '#2BB673' },
+        { name: 'Muay Thai', color: '#E5484D' },
+        { name: 'Personal', color: '#B38CFF' },
+        { name: 'Other', color: '#9A9AA8' },
+      ]
+    : [
+        { name: 'School', color: '#5B8CFF' },
+        { name: 'Work', color: '#F26B2B' },
+        { name: 'Finance', color: '#2BB673' },
+        { name: 'Health', color: '#E5484D' },
+        { name: 'Personal', color: '#B38CFF' },
+        { name: 'Other', color: '#9A9AA8' },
+      ],
   labels: [],
   priorityNames: { 1: 'Priority 1', 2: 'Priority 2', 3: 'Priority 3', 4: 'Priority 4' },
   filters: [],
