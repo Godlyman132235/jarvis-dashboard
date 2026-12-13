@@ -31,5 +31,3 @@ The password page also uses the site name (api/_lib/lock.js siteName reads VITE_
 His site: Vercel project mate-dashboard-1389 (env: VITE_EDITION, SITE_PASSWORD, SESSION_KEY, FEEDS_TOKEN).
 His guide: docs/friend-setup.md.
 
-Was still to do: reviews (step 3),
-Vercel set-up for Sahaj (step 4), docs/friend-setup.md for the friend (step 5).
