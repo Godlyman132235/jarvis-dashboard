@@ -16,12 +16,15 @@ What the setting does (app/src/edition.ts, app/src/editionCore.ts):
 Rule for new work: a new feature is Jarvis-only unless `featuresOf()` turns it on for Dashboard.
 Hidden parts still ship in his code bundle (never shown); only visible text is renamed.
 
-Shared feeds (news, map layers, stock research): Dashboard reads them from its own site at
+Shared feeds (news, map layers): Dashboard reads them from its own site at
 `/api/feeds?path=...` (api/_lib/feeds.js). That function holds FEEDS_TOKEN (fine-grained, Contents
 read-only, jarvis-data only) in the friend's Vercel project's environment variables and serves only
-news/stories.json, news/outlets.json, news/meta.json, map/meta.json, map/layers/<id>.geojson and
-research/stocks.json. Everything else is refused (tests/feeds.test.mjs tries every synced file).
-Claude's summaries are never served or requested. Without FEEDS_TOKEN it answers 503 (Sahaj's site).
+news/stories.json (each story's `tickers` emptied), news/outlets.json, news/meta.json, map/meta.json
+and map/layers/<id>.geojson. Everything else is refused (tests/feeds.test.mjs tries every synced file).
+Claude's summaries are never served or requested. research/stocks.json is NOT shared: it lists
+every stock Sahaj holds or watches (his stock pages say research is not part of the app), and the
+story ticker tags come from the same lists, so his app re-tags stories from his own holdings and
+watchlist (news/data.ts ownTickers). Without FEEDS_TOKEN it answers 503 (Sahaj's site).
 If a new shared job file is added, add it to the list in feeds.js and to the test.
 
 Still to do: reviews (step 3),

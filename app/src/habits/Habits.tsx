@@ -7,6 +7,7 @@ import { addHabit, deleteHabit, toggleHabit, updateHabit, useStore } from '../li
 import type { TodoRemind } from '../lib/todo'
 import { RemindField } from '../todo/RemindField'
 import { Trash } from '../ui/icons'
+import { FEATURES } from '../edition'
 
 const MON_FIRST = [1, 2, 3, 4, 5, 6, 0]
 
@@ -167,7 +168,8 @@ export function Habits({ wide = false }: { wide?: boolean }) {
   // undefined = not touched: the Settings default time (habitTime, 18:00)
   const [remind, setRemind] = useState<TodoRemind | null | undefined>(undefined)
   const defaultTime = useStore((s) => s.alertSettings.habitTime) ?? DEFAULT_HABIT_TIME
-  const shown = remind === undefined ? { time: defaultTime } : remind
+  // no default reminder where there are no Discord reminders (edition.ts)
+  const shown = !FEATURES.discord ? null : remind === undefined ? { time: defaultTime } : remind
 
   return (
     <div className="flex min-h-0 flex-col">

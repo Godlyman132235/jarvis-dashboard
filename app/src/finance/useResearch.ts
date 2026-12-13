@@ -4,6 +4,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { ResearchFile } from './stockResearch'
 import { feedMissing, feedsReady, readFeed } from '../lib/feeds'
+import { IS_JARVIS } from '../edition'
 
 interface State {
   file: ResearchFile | null
@@ -32,6 +33,11 @@ const set = (p: Partial<State>) => {
 export function loadResearch(force = false): Promise<void> {
   if (pending) return pending
   if (!force && Date.now() - last < 30 * 60_000 && state.file) return Promise.resolve()
+  if (!IS_JARVIS) {
+    // research/stocks.json is built from Sahaj's holdings and watchlist, so it is not shared (api/_lib/feeds.js)
+    set({ error: 'company research is not part of this app' })
+    return Promise.resolve()
+  }
   if (!feedsReady()) {
     set({ error: feedMissing('research') })
     return Promise.resolve()

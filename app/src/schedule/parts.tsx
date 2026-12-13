@@ -29,6 +29,7 @@ import {
 import { CloseButton } from '../ui/CloseButton'
 import { Trash } from '../ui/icons'
 import { toast } from '../ui/Toast'
+import { FEATURES } from '../edition'
 
 export function catColor(cats: { name: string; color: string }[], b: Pick<Block, 'category' | 'color'>): string {
   return b.color ?? cats.find((c) => c.name === b.category)?.color ?? '#93adb8'
@@ -380,7 +381,7 @@ export function BlockEditor({ draft, onClose }: { draft: Draft; onClose: () => v
 
       {!routine && <RepeatField key={d.id ?? 'new'} date={d.date} rule={d.repeat} onChange={(repeat) => set({ repeat })} />}
 
-      {!routine && !d.allDay && (
+      {FEATURES.discord && !routine && !d.allDay && (
         <label className="grid gap-1 text-[12px] text-mute">
           Reminder
           <select className="field py-1.5! text-[13px]" value={d.remindMin === null ? '' : String(d.remindMin)} onChange={(e) => set({ remindMin: e.target.value === '' ? null : Number(e.target.value) })}>

@@ -73,3 +73,17 @@ describe('Dashboard', () => {
     expect(readFile).not.toHaveBeenCalled()
   })
 })
+
+describe('Dashboard re-tags stories from its own holdings and watchlist', () => {
+  it('finds his tickers in the headlines, and none when his lists are empty', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} })
+    const { ownTickers } = await import('../news/data')
+    const story = (headline: string) => ({ id: headline, title: headline, section: 'finance' as const, regions: [], topic: 'economy' as const, articles: [{ outlet: 'abc', url: 'https://x', time: '2026-12-13T00:00:00Z', headline }], badges: [], tickers: [], first: '', last: '', score: 1 })
+    const stories = [story('Nvidia beats estimates'), story('BHP digs deeper'), story('Rain in Perth')]
+    const mine = { watch: [{ ticker: 'NVDA', name: 'NVIDIA Corporation' }], lots: [{ ticker: 'BHP.AX' }] } as never
+    expect(ownTickers(stories, mine).map((s) => s.tickers)).toEqual([['NVDA'], [], []])
+    const withName = { watch: [{ ticker: 'NVDA', name: 'NVIDIA Corporation' }, { ticker: 'BHP.AX', name: 'BHP Group' }], lots: [] } as never
+    expect(ownTickers(stories, withName).map((s) => s.tickers)).toEqual([['NVDA'], ['BHP.AX'], []])
+    expect(ownTickers(stories, { watch: [], lots: [] } as never).every((s) => s.tickers.length === 0)).toBe(true)
+  })
+})

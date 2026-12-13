@@ -1,15 +1,17 @@
 // Read-only feed link for the friend's Dashboard (docs/friend-edition.md). It hands over a fixed list
 // of shared, non-personal files from Sahaj's jarvis-data, written by plain-code jobs:
-//   news/stories.json, news/outlets.json, news/meta.json, map/meta.json, map/layers/<id>.geojson,
-//   research/stocks.json
+//   news/stories.json, news/outlets.json, news/meta.json, map/meta.json, map/layers/<id>.geojson
+// (cleaned by scrub() below)
 // and NOTHING else: never to-dos, habits, schedule, holdings, watchlist, asks, alerts, reminders,
-// the widget file, or Claude's summaries. The list below is the safeguard, because a GitHub token
+// the widget file, or Claude's summaries. Also never research/stocks.json: it has one entry for each
+// stock Sahaj holds or watches, and story `tickers` are tagged from those same lists (his app re-tags
+// stories from his own holdings and watchlist). The list below is the safeguard, because a GitHub token
 // cannot be limited to folders. The token (FEEDS_TOKEN: fine-grained, Contents read-only, jarvis-data
 // only) lives only in the friend's Vercel project's environment variables; it is never sent to the
 // browser and never appears in an answer. Sahaj's own project sets no FEEDS_TOKEN, so there it is off.
 // The password lock (middleware.js) runs before this, like every /api path.
 
-const EXACT = new Set(['news/stories.json', 'news/outlets.json', 'news/meta.json', 'map/meta.json', 'research/stocks.json'])
+const EXACT = new Set(['news/stories.json', 'news/outlets.json', 'news/meta.json', 'map/meta.json'])
 const LAYER = /^map\/layers\/[a-z0-9-]{1,40}\.geojson$/
 const REPO = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/
 const DEFAULT_REPO = 'Godlyman132235/jarvis-data'
@@ -23,6 +25,21 @@ export function feedAllowed(path) {
 
 const json = (body, status) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
+
+/**
+ * Take Sahaj's traces out of a shared file before it leaves: ticker tags (stories' `tickers`, map
+ * pins' "tickers …" detail) come from his holdings and watchlist, and job labels say "Jarvis".
+ * Headlines and other text from outlets are left exactly as written.
+ */
+export function scrub(value, key = '') {
+  if (Array.isArray(value)) return key === 'tickers' ? [] : value.map((v) => scrub(v))
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, scrub(v, k)]))
+  if (typeof value === 'string') {
+    if (key === 'detail' && /^tickers /.test(value)) return null
+    if (key === 'source' || key === 'avNote') return value.replace(/\bJarvis(?:'s)?\b/g, 'Dashboard')
+  }
+  return value
+}
 
 const cache = new Map()
 /** for tests */
@@ -58,11 +75,14 @@ export async function handleFeeds(request, env, fetchImpl = fetch) {
     if (!res.ok) return json({ error: `GitHub answered ${res.status}` }, 502)
     body = await res.text()
     if (body.length > MAX_BYTES) return json({ error: 'file too large' }, 502)
+    let data
     try {
-      JSON.parse(body)
+      data = JSON.parse(body)
     } catch {
       return json({ error: 'not a JSON file' }, 502)
     }
+    if (path === 'news/stories.json' && !Array.isArray(data)) return json({ error: 'stories file has an unexpected shape' }, 502)
+    body = JSON.stringify(scrub(data))
     cache.set(path, { at: Date.now(), body })
   }
   // private: the browser may keep it briefly; Vercel's shared cache never stores it

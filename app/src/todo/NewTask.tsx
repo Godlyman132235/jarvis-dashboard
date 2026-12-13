@@ -11,6 +11,7 @@ import { closeOnEsc, usePopupOpen } from '../ui/popup'
 import { toast } from '../ui/Toast'
 import { CategoryPicker, Field, PriorityPicker, RepeatPicker } from './fields'
 import { clock12, RemindField, remindText } from './RemindField'
+import { FEATURES } from '../edition'
 
 const EVENT = 'jarvis:new-task'
 
@@ -113,7 +114,7 @@ export function NewTask() {
     else if (!d.dueTime && q.dueTime) hints.push(`at ${q.dueTime}`)
     if (!d.repeat && q.repeat) hints.push(q.repeat)
     if (d.priority === 4 && q.priority < 4) hints.push(`P${q.priority}`)
-    if (d.remind === undefined && q.remind) hints.push(`remind ${remindText(q.remind)}`)
+    if (FEATURES.discord && d.remind === undefined && q.remind) hints.push(`remind ${remindText(q.remind)}`)
     hints.push(...q.categories.filter((c) => !d.categories.includes(c)).map((c) => `#${c}`))
     hints.push(...q.labels.map((l) => `@${l}`))
   }
@@ -131,7 +132,8 @@ export function NewTask() {
       return
     }
     toast(`Added: ${t.title}${t.due ? ` (${dueInfo(t, today).label.replace(/^due /, '')})` : ''}`)
-    setAsk(t.due && !t.dueTime && t.remind === undefined ? { id: t.id, title: t.title } : null)
+    // Discord reminders are Jarvis-only (edition.ts)
+    setAsk(FEATURES.discord && t.due && !t.dueTime && t.remind === undefined ? { id: t.id, title: t.title } : null)
     setD(blank())
     setLabels('')
     setError('')
