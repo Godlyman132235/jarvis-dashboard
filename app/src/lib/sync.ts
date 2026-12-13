@@ -12,6 +12,7 @@ import type { Lot } from './market'
 import { normWatch, type WatchItem } from './watchlist'
 import type { AlertSettings } from './alerts'
 import type { Term } from './quiet'
+import { FEATURES, IS_JARVIS } from '../edition'
 
 const EPOCH = new Date(0).toISOString()
 /** Old files had categories without id/updated: give them stable ones so they merge item by item. */
@@ -21,7 +22,10 @@ const normTpl = (l: TemplateItem[] | null) => (l ?? []).map((t) => ({ ...t, upda
 
 const TOKEN_KEY = 'jarvis.githubToken'
 const REPO_KEY = 'jarvis.dataRepo'
-export const DEFAULT_REPO = 'Godlyman132235/jarvis-data'
+// the friend's copy has no default: he types his own repo, so it can never point at Sahaj's
+export const DEFAULT_REPO = IS_JARVIS ? 'Godlyman132235/jarvis-data' : ''
+/** owner/name, as GitHub writes it */
+export const repoLooksRight = (repo: string) => /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo)
 
 export type SyncStatus =
   | { kind: 'off' }
@@ -250,6 +254,10 @@ export function syncNow(): Promise<void> {
     setStatus({ kind: 'off' })
     return Promise.resolve()
   }
+  if (!repoLooksRight(getRepo())) {
+    setStatus({ kind: 'error', message: 'Type your data repo as your-name/repo-name in Settings → Sync.' })
+    return Promise.resolve()
+  }
   if (!navigator.onLine) {
     setStatus({ kind: 'offline' })
     return Promise.resolve()
@@ -322,7 +330,7 @@ export function syncNow(): Promise<void> {
       // a routine change made on another device moves the routine blocks saved here too
       syncRoutineEdits()
       // asks to Jarvis after the main data, so a problem there never holds back everything else
-      await syncRequests()
+      if (FEATURES.ask) await syncRequests()
       setStatus({ kind: 'synced', at })
     } catch (e) {
       setStatus(navigator.onLine ? { kind: 'error', message: (e as Error).message } : { kind: 'offline' })

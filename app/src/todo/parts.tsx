@@ -4,6 +4,7 @@ import { todayPerth } from '../lib/dates'
 import { importTodos, skipImport, useStore } from '../lib/store'
 import { tabItems, type TabId, type Todo } from '../lib/todo'
 import { toast } from '../ui/Toast'
+import { IS_JARVIS } from '../edition'
 
 export function Tabs({ tab, setTab, layoutKey }: { tab: TabId; setTab: (t: TabId) => void; layoutKey: string }) {
   const todos = useStore((s) => s.todos)
@@ -55,7 +56,7 @@ export function ImportBanner() {
   const [seed, setSeed] = useState<Seed | null>(null)
   const [open, setOpen] = useState(false)
   useEffect(() => {
-    if (done) return
+    if (done || !IS_JARVIS) return // Sahaj's one-off Todoist import
     fetch('/seed/todoist-import.json', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => j?.items?.length && setSeed(j))

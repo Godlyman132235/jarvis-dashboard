@@ -10,6 +10,7 @@ import { useNews } from '../news/data'
 import { Headlines } from './analyst'
 import { shortName, storiesFor } from './headlines'
 import { Box, Head, NoData } from './ui'
+import { APP_NAME } from '../edition'
 
 interface FormD {
   rows: { name: string; cik: string; date: string; form: string | null; location: string | null; url: string | null; vehicle: boolean }[]
@@ -78,14 +79,14 @@ export default function PrivatePage({ id, onBack, onOpen }: { id: string; onBack
               </ul>
             ) : <div className="p-3"><NoData reason={`no Form D filing mentions "${legal}" (normal for non-US companies)`} /></div>
           ) : <div className="p-3">{fd.loading ? <span className="ghost inline-block h-3 w-32" /> : <NoData reason={fd.error ?? 'SEC search did not answer'} />}</div>}
-          <p className="m-0 border-t border-rule px-3 py-2 text-[11px] text-faint">Amounts raised are inside each filing (open the link). Jarvis does not estimate a valuation.</p>
+          <p className="m-0 border-t border-rule px-3 py-2 text-[11px] text-faint">Amounts raised are inside each filing (open the link). {APP_NAME} does not estimate a valuation.</p>
         </Box>
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
         <Headlines stories={mine} outlets={news.outlets} builtAt={news.meta?.built ?? null} error={news.error} title={`Headlines naming ${name}`} />
         <Box label="Funding and valuation in the news">
-          <Head title="Funding and valuation in the news" source="Jarvis news headlines · as reported, not checked" />
+          <Head title="Funding and valuation in the news" source={`${APP_NAME} news headlines · as reported, not checked`} />
           {money.length ? (
             <ul className="m-0 p-0">
               {money.map((s) => (
@@ -95,7 +96,7 @@ export default function PrivatePage({ id, onBack, onOpen }: { id: string; onBack
                 </li>
               ))}
             </ul>
-          ) : <div className="p-3 text-[12px] text-mute">No recent Jarvis headline about its funding or valuation.</div>}
+          ) : <div className="p-3 text-[12px] text-mute">No recent {APP_NAME} headline about its funding or valuation.</div>}
         </Box>
       </div>
     </div>

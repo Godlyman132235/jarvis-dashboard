@@ -1,6 +1,7 @@
 // Schedule logic with no browser APIs, so the app, jarvis-mcp and jobs/ all share it.
 // Perth has no daylight saving: every time is stored as ISO with +08:00.
 import { addDays, DAY_SHORT, diffDays, shortDate, todayPerth, weekday } from './dates'
+import { FEATURES } from '../edition'
 
 export const OFFSET = '+08:00'
 export const SCHED_TZ = 'Australia/Perth'
@@ -210,6 +211,7 @@ export function routineEditFrom(id: string, start: string, end: string, updated:
 /** Routine blocks for each night/day from `from` (inclusive) for `days` days. Deterministic ids. */
 export function routineBlocks(from: string, days: number, edits: RoutineEdit[] = []): Block[] {
   const out: Block[] = []
+  if (!FEATURES.routine) return out // Sahaj's routine only; the friend's copy has none (edition.ts)
   const mk = (kind: string, title: string, category: string, date: string, s: string, eDate: string, e: string): Block => {
     const ed = edits.length ? routineEditFor(edits, kind, date) : null
     return {

@@ -3,8 +3,8 @@
 // (layers, time range), and the pin ↔ story link.
 import { useEffect, useSyncExternalStore } from 'react'
 import { apiUrl } from '../lib/api'
-import { getToken, readFile } from '../lib/sync'
 import { dedupeQuakes, fromAdsb, fromUsgs, LAYERS, type Layer, type LayerId, type Pin, type Place, type Window } from './core'
+import { feedMissing, feedsReady, readFeed } from '../lib/feeds'
 
 export interface LayerMeta {
   asOf: string
@@ -75,11 +75,11 @@ export function loadMap(): Promise<void> {
   loading = (async () => {
     try {
       let got = false
-      if (getToken()) {
-        const meta = await readFile<{ layers: Record<string, LayerMeta> }>('map/meta.json')
+      if (feedsReady()) {
+        const meta = await readFeed<{ layers: Record<string, LayerMeta> }>('map/meta.json')
         if (meta.data) {
           const ids = LAYERS.map((l) => l.id).filter((id) => meta.data!.layers[id])
-          const files = await Promise.all(ids.map((id) => readFile<Layer>(`map/layers/${id}.geojson`).catch(() => ({ data: null }))))
+          const files = await Promise.all(ids.map((id) => readFeed<Layer>(`map/layers/${id}.geojson`).catch(() => ({ data: null }))))
           const layers: MapState['layers'] = {}
           ids.forEach((id, i) => (layers[id] = files[i].data?.features ?? []))
           set({ layers: mergeLive(layers), meta: meta.data.layers, source: 'jarvis-data', error: null })
@@ -95,7 +95,7 @@ export function loadMap(): Promise<void> {
           got = true
         }
       }
-      if (!got) set({ error: getToken() ? 'the map job has not run yet' : 'connect jarvis-data in Settings → Sync' })
+      if (!got) set({ error: feedMissing('map') })
     } catch (e) {
       set({ error: (e as Error).message })
     } finally {

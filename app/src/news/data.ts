@@ -2,10 +2,13 @@
 // summary task). On the Mac before the first job run, `npm run dev` builds the same stories live
 // at /api/news. Last good copy is kept in this browser; a failed refresh marks it stale.
 import { useEffect, useSyncExternalStore } from 'react'
-import { getToken, readFile } from '../lib/sync'
+import { readFile } from '../lib/sync'
 import { addDays, todayPerth } from '../lib/dates'
-import { unratedOutlet, type Outlet, type Story } from './core'
+import { tickersIn, unratedOutlet, type Outlet, type Story, type WatchName } from './core'
 import { freeStories } from './paywall'
+import { IS_JARVIS } from '../edition'
+import { feedMissing, feedsReady, readFeed } from '../lib/feeds'
+import { getState } from '../lib/store'
 
 export interface Summary {
   short: string
@@ -17,6 +20,18 @@ export interface Summary {
   perSource?: { url: string; outlet: string; sentiment: number }[] | null
   sources: { outlet: string; url: string }[]
   written: string
+}
+
+/**
+ * Dashboard: the shared stories arrive with no ticker tags (those came from Sahaj's holdings and
+ * watchlist, api/_lib/feeds.js), so tag them again from this person's own holdings and watchlist.
+ */
+export function ownTickers(stories: Story[], st = getState()): Story[] {
+  const names = new Map<string, WatchName>()
+  for (const w of st.watch) if (w.ticker) names.set(w.ticker.toUpperCase(), { ticker: w.ticker, name: w.name })
+  for (const l of st.lots) if (!names.has(l.ticker.toUpperCase())) names.set(l.ticker.toUpperCase(), { ticker: l.ticker, name: l.ticker })
+  const watch = [...names.values()]
+  return stories.map((s) => ({ ...s, tickers: watch.length ? tickersIn(s.articles.map((a) => a.headline).join(' · '), watch) : [] }))
 }
 
 export interface Meta {
@@ -165,15 +180,16 @@ export function refreshNews(): Promise<void> {
   running = (async () => {
     try {
       let got = false
-      if (getToken()) {
+      if (feedsReady()) {
         const today = todayPerth()
         const days = [today, addDays(today, -1), addDays(today, -2)]
         const [s, o, m, ...sums] = await Promise.all([
-          readFile<Story[]>('news/stories.json'),
-          readFile<Outlet[]>('news/outlets.json'),
-          readFile<Meta>('news/meta.json'),
+          readFeed<Story[]>('news/stories.json'),
+          readFeed<Outlet[]>('news/outlets.json'),
+          readFeed<Meta>('news/meta.json'),
           // summaries: one file per Perth day (last 3 days cover the 48 h of stories)
-          ...days.map((d) => readFile<{ items: Record<string, Summary> }>(`news/summaries/${d}.json`).catch(() => ({ data: null }))),
+          // (Jarvis only: the friend's Dashboard has nothing Claude writes)
+          ...(IS_JARVIS ? days : []).map((d) => readFile<{ items: Record<string, Summary> }>(`news/summaries/${d}.json`).catch(() => ({ data: null }))),
         ])
         // fresh files win over the saved copy (a re-written summary updates); today's file wins over older days
         let fresh: Record<string, Summary> = {}
@@ -183,7 +199,7 @@ export function refreshNews(): Promise<void> {
           const ids = new Set(s.data.map((x) => x.id))
           summaries = Object.fromEntries(Object.entries(attachByUrl({ ...summaries, ...fresh }, s.data)).filter(([k]) => ids.has(k)))
           const outlets = withExtras(o.data, m.data)
-          set({ stories: freeStories(s.data, outlets), outlets, meta: m.data, source: 'jarvis-data', summarised: new Set(Object.keys(summaries)), error: null, stale: !!m.data?.stale || isOld(m.data) })
+          set({ stories: freeStories(IS_JARVIS ? s.data : ownTickers(s.data), outlets), outlets, meta: m.data, source: 'jarvis-data', summarised: new Set(Object.keys(summaries)), error: null, stale: !!m.data?.stale || isOld(m.data) })
           sVersion++
           sListeners.forEach((l) => l())
           got = true
@@ -199,7 +215,7 @@ export function refreshNews(): Promise<void> {
           got = true
         }
       }
-      if (!got) set({ error: getToken() ? 'the news job has not run yet' : 'connect jarvis-data in Settings → Sync', stale: state.stories.length > 0 })
+      if (!got) set({ error: feedMissing('news'), stale: state.stories.length > 0 })
       else {
         persist()
         try {
