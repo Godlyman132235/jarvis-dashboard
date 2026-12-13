@@ -4,6 +4,7 @@ import { arrow, RANGES, tone, type RangeId } from '../lib/market'
 import { Chart } from './Chart'
 import { MINE, useBenchmark, useChartSymbols } from './data'
 import { asOfShort, readings, timeLabel } from './hover'
+import { lineMarket, session, type Session } from './session'
 import { Head, NoData } from './ui'
 import { useNews, usePickedTicker } from '../news/data'
 
@@ -41,6 +42,17 @@ export function Performance({ range, setRange, height = 380, compact = false, on
   }, [stories])
   const toggle = (id: string) => setHidden((h) => { const n = new Set(h); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const read = useMemo(() => new Map(readings(b.lines, hoverT, b.intraday).map((r) => [r.id, r])), [b.lines, hoverT, b.intraday])
+  // which markets are on the chart, and whether each is trading (so a 5:00am US price reads as "closed", not as a lag)
+  const minute = Math.floor(Date.now() / 60_000)
+  const sessions = useMemo(() => {
+    const out = new Map<string, Session>()
+    for (const l of b.lines) {
+      const m = lineMarket(l.id)
+      if (m && !out.has(m)) out.set(m, session(m, minute * 60_000))
+    }
+    return out
+  }, [b.lines, minute])
+  const status = [...sessions.values()].map((x) => x.text).join('; ')
   const legend = [...b.lines].sort((a, z) => (a.id === MINE.id ? -1 : z.id === MINE.id ? 1 : 0))
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -51,7 +63,7 @@ export function Performance({ range, setRange, height = 380, compact = false, on
       )}
       <div className={compact ? 'pb-1.5' : 'px-3 pt-2'}>
         <p className="m-0 pb-1 text-[10.5px] text-faint" aria-live="off">
-          {hoverT === null ? 'Latest price of each line, at its own time (Perth). Hover the chart for any moment.' : timeLabel(hoverT, b.intraday)}
+          {hoverT === null ? `Latest price of each line, at its own time (Perth).${status ? ` ${status}.` : ''} Hover the chart for any moment.` : timeLabel(hoverT, b.intraday)}
         </p>
         <div className="grid gap-x-4 gap-y-0.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
           {legend.map((l) => {
@@ -65,7 +77,7 @@ export function Performance({ range, setRange, height = 380, compact = false, on
                   <>
                     <span className="num text-ink">{r.price}</span>
                     <span className={`num ${tone(r.change)}`}>{arrow(r.change)} {r.pct}</span>
-                    {hoverT === null && <span className="num text-[10px] text-faint">{asOfShort(r.at, b.intraday)}</span>}
+                    {hoverT === null && <span className="num text-[10px] text-faint">{asOfShort(r.at, b.intraday)}{b.intraday && lineMarket(l.id) && sessions.get(lineMarket(l.id)!)?.open === false ? ' · closed' : ''}</span>}
                   </>
                 ) : (
                   <span className="text-[10.5px] text-faint">[NO DATA: {r?.reason ?? 'no prices'}]</span>

@@ -88,7 +88,13 @@ export function useBenchmark(range: RangeId, symbols: string[], withMine: boolea
     run()
     if (y !== '1d') return
     const t = window.setInterval(() => document.visibilityState === 'visible' && run(), 60_000)
-    return () => window.clearInterval(t)
+    // back on screen (phone app reopened, Mac window shown): refresh now, not at the next minute tick
+    const onShow = () => document.visibilityState === 'visible' && run()
+    document.addEventListener('visibilitychange', onShow)
+    return () => {
+      window.clearInterval(t)
+      document.removeEventListener('visibilitychange', onShow)
+    }
   }, [urls, fxUrls, y])
 
   return useMemo(() => {
