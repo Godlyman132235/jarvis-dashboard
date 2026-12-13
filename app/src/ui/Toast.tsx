@@ -19,7 +19,7 @@ export function toast(text: string, action?: ToastData['action']): void {
   emit()
 }
 if (typeof window !== 'undefined')
-  window.addEventListener('jarvis:storage-full', () => toast('This device’s storage is full: changes still sync to jarvis-data, but may not survive closing the app offline.'))
+  window.addEventListener('jarvis:storage-full', () => toast('This device’s storage is full: changes still sync to your data repo, but may not survive closing the app offline.'))
 
 function dismiss(id: number) {
   if (current?.id === id) {

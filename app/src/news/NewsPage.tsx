@@ -9,6 +9,7 @@ import { pickTicker, useNews, usePickedTicker } from './data'
 import { pickPin, usePickedPin } from '../map/data'
 import { openStory } from './StoryView'
 import { ago, StoryCard, TOPIC_LABEL } from './ui'
+import { IS_JARVIS } from '../edition'
 
 export const SECTIONS = [
   { id: 'IN', label: 'India' },
@@ -95,7 +96,7 @@ export function NewsPage({ initial = 'IN' }: { initial?: SectionId }) {
         </>
       )}
       <p className="m-0 border-t border-rule pt-2 text-[11px] text-faint">
-        Outlets rated by Media Bias/Fact Check (checked 26 Nov 2026). Headlines and links only; summaries are written once a day and keep every claim attributed. Research only. Not financial advice.
+        Outlets rated by Media Bias/Fact Check (checked 26 Nov 2026). Headlines and links only{IS_JARVIS ? '; summaries are written once a day and keep every claim attributed' : ''}. Research only. Not financial advice.
       </p>
     </div>
   )

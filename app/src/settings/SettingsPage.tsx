@@ -13,6 +13,7 @@ import {
   type Glow,
 } from '../lib/store'
 import { DEFAULT_REPO, getRepo, getToken, saveConnection, syncNow, useSyncStatus } from '../lib/sync'
+import { APP_NAME, FEATURES, IS_JARVIS } from '../edition'
 import { newId, PRIORITY_COLOR, type SavedFilter } from '../lib/todo'
 import { Close, Flag, Plus, Trash } from '../ui/icons'
 import { DEFAULT_SCHED_HOURS, deletePin, deleteSchedCategory, setSchedHours, upsertPin, upsertSchedCategory } from '../lib/store'
@@ -28,6 +29,8 @@ export function settingsTabNext(t: Tab): void {
   nextTab = t
 }
 const TABS: Tab[] = ['todo', 'schedule', 'holdings', 'alerts', 'status', 'look', 'sync', 'data']
+/** Alerts (Discord) and Status (Sahaj's jobs) are Jarvis-only (edition.ts). */
+export const shownTab = (t: Tab) => (t === 'alerts' ? FEATURES.discord : t === 'status' ? FEATURES.status : true)
 /** `#/settings/status` (the Mac menu bar's "Open Status") picks the tab. */
 function tabFromHash(): Tab | null {
   const t = location.hash.match(/^#\/settings\/(\w+)/)?.[1] as Tab | undefined
@@ -280,15 +283,15 @@ function Sync() {
     : status.message
   return (
     <>
-      <Group title="Connect to jarvis-data" note="Your tasks and habits sync through your private GitHub repo, so a tick on the iPhone shows on the Mac within a minute.">
+      <Group title={IS_JARVIS ? 'Connect to jarvis-data' : 'Connect your data'} note={IS_JARVIS ? 'Your tasks and habits sync through your private GitHub repo, so a tick on the iPhone shows on the Mac within a minute.' : 'Your schedule, tasks and habits sync through your own private GitHub repo, so a tick on your phone shows on your computer within a minute. Only you can see it.'}>
         <form className="max-w-lg space-y-3" onSubmit={(e) => { e.preventDefault(); saveConnection(token, repo); toast(token ? 'Connected. Syncing now.' : 'Disconnected.') }}>
           <label className="grid gap-1.5">
-            <span className="text-[12px] text-mute">GitHub token (fine-grained, Contents read and write on jarvis-data only)</span>
+            <span className="text-[12px] text-mute">GitHub token (fine-grained, Contents read and write on {IS_JARVIS ? 'jarvis-data' : 'your data repo'} only)</span>
             <input className="field num text-[13px]" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="github_pat_…" />
           </label>
           <label className="grid gap-1.5">
             <span className="text-[12px] text-mute">Repo</span>
-            <input className="field num text-[13px]" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder={DEFAULT_REPO} />
+            <input className="field num text-[13px]" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder={DEFAULT_REPO || 'your-name/repo-name'} />
           </label>
           <div className="flex gap-2">
             <button className="btn btn-arc">Save and sync</button>
@@ -299,10 +302,16 @@ function Sync() {
         {lastSync && <p className="num mt-1 mb-0 text-[11.5px] text-faint">Last full sync {new Date(lastSync).toLocaleString('en-AU', { timeZone: 'Australia/Perth', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} Perth time</p>}
       </Group>
       <Group title="Where the token lives">
-        <p className="m-0 max-w-lg text-[13px] text-mute">
-          Only in this browser (or the Jarvis Mac app) on this device. It's never sent anywhere except GitHub and never saved in the code. Type it once on each device. To remove it, clear the box and press Save.
-          The Mac menu bar and Jarvis's tools read their own copy from the Mac Keychain (item "jarvis-mcp"), and the iPhone widget keeps a read-only token in Scriptable. None of them see this one.
-        </p>
+        {IS_JARVIS ? (
+          <p className="m-0 max-w-lg text-[13px] text-mute">
+            Only in this browser (or the Jarvis Mac app) on this device. It's never sent anywhere except GitHub and never saved in the code. Type it once on each device. To remove it, clear the box and press Save.
+            The Mac menu bar and Jarvis's tools read their own copy from the Mac Keychain (item "jarvis-mcp"), and the iPhone widget keeps a read-only token in Scriptable. None of them see this one.
+          </p>
+        ) : (
+          <p className="m-0 max-w-lg text-[13px] text-mute">
+            Only in this browser on this device. It's never sent anywhere except GitHub and never saved in the code. Type it once on each device. To remove it, clear the box and press Save.
+          </p>
+        )}
       </Group>
     </>
   )
@@ -314,11 +323,13 @@ function Data() {
   const importDone = useStore((s) => s.importDone)
   return (
     <>
-      <Group title="Todoist import" note="Your Todoist tasks were copied once. You can bring the import banner back if you skipped it.">
-        <button className="btn" disabled={!importDone} onClick={() => { setState(() => ({ importDone: false }), false); toast('Import banner is back on the To-do list.') }}>
-          Show import again
-        </button>
-      </Group>
+      {IS_JARVIS && (
+        <Group title="Todoist import" note="Your Todoist tasks were copied once. You can bring the import banner back if you skipped it.">
+          <button className="btn" disabled={!importDone} onClick={() => { setState(() => ({ importDone: false }), false); toast('Import banner is back on the To-do list.') }}>
+            Show import again
+          </button>
+        </Group>
+      )}
       <Group title="Export" note={`${todos.length} tasks and ${habits.length} habits on this device.`}>
         <button
           className="btn"
@@ -327,7 +338,7 @@ function Data() {
             const blob = new Blob([JSON.stringify({ todos: s.todos, settings: s.settings, habits: s.habits, log: s.log, blocks: s.blocks, schedCats: s.schedCats, pins: s.pins, marks: s.marks, template: s.template, lots: s.lots, watch: s.watch, requests: s.requests }, null, 2)], { type: 'application/json' })
             const a = document.createElement('a')
             a.href = URL.createObjectURL(blob)
-            a.download = `jarvis-backup-${todayPerth()}.json`
+            a.download = `${APP_NAME.toLowerCase()}-backup-${todayPerth()}.json`
             a.click()
             URL.revokeObjectURL(a.href)
           }}
@@ -358,17 +369,17 @@ export function SettingsPage() {
   const [tab, setTab] = useState<Tab>(() => {
     const t = nextTab ?? tabFromHash() ?? 'todo'
     nextTab = null
-    return t
+    return shownTab(t) ? t : 'todo'
   })
   useEffect(() => {
     const on = () => {
       const t = tabFromHash()
-      if (t) setTab(t)
+      if (t && shownTab(t)) setTab(t)
     }
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
-  const tabs: { id: Tab; label: string }[] = [
+  const tabs = ([
     { id: 'todo', label: 'To-do' },
     { id: 'schedule', label: 'Schedule' },
     { id: 'holdings', label: 'Holdings' },
@@ -377,7 +388,7 @@ export function SettingsPage() {
     { id: 'look', label: 'Look' },
     { id: 'sync', label: 'Sync' },
     { id: 'data', label: 'Data' },
-  ]
+  ] as { id: Tab; label: string }[]).filter((t) => shownTab(t.id))
   return (
     <div className="grid gap-8 md:grid-cols-[180px_minmax(0,1fr)]">
       <nav className="flex flex-wrap gap-1 md:flex-col md:flex-nowrap" aria-label="Settings sections">
@@ -408,8 +419,8 @@ export function SettingsPage() {
         {tab === 'holdings' && (
           <Group title="Holdings" note="One row for each buy. Your Portfolio page and the home chart use these. Research only. Not financial advice."><HoldingsEditor /></Group>
         )}
-        {tab === 'alerts' && <AlertsTab />}
-        {tab === 'status' && (
+        {tab === 'alerts' && shownTab('alerts') && <AlertsTab />}
+        {tab === 'status' && shownTab('status') && (
           <Group title="Status" note="Is every part of Jarvis working? The same board the phone widget and the Mac menu bar show.">
             <StatusBoard />
           </Group>

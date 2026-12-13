@@ -10,6 +10,7 @@ import { useNews, useSummary } from './data'
 import { isPaywalled } from './paywall'
 import { ago, Badges, LeanBar, outletCount, raterLine, SentimentBar, TOPIC_LABEL } from './ui'
 import { flyTo } from '../map/data'
+import { IS_JARVIS } from '../edition'
 
 let openId: string | null = null
 const ls = new Set<() => void>()
@@ -77,7 +78,7 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
         ) : (
           <>
             {desc && <p className="m-0 text-[15px] leading-[1.65] text-ink/90">{desc}</p>}
-            <p className="m-0 text-[12px] text-faint">{desc ? 'This is the first outlet’s own description. ' : ''}A neutral summary arrives after the daily 7:00am run.</p>
+            <p className="m-0 text-[12px] text-faint">{desc ? 'This is the first outlet’s own description. ' : ''}{IS_JARVIS ? 'A neutral summary arrives after the daily 7:00am run.' : 'Open the outlets below to read the full story.'}</p>
           </>
         )}
         {sum?.written && <p className="m-0 text-[11px] text-faint">Summary written {ago(sum.written)} from the outlets listed below. Claims stay attributed (“according to”, “said”).</p>}
