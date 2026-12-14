@@ -4,6 +4,7 @@ import { memo, useState } from 'react'
 import { leanDots, sentimentLabel, type Outlet, type Story } from './core'
 import { asOfLabel } from '../lib/market'
 import { noScoreWhy, useClaudeByUrl, useNewsMeta, useSummary } from './data'
+import { wordScore } from './wordScore'
 
 export const TOPIC_LABEL: Record<Story['topic'], string> = {
   politics: 'Politics & policy', elections: 'Elections', conflict: 'Conflict & geopolitics', disaster: 'Disasters', economy: 'Economy', health: 'Public health', courts: 'Courts', other: 'Other',
@@ -81,7 +82,12 @@ export const LeanBar = memo(function LeanBar({ story, outlets, size = 'sm' }: { 
   )
 })
 
-/** Bearish ↔ bullish: one dot per scored article, plus who scored it. Never mixes the two scorers silently. */
+/**
+ * Bearish ↔ bullish: one dot per article, each saying who scored it. Alpha Vantage's scores when it
+ * has them; otherwise Claude's read of the article (cyan) and, for every article Claude has not
+ * scored, the plain-code word check (grey), so a story is never left without dots between
+ * Claude's once-a-day reads. Mixed scorers are said in the chip and caption, never silently.
+ */
 export const SentimentBar = memo(function SentimentBar({ story, outlets, claude, size = 'sm' }: { story: Pick<Story, 'articles'>; outlets: Map<string, Outlet>; claude?: { score: number; reason?: string | null } | null; size?: 'sm' | 'lg' }) {
   const meta = useNewsMeta()
   const perUrl = useClaudeByUrl()
@@ -89,16 +95,21 @@ export const SentimentBar = memo(function SentimentBar({ story, outlets, claude,
   const av = story.articles.filter((a) => a.sentimentBy === 'alphavantage' && typeof a.sentiment === 'number')
   const lg = size === 'lg'
   const name = (id: string) => outlets.get(id)?.name ?? id
-  // one dot per source: Alpha Vantage's scores, else Claude's read of each article, else Claude's one read of the story
-  const mine = av.length ? [] : story.articles.flatMap((a) => (perUrl.has(a.url) ? [{ a, c: perUrl.get(a.url)! }] : []))
-  const pts = av.length
-    ? av.map((a) => ({ k: a.url, v: a.sentiment as number, t: `${name(a.outlet)}: ${a.sentimentLabel ?? sentimentLabel(a.sentiment as number)} (${(a.sentiment as number).toFixed(2)}) · scored by Alpha Vantage` }))
-    : mine.length
-      ? mine.map(({ a, c }) => ({ k: a.url, v: c.score, t: `${name(a.outlet)}: ${sentimentLabel(c.score)} (${c.score.toFixed(2)}) · Claude’s read of this article` }))
-      : claude
-        ? [{ k: 'claude', v: claude.score, t: `Claude's read: ${sentimentLabel(claude.score)} (${claude.score.toFixed(2)})${claude.reason ? ` · ${claude.reason}` : ''}` }]
-        : []
-  const by = av.length ? 'Alpha Vantage' : mine.length || claude ? 'Claude’s read' : null
+  type Pt = { k: string; v: number; t: string; who: 'av' | 'claude' | 'words' }
+  const pts: Pt[] = av.length
+    ? av.map((a) => ({ k: a.url, v: a.sentiment as number, who: 'av', t: `${name(a.outlet)}: ${a.sentimentLabel ?? sentimentLabel(a.sentiment as number)} (${(a.sentiment as number).toFixed(2)}) · scored by Alpha Vantage` }))
+    : story.articles.map((a): Pt => {
+        const c = perUrl.get(a.url)
+        if (c) return { k: a.url, v: c.score, who: 'claude', t: `${name(a.outlet)}: ${sentimentLabel(c.score)} (${c.score.toFixed(2)}) · Claude’s read of this article` }
+        const w = wordScore(a.headline, a.description)
+        const words = [w.up.length ? `up: ${w.up.join(', ')}` : '', w.down.length ? `down: ${w.down.join(', ')}` : ''].filter(Boolean).join('; ')
+        return { k: a.url, v: w.score, who: 'words', t: `${name(a.outlet)}: ${sentimentLabel(w.score)} (${w.score.toFixed(2)}) · word check (${words || 'no clear market words'})` }
+      })
+  // Claude's one read of the whole story, when it did not score the articles one by one
+  if (!av.length && claude && !pts.some((p) => p.who === 'claude')) pts.unshift({ k: 'claude', v: claude.score, who: 'claude', t: `Claude's read: ${sentimentLabel(claude.score)} (${claude.score.toFixed(2)})${claude.reason ? ` · ${claude.reason}` : ''}` })
+  const hasClaude = pts.some((p) => p.who === 'claude')
+  const hasWords = pts.some((p) => p.who === 'words')
+  const by = av.length ? 'Alpha Vantage' : hasClaude && hasWords ? 'Claude + word check' : hasClaude ? 'Claude’s read' : hasWords ? 'Word check' : null
   const rows = stack(pts.map((p) => p.v))
   const h = (lg ? 10 : 4) + Math.max(0, ...rows) * (lg ? 9 : 6)
   const shown = pts.find((p) => p.k === tapped)
@@ -117,7 +128,7 @@ export const SentimentBar = memo(function SentimentBar({ story, outlets, claude,
             aria-label={p.t}
             aria-pressed={tapped === p.k}
             onClick={(e) => { e.stopPropagation(); setTapped(tapped === p.k ? null : p.k) }}
-            className={`absolute -translate-x-1/2 rounded-full border border-night p-0 ${by === 'Claude’s read' ? 'bg-arc-hot' : 'bg-[#c9cad4]'} ${tapped === p.k ? 'ring-2 ring-arc-hot' : ''} ${lg ? 'h-[9px] w-[9px]' : 'h-[7px] w-[7px]'} pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']`}
+            className={`absolute -translate-x-1/2 rounded-full border border-night p-0 ${p.who === 'claude' ? 'bg-arc-hot' : 'bg-[#c9cad4]'} ${tapped === p.k ? 'ring-2 ring-arc-hot' : ''} ${lg ? 'h-[9px] w-[9px]' : 'h-[7px] w-[7px]'} pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']`}
             style={{ left: `${((p.v + 1) / 2) * 100}%`, bottom: (lg ? 0 : 1) + rows[i] * (lg ? 9 : 6) }}
           />
         ))}
@@ -129,7 +140,7 @@ export const SentimentBar = memo(function SentimentBar({ story, outlets, claude,
     </div>
     {pts.length > 0 && (
       <p className="m-0 text-[10px] leading-snug text-faint">
-        {shown ? shown.t : `Scored by ${by} · tap a dot for its source`}
+        {shown ? shown.t : `${hasClaude && hasWords ? 'Cyan = Claude’s read, grey = word check' : `Scored by ${by}`} · tap a dot for its source`}
       </p>
     )}
     </div>

@@ -94,7 +94,7 @@ export function ResearchNumbers({ symbol, r, why, div, price, currency }: { symb
 export function Headlines({ stories, outlets, builtAt, error, title = 'Latest headlines' }: { stories: Story[]; outlets: Map<string, Outlet>; builtAt: string | null; error: string | null; title?: string }) {
   return (
     <Box label="Latest headlines">
-      <Head title={title} source={builtAt ? `${APP_NAME} news · built ${asOfLabel(builtAt)} · bars scored by Alpha Vantage when available` : `${APP_NAME} news`} />
+      <Head title={title} source={builtAt ? `${APP_NAME} news · built ${asOfLabel(builtAt)} · bars: Claude’s read, else word check` : `${APP_NAME} news`} />
       {stories.length ? (
         <ul className="m-0 p-0">
           {stories.map((s) => {
