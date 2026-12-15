@@ -1,5 +1,5 @@
 import { AnimatePresence, LayoutGroup, motion, MotionConfig, useDragControls, type PanInfo } from 'motion/react'
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { NowStrip, TodayStrip } from './schedule/TodayStrip'
 import { todayPerth } from './lib/dates'
 import { topUpRoutine } from './lib/store'
@@ -83,7 +83,7 @@ function SyncDot() {
 function TopBar() {
   const time = useClock()
   return (
-    <header className="relative z-10 flex items-end gap-4 px-4 pt-[max(14px,env(safe-area-inset-top))] pb-3 lg:px-6">
+    <header className="top-bar relative z-20 flex shrink-0 items-end gap-4 px-4 pt-[max(14px,env(safe-area-inset-top))] pb-3 lg:px-6">
       <motion.span
         aria-hidden
         className="absolute inset-x-0 top-0 h-px origin-left bg-gradient-to-r from-transparent via-arc to-transparent"
@@ -185,6 +185,7 @@ export default function App() {
   const [task, setTask] = useState<string | null>(null)
   const glow = useStore((s) => s.glow)
   const morph = useMorphId()
+  const home = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     document.documentElement.dataset.glow = glow
@@ -244,15 +245,17 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip xl:h-dvh">
-        <Backdrop />
+      <div className="relative isolate flex h-dvh flex-col overflow-clip">
+        <Backdrop scroller={home} />
         <TopBar />
         <LayoutGroup>
+          {/* below xl only this part scrolls, between two solid bars (index.css .top-bar, .ask) */}
+          <div ref={home} data-home-scroll className="scroll-quiet relative z-10 min-h-0 flex-1 overflow-x-clip overflow-y-auto xl:contents">
           <motion.main
             initial={firstVisit ? 'hidden' : false}
             animate="show"
             variants={riseGroup}
-            className="relative z-10 grid min-h-0 flex-1 grid-cols-1 gap-4 px-4 pb-[var(--ask-space)] md:grid-cols-2 lg:px-6 xl:grid-cols-[minmax(0,18fr)_minmax(0,32fr)_minmax(0,32fr)_minmax(0,18fr)] xl:gap-5"
+            className="relative z-10 grid min-h-0 flex-1 grid-cols-1 gap-4 px-4 pt-3 pb-[var(--ask-space)] xl:pt-0 md:grid-cols-2 lg:px-6 xl:grid-cols-[minmax(0,18fr)_minmax(0,32fr)_minmax(0,32fr)_minmax(0,18fr)] xl:gap-5"
             inert={page ? true : undefined}
             aria-hidden={page ? true : undefined}
           >
@@ -308,12 +311,13 @@ export default function App() {
               </Panel>
             </motion.div>
           </motion.main>
+          </div>
 
           <AnimatePresence>
             {page && <FullPage key={page} id={page} onClose={() => go(null)} onNewTask={newTask} onGo={go} initialTask={page === 'todo' ? task : null} />}
           </AnimatePresence>
         </LayoutGroup>
-        {FEATURES.ask && <AskJarvis />}
+        {FEATURES.ask ? <AskJarvis /> : <div aria-hidden className="edge-strip" />}
         <ErrorBoundary label="Story" compact><Suspense fallback={null}><StoryHost /></Suspense></ErrorBoundary>
         {/* keeps widget.json fresh for the phone widget and the Mac menu bar (only when connected) */}
         {FEATURES.widget && <ErrorBoundary label="Widget" compact><Suspense fallback={null}><WidgetWriter /></Suspense></ErrorBoundary>}

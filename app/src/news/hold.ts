@@ -48,7 +48,7 @@ export function useHoldNews(page: string | null) {
     const check = () => {
       const top = page
         ? document.querySelector('[data-page-scroll]')?.scrollTop ?? 0
-        : Math.max(window.scrollY, ...[...document.querySelectorAll('[data-news-list]')].map((e) => e.scrollTop))
+        : Math.max(0, ...[...document.querySelectorAll('[data-home-scroll], [data-news-list]')].map((e) => e.scrollTop))
       setReading(top > 120)
     }
     check()

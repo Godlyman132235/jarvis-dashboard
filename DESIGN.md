@@ -337,6 +337,8 @@ This uses `motion` 14 through `app/src/ui/motion.ts`. There's no other animation
 - **On scroll:** only the background layers move (parallax). Content never fades, blurs or
   moves while scrolling, and nothing inside a page traps the scroll: charts zoom only after
   **Zoom** is pressed, long lists use "Show all", and fresh news waits behind a button.
+- **Phone edges:** below 1280px the top bar and the Ask bar are solid Night with a Rule line, and
+  only the part between them scrolls, so iOS adds no blur or fade at the top or bottom.
 - **On cursor:** the cursor light follows, card edges brighten, cards tilt (mouse only) and the
   core turns.
 - **When something happens:** the core spins while Jarvis thinks, a price change pulses its

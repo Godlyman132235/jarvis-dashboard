@@ -18,6 +18,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts'
 import { useEffect, useRef, useState } from 'react'
+import { splitRuns } from './chartRuns'
 import { pointAt } from './hover'
 
 export interface Line {
@@ -30,6 +31,12 @@ export interface Line {
   ccy?: string
   width?: 1 | 2 | 3
   muted?: boolean
+  /**
+   * Reported dates where this line has no value (`why` in plain English). They become value-less points
+   * the crosshair can stop on, and the line is never drawn across them. Having `gaps` (even empty)
+   * also shows every point as a dot, so a lone point between two gaps is visible.
+   */
+  gaps?: { time: number; why: string }[]
 }
 
 const perth = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Perth', ...opts })
@@ -52,6 +59,7 @@ export function Chart({
   endLabels = true,
   markers,
   onHover,
+  guideLabels = true,
 }: {
   lines: Line[]
   /** 'percent' = every line already in % change; 'price' = raw prices */
@@ -66,20 +74,22 @@ export function Chart({
   markers?: Record<string, { time: number; text: string }[]>
   /** the time (UTC seconds) under the crosshair, or null when it leaves the chart */
   onHover?: (time: number | null) => void
+  /** false = the gray hover guides keep their line but show no axis tag (a readout elsewhere says the values) */
+  guideLabels?: boolean
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(false)
   const chart = useRef<IChartApi | null>(null)
-  const series = useRef(new Map<string, ISeriesApi<'Line'>>())
+  const series = useRef(new Map<string, ISeriesApi<'Line'>[]>()) // per line: one series per unbroken run (a line without gaps is one run)
   const vol = useRef<ISeriesApi<'Histogram'> | null>(null)
-  const marks = useRef(new Map<string, ISeriesMarkersPluginApi<Time>>())
+  const marks = useRef(new Map<ISeriesApi<'Line'>, ISeriesMarkersPluginApi<Time>>())
   const fitted = useRef('')
-  const guides = useRef(new Map<string, IPriceLine>()) // one gray guide per line, at that line's level under the cursor
+  const guides = useRef(new Map<string, IPriceLine>()) // one gray guide per line (on its first series), at that line's level under the cursor
   const labels = useRef(new Map<string, string>())
-  const cur = useRef({ lines, intraday }) // latest data for the crosshair handler
+  const cur = useRef({ lines, intraday, guideLabels }) // latest data for the crosshair handler
   useEffect(() => {
-    cur.current = { lines, intraday }
-  }, [lines, intraday])
+    cur.current = { lines, intraday, guideLabels }
+  }, [lines, intraday, guideLabels])
   const hover = useRef(onHover)
   useEffect(() => {
     hover.current = onHover
@@ -106,10 +116,11 @@ export function Chart({
       hover.current?.(t)
       // a gray guide on every line at its own value at the hovered time (not at the cursor's height);
       // a line with no point at that time gets none (never filled from a neighbour)
-      for (const [id, s] of series.current) {
+      for (const [id, [s]] of series.current) {
         const line = cur.current.lines.find((l) => l.id === id)
         const d = t === null || !line ? undefined : pointAt(line.data, t, cur.current.intraday)
         const g = guides.current.get(id)
+        const tag = cur.current.guideLabels
         if (d?.value === undefined) {
           if (g) {
             s.removePriceLine(g)
@@ -117,11 +128,12 @@ export function Chart({
           }
         } else if (g) g.applyOptions({ price: d.value })
         else
-          guides.current.set(id, s.createPriceLine({ price: d.value, color: '#8A8B99', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, axisLabelColor: '#3A3C4E', axisLabelTextColor: '#E6E6EE', title: labels.current.get(id) ?? '' }))
+          guides.current.set(id, s.createPriceLine({ price: d.value, color: '#8A8B99', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: tag, axisLabelColor: '#3A3C4E', axisLabelTextColor: '#E6E6EE', title: tag ? labels.current.get(id) ?? '' : '' }))
       }
     }
     c.subscribeCrosshairMove(move)
     const s = series.current
+    const m = marks.current
     return () => {
       c.unsubscribeCrosshairMove(move)
       c.remove()
@@ -129,6 +141,7 @@ export function Chart({
       labels.current.clear()
       chart.current = null
       s.clear()
+      m.clear()
       vol.current = null
     }
   }, [])
@@ -168,31 +181,49 @@ export function Chart({
           ? (v: number) => `${v.toFixed(1)}×`
           : (v: number) => v.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: v < 1 ? 4 : 2 })
     const live = new Set(lines.map((l) => l.id))
-    for (const [id, s] of series.current)
+    const drop = (s: ISeriesApi<'Line'>) => {
+      c.removeSeries(s)
+      marks.current.delete(s)
+    }
+    for (const [id, ss] of series.current)
       if (!live.has(id)) {
-        c.removeSeries(s)
+        ss.forEach(drop)
         series.current.delete(id)
-        marks.current.delete(id)
         guides.current.delete(id)
       }
     for (const l of lines) {
-      let s = series.current.get(l.id)
+      const ss = series.current.get(l.id) ?? []
+      series.current.set(l.id, ss)
       labels.current.set(l.id, l.label)
-      const opts = {
-        color: l.color,
-        lineWidth: (l.width ?? 2) as 1 | 2 | 3,
-        title: endLabels ? l.label : '', // the label at the line's end, in its colour
-        priceLineVisible: false,
-        // small charts: the legend above lists every value; stacked axis tags overlapped and clipped
-        lastValueVisible: endLabels,
-        crosshairMarkerRadius: 3,
-        priceFormat: { type: 'custom' as const, formatter: fmt, minMove: 0.01 },
-      }
-      if (!s) {
-        s = c.addSeries(LineSeries, opts)
-        series.current.set(l.id, s)
-      } else s.applyOptions(opts)
-      s.setData(l.data.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })))
+      // a line with gaps is drawn as one series per unbroken run, so nothing joins two points across a gap
+      // (a colour trick on one series would also hide that point's own dot). Only the last run carries the label.
+      const { runs, blanks } = splitRuns(l.data, l.gaps)
+      while (ss.length > runs.length) drop(ss.pop()!)
+      runs.forEach((run, k) => {
+        const last = k === runs.length - 1
+        const opts = {
+          color: l.color,
+          lineWidth: (l.width ?? 2) as 1 | 2 | 3,
+          title: endLabels && last ? l.label : '', // the label at the line's end, in its colour
+          priceLineVisible: false,
+          // small charts: the legend above lists every value; stacked axis tags overlapped and clipped
+          lastValueVisible: endLabels && last,
+          crosshairMarkerRadius: 3,
+          priceFormat: { type: 'custom' as const, formatter: fmt, minMove: 0.01 },
+          pointMarkersVisible: l.gaps !== undefined,
+          pointMarkersRadius: 2.5,
+          lineVisible: l.gaps === undefined || run.length > 1, // a lone point is just its dot
+        }
+        let s = ss[k]
+        if (!s) {
+          s = c.addSeries(LineSeries, opts)
+          ss.push(s)
+        } else s.applyOptions(opts)
+        const pts = run.map((p) => ({ time: p.time as UTCTimestamp, value: p.value }))
+        // the gap dates ride on the first series as value-less points: they put those dates on the time axis so the
+        // crosshair can stop there. They lie outside that run, and a value-less point is never drawn, so they join nothing.
+        s.setData(k === 0 && blanks.length ? [...pts, ...blanks.map((t) => ({ time: t as UTCTimestamp }))].sort((a, b) => a.time - b.time) : pts)
+      })
     }
     if (volume?.length) {
       if (!vol.current) {
@@ -214,8 +245,8 @@ export function Chart({
 
   useEffect(() => {
     for (const l of lines) {
-      const s = series.current.get(l.id)
-      if (!s) continue
+      const ss = series.current.get(l.id)
+      if (!ss) continue
       const want = markers?.[l.id] ?? []
       const times = l.data.map((p) => p.time)
       const placed = new Map<number, string[]>()
@@ -226,12 +257,16 @@ export function Chart({
         if (t === null) continue
         placed.set(t, [...(placed.get(t) ?? []), m.text])
       }
-      const list = [...placed.entries()].sort((a, b) => a[0] - b[0]).map(([t, txt]) => ({ time: t as UTCTimestamp, position: 'aboveBar' as const, shape: 'circle' as const, color: l.color, size: 0.6, text: txt.length > 1 ? `${txt.length} news` : 'news' }))
-      let api = marks.current.get(l.id)
-      if (!api && list.length) {
-        api = createSeriesMarkers(s, list)
-        marks.current.set(l.id, api)
-      } else api?.setMarkers(list)
+      const { runs } = splitRuns(l.data, l.gaps)
+      ss.forEach((s, k) => {
+        const mine = new Set(runs[k]?.map((p) => p.time)) // each marker goes on the series that holds its point
+        const list = [...placed.entries()].filter(([t]) => mine.has(t)).sort((a, b) => a[0] - b[0]).map(([t, txt]) => ({ time: t as UTCTimestamp, position: 'aboveBar' as const, shape: 'circle' as const, color: l.color, size: 0.6, text: txt.length > 1 ? `${txt.length} news` : 'news' }))
+        let api = marks.current.get(s)
+        if (!api && list.length) {
+          api = createSeriesMarkers(s, list)
+          marks.current.set(s, api)
+        } else api?.setMarkers(list)
+      })
     }
   }, [lines, markers])
 
@@ -242,14 +277,15 @@ export function Chart({
     const h = (p: { point?: { x: number; y: number }; time?: Time }) => {
       if (!p.point || p.time === undefined) return
       let best: [string, number] | null = null
-      for (const [id, s] of series.current) {
-        const d = s.data().find((x) => x.time === p.time) as { value?: number } | undefined
-        if (d?.value === undefined) continue
-        const y = s.priceToCoordinate(d.value)
-        if (y === null) continue
-        const dist = Math.abs(y - p.point.y)
-        if (!best || dist < best[1]) best = [id, dist]
-      }
+      for (const [id, ss] of series.current)
+        for (const s of ss) {
+          const d = s.data().find((x) => x.time === p.time) as { value?: number } | undefined // a gap date has no value
+          if (d?.value === undefined) continue
+          const y = s.priceToCoordinate(d.value)
+          if (y === null) continue
+          const dist = Math.abs(y - p.point.y)
+          if (!best || dist < best[1]) best = [id, dist]
+        }
       if (best && best[1] < 24) onPick(best[0])
     }
     c.subscribeClick(h)
