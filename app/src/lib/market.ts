@@ -51,8 +51,8 @@ export interface Fx {
 }
 
 export const INDEXES = [
-  { symbol: '^NDX', label: 'Nasdaq 100', short: 'NDX', color: '#5B8CFF' },
-  { symbol: '^GSPC', label: 'S&P 500', short: 'SPX', color: '#B38CFF' },
+  { symbol: '^NDX', label: 'Nasdaq 100', short: 'NDX', color: '#4C93FF' },
+  { symbol: '^GSPC', label: 'S&P 500', short: 'SPX', color: '#E85FB8' },
   { symbol: '^AXJO', label: 'ASX 200', short: 'XJO', color: '#2BB673' },
 ] as const
 

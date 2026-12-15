@@ -28,7 +28,8 @@ export function Performance({ range, setRange, height = 380, compact = false, on
   const b = useBenchmark(range, symbols, true)
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   const [hoverT, setHoverT] = useState<number | null>(null) // time under the crosshair (UTC seconds)
-  const shown = useMemo(() => b.lines.filter((l) => !hidden.has(l.id)), [b.lines, hidden])
+  // the small home chart draws one step finer, so close lines don't merge
+  const shown = useMemo(() => b.lines.filter((l) => !hidden.has(l.id)).map((l) => (compact && (l.width ?? 2) > 2 ? { ...l, width: ((l.width ?? 2) - 1) as 2 | 3 } : l)), [b.lines, hidden, compact])
   const pick = useCallback((id: string) => {
     if (id === MINE.id || id.startsWith('^')) return
     if (onLinePick) onLinePick(id)
@@ -71,13 +72,13 @@ export function Performance({ range, setRange, height = 380, compact = false, on
         ].filter((g) => g.rows.length).map((g) => (
         <div key={g.key} className="pb-0.5">
         <p className="m-0 text-[9.5px] tracking-[0.08em] text-faint uppercase">{g.title}</p>
-        <div className="grid gap-x-4 gap-y-0.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
+        <div className="grid gap-x-4 gap-y-0.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
           {g.rows.map((l) => {
             const r = read.get(l.id)
             return (
               <button key={l.id} onClick={() => toggle(l.id)} aria-pressed={!hidden.has(l.id)} title={hidden.has(l.id) ? 'Show line' : 'Hide line'}
-                className={`flex items-center gap-1.5 text-left text-[11.5px] ${hidden.has(l.id) ? 'opacity-40' : ''}`}>
-                <span className="w-3 shrink-0 rounded-full" style={{ background: l.color, height: l.width === 3 ? 3 : 2 }} />
+                className={`flex items-center gap-1.5 text-left text-[11.5px] whitespace-nowrap ${hidden.has(l.id) ? 'opacity-40' : ''}`}>
+                <span className="w-3 shrink-0 rounded-full" style={{ background: l.color, height: l.id === MINE.id ? 4 : 3 }} />
                 <span className={`w-14 shrink-0 truncate ${l.id === MINE.id || l.id === picked ? 'font-medium text-ink' : 'text-mute'}`}>{l.label}</span>
                 {r?.ok ? (
                   <>

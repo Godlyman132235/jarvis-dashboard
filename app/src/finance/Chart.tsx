@@ -19,6 +19,7 @@ import {
 } from 'lightweight-charts'
 import { useEffect, useRef, useState } from 'react'
 import { pointAt } from './hover'
+import { canvasSizes, isBlurry, whenSettled } from './sharp'
 
 export interface Line {
   id: string
@@ -28,7 +29,7 @@ export interface Line {
   data: { time: number; value: number; price?: number }[]
   /** currency of `price` (none for index levels) */
   ccy?: string
-  width?: 1 | 2 | 3
+  width?: 1 | 2 | 3 | 4
   muted?: boolean
 }
 
@@ -74,6 +75,8 @@ export function Chart({
   const vol = useRef<ISeriesApi<'Histogram'> | null>(null)
   const marks = useRef(new Map<string, ISeriesMarkersPluginApi<Time>>())
   const fitted = useRef('')
+  const zoomed = useRef(false) // Zoom is on: keep your view when prices refresh
+  const zero = useRef<{ s: ISeriesApi<'Line'>; line: IPriceLine } | null>(null)
   const guides = useRef(new Map<string, IPriceLine>()) // one gray guide per line, at that line's level under the cursor
   const labels = useRef(new Map<string, string>())
   const cur = useRef({ lines, intraday }) // latest data for the crosshair handler
@@ -92,8 +95,8 @@ export function Chart({
       // off until Zoom is pressed: by default the chart takes the wheel and the finger, so the page stops scrolling
       handleScroll: false,
       handleScale: false,
-      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: '#93adb8', fontFamily: "'IBM Plex Mono', ui-monospace, monospace", fontSize: 11, attributionLogo: false },
-      grid: { vertLines: { color: 'rgba(38,40,56,0.45)' }, horzLines: { color: 'rgba(38,40,56,0.6)' } },
+      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: '#b4c9d2', fontFamily: "'IBM Plex Mono', ui-monospace, monospace", fontSize: 12, attributionLogo: false },
+      grid: { vertLines: { visible: false }, horzLines: { color: 'rgba(147,173,184,0.12)' } },
       // the top margin keeps lines clear of the Zoom button
       rightPriceScale: { borderColor: '#12303d', scaleMargins: { top: typeof height === 'number' ? Math.max(0.08, 32 / height) : 0.16, bottom: 0.08 } },
       timeScale: { borderColor: '#12303d', rightOffset: 4, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
@@ -123,6 +126,7 @@ export function Chart({
     c.subscribeCrosshairMove(move)
     const s = series.current
     return () => {
+      zero.current = null
       c.unsubscribeCrosshairMove(move)
       c.remove()
       guides.current.clear()
@@ -136,6 +140,7 @@ export function Chart({
   const toggleZoom = () => {
     const on = !zoom
     setZoom(on)
+    zoomed.current = on
     chart.current?.applyOptions({ handleScroll: on, handleScale: on })
     if (!on) chart.current?.timeScale().fitContent()
   }
@@ -180,12 +185,12 @@ export function Chart({
       labels.current.set(l.id, l.label)
       const opts = {
         color: l.color,
-        lineWidth: (l.width ?? 2) as 1 | 2 | 3,
+        lineWidth: l.width ?? 2,
         title: endLabels ? l.label : '', // the label at the line's end, in its colour
         priceLineVisible: false,
         // small charts: the legend above lists every value; stacked axis tags overlapped and clipped
         lastValueVisible: endLabels,
-        crosshairMarkerRadius: 3,
+        crosshairMarkerRadius: 4,
         priceFormat: { type: 'custom' as const, formatter: fmt, minMove: 0.01 },
       }
       if (!s) {
@@ -204,6 +209,12 @@ export function Chart({
       c.removeSeries(vol.current)
       vol.current = null
     }
+    // the 0% line (where everything started) reads stronger than the grid
+    const base = mode === 'percent' && lines[0] ? series.current.get(lines[0].id) : undefined
+    if (zero.current?.s !== base) {
+      if (zero.current && [...series.current.values()].includes(zero.current.s)) zero.current.s.removePriceLine(zero.current.line)
+      zero.current = base ? { s: base, line: base.createPriceLine({ price: 0, color: 'rgba(180,201,210,0.45)', lineWidth: 1, lineStyle: LineStyle.Solid, axisLabelVisible: false, title: '' }) } : null
+    }
     // fit to the data only when the set of lines changes (a new range), so a 60 s price poll keeps your zoom
     const key = lines.map((l) => `${l.id}:${l.data[0]?.time ?? ''}`).join('|')
     if (key !== fitted.current) {
@@ -211,6 +222,34 @@ export function Chart({
       fitted.current = key
     }
   }, [lines, mode, volume, endLabels])
+
+  // after an opening animation: redraw at full resolution and show the whole range again (see sharp.ts)
+  useEffect(() => {
+    const el = box.current!
+    let raf = 0
+    const restore = () => {
+      el.style.width = ''
+      el.style.height = ''
+    }
+    const stop = whenSettled(el, () => {
+      const fit = () => void (!zoomed.current && chart.current?.timeScale().fitContent())
+      if (!isBlurry(canvasSizes(el), window.devicePixelRatio)) return fit()
+      // the library measures again only when the size changes: 2px smaller for one frame, then back
+      el.style.width = 'calc(100% - 2px)'
+      el.style.height = 'calc(100% - 2px)'
+      raf = requestAnimationFrame(() => {
+        raf = requestAnimationFrame(() => {
+          restore()
+          raf = requestAnimationFrame(fit)
+        })
+      })
+    })
+    return () => {
+      stop()
+      cancelAnimationFrame(raf)
+      restore()
+    }
+  }, [lines, height])
 
   useEffect(() => {
     for (const l of lines) {

@@ -6,7 +6,7 @@ import { currencyOf, INDEXES, lotResult, portfolioSeries, rangeSince, rebase, RA
 import { useStore } from '../lib/store'
 import type { Line } from './Chart'
 
-export const HOLDING_COLORS = ['#F2C14E', '#4FD1C5', '#F78FB3', '#9AE66E', '#6FA8FF', '#E8A87C', '#C3A6FF', '#7FDBDA']
+export const HOLDING_COLORS = ['#F2C14E', '#4FD1C5', '#C3A6FF', '#9AE66E', '#6FA8FF', '#E8A87C', '#F78FB3', '#7FDBDA']
 export const MINE = { id: 'mine', label: 'My holdings', color: '#E4F4F8' } // bright white-cyan: apart from every holding colour
 
 const fxUrl = (c: string, date: string) => `/api/fx?base=${c}&to=AUD&date=${date}`
@@ -111,15 +111,15 @@ export function useBenchmark(range: RangeId, symbols: string[], withMine: boolea
       if (!b) return []
       return rebase(pts(s), y === '1d' ? b.quote.prevClose : undefined)
     }
-    // indexes: thinner, muted
+    // indexes: thinner than your own line; with no holdings they are the whole chart, so bolder
     for (const i of INDEXES) {
       const data = pctLine(i.symbol)
-      if (data.length) lines.push({ id: i.symbol, label: i.short, color: i.color, data, width: 1, muted: true })
+      if (data.length) lines.push({ id: i.symbol, label: i.short, color: i.color, data, width: symbols.length ? 2 : 3, muted: true })
       else missing.push(i.label)
     }
     symbols.forEach((s, k) => {
       const data = pctLine(s)
-      if (data.length) lines.push({ id: s, label: s.replace(/\.AX$/, ''), color: HOLDING_COLORS[k % HOLDING_COLORS.length], data, width: 1, ccy: currencyOf(s) })
+      if (data.length) lines.push({ id: s, label: s.replace(/\.AX$/, ''), color: HOLDING_COLORS[k % HOLDING_COLORS.length], data, width: 2, ccy: currencyOf(s) })
       else missing.push(s)
     })
     // my holdings, in AUD incl. currency moves
@@ -148,7 +148,7 @@ export function useBenchmark(range: RangeId, symbols: string[], withMine: boolea
       const day = (t: number) => todayPerth(new Date(t * 1000))
       const effLots = y === '1d' || y === '5d' ? lots.map((l) => ({ ...l, date: '0000-01-01' })) : lots // intraday: today's holdings throughout
       const data = portfolioSeries(effLots, prices, fxFor, day)
-      if (data.length) lines.push({ id: MINE.id, label: 'Mine', color: MINE.color, data, width: 3, ccy: 'AUD' })
+      if (data.length) lines.push({ id: MINE.id, label: 'Mine', color: MINE.color, data, width: 4, ccy: 'AUD' })
       else mineNote = 'waiting for prices or exchange rates'
     }
     const errs = urls.map((u) => peekApi(u)?.error ?? null).filter(Boolean) as string[]
