@@ -8,6 +8,8 @@ import { useStore } from '../lib/store'
 import { Chart, type Line } from './Chart'
 import { useHoldings, useStockChart } from './data'
 import { liquidityHistory, peHistory, periods, quarters, REVENUE, STATEMENT, statementTable, stats, type Company } from './fundamentals'
+import { buildLiquidityLines, buildPeLines } from './ratioLines'
+import { RatioReadout } from './RatioReadout'
 import { Box, DelayedPill, Head, LivePrice, Move, NoData, StalePill } from './ui'
 import { BullBearBox, EarningsChip, Headlines, ResearchNumbers, SectorContext, type Dividends } from './analyst'
 import { benchmarkFor, bullBear, median, type Fact } from './bullbear'
@@ -93,21 +95,10 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
 
   const facts = co.data?.facts
   const st = useMemo(() => (facts ? stats(facts, quote?.currency === 'USD' ? quote.price : null) : null), [facts, quote?.price, quote?.currency])
-  const peLines: Line[] = useMemo(() => {
-    if (!facts || !fiveYear.data) return []
-    const h5 = peHistory(facts, fiveYear.data.points).filter((x) => x.pe !== null)
-    return h5.length ? [{ id: 'pe', label: 'P/E', color: '#F2C14E', data: h5.map((x) => ({ time: Date.parse(x.end) / 1000, value: x.pe! })), width: 2 }] : []
-  }, [facts, fiveYear.data])
-  const liqLines: Line[] = useMemo(() => {
-    if (!facts) return []
-    const lh = liquidityHistory(facts).filter((x) => Date.parse(x.end) > Date.now() - 6 * 365 * 86400000)
-    const t = (e: string) => Date.parse(e) / 1000
-    const out: Line[] = []
-    if (lh.length) out.push({ id: 'cur', label: 'Current', color: '#4FD1C5', data: lh.map((x) => ({ time: t(x.end), value: x.current! })), width: 2 })
-    const q = lh.filter((x) => x.quick !== null)
-    if (q.length) out.push({ id: 'quick', label: 'Quick', color: '#C3A6FF', data: q.map((x) => ({ time: t(x.end), value: x.quick! })), width: 2 })
-    return out
-  }, [facts])
+  const peLines: Line[] = useMemo(() => (facts && fiveYear.data ? buildPeLines(peHistory(facts, fiveYear.data.points)) : []), [facts, fiveYear.data])
+  const liqLines: Line[] = useMemo(() => (facts ? buildLiquidityLines(liquidityHistory(facts), Date.now()) : []), [facts])
+  const [peT, setPeT] = useState<number | null>(null) // date under the crosshair on each ratio chart
+  const [liqT, setLiqT] = useState<number | null>(null)
   const table = useMemo(() => (facts ? statementTable(facts) : null), [facts])
   const qtrs = useMemo(() => {
     if (!facts) return []
@@ -293,15 +284,17 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
       <div className="grid gap-3 lg:grid-cols-2">
         <Box label="P/E over time">
           <Head title="P/E over 5 years" source="Weekly close (Yahoo) ÷ trailing-12-month diluted EPS (SEC), at each quarter end" />
+          <RatioReadout lines={peLines} time={peT} />
           <div className="relative px-1">
-            <Chart lines={peLines} mode="ratio" height={200} />
+            <Chart lines={peLines} mode="ratio" height={200} onHover={setPeT} guideLabels={false} />
             {!peLines.length && <div className="absolute inset-0 grid place-items-center">{sec(<NoData reason="no positive earnings in this window" />)}</div>}
           </div>
         </Box>
         <Box label="Liquidity over time">
           <Head title="Liquidity: current and quick ratio" source="SEC balance sheets, each quarter" />
+          <RatioReadout lines={liqLines} time={liqT} />
           <div className="relative px-1">
-            <Chart lines={liqLines} mode="ratio" height={200} />
+            <Chart lines={liqLines} mode="ratio" height={200} onHover={setLiqT} guideLabels={false} />
             {!liqLines.length && <div className="absolute inset-0 grid place-items-center">{sec(<NoData reason="current assets and liabilities not reported (common for banks)" />)}</div>}
           </div>
           <p className="m-0 px-3 pb-2 text-[11px] text-faint">Above 1× means short-term assets cover short-term bills. Quick ratio leaves out inventory.</p>

@@ -1,5 +1,5 @@
 import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react'
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
 import { capDpr, glowAllowed, makeParticles, particleCount, stepParticle, useAmbient, type Particle } from './motion'
 
 /**
@@ -9,10 +9,10 @@ import { capDpr, glowAllowed, makeParticles, particleCount, stepParticle, useAmb
  * Reduce motion: the haze and dots stay, still; no particles, no cursor light, no parallax.
  * A hidden window pauses the drift and the particles.
  */
-export function Backdrop() {
+export function Backdrop({ scroller }: { scroller: RefObject<HTMLDivElement | null> }) {
   const reduce = !!useReducedMotion()
   const ambient = useAmbient()
-  const { scrollY } = useScroll()
+  const { scrollY } = useScroll({ container: scroller })
   // parallax: the haze moves at 0.2x the scroll (capped), the dots at 0.5x (wrapped to one 22px tile, so no edge shows)
   const hazeY = useTransform(scrollY, (v) => (reduce ? 0 : -Math.min(v * 0.2, 240)))
   const dotsY = useTransform(scrollY, (v) => (reduce ? 0 : -((v * 0.5) % 22)))

@@ -305,6 +305,26 @@ kbd { box-shadow: inset 0 -1px 0 var(--color-rule-2); border-radius: 4px; line-h
 
 /* Room under the content so the bubble never covers the last item. */
 :root { --ask-space: calc(76px + env(safe-area-inset-bottom, 0px)); }
+
+/* Phones and tablets: the top bar and the Ask bar are solid, and only the part between them scrolls.
+   iOS 26+ blurs and dims whatever sits at the top and bottom edge of a page that scrolls as a whole; it leaves
+   an edge alone where a solid fixed or sticky bar spans it (WebKit: LocalFrameView::fixedContainerEdges). */
+@media (max-width: 1279px) {
+  .top-bar { position: sticky; top: 0; background: var(--color-night); border-bottom: 1px solid var(--color-rule); }
+  .ask {
+    bottom: 0;
+    padding-top: 8px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--color-night);
+    border-top: 1px solid var(--color-rule);
+    pointer-events: auto;
+  }
+  :root[data-kb] .ask { bottom: 0; padding-bottom: 8px; }
+  :root { --ask-space: calc(92px + env(safe-area-inset-bottom, 0px)); }
+  .edge-strip { position: fixed; inset: auto 0 0; z-index: 45; height: env(safe-area-inset-bottom, 0px); background: var(--color-night); }
+}
+html { overscroll-behavior: none; }
+
 html { scroll-padding-bottom: var(--ask-space); }
 
 /* The living core (ui/Core.tsx). Each ring is its own stacked layer turned by a Web Animation about its
