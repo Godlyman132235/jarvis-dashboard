@@ -131,7 +131,7 @@ It replaces the orange ring-and-dot icon at `tauri/src-tauri/icons/icon.png`.
 3. Export every size from the SVG:
    - `npm --prefix tauri run tauri icon ../app/public/icon.svg` makes the Mac app icons: `icon.icns`, 32px, 128px,
      256px and `icon.png`.
-   - Re-export the phone and browser icons (`icon-180.png`, `icon-512.png`) from the same SVG.
+   - Re-export the phone and browser icons (`icon-home-180/192/512.png`) from the same SVG.
    - Update `manifest.webmanifest` if the colours change.
 4. Menu-bar icon (`tauri/src-tauri/icons/tray.png`): a one-colour template version, rings and
    centre only, at 18px and 36px. The tray loads it at

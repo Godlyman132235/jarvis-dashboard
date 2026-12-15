@@ -5,8 +5,8 @@ Vercel project on the same repo sets `VITE_EDITION=dashboard` and builds **Dashb
 Every push to main rebuilds both, so the friend gets every change.
 
 What the setting does (app/src/edition.ts, app/src/editionCore.ts):
-- Name: header, tab title, home-screen name (index.html `%VITE_APP_NAME%`, manifest made by
-  vite.config.ts from app/manifest.json), error messages, backup file name.
+- Name: header, tab title (index.html `%VITE_APP_NAME%`), error messages, backup file name.
+  The home-screen name is "Dashboard" on every phone, Sahaj's too (app/manifest.json, index.html).
 - Off in Dashboard (`featuresOf`): Ask bar and asks sync, "Ask Jarvis" buttons; Discord reminders
   and price alerts (Settings → Alerts, reminder fields); the widget writer; Settings → Status;
   the built-in routine (Sahaj's sleep, school, Muay Thai, work). Todoist import banner too.
@@ -28,6 +28,8 @@ watchlist (news/data.ts ownTickers). Without FEEDS_TOKEN it answers 503 (Sahaj's
 If a new shared job file is added, add it to the list in feeds.js and to the test.
 
 The password page also uses the site name (api/_lib/lock.js siteName reads VITE_EDITION at runtime).
-His site: Vercel project mate-dashboard-1389 (env: VITE_EDITION, SITE_PASSWORD, SESSION_KEY, FEEDS_TOKEN).
+The home-screen icon (app/public/icon-home-*.png, from tauri/icon/icon-phone.svg) and the manifest are the
+only files served without the password (PUBLIC_FILES in lock.js): phones fetch them without the cookie.
+His site: https://dashboard-1389.vercel.app, Vercel project jarvis-dashboard-1389 (env: VITE_EDITION, SITE_PASSWORD, SESSION_KEY, FEEDS_TOKEN).
 His guide: docs/friend-setup.md.
 

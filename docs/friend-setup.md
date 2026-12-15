@@ -1,6 +1,6 @@
 # Setting up your Dashboard
 
-Your Dashboard is at **https://mate-dashboard-1389.vercel.app**
+Your Dashboard is at **https://dashboard-1389.vercel.app**
 (Sahaj will give you the password himself.)
 
 It works on your Mac and your Android phone. Your schedule, to-do list, habits and holdings are
@@ -43,7 +43,7 @@ It takes about 15 minutes, once.
 
 ## Part 4: Set it up on your Mac
 
-1. Open **Safari** and go to **https://mate-dashboard-1389.vercel.app**
+1. Open **Safari** and go to **https://dashboard-1389.vercel.app**
 2. You'll see a page saying **Dashboard.** and "Locked". Type the password Sahaj gave you and click
    **Unlock**. You should now see **DASHBOARD** at the top left.
 3. Click **Settings** (bottom left, under Habits), then the **Sync** tab.
@@ -61,7 +61,7 @@ It takes about 15 minutes, once.
 
 1. Get the `github_pat_…` key onto your phone. Easiest: email it to yourself, and delete that
    email once you've pasted it.
-2. Open **Chrome** and go to **https://mate-dashboard-1389.vercel.app**
+2. Open **Chrome** and go to **https://dashboard-1389.vercel.app**
 3. Type the password and tap **Unlock**.
 4. Tap **Settings** → **Sync**. Paste the key in **GitHub token**, type the same **Repo** as on the
    Mac (`your-username/my-dashboard-data`), tap **Save and sync**. It should say **Synced at …**
