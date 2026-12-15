@@ -241,7 +241,7 @@ export function SchedulePage() {
               <Chevron />
             </button>
           </div>
-          <h3 className="subtitle m-0 min-w-0 truncate text-[18px] text-ink" aria-live="polite">{title}</h3>
+          <h3 className="m-0 min-w-0 truncate font-sans text-[18px] tabular-nums text-ink" aria-live="polite">{title}</h3>
           <div className="ml-auto flex rounded-full border border-rule p-0.5" role="radiogroup" aria-label="View">
             {views.map((v) => (
               <button key={v} role="radio" aria-checked={view === v} onClick={() => changeView(v)}

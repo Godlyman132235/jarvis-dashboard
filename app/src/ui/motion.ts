@@ -206,6 +206,24 @@ export function useReducedMotionSafe(): Presets {
   return p
 }
 
+/** The wide layout (Tailwind xl), where home cards have fixed heights and may morph into their full page. */
+export const MORPH = '(min-width: 1280px)'
+const wmq = typeof matchMedia !== 'undefined' ? matchMedia(MORPH) : null
+const subscribeWide = (l: () => void) => {
+  wmq?.addEventListener('change', l)
+  return () => wmq?.removeEventListener('change', l)
+}
+/**
+ * The shared layoutId of a card or title, or undefined on phones and tablets. A shared layout animation
+ * resizes by scaling, which stretches the text inside: tall cards on a phone went up to 5x while a page
+ * opened, and squashed whenever a tab changed the card's height. There, pages fade at their real size.
+ */
+export const morphId = (wide: boolean, id: string): string | undefined => (wide ? id : undefined)
+export function useMorphId(): (id: string) => string | undefined {
+  const wide = useSyncExternalStore(subscribeWide, () => !!wmq?.matches, () => false)
+  return (id) => morphId(wide, id)
+}
+
 const subscribeVisible = (l: () => void) => {
   document.addEventListener('visibilitychange', l)
   return () => document.removeEventListener('visibilitychange', l)
