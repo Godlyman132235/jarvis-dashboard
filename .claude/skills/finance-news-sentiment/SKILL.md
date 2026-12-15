@@ -38,6 +38,14 @@ front and tone shown on a scale, not mixed into the words. Research only, not ad
   finance story from its headline + description (`perSource`: url, outlet, sentiment), one
   dot per source, plus an overall `sentiment` with a one-line reason. Matched to articles by
   URL, so scores survive story regrouping. Labelled "Claude's read". Never mix the two silently.
+- **Word check (always-on backstop, added 14 Dec 2026):** Claude's read runs once a day and
+  scores only the stories it summarises (~18), while the news job adds stories hourly, so on
+  14 Dec only 5 of 76 finance cards had dots. Every article Claude has not scored gets a grey
+  dot from `app/src/news/wordScore.ts`: plain code counting clear market words in its own
+  headline (x2) and description (x1), negation flips, score = (U-D)/(U+D+2), 0 when no market
+  words. Tap text lists the words counted. Computed in the app, so it needs no job, key or
+  network and cannot go stale. Never remove it without a replacement that covers every
+  article; ui.test.tsx asserts every finance story with an article gets at least one dot.
 - Each outlet covering the story is a dot (same pattern as the news source bar). Show
   the label and who scored it on hover/tap. No green/red team colours for outlets;
   bar end labels only.

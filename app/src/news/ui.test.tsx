@@ -78,53 +78,66 @@ describe('SentimentBar: Claude’s read of the story', () => {
   const html = renderToStaticMarkup(<SentimentBar story={story} outlets={OUTLETS} claude={{ score: 0.4, reason: 'Earnings beat, guidance raised' }} />)
   const dots = buttons(html)
 
-  it('draws exactly one button, labelled with the label, score and reason', () => {
-    expect(dots).toHaveLength(1)
+  it('draws Claude’s story dot first, then a word-check dot for each article', () => {
+    expect(dots).toHaveLength(3)
     expect(dots[0].type).toBe('button')
     expect(dots[0].label).toBe("Claude's read: Bullish (0.40) · Earnings beat, guidance raised")
     expect(dots[0].title).toBe(dots[0].label)
+    expect(dots[1].label).toBe('Reuters Wire: Neutral (0.00) · word check (no clear market words)')
   })
-  it('captions the bar "Scored by Claude’s read" (curly apostrophe) and shows the Claude chip', () => {
-    expect(text(html)).toContain('Scored by Claude’s read · tap a dot for its source')
-    expect(html).toMatch(/<span[^>]*title="Scored by Claude’s read"[^>]*>Claude’s read<\/span>/)
+  it('says the scorers are mixed, in the chip and the caption', () => {
+    expect(text(html)).toContain('Cyan = Claude’s read, grey = word check · tap a dot for its source')
+    expect(html).toMatch(/<span[^>]*title="Scored by Claude \+ word check"[^>]*>Claude \+ word check<\/span>/)
     expect(html).not.toContain('No score yet')
   })
   it('leaves out the reason when there is none', () => {
     const d = buttons(renderToStaticMarkup(<SentimentBar story={story} outlets={OUTLETS} claude={{ score: -0.5 }} />))
-    expect(d).toHaveLength(1)
     expect(d[0].label).toBe("Claude's read: Bearish (-0.50)")
   })
 })
 
 describe('SentimentBar: Claude’s read of each article', () => {
-  it('draws one button per article Claude scored, when Alpha Vantage has nothing', () => {
+  it('Claude’s per-article scores win; the article Claude skipped gets a word check; no story-level dot', () => {
     perUrl.map.set('https://reuters.example/1', { score: 0.5, outlet: 'reuters', written: '2026-11-26T01:00:00Z' })
     perUrl.map.set('https://wsj.example/2', { score: -0.2, outlet: 'wsj', written: '2026-11-26T01:00:00Z' })
-    const html = renderToStaticMarkup(<SentimentBar story={{ articles: [art('reuters', 1), art('wsj', 2), art('bloomberg', 3)] }} outlets={OUTLETS} claude={{ score: 0.9, reason: 'story-level, not used' }} />)
-    const d = buttons(html)
-    expect(d.map((x) => x.label)).toEqual([
+    const html = renderToStaticMarkup(<SentimentBar story={{ articles: [art('reuters', 1), art('wsj', 2), art('bloomberg', 3, { headline: 'Shares plunge after profit warning' })] }} outlets={OUTLETS} claude={{ score: 0.9, reason: 'story-level, not used' }} />)
+    expect(buttons(html).map((x) => x.label)).toEqual([
       'Reuters Wire: Bullish (0.50) · Claude’s read of this article',
       'WSJ Markets: Somewhat bearish (-0.20) · Claude’s read of this article',
+      expect.stringMatching(/^Bloomberg Desk: Bearish \(-0\.\d\d\) · word check \(down: .*plunge.*profit warning|^Bloomberg Desk: Bearish \(-0\.\d\d\) · word check \(down: .*profit warning.*plunge/),
     ])
+  })
+  it('only Claude-scored articles: plain "Scored by Claude’s read" caption', () => {
+    perUrl.map.set('https://reuters.example/1', { score: 0.5, outlet: 'reuters', written: '2026-11-26T01:00:00Z' })
+    const html = renderToStaticMarkup(<SentimentBar story={{ articles: [art('reuters', 1)] }} outlets={OUTLETS} />)
     expect(text(html)).toContain('Scored by Claude’s read · tap a dot for its source')
   })
 })
 
-describe('SentimentBar: no score', () => {
-  const html = renderToStaticMarkup(<SentimentBar story={{ articles: [art('reuters', 1)] }} outlets={OUTLETS} />)
+describe('SentimentBar: no Claude, no Alpha Vantage (the word check)', () => {
+  const html = renderToStaticMarkup(<SentimentBar story={{ articles: [art('reuters', 1, { headline: 'Nvidia shares surge to record high' })] }} outlets={OUTLETS} />)
 
-  it('draws no buttons and no "tap a dot" caption', () => {
-    expect(buttons(html)).toHaveLength(0)
-    expect(text(html)).not.toContain('tap a dot')
-    expect(html).not.toContain('<p')
+  it('still draws a dot, scored by the word check, naming the words it counted', () => {
+    const d = buttons(html)
+    expect(d).toHaveLength(1)
+    expect(d[0].label).toMatch(/^Reuters Wire: Bullish \(0\.\d\d\) · word check \(up: /)
+    expect(text(html)).toContain('Scored by Word check · tap a dot for its source')
+    expect(html).not.toContain('No score yet')
   })
-  it('keeps the "No score yet" chip', () => {
-    expect(html).toMatch(/<span[^>]*>No score yet<\/span>/)
-  })
-  it('treats claude={null} the same as no score', () => {
+  it('a story with no articles and no Claude read keeps the "No score yet" chip', () => {
     const h = renderToStaticMarkup(<SentimentBar story={{ articles: [] }} outlets={OUTLETS} claude={null} />)
     expect(buttons(h)).toHaveLength(0)
     expect(text(h)).toContain('No score yet')
+  })
+})
+
+describe('SentimentBar: never a finance story without dots (14 Dec 2026: 71 of 76 cards had none)', () => {
+  it('every story with at least one article draws at least one dot per article', () => {
+    const heads = ['Joshua outpoints Fury', 'Fed holds rates steady', 'Stocks tumble on recession fears', 'Apple beats estimates', '', 'Lawmakers slam CEO after hearing']
+    for (let n = 1; n <= 6; n++) {
+      const articles = heads.slice(0, n).map((h, i) => art(['reuters', 'wsj', 'bloomberg'][i % 3], i, { headline: h }))
+      expect(buttons(renderToStaticMarkup(<SentimentBar story={{ articles }} outlets={OUTLETS} />))).toHaveLength(n)
+    }
   })
 })
 
@@ -135,7 +148,6 @@ describe('SentimentBar: large size', () => {
     expect(a).toContain('h-[9px] w-[9px]')
     expect(text(a)).toContain('Scored by Alpha Vantage · tap a dot for its source')
     const c = renderToStaticMarkup(<SentimentBar size="lg" story={{ articles: [art('reuters', 1)] }} outlets={OUTLETS} claude={{ score: -0.2, reason: 'Guidance cut' }} />)
-    expect(buttons(c)).toHaveLength(1)
     expect(buttons(c)[0].label).toBe("Claude's read: Somewhat bearish (-0.20) · Guidance cut")
   })
   it('small size uses the small dot', () => {
