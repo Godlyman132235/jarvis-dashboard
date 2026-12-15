@@ -7,6 +7,7 @@ import { addWatchRows, deleteWatch, upsertWatch, useStore } from '../lib/store'
 import { INDUSTRIES, watchId, type Industry, type WatchItem } from '../lib/watchlist'
 import { Trash } from '../ui/icons'
 import { toast } from '../ui/Toast'
+import { ShowAllButton, useShowAll } from './ShowAll'
 import { Box, DelayedPill, Head, LivePrice, Move, StalePill } from './ui'
 
 /** Only web links (a synced file could hold anything). */
@@ -105,6 +106,7 @@ export function Watchlist({ onOpen }: { onOpen: (s: string) => void }) {
   const [ind, setInd] = useState<Industry>('defence')
   const counts = useMemo(() => Object.fromEntries(INDUSTRIES.map((i) => [i.id, watch.filter((w) => w.industry === i.id).length])), [watch])
   const rows = watch.filter((w) => w.industry === ind).sort((a, b) => (a.tier === b.tier ? Number(b.listed) - Number(a.listed) || a.name.localeCompare(b.name) : a.tier === 'major' ? -1 : 1))
+  const list = useShowAll(rows, 10, ind)
   const researched = watch.map((w) => w.researched).filter(Boolean).sort().at(-1)
   const loadResearch = async () => {
     const { RESEARCH } = await import('./research')
@@ -129,9 +131,9 @@ export function Watchlist({ onOpen }: { onOpen: (s: string) => void }) {
           <button className="btn btn-arc" onClick={loadResearch}>Load research list</button>
         </div>
       ) : (
-        <div className="scroll-quiet max-h-[420px] overflow-auto">
+        <div className="scroll-quiet overflow-x-auto">
           <table className="num w-full min-w-[640px] border-collapse text-[12.5px]">
-            <thead className="sticky top-0 z-10 bg-[#08111a]">
+            <thead className="bg-[#08111a]">
               <tr className="border-b border-rule text-[10.5px] text-faint">
                 <th scope="col" className="py-1.5 pl-3 text-left font-medium">Ticker</th>
                 <th scope="col" className="px-2 text-left font-medium">Name</th>
@@ -144,12 +146,13 @@ export function Watchlist({ onOpen }: { onOpen: (s: string) => void }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((w) => (w.listed && w.ticker ? <ListedRow key={w.id} w={w} onOpen={onOpen} /> : <PrivateRow key={w.id} w={w} onOpen={onOpen} />))}
+              {list.shown.map((w) => (w.listed && w.ticker ? <ListedRow key={w.id} w={w} onOpen={onOpen} /> : <PrivateRow key={w.id} w={w} onOpen={onOpen} />))}
               {!rows.length && <tr><td colSpan={8} className="px-3 py-3 text-left font-sans text-[13px] text-faint">Nothing in {INDUSTRIES.find((i) => i.id === ind)!.label} yet. Add a company below.</td></tr>}
             </tbody>
           </table>
         </div>
       )}
+      <ShowAllButton list={list} />
       {watch.length > 0 && (
         <div className="flex items-center justify-between gap-2 border-t border-rule px-3 py-1.5">
           <span className="text-[11px] text-faint">Click a ticker for its stock page.</span>

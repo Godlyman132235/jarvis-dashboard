@@ -333,8 +333,10 @@ outline.
 ### Motion
 This uses `motion` 14 through `app/src/ui/motion.ts`. There's no other animation package.
 - **At rest:** the core breathes, the haze drifts, card scan lines sweep, and live numbers roll.
-- **On scroll:** panels and rows rise 12px, go from blurred to sharp and fade in, starting 40ms
-  apart. The background layers move with parallax.
+- **On load:** panels rise 12px, go from blurred to sharp and fade in, starting 40ms apart.
+- **On scroll:** only the background layers move (parallax). Content never fades, blurs or
+  moves while scrolling, and nothing inside a page traps the scroll: charts zoom only after
+  **Zoom** is pressed, long lists use "Show all", and fresh news waits behind a button.
 - **On cursor:** the cursor light follows, card edges brighten, cards tilt (mouse only) and the
   core turns.
 - **When something happens:** the core spins while Jarvis thinks, a price change pulses its

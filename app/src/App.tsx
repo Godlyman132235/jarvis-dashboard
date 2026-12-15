@@ -29,6 +29,7 @@ import { openNewTask } from './todo/NewTask'
 import { TodoSection } from './todo/TodoSection'
 import { Close, Gear } from './ui/icons'
 import { usePage, type PageId } from './ui/nav'
+import { useHoldNews } from './news/hold'
 import { CardScan, Panel, rise } from './ui/Panel'
 import { Backdrop } from './ui/Backdrop'
 import { riseGroup } from './ui/motion'
@@ -161,6 +162,7 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
           dragConstraints={{ left: 0, right: 0 }}
           dragElastic={{ left: 0, right: 0.5 }}
           onDragEnd={onDragEnd}
+          data-page-scroll
           className="scroll-quiet min-h-0 flex-1 overflow-y-auto px-5 pt-6 pb-[var(--ask-space)] lg:px-8"
           {...m.page}
         >
@@ -179,6 +181,7 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
 
 export default function App() {
   const [page, go] = usePage()
+  useHoldNews(page)
   const [task, setTask] = useState<string | null>(null)
   const glow = useStore((s) => s.glow)
   const morph = useMorphId()

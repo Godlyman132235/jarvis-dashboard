@@ -144,7 +144,8 @@ export default function MapView({
       attributionControl: { compact: true }, // the OpenFreeMap style carries its own attribution
       dragRotate: false,
       pitchWithRotate: false,
-      cooperativeGestures: compact,
+      // where the map sits inside a scrolling page: one finger (or the wheel) scrolls the page, two fingers (or ⌘ + wheel) move the map
+      cooperativeGestures: compact || !matchMedia('(min-width: 1280px)').matches,
       maxZoom: 9,
     })
     map.current = m

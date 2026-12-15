@@ -172,7 +172,7 @@ export function outletCount(s: Story): number {
 }
 
 /** Apple News-style card: title, short summary (or the feed's own description), time, outlet count, bar. */
-export function StoryCard({ story, outlets, onOpen, lead = false, compact = false }: { story: Story; outlets: Map<string, Outlet>; onOpen: (id: string) => void; lead?: boolean; compact?: boolean }) {
+export const StoryCard = memo(function StoryCard({ story, outlets, onOpen, lead = false, compact = false }: { story: Story; outlets: Map<string, Outlet>; onOpen: (id: string) => void; lead?: boolean; compact?: boolean }) {
   const sum = useSummary(story.id)
   const desc = sum?.short ?? story.articles.find((a) => a.description)?.description ?? null
   const n = outletCount(story)
@@ -193,4 +193,4 @@ export function StoryCard({ story, outlets, onOpen, lead = false, compact = fals
       {story.section === 'finance' ? <SentimentBar story={story} outlets={outlets} claude={claude} /> : <LeanBar story={story} outlets={outlets} />}
     </article>
   )
-}
+})

@@ -9,6 +9,7 @@ import { freeStories } from './paywall'
 import { IS_JARVIS } from '../edition'
 import { feedMissing, feedsReady, readFeed } from '../lib/feeds'
 import { getState } from '../lib/store'
+import { countFresh, offerNews } from './hold'
 
 export interface Summary {
   short: string
@@ -173,6 +174,21 @@ export function isOld(meta: { built: string } | null, now = Date.now()): boolean
 let running: Promise<void> | null = null
 let lastRun = 0
 
+/** Put a refresh on screen and save it: now, or when the reader is back at the top (news/hold.ts). */
+function show(stories: Story[], apply: () => void) {
+  const go = () => {
+    apply()
+    persist()
+    try {
+      localStorage.setItem(SKEY, JSON.stringify(summaries))
+    } catch {
+      /* full */
+    }
+  }
+  if (state.stories.length) offerNews(go, countFresh(state.stories, stories))
+  else go()
+}
+
 export function refreshNews(): Promise<void> {
   if (running) return running
   lastRun = Date.now()
@@ -197,11 +213,15 @@ export function refreshNews(): Promise<void> {
         if (s.data?.length && o.data?.length) {
           // keep only summaries of stories still listed, so the saved copy doesn't grow forever
           const ids = new Set(s.data.map((x) => x.id))
-          summaries = Object.fromEntries(Object.entries(attachByUrl({ ...summaries, ...fresh }, s.data)).filter(([k]) => ids.has(k)))
+          const nextSums = Object.fromEntries(Object.entries(attachByUrl({ ...summaries, ...fresh }, s.data)).filter(([k]) => ids.has(k)))
           const outlets = withExtras(o.data, m.data)
-          set({ stories: freeStories(IS_JARVIS ? s.data : ownTickers(s.data), outlets), outlets, meta: m.data, source: 'jarvis-data', summarised: new Set(Object.keys(summaries)), error: null, stale: !!m.data?.stale || isOld(m.data) })
-          sVersion++
-          sListeners.forEach((l) => l())
+          const stories = freeStories(IS_JARVIS ? s.data : ownTickers(s.data), outlets)
+          show(stories, () => {
+            summaries = nextSums
+            set({ stories, outlets, meta: m.data, source: 'jarvis-data', summarised: new Set(Object.keys(summaries)), error: null, stale: !!m.data?.stale || isOld(m.data) })
+            sVersion++
+            sListeners.forEach((l) => l())
+          })
           got = true
         }
       }
@@ -211,19 +231,12 @@ export function refreshNews(): Promise<void> {
         const body = r?.ok ? await r.json().catch(() => null) : null
         if (body?.stories) {
           const outlets = withExtras(body.outlets, body.meta)
-          set({ stories: freeStories(body.stories as Story[], outlets), outlets, meta: body.meta, source: 'live (Mac dev server)', error: null, stale: false })
+          const stories = freeStories(body.stories as Story[], outlets)
+          show(stories, () => set({ stories, outlets, meta: body.meta, source: 'live (Mac dev server)', error: null, stale: false }))
           got = true
         }
       }
       if (!got) set({ error: feedMissing('news'), stale: state.stories.length > 0 })
-      else {
-        persist()
-        try {
-          localStorage.setItem(SKEY, JSON.stringify(summaries))
-        } catch {
-          /* full */
-        }
-      }
     } catch (e) {
       set({ error: (e as Error).message, stale: state.stories.length > 0 })
     } finally {

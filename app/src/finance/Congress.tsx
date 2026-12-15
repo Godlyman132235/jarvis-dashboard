@@ -152,7 +152,7 @@ function useHouse(): (State & { stale?: boolean }) | null {
 export default function Congress(_: { onOpen: (s: string) => void }) {
   const s = useHouse()
   const [q, setQ] = useState('')
-  const [n, setN] = useState(25)
+  const [n, setN] = useState(8)
   const [open, setOpen] = useState<Set<string>>(() => new Set())
   const toggle = (id: string) =>
     setOpen((cur) => {
@@ -192,9 +192,9 @@ export default function Congress(_: { onOpen: (s: string) => void }) {
             <p className="m-0 mt-2 text-[11px] text-faint">Counts reports, not dollars: one report can hold many trades.</p>
           </div>
           <div className="min-w-0">
-            <div className="scroll-quiet max-h-[340px] overflow-auto">
+            <div className="scroll-quiet overflow-x-auto">
               <table className="num w-full min-w-[520px] border-collapse text-[12.5px]">
-                <thead className="sticky top-0 bg-[#08111a]">
+                <thead className="bg-[#08111a]">
                   <tr className="border-b border-rule text-[10.5px] text-faint">
                     <th scope="col" className="py-1.5 pl-3 text-left font-medium">Filed</th>
                     <th scope="col" className="px-2 text-left font-medium">Member</th>
