@@ -17,6 +17,7 @@ import { useResearch } from './useResearch'
 import { useNews } from '../news/data'
 import { INDUSTRIES } from '../lib/watchlist'
 import { lineMarket, session } from './session'
+import { ShowAllButton, useShowAll } from './ShowAll'
 
 interface InsiderRow {
   owner: string | null
@@ -119,6 +120,8 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
     }).reverse()
   }, [facts])
   const insiders = ins.data?.rows ?? []
+  const insiderRows = useShowAll(insiders, 8, symbol)
+  const filingRows = useShowAll((co.data?.filings ?? []).filter((f) => f.form !== '4').slice(0, 14), 8, symbol)
   const open = insiders.filter((r) => r.code === 'P' || r.code === 'S')
   const buys = open.filter((r) => r.code === 'P')
   const sells = open.filter((r) => r.code === 'S')
@@ -306,7 +309,7 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
       </div>
 
       {/* statements */}
-      <Box label="Financial statements">
+      <Box label="Financial statements" className={co.loading && !facts ? 'min-h-[640px]' : ''}>
         <Head title="Financial statements · 5 fiscal years" source={table?.years.length ? `SEC EDGAR 10-K · last filed ${table.years.at(-1)!.filed}` : 'SEC EDGAR'} />
         {table?.years.length ? (
           <div className="scroll-quiet overflow-x-auto">
@@ -372,11 +375,11 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
               <p className="m-0 border-b border-rule px-3 py-1.5 text-[11.5px] text-mute">
                 Open-market: <span className="text-up">{buys.length} buys{value(buys) ? ` (US$${compact(value(buys))})` : ''}</span> · <span className="text-down">{sells.length} sales{value(sells) ? ` (US$${compact(value(sells))})` : ''}</span>. Awards and tax withholding are not trades by choice.
               </p>
-              <div className="scroll-quiet max-h-[260px] overflow-auto">
+              <div className="scroll-quiet overflow-x-auto">
                 <table className="num w-full min-w-[520px] border-collapse text-[12px]">
-                  <thead className="sticky top-0 bg-[#08111a]"><tr className="border-b border-rule text-[10.5px] text-faint">{['Date', 'Insider', 'Type', 'Shares', 'Price', 'Held after'].map((x, i) => <th key={x} scope="col" className={`px-2 py-1.5 font-medium ${i < 3 ? 'text-left' : 'text-right'} ${i === 0 ? 'pl-3' : ''}`}>{x}</th>)}</tr></thead>
+                  <thead className="bg-[#08111a]"><tr className="border-b border-rule text-[10.5px] text-faint">{['Date', 'Insider', 'Type', 'Shares', 'Price', 'Held after'].map((x, i) => <th key={x} scope="col" className={`px-2 py-1.5 font-medium ${i < 3 ? 'text-left' : 'text-right'} ${i === 0 ? 'pl-3' : ''}`}>{x}</th>)}</tr></thead>
                   <tbody>
-                    {insiders.map((r, i) => (
+                    {insiderRows.shown.map((r, i) => (
                       <tr key={i} className="border-b border-rule/50 hover:bg-white/[0.03]">
                         <td className="py-1 pl-3 text-left text-mute"><a href={r.url} target="_blank" rel="noreferrer" className="hover:text-ink">{r.date}</a></td>
                         <td className="max-w-[160px] truncate px-2 text-left font-sans" title={r.role ?? undefined}>{r.owner}<span className="text-faint">{r.role ? ` · ${r.role}` : ''}</span></td>
@@ -389,6 +392,7 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
                   </tbody>
                 </table>
               </div>
+              <ShowAllButton list={insiderRows} />
             </>
           ) : <div className="p-3">{isUS(symbol) ? (ins.loading ? <span className="ghost inline-block h-3 w-32" /> : <NoData reason={ins.error ?? 'no Form 4 filings'} />) : <NoData reason={secWhy ?? 'not an SEC filer'} />}</div>}
           <p className="m-0 border-t border-rule px-3 py-2 text-[11px] text-faint">[NO DATA: top institutional holders (13F) need a scheduled filings job, not built yet]</p>
@@ -399,15 +403,18 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
         <Box label="Filings">
           <Head title="Latest filings" source="SEC EDGAR" />
           {co.data ? (
-            <ul className="m-0 max-h-[240px] overflow-auto p-0">
-              {co.data.filings.filter((f) => f.form !== '4').slice(0, 14).map((f) => (
-                <li key={f.url} className="flex list-none items-center gap-3 border-b border-rule/50 px-3 py-1 text-[12px]">
-                  <span className="num w-20 text-mute">{f.date}</span>
-                  <span className="num w-16 font-semibold text-ink">{f.form}</span>
-                  <a className="min-w-0 flex-1 truncate text-mute hover:text-arc-hot" href={f.url} target="_blank" rel="noreferrer">{f.desc ?? f.form}{f.report ? ` · period ${f.report}` : ''}</a>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="m-0 p-0">
+                {filingRows.shown.map((f) => (
+                  <li key={f.url} className="flex list-none items-center gap-3 border-b border-rule/50 px-3 py-1 text-[12px]">
+                    <span className="num w-20 text-mute">{f.date}</span>
+                    <span className="num w-16 font-semibold text-ink">{f.form}</span>
+                    <a className="min-w-0 flex-1 truncate text-mute hover:text-arc-hot" href={f.url} target="_blank" rel="noreferrer">{f.desc ?? f.form}{f.report ? ` · period ${f.report}` : ''}</a>
+                  </li>
+                ))}
+              </ul>
+              <ShowAllButton list={filingRows} />
+            </>
           ) : <div className="p-3">{sec(null)}</div>}
         </Box>
         <Box label="Supply chain">

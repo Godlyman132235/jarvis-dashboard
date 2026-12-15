@@ -9,6 +9,7 @@ import { INDUSTRIES } from '../lib/watchlist'
 import { useNews } from '../news/data'
 import { Headlines } from './analyst'
 import { shortName, storiesFor } from './headlines'
+import { ShowAllButton, useShowAll } from './ShowAll'
 import { Box, Head, NoData } from './ui'
 import { APP_NAME } from '../edition'
 
@@ -30,9 +31,10 @@ export default function PrivatePage({ id, onBack, onOpen }: { id: string; onBack
   const news = useNews()
   const mine = useMemo(() => (w ? storiesFor(news.stories, { name: w.name }) : []), [news.stories, w])
   const money = useMemo(() => (w ? storiesFor(news.stories, { name: w.name }, 50).filter((s) => s.articles.some((a) => VALUATION.test(a.headline))).slice(0, 6) : []), [news.stories, w])
-  if (!w) return <div className="p-3"><button className="btn btn-quiet min-h-8! text-[12.5px]" onClick={onBack}>← Portfolio</button> <NoData reason="this company is no longer on the watchlist" /></div>
   const own = fd.data?.rows.filter((r) => !r.vehicle) ?? []
   const funds = fd.data?.rows.filter((r) => r.vehicle) ?? []
+  const filings = useShowAll([...own, ...funds].slice(0, 12), 8, id)
+  if (!w) return <div className="p-3"><button className="btn btn-quiet min-h-8! text-[12.5px]" onClick={onBack}>← Portfolio</button> <NoData reason="this company is no longer on the watchlist" /></div>
   const ipoLive = !!w.ipo && /filed|priced|listed|expected/i.test(w.ipo)
   void onOpen
 
@@ -67,16 +69,19 @@ export default function PrivatePage({ id, onBack, onOpen }: { id: string; onBack
           <p className="m-0 border-b border-rule px-3 py-1.5 text-[11px] text-faint">Form D = the notice a US company files after raising money privately. Many hits are investment funds set up to buy its shares, shown apart. Non-US companies don't file these.</p>
           {fd.data ? (
             fd.data.rows.length ? (
-              <ul className="m-0 max-h-[260px] overflow-auto p-0">
-                {[...own, ...funds].slice(0, 12).map((r) => (
-                  <li key={`${r.cik}-${r.date}-${r.form}`} className="flex list-none items-center gap-3 border-b border-rule/50 px-3 py-1 text-[12px]">
-                    <span className="num w-20 shrink-0 text-mute">{r.date}</span>
-                    <span className="num w-10 shrink-0 font-semibold text-ink">{r.form}</span>
-                    {r.url ? <a className="min-w-0 flex-1 truncate text-mute hover:text-arc-hot" href={r.url} target="_blank" rel="noreferrer">{r.name}</a> : <span className="min-w-0 flex-1 truncate text-mute">{r.name}</span>}
-                    <span className={`shrink-0 rounded-[4px] border px-1 text-[10px] ${r.vehicle ? 'border-rule-2 text-faint' : 'border-arc/40 text-arc-hot'}`}>{r.vehicle ? 'fund buying in' : 'company filing'}</span>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="m-0 p-0">
+                  {filings.shown.map((r) => (
+                    <li key={`${r.cik}-${r.date}-${r.form}`} className="flex list-none items-center gap-3 border-b border-rule/50 px-3 py-1 text-[12px]">
+                      <span className="num w-20 shrink-0 text-mute">{r.date}</span>
+                      <span className="num w-10 shrink-0 font-semibold text-ink">{r.form}</span>
+                      {r.url ? <a className="min-w-0 flex-1 truncate text-mute hover:text-arc-hot" href={r.url} target="_blank" rel="noreferrer">{r.name}</a> : <span className="min-w-0 flex-1 truncate text-mute">{r.name}</span>}
+                      <span className={`shrink-0 rounded-[4px] border px-1 text-[10px] ${r.vehicle ? 'border-rule-2 text-faint' : 'border-arc/40 text-arc-hot'}`}>{r.vehicle ? 'fund buying in' : 'company filing'}</span>
+                    </li>
+                  ))}
+                </ul>
+                <ShowAllButton list={filings} />
+              </>
             ) : <div className="p-3"><NoData reason={`no Form D filing mentions "${legal}" (normal for non-US companies)`} /></div>
           ) : <div className="p-3">{fd.loading ? <span className="ghost inline-block h-3 w-32" /> : <NoData reason={fd.error ?? 'SEC search did not answer'} />}</div>}
           <p className="m-0 border-t border-rule px-3 py-2 text-[11px] text-faint">Amounts raised are inside each filing (open the link). {APP_NAME} does not estimate a valuation.</p>

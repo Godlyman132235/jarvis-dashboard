@@ -10,6 +10,7 @@ import { pickPin, usePickedPin } from '../map/data'
 import { openStory } from './StoryView'
 import { ago, StoryCard, TOPIC_LABEL } from './ui'
 import { IS_JARVIS } from '../edition'
+import { showPending, useFreshWaiting } from './hold'
 
 export const SECTIONS = [
   { id: 'IN', label: 'India' },
@@ -35,15 +36,30 @@ function useMine(): Set<string> {
   return useMemo(() => new Set([...lots.map((l) => l.ticker.toUpperCase()), ...watch.filter((w) => w.ticker).map((w) => w.ticker!.toUpperCase())]), [lots, watch])
 }
 
-function Status() {
+function Status({ offer = false }: { offer?: boolean }) {
   const { meta, source, error, stale, loading } = useNews()
   const ok = meta?.feeds.filter((f) => f.ok).length ?? 0
+  const waiting = useFreshWaiting()
   return (
     <p className="m-0 text-[11px] text-faint">
       {meta ? `Updated ${ago(meta.built)} · ${ok}/${meta.feeds.length} feeds · ${source}` : loading ? 'Loading news…' : ''}
       {stale && <span className="text-warn"> · stale{error ? ` (${error})` : ''}</span>}
       {!meta && error && !loading && <span>[NO DATA: {error}]</span>}
+      {offer && waiting > 0 && <> · <button className="text-arc-hot underline-offset-2 hover:underline" onClick={showPending}>show {waiting} new</button></>}
     </p>
+  )
+}
+
+/** Fresh stories wait here while you read further down; tapping shows them from the top. */
+function FreshPill() {
+  const n = useFreshWaiting()
+  if (!n) return null
+  return (
+    <div className="pointer-events-none sticky top-0 z-20 -mb-4 flex h-0 justify-center">
+      <button className="btn btn-arc pointer-events-auto text-[13px]" onClick={() => { showPending(); document.querySelector('[data-page-scroll]')?.scrollTo({ top: 0 }) }}>
+        ↑ {n} new {n === 1 ? 'story' : 'stories'}
+      </button>
+    </div>
   )
 }
 
@@ -59,6 +75,7 @@ export function NewsPage({ initial = 'IN' }: { initial?: SectionId }) {
   const [lead, ...rest] = shown
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-4">
+      <FreshPill />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <nav className="scroll-quiet -mx-1 flex min-w-0 items-center gap-1 overflow-x-auto" role="tablist" aria-label="News section">
           {SECTIONS.map((x) => {
@@ -135,11 +152,11 @@ export function WorldNewsPanel() {
           </button>
         ))}
       </div>
-      <div className="scroll-quiet min-h-0 flex-1 divide-y divide-rule/70 overflow-y-auto">
+      <div data-news-list className="scroll-quiet min-h-0 flex-1 divide-y divide-rule/70 overflow-y-auto">
         {list.map((s) => <StoryCard key={s.id} story={s} outlets={outlets} onOpen={openStory} compact />)}
         {!list.length && <p className="empty m-0 py-4">{pin ? 'No stories placed near this pin in the last two days.' : 'Nothing in the last two days.'}</p>}
       </div>
-      <div className="border-t border-rule/70 pt-1.5"><Status /></div>
+      <div className="border-t border-rule/70 pt-1.5"><Status offer /></div>
     </div>
   )
 }
@@ -164,12 +181,12 @@ export function FinanceNewsPanel() {
           <button className="text-faint underline-offset-2 hover:text-ink hover:underline" onClick={() => pickTicker(null)}>Show all</button>
         </div>
       )}
-      <div className="scroll-quiet min-h-0 flex-1 divide-y divide-rule/70 overflow-y-auto">
+      <div data-news-list className="scroll-quiet min-h-0 flex-1 divide-y divide-rule/70 overflow-y-auto">
         {list.map((s) => <StoryCard key={s.id} story={s} outlets={outlets} onOpen={openStory} compact />)}
         {!list.length && <p className="empty m-0 py-4">{picked ? `No news about ${picked} in the last two days.` : 'No finance news in the last two days.'}</p>}
       </div>
       <div className="flex items-baseline justify-between gap-2 border-t border-rule/70 pt-1.5">
-        <Status />
+        <Status offer />
         <span className="text-[10.5px] text-faint">Research only. Not financial advice.</span>
       </div>
     </div>

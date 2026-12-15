@@ -17,7 +17,7 @@ import {
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { pointAt } from './hover'
 
 export interface Line {
@@ -68,6 +68,7 @@ export function Chart({
   onHover?: (time: number | null) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
+  const [zoom, setZoom] = useState(false)
   const chart = useRef<IChartApi | null>(null)
   const series = useRef(new Map<string, ISeriesApi<'Line'>>())
   const vol = useRef<ISeriesApi<'Histogram'> | null>(null)
@@ -88,9 +89,13 @@ export function Chart({
     const el = box.current!
     const c = createChart(el, {
       autoSize: true,
+      // off until Zoom is pressed: by default the chart takes the wheel and the finger, so the page stops scrolling
+      handleScroll: false,
+      handleScale: false,
       layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: '#93adb8', fontFamily: "'IBM Plex Mono', ui-monospace, monospace", fontSize: 11, attributionLogo: false },
       grid: { vertLines: { color: 'rgba(38,40,56,0.45)' }, horzLines: { color: 'rgba(38,40,56,0.6)' } },
-      rightPriceScale: { borderColor: '#12303d', scaleMargins: { top: 0.08, bottom: 0.08 } },
+      // the top margin keeps lines clear of the Zoom button
+      rightPriceScale: { borderColor: '#12303d', scaleMargins: { top: typeof height === 'number' ? Math.max(0.08, 32 / height) : 0.16, bottom: 0.08 } },
       timeScale: { borderColor: '#12303d', rightOffset: 4, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
       crosshair: { mode: CrosshairMode.Normal, vertLine: { color: '#4d6a77', labelBackgroundColor: '#12303d' }, horzLine: { visible: false, labelVisible: false } },
       localization: { locale: 'en-AU', timeFormatter: (t: Time) => fFull.format(toDate(t)) },
@@ -127,6 +132,13 @@ export function Chart({
       vol.current = null
     }
   }, [])
+
+  const toggleZoom = () => {
+    const on = !zoom
+    setZoom(on)
+    chart.current?.applyOptions({ handleScroll: on, handleScale: on })
+    if (!on) chart.current?.timeScale().fitContent()
+  }
 
   // axis labels: times for intraday, days/months/years otherwise
   useEffect(() => {
@@ -244,5 +256,15 @@ export function Chart({
     return () => c.unsubscribeClick(h)
   }, [onPick])
 
-  return <div ref={box} className="w-full" style={{ height }} role="img" aria-label={`Chart: ${lines.map((l) => l.label).join(', ')}`} />
+  return (
+    <div className={`relative w-full rounded-md ${zoom ? 'ring-1 ring-arc/50' : ''}`} style={{ height }}>
+      <div ref={box} className="h-full w-full" role="img" aria-label={`Chart: ${lines.map((l) => l.label).join(', ')}`} />
+      {lines.length > 0 && (
+        <button type="button" onClick={toggleZoom} aria-pressed={zoom} title={zoom ? 'Back to the full chart, and normal scrolling' : 'Zoom with scroll or pinch, drag to move'}
+          className={`absolute top-1 left-1 z-10 rounded-full border px-2.5 py-0.5 text-[11px] pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 pointer-coarse:after:content-[''] ${zoom ? 'border-arc bg-arc font-semibold text-[#021016]' : 'border-rule-2 bg-night/80 text-mute hover:text-ink'}`}>
+          {zoom ? 'Done' : 'Zoom'}
+        </button>
+      )}
+    </div>
+  )
 }

@@ -29,11 +29,12 @@ import { openNewTask } from './todo/NewTask'
 import { TodoSection } from './todo/TodoSection'
 import { Close, Gear } from './ui/icons'
 import { usePage, type PageId } from './ui/nav'
+import { useHoldNews } from './news/hold'
 import { CardScan, Panel, rise } from './ui/Panel'
 import { Backdrop } from './ui/Backdrop'
 import { riseGroup } from './ui/motion'
 import { ToastHost } from './ui/Toast'
-import { useReducedMotionSafe } from './ui/motion'
+import { useMorphId, useReducedMotionSafe } from './ui/motion'
 import { AskJarvis } from './ask/AskJarvis'
 import { APP_NAME, FEATURES } from './edition'
 import { Core } from './ui/Core'
@@ -121,6 +122,8 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
   // swipe-to-close starts only on the header, so charts, the calendar and the map can pan freely
   const drag = useDragControls()
   const m = useReducedMotionSafe()
+  const morph = useMorphId()
+  const morphs = !!morph('page')
   return (
     <motion.div className="fixed inset-0 z-40" initial={{ opacity: 1 }} exit={{ opacity: 1 }}>
       <motion.div
@@ -131,18 +134,19 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
         onClick={onClose}
       />
       <motion.section
-        layoutId={`panel-${id}`}
+        layoutId={morph(`panel-${id}`)}
+        {...(morphs ? {} : m.scrim)}
         role="dialog"
         aria-modal="true"
         aria-labelledby="page-title"
         className="sheet absolute inset-0 flex flex-col overflow-hidden border sm:inset-3 lg:inset-5"
         style={{ borderRadius: 14 }}
-        transition={{ type: 'spring', stiffness: 260, damping: 32 }}
+        transition={morphs ? { type: 'spring', stiffness: 260, damping: 32 } : undefined}
       >
         <span aria-hidden className="hud-sweep" />
         <header onPointerDown={(e) => coarse && drag.start(e)} style={{ touchAction: coarse ? 'pan-y' : undefined }} className="flex items-center gap-3 border-b border-rule px-5 pt-[max(14px,env(safe-area-inset-top))] pb-3.5 lg:px-8">
-          <h2 id="page-title" className="hud m-0 text-[24px] leading-none tracking-[0.08em] text-arc-hot">
-            <motion.span layoutId={`title-${id}`} className="inline-block">
+          <h2 id="page-title" className="hud m-0 min-w-0 whitespace-nowrap text-[19px] sm:text-[24px] leading-none tracking-[0.08em] text-arc-hot">
+            <motion.span layoutId={morph(`title-${id}`)} className="inline-block">
               {TITLES[id]}
             </motion.span>
           </h2>
@@ -158,6 +162,7 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
           dragConstraints={{ left: 0, right: 0 }}
           dragElastic={{ left: 0, right: 0.5 }}
           onDragEnd={onDragEnd}
+          data-page-scroll
           className="scroll-quiet min-h-0 flex-1 overflow-y-auto px-5 pt-6 pb-[var(--ask-space)] lg:px-8"
           {...m.page}
         >
@@ -176,8 +181,10 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
 
 export default function App() {
   const [page, go] = usePage()
+  useHoldNews(page)
   const [task, setTask] = useState<string | null>(null)
   const glow = useStore((s) => s.glow)
+  const morph = useMorphId()
 
   useEffect(() => {
     document.documentElement.dataset.glow = glow
@@ -257,12 +264,12 @@ export default function App() {
                 <CardScan id="habits" />
                 <Habits />
                 <motion.button
-                  layoutId="panel-settings"
+                  layoutId={morph('panel-settings')}
                   onClick={() => open('settings')}
                   className="group -mx-2 mt-1 flex min-h-8 shrink-0 items-center gap-2 self-start rounded-md px-2 text-[13px] text-mute transition-colors hover:bg-arc/[0.07] hover:text-arc-hot"
                 >
                   <Gear className="transition-transform duration-500 group-hover:rotate-90" />
-                  <motion.span layoutId="title-settings" className="inline-block">Settings</motion.span>
+                  <motion.span layoutId={morph('title-settings')} className="inline-block">Settings</motion.span>
                 </motion.button>
               </div>
             </motion.div>

@@ -1,7 +1,7 @@
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { Expand } from './icons'
-import { glowAllowed, riseIn, scanTiming, stepGlow, type Point } from './motion'
+import { glowAllowed, riseIn, scanTiming, stepGlow, useMorphId, type Point } from './motion'
 import type { PageId } from './nav'
 
 /** Home panels rise 12px from blurred to sharp as the page opens (ui/motion.ts). */
@@ -79,13 +79,14 @@ interface Props {
   children: ReactNode
 }
 
-/** A home-screen section on a glass card. Its title opens the full page; the frame morphs into it (shared layoutId). */
+/** A home-screen section on a glass card. Its title opens the full page; on wide screens the frame morphs into it (useMorphId). */
 export function Panel({ id, title, onOpen, variant = 'card', aside, className = '', children }: Props) {
   const glow = useCardGlow(true)
+  const morph = useMorphId()
   return (
     <motion.section
       variants={rise}
-      layoutId={`panel-${id}`}
+      layoutId={morph(`panel-${id}`)}
       {...glow}
       className={`card flex min-h-0 flex-col ${className}`}
       style={{ borderRadius: 14 }}
@@ -98,7 +99,7 @@ export function Panel({ id, title, onOpen, variant = 'card', aside, className = 
             onClick={() => onOpen(id)}
             className="hud group -mx-2 flex min-h-8 items-center gap-2 rounded-md px-2 text-[15px] leading-none text-ink transition-colors hover:bg-arc/[0.07] hover:text-arc-hot"
           >
-            <motion.span layoutId={`title-${id}`} className="inline-block">
+            <motion.span layoutId={morph(`title-${id}`)} className="inline-block">
               {title}
             </motion.span>
             <Expand className="h-3.5 w-3.5 shrink-0 text-faint transition-[color,translate] duration-200 group-hover:translate-x-px group-hover:-translate-y-px group-hover:text-arc group-focus-visible:text-arc" />

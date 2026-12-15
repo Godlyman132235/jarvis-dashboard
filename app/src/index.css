@@ -164,21 +164,7 @@ body {
 }
 /* phones: lighter motion (00-core B2): no scan lines */
 @media (max-width: 767px), (pointer: coarse) { .card-scan { display: none; } }
-/* scrolling: a card rises 12px, goes from blurred to sharp and fades in as it enters the view (scroll-linked;
-   static where unsupported). `translate` and `filter`, so it never fights motion's transform. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .card {
-      animation: card-in linear backwards;
-      animation-timeline: view();
-      animation-range: entry 0% entry 60%;
-    }
-  }
-}
-@keyframes card-in {
-  from { opacity: 0; translate: 0 12px; filter: blur(6px); }
-  to { opacity: 1; translate: 0 0; filter: none; }
-}
+/* Cards have no scroll-linked fade: a phone's tall news cards stayed faint and blurred until 600px in view. */
 /* Opening a page: one cyan scan line sweeps down the sheet as it settles. */
 .hud-sweep {
   position: absolute; inset: 0 0 auto; height: 2px; z-index: 5; pointer-events: none;

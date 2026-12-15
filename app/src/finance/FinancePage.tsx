@@ -122,7 +122,7 @@ export function CommandBar({ onOpen, inputRef }: { onOpen: (s: string) => void; 
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          className="num min-w-0 flex-1 bg-transparent py-1 text-[13px] text-ink text-ellipsis placeholder:text-faint focus:outline-none"
+          className="min-w-0 flex-1 bg-transparent py-1 text-[13px] text-ink text-ellipsis placeholder:text-faint focus:outline-none"
         />
         <kbd className="num hidden rounded border border-rule-2 px-1.5 text-[10.5px] text-faint sm:inline">/</kbd>
         <button className="num rounded-[5px] bg-arc px-2 py-0.5 text-[11px] font-semibold text-[#021016] hover:bg-arc-hot">GO</button>

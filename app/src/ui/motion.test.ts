@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ANSWERED_MS, IDLE_MS, isAttentive, CORE_SPEED, breath, capDpr, coreEase, coreMood, coreTilt, lerp, makeParticles, motionLevel, nextCoreChange, particleCount, presetsFor, riseGroup, riseIn, scanTiming, smoothing, stepGlow, stepParticle } from './motion'
+import { ANSWERED_MS, IDLE_MS, isAttentive, CORE_SPEED, breath, capDpr, coreEase, coreMood, coreTilt, lerp, makeParticles, motionLevel, nextCoreChange, particleCount, presetsFor, riseGroup, riseIn, scanTiming, smoothing, stepGlow, stepParticle, MORPH, morphId } from './motion'
 
 describe('card glow easing', () => {
   it('lerp moves a fraction of the way', () => {
@@ -193,5 +193,13 @@ describe('attention (battery)', () => {
     expect(isAttentive(true, now - IDLE_MS + 1, now)).toBe(true)
     expect(isAttentive(true, now - IDLE_MS, now)).toBe(false)
     expect(isAttentive(false, now, now)).toBe(false)
+  })
+})
+
+describe('card → page morph (phone text must never stretch)', () => {
+  it('shares an id only on the wide layout', () => {
+    expect(MORPH).toBe('(min-width: 1280px)') // Tailwind xl, where the home grid has fixed heights
+    expect(morphId(true, 'panel-world')).toBe('panel-world')
+    expect(morphId(false, 'panel-world')).toBeUndefined()
   })
 })
