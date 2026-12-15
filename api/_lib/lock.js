@@ -14,6 +14,9 @@ export const RENEW_AFTER = 30 * 24 * 60 * 60; // refresh the cookie once a month
 const LOGIN_PATH = "/__login";
 const LOGOUT_PATH = "/__logout";
 const WRONG_PASSWORD_DELAY_MS = 1500; // slows down guessing
+// The only files served without the password: the home-screen icon and name. Phones (and Google, for Android)
+// fetch these without the login cookie, so behind the lock the home screen gets no icon. Nothing private in them.
+export const PUBLIC_FILES = new Set(["/icon-home-180.png", "/icon-home-192.png", "/icon-home-512.png", "/icon.svg", "/manifest.webmanifest"]);
 
 const enc = new TextEncoder();
 
@@ -82,7 +85,9 @@ function loginPage(env, next, { wrong = false, status = 401 } = {}) {
   const name = siteName(env);
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>${name} · locked</title><style>
+<title>${name} · locked</title>
+<meta name="apple-mobile-web-app-title" content="Dashboard"><link rel="apple-touch-icon" href="/icon-home-180.png">
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="manifest" href="/manifest.webmanifest"><style>
 :root{--bg:#0B0B10;--card:#1A1B26;--border:#262838;--text:#F2F2F2;--muted:#9A9AA8;--accent:#F26B2B;--down:#E5484D}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;
 background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
@@ -113,6 +118,8 @@ export async function lock(request, env, now = Math.floor(Date.now() / 1000)) {
   if (!env.SITE_PASSWORD || !env.SESSION_KEY) {
     return new Response("Locked: password not set up yet.", { status: 503, headers: { "Cache-Control": "no-store" } });
   }
+
+  if (PUBLIC_FILES.has(url.pathname) && (request.method === "GET" || request.method === "HEAD")) return { pass: true, setCookie: null };
 
   if (url.pathname === LOGOUT_PATH) {
     return new Response(null, { status: 303, headers: { Location: "/", "Set-Cookie": cookieHeader("", 0) } });
