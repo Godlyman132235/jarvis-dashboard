@@ -11,9 +11,9 @@ import gazetteer from '../jobs/gazetteer.json'
 import manifestBase from './manifest.json'
 import { appNameOf, editionOf } from './src/editionCore'
 
-/** The home-screen manifest with this edition's name (Jarvis or Dashboard), in dev and in the build. */
-function appManifest(name: string): Plugin {
-  const body = JSON.stringify({ ...manifestBase, name, short_name: name }, null, 2)
+/** The home-screen manifest, in dev and in the build. Every phone shows "Dashboard" under the icon (manifest.json), Sahaj's too. */
+function appManifest(): Plugin {
+  const body = JSON.stringify(manifestBase, null, 2)
   return {
     name: 'app-manifest',
     configureServer(server) {
@@ -140,8 +140,8 @@ export default defineConfig(({ mode }) => {
   const edition = editionOf(loadEnv(mode, new URL('.', import.meta.url).pathname, 'VITE_').VITE_EDITION)
   const name = appNameOf(edition)
   return {
-    plugins: [react(), tailwindcss(), appManifest(name), devSeed(), liveNews(), devMap(), priceProxy()],
-    // index.html uses %VITE_APP_NAME% for the tab title and the iPhone home-screen name
+    plugins: [react(), tailwindcss(), appManifest(), devSeed(), liveNews(), devMap(), priceProxy()],
+    // index.html uses %VITE_APP_NAME% for the tab title
     // edition.ts reads __APP_EDITION__ (Jarvis or Dashboard)
     define: { 'import.meta.env.VITE_APP_NAME': JSON.stringify(name), __APP_EDITION__: JSON.stringify(edition) },
     server: { port: 5173 },

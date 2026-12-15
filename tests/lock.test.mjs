@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lock, makeToken, checkToken, safeNext, COOKIE, MAX_AGE, RENEW_AFTER } from "../api/_lib/lock.js";
+import { readFileSync, existsSync } from "node:fs";
+import { lock, PUBLIC_FILES, makeToken, checkToken, safeNext, COOKIE, MAX_AGE, RENEW_AFTER } from "../api/_lib/lock.js";
 import middleware from "../middleware.js";
 
 const env = { SITE_PASSWORD: "correct horse battery staple", SESSION_KEY: "k".repeat(64), WRONG_PASSWORD_DELAY_MS: 0 };
@@ -30,6 +31,28 @@ test("static files are locked too", async () => {
   const { res, reachedApp } = await call("/assets/app.js");
   assert.equal(res.status, 401);
   assert.equal(reachedApp, false);
+});
+
+test("only the home-screen icon and name open without the password", async () => {
+  for (const p of PUBLIC_FILES) assert.equal((await call(p)).reachedApp, true, p);
+  for (const p of ["/", "/index.html", "/icon-home-180.png/x", "/icon-home-180.png%2f..%2findex.html", "//icon.svg", "/ICON.SVG", "/api/price", "/api/feeds?path=/icon.svg", "/assets/icon.svg"])
+    assert.equal((await call(p)).reachedApp, false, p);
+  assert.equal((await call("/icon.svg", { method: "POST" })).reachedApp, false);
+  assert.equal((await call("/icon.svg", { envOverride: {} })).res.status, 503);
+});
+
+test("every icon the phones are told about exists and is public; the name is Dashboard", async () => {
+  const app = new URL("../app/", import.meta.url);
+  const manifest = JSON.parse(readFileSync(new URL("manifest.json", app), "utf8"));
+  assert.equal(manifest.name, "Dashboard");
+  assert.equal(manifest.short_name, "Dashboard");
+  const html = readFileSync(new URL("index.html", app), "utf8") + (await (await call("/")).res.text());
+  const used = [...manifest.icons.map((i) => i.src), ...[...html.matchAll(/<link rel="(?:apple-touch-icon|icon)" href="([^"]+)"/g)].map((m) => m[1])];
+  for (const p of used) {
+    assert.ok(PUBLIC_FILES.has(p), `${p} is behind the lock`);
+    assert.ok(existsSync(new URL(`public${p}`, app)), `${p} is missing`);
+  }
+  assert.equal(html.match(/apple-mobile-web-app-title" content="Dashboard"/g).length, 2);
 });
 
 test("missing secrets → site stays shut (503)", async () => {
