@@ -63,12 +63,29 @@ export function Performance({ range, setRange, height = 380, compact = false, on
       )}
       <div className={compact ? 'pb-1.5' : 'px-3 pt-2'}>
         <p className="m-0 pb-1 text-[10.5px] text-faint" aria-live="off">
-          {hoverT === null ? `Latest price of each line, at its own time (Perth).${status ? ` ${status}.` : ''} Hover the chart for any moment.` : timeLabel(hoverT, b.intraday)}
+          {hoverT === null && compact ? `${status ? `${status}. ` : ''}Times in Perth.` : hoverT === null ? `Latest price of each line, at its own time (Perth).${status ? ` ${status}.` : ''} Hover the chart for any moment.` : timeLabel(hoverT, b.intraday)}
         </p>
         {[
-          { key: 'bench', title: 'Benchmarks (market indexes)', rows: legend.filter((l) => l.id.startsWith('^')) },
-          { key: 'mine', title: 'Your holdings · Mine = all of them combined', rows: legend.filter((l) => !l.id.startsWith('^')) },
-        ].filter((g) => g.rows.length).map((g) => (
+          { key: 'bench', title: compact ? 'Benchmarks' : 'Benchmarks (market indexes)', rows: legend.filter((l) => l.id.startsWith('^')) },
+          { key: 'mine', title: compact ? 'Yours' : 'Your holdings · Mine = all of them combined', rows: legend.filter((l) => !l.id.startsWith('^')) },
+        ].filter((g) => g.rows.length).map((g) => compact ? (
+          // home card: the stock ticker above has the prices, so the key is one short line and the chart gets the room
+          <div key={g.key} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pb-0.5">
+            <span className="text-[9.5px] tracking-[0.08em] text-faint uppercase">{g.title}</span>
+            {g.rows.map((l) => {
+              const r = read.get(l.id)
+              const off = hidden.has(l.id)
+              return (
+                <button key={l.id} onClick={() => toggle(l.id)} aria-pressed={!off} className={`flex items-center gap-1 text-[11px] ${off ? 'opacity-40' : ''}`}
+                  title={`${off ? 'Show' : 'Hide'} line${r?.ok ? ` · ${r.price}, ${asOfShort(r.at, b.intraday)}` : ''}${l.id === MINE.id ? ' · all your holdings combined' : ''}`}>
+                  <span className="w-2 shrink-0 rounded-full" style={{ background: l.color, height: l.width === 3 ? 3 : 2 }} />
+                  <span className={l.id === MINE.id || l.id === picked ? 'font-medium text-ink' : 'text-mute'}>{l.label}</span>
+                  {r?.ok ? <span className={`num ${tone(r.change)}`}>{arrow(r.change)}{r.pct}</span> : <NoData reason={r?.reason ?? 'no prices'} />}
+                </button>
+              )
+            })}
+          </div>
+        ) : (
         <div key={g.key} className="pb-0.5">
         <p className="m-0 text-[9.5px] tracking-[0.08em] text-faint uppercase">{g.title}</p>
         <div className="grid gap-x-4 gap-y-0.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
