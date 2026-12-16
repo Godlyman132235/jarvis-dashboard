@@ -1,0 +1,184 @@
+// Claude's read of each ARTICLE for the two news bars (far left ↔ far right, bearish ↔ bullish). Used by the
+// news routine (jobs/summaries-prompt.md) from the jarvis-data checkout. Plain Node, no packages:
+//   node ../jarvis-dashboard/jobs/scores.mjs list              articles not scored yet, one JSON object per line
+//   node ../jarvis-dashboard/jobs/scores.mjs add batch.json    check a batch and add it to today's news/scores file
+//   node ../jarvis-dashboard/jobs/scores.mjs check             check today's file before pushing
+// "list" never shows the outlet's name or its rating, so each article is judged on what it says. Articles are
+// named by a short key instead of their address, so an address can never be mistyped.
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { isPaywalled } from './check-summaries.mjs'
+
+export const BASIS = ['page', 'text', 'headline']
+export const WHY_MAX = 160
+/** Days of score files that count as "already scored" (stories cover 48 h). */
+const LOOK_BACK = 4
+/** Give the address of articles in this many top stories, so the routine can open the page. */
+export const OPEN_STORIES = 40
+
+/** Can the routine open this page? Google News links are redirects that only work in a browser. */
+const canOpen = (url) => !isPaywalled(url) && !/^https?:\/\/news\.google\.com\//.test(url)
+
+/** Short stable key for an article address (FNV-1a, 53 bits). */
+export function keyOf(url) {
+  let a = 0x811c9dc5
+  let b = 0x01000193
+  for (let i = 0; i < url.length; i++) {
+    const c = url.charCodeAt(i)
+    a = Math.imul(a ^ c, 0x01000193) >>> 0
+    b = Math.imul(b ^ c, 0x85ebca6b) >>> 0
+  }
+  return `a${((a & 0x1fffff) * 2 ** 32 + b).toString(36)}`
+}
+
+/** Every article once, best story first: url -> {outlet, section, story, headline, description, open}. */
+export function articlesOf(stories) {
+  const out = new Map()
+  stories.forEach((s, rank) => {
+    for (const a of s.articles ?? []) {
+      if (out.has(a.url)) continue
+      out.set(a.url, { outlet: a.outlet, section: s.section, story: s.title, headline: a.headline, description: a.description || null, open: rank < OPEN_STORIES && canOpen(a.url) })
+    }
+  })
+  return out
+}
+
+/** One line per article still to score. No outlet name: the article is judged, not who published it. */
+export function listUnscored(stories, done) {
+  const lines = []
+  for (const [url, a] of articlesOf(stories)) {
+    if (done.has(url)) continue
+    lines.push({ k: keyOf(url), section: a.section, story: a.story, headline: a.headline, ...(a.description ? { text: a.description } : {}), ...(a.open ? { open: url } : {}) })
+  }
+  return lines
+}
+
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x)
+const inRange = (x) => typeof x === 'number' && x >= -1 && x <= 1
+const why = (x) => typeof x === 'string' && x.trim().length > 0 && x.length <= WHY_MAX
+const isIso = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/.test(s) && !Number.isNaN(Date.parse(s))
+const FIELDS = ['basis', 'lean', 'leanWhy', 'sentiment', 'sentimentWhy']
+
+/** Problems with one read; `a` is the article it is about. */
+export function readProblems(r, a) {
+  if (!isObj(r)) return ['must be an object with named fields']
+  const out = []
+  for (const k of Object.keys(r)) if (!FIELDS.includes(k)) out.push(`unexpected field "${k}"`)
+  if (!BASIS.includes(r.basis)) out.push(`"basis" must be one of ${BASIS.join(', ')}`)
+  else if (r.basis === 'text' && !a.description) out.push('"basis" is "text" but this article has only a headline: use "headline", or "page" if you opened it')
+  if (!inRange(r.lean)) out.push('"lean" must be a number from -1 (far left) to 1 (far right)')
+  if (!why(r.leanWhy)) out.push(`"leanWhy" must be one line, up to ${WHY_MAX} characters`)
+  if (a.section === 'finance') {
+    if (!inRange(r.sentiment)) out.push('finance article: "sentiment" must be a number from -1 (bearish) to 1 (bullish)')
+    if (!why(r.sentimentWhy)) out.push(`finance article: "sentimentWhy" must be one line, up to ${WHY_MAX} characters`)
+  } else if (r.sentiment != null || r.sentimentWhy != null) out.push('"sentiment" and "sentimentWhy" are only for finance articles')
+  return out
+}
+
+/** Turn a batch ({key: read}) into file items. Nothing is returned when anything is wrong. */
+export function batchItems(batch, stories, now) {
+  if (!isObj(batch)) return { items: {}, problems: ['the batch must be one JSON object: {"<k>": {"basis": …}, …}'] }
+  const byKey = new Map([...articlesOf(stories)].map(([url, a]) => [keyOf(url), { url, ...a }]))
+  const items = {}
+  const problems = []
+  for (const [k, r] of Object.entries(batch)) {
+    const a = byKey.get(k)
+    if (!a) {
+      problems.push(`${k}: no such article in news/stories.json`)
+      continue
+    }
+    const bad = readProblems(r, a)
+    if (bad.length) problems.push(...bad.map((m) => `${k}: ${m}`))
+    else items[a.url] = { outlet: a.outlet, basis: r.basis, lean: r.lean, leanWhy: r.leanWhy.trim(), sentiment: r.sentiment ?? null, sentimentWhy: r.sentimentWhy?.trim() ?? null, scored: now }
+  }
+  return { items: problems.length ? {} : items, problems }
+}
+
+/**
+ * Signs that the articles were not really read: scores copied from the outlets' ratings, or one reason
+ * pasted everywhere. Only judged on 20 or more articles.
+ */
+export function lazyProblems(items, outlets) {
+  const all = Object.values(items)
+  const out = []
+  const rated = all.map((x) => [x.lean, outlets.get(x.outlet)?.lean]).filter(([, o]) => typeof o === 'number' && o !== 0)
+  const same = rated.filter(([l, o]) => Math.abs(l - o) < 0.005).length
+  if (rated.length >= 20 && same / rated.length > 0.5) out.push(`${same} of ${rated.length} "lean" scores are exactly the outlet's own rating: score what each article says, not who published it`)
+  if (all.length >= 20) {
+    const n = new Map()
+    for (const x of all) n.set(x.leanWhy.toLowerCase(), (n.get(x.leanWhy.toLowerCase()) ?? 0) + 1)
+    const [text, most] = [...n].sort((a, b) => b[1] - a[1])[0]
+    if (most / all.length > 0.25) out.push(`the same "leanWhy" is on ${most} of ${all.length} articles ("${text.slice(0, 60)}"): say what is in each article`)
+  }
+  return out
+}
+
+/** Whole-file check: shape, then the lazy signs. */
+export function checkScores(day, outlets = new Map()) {
+  if (!isObj(day) || !isObj(day.items)) return ['the file must be {"written": ..., "items": {...}}']
+  const out = []
+  for (const k of Object.keys(day)) if (k !== 'written' && k !== 'items') out.push(`unexpected top-level key "${k}"`)
+  if (!isIso(day.written)) out.push('"written" must be an ISO date-time')
+  for (const [url, x] of Object.entries(day.items)) {
+    const bad = (m) => out.push(`${url}: ${m}`)
+    if (!/^https?:\/\//.test(url)) bad('must be a web address')
+    if (!isObj(x)) {
+      bad('must be an object')
+      continue
+    }
+    if (typeof x.outlet !== 'string' || !x.outlet) bad('"outlet" is missing')
+    if (!isIso(x.scored)) bad('"scored" must be an ISO date-time')
+    if (!BASIS.includes(x.basis) || !inRange(x.lean) || !why(x.leanWhy)) bad('"basis", "lean" or "leanWhy" is missing or wrong')
+    if (!(x.sentiment === null || inRange(x.sentiment)) || (x.sentiment === null) !== (x.sentimentWhy === null) || !(x.sentimentWhy === null || why(x.sentimentWhy))) bad('"sentiment" and "sentimentWhy" must both be filled in or both be null')
+  }
+  return out.length ? out : lazyProblems(day.items, outlets)
+}
+
+// ---------- command line ----------
+export const perthDate = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Perth', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'))
+
+/** @returns {{code: number, text: string}} */
+export function run(args, root = process.cwd(), now = new Date()) {
+  const [cmd, file] = args
+  const dir = join(root, 'news', 'scores')
+  const days = existsSync(dir) ? readdirSync(dir).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort() : []
+  const today = `${perthDate(now)}.json`
+  const path = join(dir, today)
+  const stories = readJson(join(root, 'news', 'stories.json'))
+  const outlets = new Map(readJson(join(root, 'news', 'outlets.json')).map((o) => [o.id, o]))
+  const scored = () => new Set([...new Set([...days, ...(existsSync(path) ? [today] : [])])].sort().slice(-LOOK_BACK).flatMap((f) => Object.keys(readJson(join(dir, f)).items ?? {})))
+  const fail = (problems) => ({ code: 1, text: `${problems.length} problem(s):\n${problems.slice(0, 40).join('\n')}${problems.length > 40 ? `\n… +${problems.length - 40} more` : ''}` })
+
+  if (cmd === 'list') {
+    const lines = listUnscored(stories, scored())
+    return { code: 0, text: [`${lines.length} article(s) to score`, ...lines.map((l) => JSON.stringify(l))].join('\n') }
+  }
+  if (cmd === 'add' && file) {
+    let batch
+    try {
+      batch = readJson(file)
+    } catch (e) {
+      return fail([`${file} is not valid JSON: ${e.message}`])
+    }
+    const { items, problems } = batchItems(batch, stories, now.toISOString())
+    if (problems.length) return fail([...problems, 'Nothing was added. Fix the batch and run add again.'])
+    const day = { written: now.toISOString(), items: { ...(existsSync(path) ? readJson(path).items : {}), ...items } }
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(path, JSON.stringify(day))
+    return { code: 0, text: `added ${Object.keys(items).length}; ${listUnscored(stories, scored()).length} still to score` }
+  }
+  if (cmd === 'check') {
+    if (!existsSync(path)) return fail([`news/scores/${today} does not exist yet`])
+    const problems = checkScores(readJson(path), outlets)
+    return problems.length ? fail(problems) : { code: 0, text: `ok (${listUnscored(stories, scored()).length} article(s) not scored)` }
+  }
+  return { code: 2, text: 'usage: node jobs/scores.mjs list | add <batch.json> | check   (run inside the jarvis-data checkout)' }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const r = run(process.argv.slice(2))
+  ;(r.code ? console.error : console.log)(r.text)
+  process.exitCode = r.code
+}

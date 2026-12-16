@@ -9,6 +9,9 @@ const T = '2026-11-23T01:00:00Z'
 const R = { id: 'r0', title: 'Laundry', priority: 4, categories: [], due: '2026-11-30', done: false, created: T, updated: T }
 // a minimal valid news summary (the perSource cases spread it and change only perSource), and n valid perSource entries
 const PS_ITEM = { short: 'Shares fell, according to the exchange.', sources: [{ outlet: 'ABC News', url: 'https://www.abc.net.au/a' }], written: T }
+// a minimal valid article score (the news.scores.day cases spread it and change one field)
+const SC = { outlet: 'abc-au', basis: 'page', lean: -0.2, leanWhy: 'Quotes only the union side of the dispute.', sentiment: null, sentimentWhy: null, scored: T }
+const AD = 'https://www.abc.net.au/a'
 const perSourceList = (n) => Array.from({ length: n }, (_, i) => ({ url: `https://news.example/${i}`, outlet: `Outlet ${i}`, sentiment: 0 }))
 
 // good = must validate; bad = must be rejected.
@@ -251,6 +254,35 @@ const CASES = {
       { written: T, items: { s1abc: PS_ITEM, s2abc: { ...PS_ITEM, perSource: 'nope' } } },
     ],
   },
+  'news.scores.day': {
+    good: { written: T, items: {
+      [AD]: SC,
+      'https://www.sbs.com.au/b': { ...SC, outlet: 'sbs', basis: 'headline', lean: 0, leanWhy: 'Plain report of the decision, no political side.', sentiment: -0.4, sentimentWhy: 'Profit fell 12%, the company said.' },
+      'http://plain.example/c': { ...SC, basis: 'text', lean: 1, leanWhy: 'x'.repeat(160), sentiment: 1, sentimentWhy: 'x'.repeat(160) },
+      'https://www.abc.net.au/d': { ...SC, lean: -1, sentiment: -1, sentimentWhy: 'Shares collapsed.' },
+    } },
+    bad:  { written: T, items: { 'not an address': SC } }, // the key must be a web address
+    more: [
+      { written: T, items: { [AD]: { ...SC, lean: 1.5 } } }, // lean over 1
+      { written: T, items: { [AD]: { ...SC, lean: -1.01 } } }, // lean under -1
+      { written: T, items: { [AD]: { ...SC, lean: '0.2' } } }, // lean as text
+      { written: T, items: { [AD]: { ...SC, lean: null } } }, // lean is always a number
+      { written: T, items: { [AD]: { ...SC, basis: 'guess' } } }, // not page / text / headline
+      { written: T, items: { [AD]: { ...SC, leanWhy: '' } } }, // reason empty
+      { written: T, items: { [AD]: { ...SC, leanWhy: 'x'.repeat(161) } } }, // reason over 160
+      { written: T, items: { [AD]: { ...SC, sentiment: 2, sentimentWhy: 'Out of range.' } } }, // sentiment over 1
+      { written: T, items: { [AD]: { ...SC, sentiment: '0.1', sentimentWhy: 'As text.' } } }, // sentiment as text
+      { written: T, items: { [AD]: { ...SC, sentiment: 0.1, sentimentWhy: 'x'.repeat(161) } } }, // sentiment reason over 160
+      { written: T, items: { [AD]: { ...SC, outlet: '' } } }, // outlet empty
+      { written: T, items: { [AD]: { ...SC, scored: 'yesterday' } } }, // not a date-time
+      { written: T, items: { [AD]: { ...SC, mood: 1 } } }, // unknown field
+      { written: T, items: { [AD]: (({ leanWhy, ...rest }) => rest)(SC) } }, // leanWhy missing
+      { written: T, items: { [AD]: (({ sentiment, ...rest }) => rest)(SC) } }, // sentiment missing (null is needed)
+      { written: T, items: [SC] }, // items as a list
+      { items: { [AD]: SC } }, // no "written"
+      { written: T, items: {}, extra: true }, // unknown top-level key
+    ],
+  },
   'map.layer': {
     good: { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [142.4, 38.3] }, properties: { layer: 'natural', id: 'usgs:x1', title: 'M6.1 earthquake', place: 'off Honshu, Japan', time: T, severity: 2, value: 6.1, unit: 'magnitude', source: 'USGS', sourceUrl: 'https://earthquake.usgs.gov/x', asOf: T } }] },
     bad:  { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [142.4, 38.3] }, properties: { layer: 'natural', id: 'x', title: 'Q', place: '', time: T, severity: 2, source: 'USGS', sourceUrl: 'javascript:alert(1)', asOf: T } }] },
@@ -334,7 +366,7 @@ test('empty objects and arrays are valid (the Phase 0 skeleton)', () => {
   for (const id of schemaIds()) {
     const validate = ajv.getSchema(id)
     const empty = Array.isArray(CASES[id].good) ? [] : {}
-    if (id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer' || id === 'reminders.queue' || id === 'research.stocks') continue // one-item files, meta written only by the news job, the queue (always has a header) and the research file (job-written, always has a header)
+    if (id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer' || id === 'reminders.queue' || id === 'research.stocks' || id === 'news.scores.day') continue // one-item files, meta written only by the news job, the queue (always has a header), the research file and the article scores (job-written, always have a header)
     assert.ok(validate(empty), `${id} rejected the empty skeleton:\n${ajv.errorsText(validate.errors)}`)
   }
 })

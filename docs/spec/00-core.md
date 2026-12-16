@@ -50,7 +50,7 @@ round 3 answers (22 Nov 2026, B7) folded in. This file plus the current
 | Hosting | **Vercel Hobby** (free, no card, no paid features; moved from Cloudflare Pages 27 Nov 2026) + free password lock (`middleware.js` → `api/_lib/lock.js`, password and key in Vercel environment variables, device remembered 400 days). Address: `https://jarvis-dashboard-1389.vercel.app` (confirmed 29 Nov 2026) |
 | Live prices | Vercel function `api/price.js` (code in `api/_lib/proxy.js`) proxying Yahoo Finance, 60 s cache |
 | Jobs | GitHub Actions: prices every 30 min in ASX/US hours; news hourly 06:00–23:00 Perth; map layers daily; snapshot + `widget.json` after each job; habit check 18:00 Perth; **block/to-do pings every 5 min** |
-| Summaries | scheduled Claude Code cloud task, reads `news/stories.json`, writes `news/summaries/*.json`. **Once a day, 07:00 Perth**, one batched run: ~25–30 long summaries (top stories across sections + anything about holdings/watchlist), short summaries for the rest from feed descriptions. Compact JSON out, no repetition (Pro usage) |
+| Summaries | scheduled Claude Code cloud task, reads `news/stories.json`, writes `news/summaries/*.json`. **Twice a day, about 07:07 and 13:37 Perth (since 16 Dec 2026; after the US close and after the ASX close)**, scores every new article first (`news/scores`), then summaries. Was once a day, 07:00, one batched run: ~25–30 long summaries (top stories across sections + anything about holdings/watchlist), short summaries for the rest from feed descriptions. Compact JSON out, no repetition (Pro usage) |
 | Alerts | Discord webhook from Actions; alerts within 10 minutes bundled into one message |
 | Widget | Scriptable (iPhone, large size) reading `widget.json`; Mac: menu-bar item + Glance window (Tauri), iPhone widgets on Mac if it works (Phase 8) |
 | Jarvis | Roamies + `jarvis-mcp` (Node, stdio); fork in phase 9 |
@@ -79,7 +79,9 @@ market/companies/{ticker}.json  {statements,earnings,estimates,ownership,insider
 news/outlets.json     [{name,url,feed,country,lean:-1.0..1.0|null,rater,raterLabel,checked}]  -1 far left, +1 far right (B8)
 news/stories.json     [{id,title,section,topic,articles[{outlet,url,time,headline,sentiment?,sentimentLabel?,sentimentBy?}],badges[],tickers[],geo?}]
                       finance articles: sentiment -1..1 bearish→bullish, sentimentBy alphavantage|claude (B8)
-news/summaries/{id}.json  {short,long,sources[],written}
+news/summaries/{date}.json  {written,items:{storyId:{short,long,framing,sentiment,sentimentReason,sources[],written}}}
+news/scores/{date}.json  {written,items:{articleUrl:{outlet,basis:"page|text|headline",lean:-1..1,leanWhy,sentiment:-1..1|null,sentimentWhy,scored}}}
+                      Claude's read of each ARTICLE, written only through jobs/scores.mjs; kept 7 days (16 Dec 2026)
 research/stocks.json  {built,avDate,avCalls,note,names:{TICKER:{overview?{fetched,source,sector,industry,eps,peTrailing,peForward,peg,beta,
                        dividendPerShare,dividendYield,targetPrice,ratings,…},earnings?{reportDate,estimate,…}|null}}}  daily, Alpha Vantage free
                        tier, US names only (Step 6, jobs/research.ts; schema schemas/research.stocks.schema.json)
@@ -100,7 +102,9 @@ to the Roamies clone, not in this repo and not in `jarvis-data`. Phase 9.
   politics, policy, elections, geopolitics/conflict, natural disasters, economic shocks,
   public health, big court rulings.
 - **Far-left ↔ far-right bar** at the bottom of every news card: each covering outlet is
-  a dot at its `lean`; unrated outlets shown as "Not rated", never on the bar. Include
+  a dot at its `lean`; unrated outlets shown as "Not rated", never on the bar. **Changed 16 Dec 2026
+  (Sahaj): a dot is now an ARTICLE, placed by Claude's read of what it says; until it is read, a faded dot
+  at its outlet's `lean`.** Badges still use outlet ratings. Include
   far-left and far-right outlets on purpose (excluding conspiracy/very-low-factual ones).
 - **Bearish ↔ bullish bar** on every finance news card (Alpha Vantage sentiment;
   fallback "Claude's read"). Finance news covers all of the day's market shocks and

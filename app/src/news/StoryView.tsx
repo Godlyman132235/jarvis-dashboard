@@ -5,10 +5,10 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { Close } from '../ui/icons'
 import { useReducedMotionSafe } from '../ui/motion'
 import { usePopupOpen } from '../ui/popup'
-import { sentimentLabel, type Outlet, type Story } from './core'
-import { useNews, useSummary } from './data'
+import { leanLabel, sentimentLabel, type Outlet, type Story } from './core'
+import { useNews, useReads, useSummary } from './data'
 import { isPaywalled } from './paywall'
-import { ago, Badges, LeanBar, outletCount, raterLine, SentimentBar, TOPIC_LABEL } from './ui'
+import { ago, Badges, LeanBar, outletCount, raterLine, readLine, SentimentBar, TOPIC_LABEL } from './ui'
 import { flyTo } from '../map/data'
 import { IS_JARVIS } from '../edition'
 
@@ -42,11 +42,13 @@ const leanText = (o: Outlet | undefined) => (!o ? 'not rated' : o.lean === null 
 
 function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }) {
   const sum = useSummary(story.id)
+  const reads = useReads()
   const claude = sum && typeof sum.sentiment === 'number' ? { score: sum.sentiment, reason: sum.sentimentReason } : null
   // paid articles were already taken out when the news loaded (freeStories in data.ts)
   const arts = [...story.articles].sort((a, b) => {
-    const la = outlets.get(a.outlet)?.lean ?? 9
-    const lb = outlets.get(b.outlet)?.lean ?? 9
+    // where the article sits, or its outlet's usual position until Claude has read it
+    const la = reads.get(a.url)?.lean ?? outlets.get(a.outlet)?.lean ?? 9
+    const lb = reads.get(b.url)?.lean ?? outlets.get(b.outlet)?.lean ?? 9
     return la - lb || (a.time < b.time ? 1 : -1)
   })
   const desc = arts.find((a) => a.description)?.description ?? null
@@ -78,7 +80,7 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
         ) : (
           <>
             {desc && <p className="m-0 text-[15px] leading-[1.65] text-ink/90">{desc}</p>}
-            <p className="m-0 text-[12px] text-faint">{desc ? 'This is the first outlet’s own description. ' : ''}{IS_JARVIS ? 'A neutral summary arrives after the daily 7:00am run.' : 'Open the outlets below to read the full story.'}</p>
+            <p className="m-0 text-[12px] text-faint">{desc ? 'This is the first outlet’s own description. ' : ''}{IS_JARVIS ? 'A neutral summary arrives after the next run (7:00am or 1:30pm).' : 'Open the outlets below to read the full story.'}</p>
           </>
         )}
         {sum?.written && <p className="m-0 text-[11px] text-faint">Summary written {ago(sum.written)} from the outlets listed below. Claims stay attributed (“according to”, “said”).</p>}
@@ -106,7 +108,12 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
             <p className="m-0 text-[11px] text-faint">Tone: Alpha Vantage scores (bands: ≤−0.35 bearish … ≥0.35 bullish){claude ? `; Claude’s read: ${sentimentLabel(claude.score)}${claude.reason ? ` (${claude.reason})` : ''}` : ''}. Research only. Not financial advice.</p>
           </>
         )}
-        <p className="m-0 text-[11px] text-faint">Dots are outlets, placed by Media Bias/Fact Check ratings (hover for the rating and date). Hollow dots: the rater lists the outlet as a questionable source, so it never counts toward “Confirmed”.</p>
+        <p className="m-0 text-[11px] text-faint">
+          {IS_JARVIS
+            ? 'Cyan dots are articles, placed by Claude’s read of what each one says: its wording, who it quotes, what it leaves out and which side its facts help. It is a judgement, not a measurement. Faded dots are articles not read yet, at their outlet’s usual position (Media Bias/Fact Check). The Confirmed and Blind spot badges still use the outlets’ ratings.'
+            : 'Dots are outlets, placed by Media Bias/Fact Check ratings (hover for the rating and date).'}{' '}
+          Hollow dots: the rater lists the outlet as a questionable source, so it never counts toward “Confirmed”.
+        </p>
       </section>
 
       <section aria-label="Headlines" className="space-y-1">
@@ -114,17 +121,19 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
         <ul className="m-0 divide-y divide-rule/70 p-0">
           {arts.map((a) => {
             const o = outlets.get(a.outlet)
+            const r = reads.get(a.url)
             return (
               <li key={a.url} className="list-none py-2.5">
                 <div className="flex flex-wrap items-baseline gap-x-2 text-[11px] text-faint">
                   <span className="font-medium text-mute" title={o ? raterLine(o) : undefined}>{o?.name ?? a.outlet}</span>
-                  <span>{leanText(o)}{o?.lean !== null && o ? ` · ${o.rater}` : ''}</span>
+                  {r && o ? <span title={readLine(o, r)}>{leanLabel(r.lean)} · Claude’s read</span> : <span>{leanText(o)}{o?.lean !== null && o ? ` · ${o.rater}${IS_JARVIS ? ', article not read yet' : ''}` : ''}</span>}
                   {o?.questionable && <span className="text-arc-hot">questionable source (MBFC)</span>}
                   {a.opinion && <span className="rounded-full border border-rule-2 px-1.5">Opinion</span>}
                   {typeof a.sentiment === 'number' && <span>{a.sentimentLabel} · {a.sentimentBy === 'alphavantage' ? 'Alpha Vantage' : 'Claude’s read'}</span>}
                   <span className="ml-auto">{ago(a.time)}</span>
                 </div>
                 <a href={webUrl(a.url)} target="_blank" rel="noreferrer noopener" className="mt-0.5 block text-[14.5px] leading-snug text-ink hover:text-arc-hot">{a.headline}</a>
+                {r && <p className="m-0 mt-0.5 text-[12px] leading-snug text-mute">{r.leanWhy}{r.sentimentWhy ? ` · Market: ${r.sentimentWhy}` : ''}</p>}
               </li>
             )
           })}

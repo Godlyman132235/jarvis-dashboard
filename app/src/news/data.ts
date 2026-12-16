@@ -4,7 +4,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { readFile } from '../lib/sync'
 import { addDays, todayPerth } from '../lib/dates'
-import { tickersIn, unratedOutlet, type Outlet, type Story, type WatchName } from './core'
+import { tickersIn, unratedOutlet, type Outlet, type Read, type Story, type WatchName } from './core'
 import { freeStories } from './paywall'
 import { IS_JARVIS } from '../edition'
 import { feedMissing, feedsReady, readFeed } from '../lib/feeds'
@@ -60,9 +60,11 @@ interface NewsState {
 
 const KEY = 'jarvis.news.v1'
 const SKEY = 'jarvis.summaries.v1'
+const RKEY = 'jarvis.scores.v1'
 const listeners = new Set<() => void>()
 let state: NewsState = fromCache()
-let summaries: Record<string, Summary> = loadSummaries()
+let summaries: Record<string, Summary> = loadSaved(SKEY)
+let reads: ReadonlyMap<string, Read> = new Map(Object.entries(loadSaved<Read>(RKEY)))
 
 function fromCache(): NewsState {
   const empty: NewsState = { stories: [], outlets: new Map(), meta: null, source: null, error: null, stale: false, loading: false, summarised: new Set() }
@@ -76,9 +78,9 @@ function fromCache(): NewsState {
     return empty
   }
 }
-function loadSummaries(): Record<string, Summary> {
+function loadSaved<T>(key: string): Record<string, T> {
   try {
-    return JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(SKEY)) || '{}')
+    return JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(key)) || '{}')
   } catch {
     return {}
   }
@@ -167,6 +169,31 @@ export function useClaudeByUrl(): ReturnType<typeof claudeByUrl> {
   return byUrlCache.map
 }
 
+/** Claude's read of each article, by address, from the last days' files (newest wins); only articles still in the news. */
+export function readsFor(files: (Record<string, Read> | null | undefined)[], stories: Pick<Story, 'articles'>[]): Map<string, Read> {
+  const live = new Set(stories.flatMap((s) => s.articles.map((a) => a.url)))
+  const out = new Map<string, Read>()
+  for (const f of files)
+    for (const [url, r] of Object.entries(f ?? {})) {
+      if (!live.has(url) || typeof r?.lean !== 'number' || !Number.isFinite(r.lean)) continue
+      const prev = out.get(url)
+      if (!prev || (r.scored ?? '') > (prev.scored ?? '')) out.set(url, r)
+    }
+  return out
+}
+
+export function useReads(): ReadonlyMap<string, Read> {
+  const get = () => reads
+  return useSyncExternalStore(
+    (l) => {
+      sListeners.add(l)
+      return () => sListeners.delete(l)
+    },
+    get,
+    get,
+  )
+}
+
 export function isOld(meta: { built: string } | null, now = Date.now()): boolean {
   return !!meta && now - Date.parse(meta.built) > 3 * 3600_000
 }
@@ -181,6 +208,7 @@ function show(stories: Story[], apply: () => void) {
     persist()
     try {
       localStorage.setItem(SKEY, JSON.stringify(summaries))
+      localStorage.setItem(RKEY, JSON.stringify(Object.fromEntries(reads)))
     } catch {
       /* full */
     }
@@ -199,6 +227,8 @@ export function refreshNews(): Promise<void> {
       if (feedsReady()) {
         const today = todayPerth()
         const days = [today, addDays(today, -1), addDays(today, -2)]
+        // Claude's read of each article: one file per Perth day, same days as the summaries
+        const scoreFiles = Promise.all((IS_JARVIS ? days : []).map((d) => readFile<{ items: Record<string, Read> }>(`news/scores/${d}.json`).catch(() => ({ data: null }))))
         const [s, o, m, ...sums] = await Promise.all([
           readFeed<Story[]>('news/stories.json'),
           readFeed<Outlet[]>('news/outlets.json'),
@@ -216,8 +246,11 @@ export function refreshNews(): Promise<void> {
           const nextSums = Object.fromEntries(Object.entries(attachByUrl({ ...summaries, ...fresh }, s.data)).filter(([k]) => ids.has(k)))
           const outlets = withExtras(o.data, m.data)
           const stories = freeStories(IS_JARVIS ? s.data : ownTickers(s.data), outlets)
+          // a failed read keeps what this device already has
+          const nextReads = readsFor([Object.fromEntries(reads), ...(await scoreFiles).map((f) => f.data?.items)], s.data)
           show(stories, () => {
             summaries = nextSums
+            reads = nextReads
             set({ stories, outlets, meta: m.data, source: 'jarvis-data', summarised: new Set(Object.keys(summaries)), error: null, stale: !!m.data?.stale || isOld(m.data) })
             sVersion++
             sListeners.forEach((l) => l())
@@ -262,7 +295,7 @@ export function useNews(): NewsState {
   )
 }
 
-// ---------- summaries (written once a day by the summary task; fetched only when shown) ----------
+// ---------- summaries and scores (written by the news routine, 7:00am and 1:30pm Perth) ----------
 const sListeners = new Set<() => void>()
 let sVersion = 0
 
