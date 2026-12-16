@@ -7,7 +7,7 @@ import { useQuote, useQuotes } from '../lib/live'
 import { asOfLabel, displayTicker, money, pct, price as fmtPrice, RANGES, tone, type LotResult, type RangeId } from '../lib/market'
 import { useStore } from '../lib/store'
 import { settingsTabNext } from '../settings/SettingsPage'
-import { useHoldings } from './data'
+import { clearStockNext, peekStockNext, useHoldings } from './data'
 import { Performance } from './Performance'
 import { localMatches, mergeResults, type Hit } from './search'
 import { TickerTape } from './TickerTape'
@@ -285,7 +285,8 @@ function PageFooter() {
 
 export default function FinancePage({ onSettings }: { onSettings: () => void }) {
   const [range, setRange] = useState<RangeId>('1D')
-  const [stock, setStock] = useState<string | null>(null)
+  const [stock, setStock] = useState<string | null>(peekStockNext)
+  useEffect(() => clearStockNext(), [])
   usePopupOpen(!!stock)
   const search = useRef<HTMLInputElement>(null)
   const editHoldings = () => { settingsTabNext('holdings'); onSettings() }

@@ -279,8 +279,8 @@ export default function App() {
 
             {/* Middle-left: portfolio over finance news (linked) */}
             <div className="order-2 flex min-h-0 flex-col gap-3">
-              <Panel id="portfolio" title="Portfolio today" onOpen={open} className="min-h-[260px] xl:min-h-0 xl:flex-[0_0_42%]">
-                <Part label="Portfolio"><PortfolioPanel /></Part>
+              <Panel id="portfolio" title="Portfolio today" onOpen={open} className="min-h-[260px] xl:min-h-0 xl:flex-[0_0_max(42%,290px)]">
+                <Part label="Portfolio"><PortfolioPanel onOpen={() => open('portfolio')} covered={!!page} /></Part>
               </Panel>
               <LinkThread label="linked to the chart" />
               <Panel id="finance" title="Finance & economy news" onOpen={open} className="min-h-[300px] xl:min-h-0 xl:flex-1">
@@ -290,7 +290,7 @@ export default function App() {
 
             {/* Middle-right: map over world news (linked) */}
             <div className="order-3 flex min-h-0 flex-col gap-3">
-              <Panel id="map" title="World map" onOpen={open} className="min-h-[260px] xl:min-h-0 xl:flex-[0_0_42%]">
+              <Panel id="map" title="World map" onOpen={open} className="min-h-[260px] xl:min-h-0 xl:flex-[0_0_max(42%,290px)]">
                 <Part label="World map"><MapPanel onOpen={() => open('map')} /></Part>
               </Panel>
               <LinkThread label="linked to the map" />

@@ -1,9 +1,9 @@
-// Stock ticker across the top of the Portfolio page: the benchmarks and every holding with today's
-// change, moving right to left in an endless loop like an exchange's board.
+// Stock ticker across the top of the Portfolio page and the home Portfolio card: the benchmarks and every
+// holding with today's change, moving right to left in an endless loop like an exchange's board.
 // The track is two identical halves moved by -50% and repeated (a Web Animation on transform only, so
 // the graphics chip runs it). It holds still under the pointer or a finger, while a key has focus in it,
 // with its Pause button, and whenever ambient motion stops (useAmbient). Reduce motion: a row to swipe.
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useQuote } from '../lib/live'
 import { asOfLabel } from '../lib/market'
 import { useStore } from '../lib/store'
@@ -17,6 +17,18 @@ const PKEY = 'jarvis.tape.paused'
 const wasPaused = () => {
   try { return localStorage.getItem(PKEY) === '1' } catch { return false }
 }
+// one Pause for both places (home card and Portfolio page), remembered on this device
+let pausedNow = wasPaused()
+const pauseSubs = new Set<() => void>()
+const subscribePause = (l: () => void) => {
+  pauseSubs.add(l)
+  return () => void pauseSubs.delete(l)
+}
+function setPaused(v: boolean) {
+  pausedNow = v
+  try { localStorage.setItem(PKEY, v ? '1' : '0') } catch { /* storage full: this visit only */ }
+  pauseSubs.forEach((l) => l())
+}
 
 const Item = memo(function Item({ item, state, copy, onOpen }: { item: TapeItem; state: Session | null; copy: boolean; onOpen: (s: string) => void }) {
   const { quote, error } = useQuote(item.symbol)
@@ -26,7 +38,7 @@ const Item = memo(function Item({ item, state, copy, onOpen }: { item: TapeItem;
       <button
         onClick={() => onOpen(item.symbol)}
         tabIndex={copy ? -1 : undefined}
-        className="flex h-9 items-center gap-2 px-4 whitespace-nowrap hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-arc pointer-coarse:h-11"
+        className="flex h-9 items-center gap-2 px-4 pointer-fine:group-data-slim/tape:h-7 group-data-slim/tape:px-3 whitespace-nowrap hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-arc pointer-coarse:h-11"
         title={quote ? `${quote.name ?? item.label} · ${quote.source}, ${asOfLabel(quote.asOf)}${state ? ` · ${state.text}` : ''}` : error ?? 'loading'}
       >
         <span className="text-[12px] font-semibold text-ink">{item.label}</span>
@@ -48,19 +60,20 @@ const Item = memo(function Item({ item, state, copy, onOpen }: { item: TapeItem;
   )
 })
 
-export function TickerTape({ onOpen }: { onOpen: (s: string) => void }) {
+/** `covered`: a full page is open on top of this one, so there is nobody to move for. `slim`: a shorter row for the home card (phones keep the 44px tap height). */
+export function TickerTape({ onOpen, covered = false, slim = false, className = '' }: { onOpen: (s: string) => void; covered?: boolean; slim?: boolean; className?: string }) {
   const lots = useStore((s) => s.lots)
   const items = useMemo(() => tapeItems(lots), [lots])
   const still = useReduceMotionLive()
   const ambient = useAmbient()
-  const [paused, setPaused] = useState(wasPaused)
+  const paused = useSyncExternalStore(subscribePause, () => pausedNow, () => false)
   const [held, setHeld] = useState(false) // under the pointer or a finger
   const [focused, setFocused] = useState(false) // reached with the keyboard
   const [reps, setReps] = useState(1)
   const box = useRef<HTMLDivElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const anim = useRef<Animation | null>(null)
-  const running = ambient && !paused && !held && !focused
+  const running = ambient && !covered && !paused && !held && !focused
 
   // open or closed, looked at again every minute
   const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60_000))
@@ -111,10 +124,6 @@ export function TickerTape({ onOpen }: { onOpen: (s: string) => void }) {
     a.play()
   }, [running, still])
 
-  const toggle = () => {
-    setPaused(!paused)
-    try { localStorage.setItem(PKEY, paused ? '0' : '1') } catch { /* storage full: this visit only */ }
-  }
   // Tab reaches the first copy only: show it from the start, scrolled to the item in focus
   const onFocus = (e: React.FocusEvent<HTMLElement>) => {
     const b = box.current
@@ -128,7 +137,7 @@ export function TickerTape({ onOpen }: { onOpen: (s: string) => void }) {
 
   const copies = still ? 1 : reps * 2
   return (
-    <section aria-label="Stock ticker: today's change" className="flex min-w-0 overflow-hidden rounded-[10px] border border-rule bg-[#08111a]">
+    <section aria-label="Stock ticker: today's change" data-slim={slim || undefined} className={`group/tape flex min-w-0 shrink-0 overflow-hidden rounded-[10px] border border-rule bg-[#08111a] ${className}`}>
       <div
         ref={box}
         onPointerEnter={() => setHeld(true)}
@@ -150,7 +159,7 @@ export function TickerTape({ onOpen }: { onOpen: (s: string) => void }) {
         </div>
       </div>
       {!still && (
-        <button onClick={toggle} aria-label={paused ? 'Play the stock ticker' : 'Pause the stock ticker'} title={paused ? 'Play' : 'Pause'}
+        <button onClick={() => setPaused(!paused)} aria-label={paused ? 'Play the stock ticker' : 'Pause the stock ticker'} title={paused ? 'Play' : 'Pause'}
           className="touch-44 grid w-9 shrink-0 place-items-center border-l border-rule text-mute hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-arc">
           {paused ? <Play width={14} height={14} /> : <Pause width={14} height={14} />}
         </button>

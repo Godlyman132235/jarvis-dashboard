@@ -11,6 +11,17 @@ export const MINE = { id: 'mine', label: 'My holdings', color: '#E4F4F8' } // br
 
 const fxUrl = (c: string, date: string) => `/api/fx?base=${c}&to=AUD&date=${date}`
 
+let nextStock: string | null = null
+/** Open the Portfolio page on this ticker's own page next time it mounts (a tap on the home card's stock ticker). */
+export function stockNext(symbol: string): void {
+  nextStock = symbol
+}
+/** Read without clearing: React may start the page's first render more than once. The page clears it once it is on screen. */
+export const peekStockNext = (): string | null => nextStock
+export function clearStockNext(): void {
+  nextStock = null
+}
+
 /** Lots + quotes + FX → per-lot results and totals (AUD, incl. currency moves). */
 export function useHoldings() {
   const lots = useStore((s) => s.lots)
