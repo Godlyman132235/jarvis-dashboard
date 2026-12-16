@@ -1,7 +1,6 @@
 // Terminal building blocks (skill trading-terminal-ui): dense, mono numbers, never colour alone,
 // source + time on every figure, [NO DATA: reason] instead of a zero.
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
-import { useQuote } from '../lib/live'
 import { arrow, asOfLabel, pct, price as fmtPrice, tone, type Quote } from '../lib/market'
 
 export function NoData({ reason, className = '' }: { reason: string; className?: string }) {
@@ -36,7 +35,7 @@ export function Move({ value, className = '' }: { value: number | null | undefin
 }
 
 /** Price that flashes briefly when it changes (not under reduced motion). */
-export const LivePrice = memo(function LivePrice({ q, className = '' }: { q: Quote; className?: string }) {
+export const LivePrice = memo(function LivePrice({ q, ccy, className = '' }: { q: Quote; ccy?: string | null; className?: string }) {
   const prev = useRef(q.price)
   const [flash, setFlash] = useState<'up' | 'down' | null>(null)
   useEffect(() => {
@@ -50,7 +49,7 @@ export const LivePrice = memo(function LivePrice({ q, className = '' }: { q: Quo
   }, [q.price])
   return (
     <span className={`num rounded-[3px] transition-colors duration-200 ${flash === 'up' ? 'bg-up/25' : flash === 'down' ? 'bg-down/25' : ''} ${className}`} title={`${q.source}, ${asOfLabel(q.asOf)}`}>
-      {fmtPrice(q.price)}
+      {fmtPrice(q.price, ccy)}
     </span>
   )
 })
@@ -80,30 +79,5 @@ export function Footer({ sources }: { sources: string }) {
       <span>Research only. Not financial advice.</span>
       <span>{sources}</span>
     </p>
-  )
-}
-
-/** One quote cell: price, move, pills. Subscribes to its own symbol only. */
-export function QuoteCell({ symbol, label, onOpen }: { symbol: string; label: string; onOpen?: (s: string) => void }) {
-  const { quote, error } = useQuote(symbol)
-  return (
-    <button
-      onClick={() => onOpen?.(symbol)}
-      className="flex min-w-0 shrink-0 items-baseline gap-2 rounded-md px-2 py-1 text-left hover:bg-white/[0.04]"
-      title={quote ? `${quote.name ?? symbol} · ${quote.source}, ${asOfLabel(quote.asOf)}` : error ?? 'loading'}
-    >
-      <span className="text-[11px] font-semibold tracking-[0.06em] text-mute">{label}</span>
-      {quote ? (
-        <>
-          <span className="num text-[12.5px] text-ink">{fmtPrice(quote.price)}</span>
-          <Move value={quote.changePct} className="text-[11.5px]" />
-          {quote.stale && <StalePill at={quote.asOf} />}
-        </>
-      ) : error ? (
-        <NoData reason={error} />
-      ) : (
-        <span className="ghost inline-block h-3 w-16" />
-      )}
-    </button>
   )
 }

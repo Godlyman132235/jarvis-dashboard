@@ -1,23 +1,22 @@
-// The Portfolio full page: a calm Bloomberg-style terminal. Command bar ("/" to jump to any
-// ticker), benchmark chart, holdings, watchlist, Congress trades; a ticker opens its stock page.
+// The Portfolio full page: a calm Bloomberg-style terminal. Moving stock ticker, command bar ("/" to
+// jump to any ticker), benchmark chart, holdings, watchlist, Congress trades; a ticker opens its stock page.
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import top20Seed from '../../../jobs/top20-seed.json'
 import { apiUrl } from '../lib/api'
 import { useQuote, useQuotes } from '../lib/live'
-import { asOfLabel, displayTicker, INDEXES, money, pct, price as fmtPrice, RANGES, tone, type LotResult, type RangeId } from '../lib/market'
+import { asOfLabel, displayTicker, money, pct, price as fmtPrice, RANGES, tone, type LotResult, type RangeId } from '../lib/market'
 import { useStore } from '../lib/store'
 import { settingsTabNext } from '../settings/SettingsPage'
 import { useHoldings } from './data'
 import { Performance } from './Performance'
 import { localMatches, mergeResults, type Hit } from './search'
-import { Box, DelayedPill, Footer, Head, LivePrice, Move, QuoteCell, StalePill } from './ui'
+import { TickerTape } from './TickerTape'
+import { Box, DelayedPill, Footer, Head, LivePrice, Move, StalePill } from './ui'
 import { Watchlist } from './Watchlist'
 import { usePopupOpen } from '../ui/popup'
 const StockPage = lazy(() => import('./StockPage'))
 const PrivatePage = lazy(() => import('./PrivatePage'))
 const Congress = lazy(() => import('./Congress'))
-
-const STRIP = [...INDEXES.map((i) => ({ symbol: i.symbol, label: i.short })), { symbol: 'AUDUSD=X', label: 'AUD/USD' }]
 
 const TOP20: Hit[] = top20Seed.map((t) => ({ symbol: t.ticker, name: t.name }))
 const TICKER = /^[A-Z0-9.^=-]{1,12}$/
@@ -100,7 +99,7 @@ export function CommandBar({ onOpen, inputRef }: { onOpen: (s: string) => void; 
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[10px] border border-rule bg-[#08111a] px-2 py-1.5">
       <form
         ref={box}
-        className="relative flex min-w-[220px] flex-1 items-center gap-2 sm:max-w-[400px]"
+        className="relative flex min-w-[220px] flex-1 items-center gap-2"
         onSubmit={(e) => { e.preventDefault(); submit() }}
       >
         <span className="num text-[13px] text-arc" aria-hidden>›</span>
@@ -139,9 +138,6 @@ export function CommandBar({ onOpen, inputRef }: { onOpen: (s: string) => void; 
           ))}
         </ul>
       </form>
-      <div className="scroll-quiet -mx-1 flex min-w-0 basis-full items-center gap-0.5 overflow-x-auto lg:flex-1 lg:basis-auto lg:justify-end">
-        {STRIP.map((s) => <QuoteCell key={s.symbol} symbol={s.symbol} label={s.label} onOpen={onOpen} />)}
-      </div>
     </div>
   )
 }
@@ -310,6 +306,7 @@ export default function FinancePage({ onSettings }: { onSettings: () => void }) 
 
   return (
     <div className="flex flex-col gap-3">
+      <TickerTape onOpen={setStock} />
       <CommandBar onOpen={setStock} inputRef={search} />
       {stock ? (
         <Suspense fallback={<div className="h-[60vh] animate-pulse rounded-[10px] bg-white/[0.02]" aria-label="Loading the stock page" />}>
