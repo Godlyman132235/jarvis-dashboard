@@ -306,7 +306,7 @@ outline.
   the other way, a notched inner ring; an Ice centre and four ticks. Each ring is its own layer
   turned by a Web Animation (graphics chip, no per-frame script). An answer sends one ripple out.
 - **Battery:** all ambient motion (core idle, haze, particles, scan lines) stops when the window
-  is in the background or unused for 90 s (`useAmbient` in ui/motion.ts).
+  is in the background or unused for 90 s (`useAmbient` in ui/motion.ts). The stock ticker is the one exception.
 - **Sizes:** 28px in the Ask bar, 22px in the header, and a static version for the app icon,
   the menu-bar icon, the Glance window and the widget.
 - **States:**
@@ -322,8 +322,8 @@ outline.
 - **Big numbers:** Display number plus a muted label. A change pulses the number once, then it
   rolls to the new value.
 - **Stock ticker** (top of the Portfolio page, and a slimmer row at the top of the home Portfolio card): benchmarks, then holdings, then AUD/USD, right to left at 20px a
-  second in a seamless loop. Holds still under the pointer or a finger; has a Pause button; stops with
-  other ambient motion; with Reduce motion it is a row to swipe. Hard edges, no fade.
+  second in a seamless loop. Holds still under the pointer or a finger; has a Pause button; keeps
+  moving while another window or screen is in use, and stops only when hidden; with Reduce motion it is a row to swipe. Numbers fade out over the last 24px at each end.
 - Every figure shows its source and time. Missing values show `[NO DATA: reason]` and stale
   ones show a Warn tag.
 

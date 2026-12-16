@@ -38,7 +38,7 @@ vi.mock('../lib/live', () => ({ useQuote: (symbol: string) => h.quotes.get(symbo
 vi.mock('../lib/store', () => ({ useStore: <T,>(select: (s: { lots: { ticker: string }[] }) => T) => select({ lots: h.lots }) }))
 vi.mock('../ui/motion', async (orig) => ({
   ...(await orig<typeof import('../ui/motion')>()),
-  useAmbient: () => true,
+  usePageVisible: () => true,
   useReduceMotionLive: () => false,
 }))
 vi.mock('../news/data', () => ({ useNews: () => ({ stories: [] }), usePickedTicker: () => null, pickTicker: () => {} }))
@@ -268,7 +268,7 @@ describe('PortfolioPanel: the card', () => {
     expect(h.benchArgs?.withMine).toBe(true)
     expect(t).toContain('Benchmarks')
     expect(t).not.toContain('Benchmarks (market indexes)')
-    expect(t).toContain('Times in Perth.')
+    expect(t).toContain('(Perth)')
   })
 
   it('a tap on a ticker item remembers that stock, then opens the Portfolio page', () => {
@@ -352,10 +352,10 @@ describe('Performance with compact (the home card)', () => {
     expect(key(html, 'NDX').text).toBe(`NDX ${UP}+0.80%`)
   })
 
-  it('the line above the key is short: which markets are open, and "Times in Perth."', () => {
+  it('the line above the key is short: which markets are open, and "(Perth)"', () => {
     const html = perf(true)
     const above = text(html.match(/<p\b[^>]*aria-live="off"[^>]*>[\s\S]*?<\/p>/)?.[0] ?? '')
-    expect(above).toBe('US open. Times in Perth.')
+    expect(above).toBe('US open (Perth)')
     expect(text(html)).not.toContain('Latest price of each line')
   })
 })

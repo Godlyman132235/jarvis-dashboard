@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { percentStep, percentTicks } from './axis'
+import { percentRange, percentStep, percentTicks } from './axis'
 
 /** One chart line holding these values, as percentStep reads it. */
 const line = (...values: number[]) => ({ data: values.map((value) => ({ value })) })
@@ -55,5 +55,30 @@ describe('percentTicks', () => {
   })
   it('gives an empty list for no values', () => {
     expect(percentTicks([])).toEqual([])
+  })
+})
+
+describe('a whole-number scale (step 1)', () => {
+  it('leaves a 2.5 line without a label and keeps the whole ones whole', () => {
+    expect(percentTicks([0, -2.5, -5], 1)).toEqual(['0%', '', '−5%'])
+    expect(percentTicks([2, 0, -2], 1)).toEqual(['+2%', '0%', '−2%'])
+  })
+})
+
+describe('percentRange: the ends land on a label', () => {
+  it('moves both ends out to the next step', () => {
+    expect(percentRange(-1.7, 0.9, 1)).toEqual({ minValue: -2, maxValue: 1 })
+    const half = percentRange(-0.3, 0.8, 0.5)
+    expect(half.minValue).toBeCloseTo(-0.5, 9)
+    expect(half.maxValue).toBeCloseTo(1, 9)
+  })
+  it('keeps ends that are already on a label, even with rounding noise', () => {
+    const r = percentRange(-2.0000000001, 1.0000000001, 1)
+    expect(r.minValue).toBeCloseTo(-2, 6)
+    expect(r.maxValue).toBeCloseTo(1, 6)
+  })
+  it('never collapses to nothing for a flat line', () => {
+    const r = percentRange(0, 0, 0.01)
+    expect(r.maxValue).toBeGreaterThan(r.minValue)
   })
 })
