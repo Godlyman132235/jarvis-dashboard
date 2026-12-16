@@ -411,6 +411,78 @@ export function leanDots(story: Pick<Story, 'articles'>, outlets: Map<string, Ou
   return { dots, unrated }
 }
 
+/** Claude's read of one article (news/scores/YYYY-MM-DD.json, written by jobs/scores.mjs): what the article says, not who published it. */
+export interface Read {
+  outlet: string
+  /** what Claude read: the full page, the headline and description, or only the headline */
+  basis: 'page' | 'text' | 'headline'
+  lean: number
+  leanWhy: string
+  /** finance stories only */
+  sentiment: number | null
+  sentimentWhy: string | null
+  scored: string
+}
+
+export interface LeanPoint {
+  /** the article's address for a read, the outlet's id for an outlet's usual position */
+  key: string
+  value: number
+  outlet: Outlet
+  read: Read | null
+}
+
+/**
+ * The left/right bar: one dot per article Claude has read, where the ARTICLE sits. An outlet with an article
+ * not read yet also gets one dot at its usual (rated) position; with no rating it goes to the "Not rated" chip.
+ */
+export function leanPoints(story: Pick<Story, 'articles'>, outlets: Map<string, Outlet>, reads: ReadonlyMap<string, Read>): { points: LeanPoint[]; unrated: Outlet[] } {
+  const points: LeanPoint[] = []
+  const waiting: Article[] = []
+  for (const a of story.articles) {
+    const o = outlets.get(a.outlet)
+    const r = reads.get(a.url)
+    if (r && o) points.push({ key: a.url, value: r.lean, outlet: o, read: r })
+    else waiting.push(a)
+  }
+  const { dots, unrated } = leanDots({ articles: waiting }, outlets)
+  return { points: [...points, ...dots.map((d) => ({ key: d.outlet.id, value: d.value, outlet: d.outlet, read: null }))], unrated }
+}
+
+/** Dots this close together cover each other under a finger. */
+export const NEAR = 0.12
+
+/**
+ * Tapping dots that sit on top of each other: the first tap picks the dot, tapping the same spot again steps
+ * through its neighbours from left to right, and after the last one nothing is picked.
+ * `anchor` is the dot under the finger, `at` the one being described.
+ */
+export interface Tap {
+  anchor: string
+  at: string
+}
+export const nearDots = (dots: { key: string; value: number }[], key: string): string[] => {
+  const p = dots.find((d) => d.key === key)
+  if (!p) return []
+  const near = dots.filter((d) => d.key !== key && Math.abs(d.value - p.value) < NEAR).sort((a, b) => a.value - b.value)
+  return [key, ...near.map((d) => d.key)]
+}
+export function nextTap(dots: { key: string; value: number }[], cur: Tap | null, clicked: string): Tap | null {
+  // the dot being described is drawn on top, so a second tap on the pile usually lands on that one
+  if (!cur || (cur.anchor !== clicked && cur.at !== clicked)) return { anchor: clicked, at: clicked }
+  const ring = nearDots(dots, cur.anchor)
+  const next = ring.includes(cur.at) ? ring[ring.indexOf(cur.at) + 1] : undefined
+  return next ? { anchor: cur.anchor, at: next } : null
+}
+
+/** Plain word for where one article sits. Within 0.15 of the middle is Centre. */
+export function leanLabel(x: number): string {
+  const a = Math.abs(x)
+  if (a < 0.15) return 'Centre'
+  const side = x < 0 ? 'left' : 'right'
+  return a < 0.5 ? `Lean ${side}` : a < 0.85 ? (x < 0 ? 'Left' : 'Right') : `Far ${side}`
+}
+
 /** Alpha Vantage bands (skill finance-news-sentiment). */
 export function sentimentLabel(x: number): string {
   if (x <= -0.35) return 'Bearish'

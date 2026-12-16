@@ -1,4 +1,5 @@
-// Checks one news/summaries/YYYY-MM-DD.json before the 07:00 summary task pushes it (Part 2d).
+// Checks one news/summaries/YYYY-MM-DD.json before the news routine (07:00 and 13:30 Perth) pushes it (Part 2d).
+// Scores per article live in news/scores (jobs/scores.mjs); "perSource" is optional here and kept only for older files.
 // Plain Node, no packages, so the cloud task can run it straight from the jarvis-dashboard checkout:
 //   node jarvis-dashboard/jobs/check-summaries.mjs news/summaries/2026-11-29.json news/stories.json
 // Prints every problem and exits 1, or prints "ok" and exits 0. Same rules as
@@ -87,8 +88,7 @@ export function checkDay(day, stories = null) {
       // one dot per source: every article of the story (up to 30) gets its own score
       const own = [...new Map((story.articles ?? []).map((a) => [a.url, a])).values()].slice(-30)
       if (needs) {
-        if (!Array.isArray(s.perSource)) bad('finance story with no Alpha Vantage score: "perSource" is required, one {"url", "outlet", "sentiment"} for each of the story\'s articles')
-        else {
+        if (Array.isArray(s.perSource)) {
           const got = new Set(s.perSource.map((x) => x?.url))
           const missing = own.filter((a) => !got.has(a.url))
           if (missing.length) bad(`"perSource" is missing ${missing.length} of the story's articles, e.g. ${missing[0].url}`)

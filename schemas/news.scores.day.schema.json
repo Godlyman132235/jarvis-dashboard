@@ -1,0 +1,29 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "news.scores.day",
+  "title": "news/scores/{YYYY-MM-DD}.json: Claude's read of each ARTICLE (never the outlet), keyed by article address; one file per Perth day, written by the news routine through jobs/scores.mjs, kept 7 days",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["written", "items"],
+  "properties": {
+    "written": { "type": "string", "format": "date-time" },
+    "items": {
+      "type": "object",
+      "propertyNames": { "pattern": "^https?://" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["outlet", "basis", "lean", "leanWhy", "sentiment", "sentimentWhy", "scored"],
+        "properties": {
+          "outlet": { "type": "string", "minLength": 1 },
+          "basis": { "type": "string", "enum": ["page", "text", "headline"], "description": "what Claude read: the full page, the headline and description, or only the headline" },
+          "lean": { "type": "number", "minimum": -1, "maximum": 1, "description": "this article: -1 far left, 0 centre or no political side, 1 far right" },
+          "leanWhy": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "sentiment": { "type": ["number", "null"], "minimum": -1, "maximum": 1, "description": "finance stories only: -1 bearish, 1 bullish; null on other stories" },
+          "sentimentWhy": { "type": ["string", "null"], "maxLength": 160 },
+          "scored": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  }
+}

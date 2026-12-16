@@ -60,10 +60,10 @@ test('finance stories with no Alpha Vantage score need Claude\'s bearish-bullish
   const p = checkDay(day(good), fin).join('\n')
   assert.match(p, /"sentiment" \(-1 bearish .. 1 bullish\) is required/)
   assert.match(p, /"sentimentReason" is required/)
-  assert.match(p, /"perSource" is required/)
+  assert.doesNotMatch(p, /perSource/) // the per-source list is optional now (scores moved to news/scores)
   assert.deepEqual(checkDay(day(finGood), fin), [])
-  // sentiment + reason alone are not enough any more: the per-source list is required too
-  assert.match(checkDay(day({ ...good, sentiment: -0.4, sentimentReason: 'Profit fell 12%, the company said.' }), fin).join('\n'), /"perSource" is required/)
+  // sentiment + reason alone are enough: perSource is accepted when it is missing
+  assert.deepEqual(checkDay(day({ ...good, sentiment: -0.4, sentimentReason: 'Profit fell 12%, the company said.' }), fin), [])
   // and perSource alone does not replace the story-level read
   const alone = checkDay(day({ ...good, perSource: per }), fin).join('\n')
   assert.match(alone, /"sentiment" \(-1 bearish .. 1 bullish\) is required/)
@@ -75,17 +75,17 @@ test('finance stories with no Alpha Vantage score need Claude\'s bearish-bullish
   assert.match(checkDay(day({ ...good, sentiment: 0.3, sentimentReason: 'x' }), stories).join('\n'), /use null/)
   // an Alpha Vantage article with no usable number does not count as scored
   const avNull = [{ ...fin[0], articles: [{ ...fin[0].articles[0], sentiment: null, sentimentBy: 'alphavantage' }, fin[0].articles[1]] }]
-  assert.match(checkDay(day(good), avNull).join('\n'), /"perSource" is required/)
+  const notScored = checkDay(day(good), avNull).join('\n')
+  assert.match(notScored, /"sentiment" \(-1 bearish .. 1 bullish\) is required/)
+  assert.doesNotMatch(notScored, /perSource/) // perSource missing is accepted
   assert.deepEqual(checkDay(day(finGood), avNull), [])
 })
 
-test('perSource: a finance story with no Alpha Vantage score must have it (missing, null, empty, not a list)', () => {
+test('perSource: optional for a finance story with no Alpha Vantage score (missing or null is accepted); a given list must still be sound', () => {
   const { perSource: _drop, ...noPer } = finGood
-  const missing = checkDay(day(noPer), fin)
-  assert.equal(missing.length, 1)
-  assert.match(missing[0], /s1abc: finance story with no Alpha Vantage score: "perSource" is required/)
-  assert.match(checkDay(day({ ...finGood, perSource: null }), fin).join('\n'), /"perSource" is required/)
-  // an empty list does not cover the articles
+  assert.deepEqual(checkDay(day(noPer), fin), []) // missing is accepted
+  assert.deepEqual(checkDay(day({ ...finGood, perSource: null }), fin), []) // null is accepted
+  // but a list that is given has to cover the story's articles: an empty list does not
   assert.match(checkDay(day({ ...finGood, perSource: [] }), fin).join('\n'), /"perSource" is missing 2 of the story's articles/)
   for (const bad of ['SBS: -0.4', { url: A, outlet: 'SBS News', sentiment: 0 }, 7]) {
     assert.match(checkDay(day({ ...finGood, perSource: bad }), fin).join('\n'), /"perSource" must be a list of up to 30/)

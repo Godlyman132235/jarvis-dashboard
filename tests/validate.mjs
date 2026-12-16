@@ -37,6 +37,7 @@ export const MAP = [
   { file: 'widget.json',              schema: 'widget' },
   { dir:  'market/history',           schema: 'market.history' },
   { dir:  'news/summaries',           schema: 'news.summaries.day' },
+  { dir:  'news/scores',              schema: 'news.scores.day', optional: true }, // Claude's read of each article (jobs/scores.mjs)
   { dir:  'map/layers',               schema: 'map.layer', optional: true },
   { file: 'map/meta.json',            schema: 'map.meta', optional: true },
   { file: 'research/stocks.json',     schema: 'research.stocks', optional: true }, // daily research job (Step 6)

@@ -15,6 +15,7 @@ import stories from '../../schemas/news.stories.schema.json'
 import newsMeta from '../../schemas/news.meta.schema.json'
 import summary from '../../schemas/news.summary.schema.json'
 import summaryDay from '../../schemas/news.summaries.day.schema.json'
+import scoresDay from '../../schemas/news.scores.day.schema.json'
 import mapLayer from '../../schemas/map.layer.schema.json'
 import mapMeta from '../../schemas/map.meta.schema.json'
 import widget from '../../schemas/widget.schema.json'
@@ -31,7 +32,7 @@ import type { Validator } from './github'
 
 const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true })
 addFormats(ajv)
-for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, mapLayer, mapMeta, widget, quotes, fx, history, top20, alertSettings, alertState, terms, remindersQueue, research]) ajv.addSchema(s)
+for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, scoresDay, mapLayer, mapMeta, widget, quotes, fx, history, top20, alertSettings, alertState, terms, remindersQueue, research]) ajv.addSchema(s)
 
 const BY_PATH: Record<string, string> = {
   'todos/items.json': 'todos.items',
@@ -57,7 +58,7 @@ const BY_PATH: Record<string, string> = {
 }
 
 export const validate: Validator = (path, data) => {
-  const id = BY_PATH[path] ?? (path.startsWith('requests/') ? 'requests.request' : path.startsWith('news/summaries/') ? 'news.summaries.day' : /^map\/layers\/[a-z]+\.geojson$/.test(path) ? 'map.layer' : path.startsWith('market/history/') ? 'market.history' : null)
+  const id = BY_PATH[path] ?? (path.startsWith('requests/') ? 'requests.request' : path.startsWith('news/summaries/') ? 'news.summaries.day' : path.startsWith('news/scores/') ? 'news.scores.day' : /^map\/layers\/[a-z]+\.geojson$/.test(path) ? 'map.layer' : path.startsWith('market/history/') ? 'market.history' : null)
   if (!id) return null
   const v = ajv.getSchema(id)!
   return v(data) ? null : `${path} would break its format (${ajv.errorsText(v.errors, { separator: '; ' })}).`

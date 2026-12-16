@@ -1,5 +1,5 @@
 #!/bin/bash
-# Saves the reminders timer's two secrets on Cloudflare under the right names (Part 2c).
+# Saves the reminders timer's three secrets on Cloudflare under the right names (Part 2c).
 # Run it in the Mac Terminal app:  cd ~/Developer/jarvis-dashboard/worker-cron && npm run secrets
 # It asks for each value (hidden while you paste), checks it looks right, then sends it to
 # Cloudflare through stdin, so the value never becomes a secret's name and never shows on screen.
@@ -60,6 +60,10 @@ while :; do
   need DISCORD_WEBHOOK_URL_2 "$V" && break
 done
 save DISCORD_WEBHOOK_URL_2 "$V" address; unset V
+
+# optional: without it the news job falls back to GitHub's own (often late) schedule
+V="$(ask 'Paste the NEWS TIMER GitHub token, the one named jarvis-news-timer (starts with github_pat_), then press Return:' '^github_pat_[A-Za-z0-9_]{20,}$' 'github_pat_')"
+save JARVIS_ACTIONS_TOKEN "$V" token; unset V
 
 echo
 echo "Secrets now on Cloudflare (names only):"

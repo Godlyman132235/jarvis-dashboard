@@ -18,7 +18,8 @@ to the originals, badges (Confirmed, Single-source, Blind spot, Opinion).
 
 **Summary task:** write the cloud task prompt in `jobs/summaries-prompt.md` (<=40 lines;
 neutral, sourced, "claimed / according to" kept; JSON out; skip stories already
-summarised). **Runs once a day at 07:00 Perth, one batched run: ~25–30 long summaries
+summarised). **Since 16 Dec 2026: twice a day, about 07:07 and 13:37 Perth, and it first scores every new
+article for both bars (`jobs/scores.mjs`, `news/scores/`).** Before: **once a day at 07:00 Perth, one batched run: ~25–30 long summaries
 (top stories across sections + anything about holdings/watchlist), short summaries for
 the rest from feed descriptions. Keep output compact to limit Pro usage (B7).**
 Before summaries exist, show the feed's own description.
