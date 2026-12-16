@@ -38,6 +38,18 @@ Days-of-week pills, tick today, streak, 7-day dot grid. Missed only on scheduled
   the day header). Filter the view by pin. Manage pins in Settings → Schedule.
 - Theme FullCalendar with our CSS variables (no default blue).
 
+## School timetable (repeats; in the app itself; docs/spec/phase-3.md wins on detail)
+- Sahaj's timetable repeats, and he wants the **repeat feature in the app**, not a one-off
+  import. Build a "Repeating timetable" in Settings → Schedule: a set of blocks with a
+  cycle (**1-week or 2-week**, his choice; week A/B labels for 2-week), a start date and
+  an end date, plus **term dates** with holiday gaps. Blocks are generated from it, marked
+  `source:"routine"`, and editing one asks "just this one or all of them?".
+- 2027 school starts **Mon 2 Feb 2027**. Term dates come from Sahaj (ask once, store them in
+  `schedule/terms.json`); school quiet hours for alerts follow these terms (B1.5).
+- Optional fill-in: Claude Code can read the Reconnect timetable with the Reconnect
+  connector and pre-fill the repeating timetable for Sahaj to check. Never overwrite blocks
+  he edited by hand.
+
 ## Today strip (home)
 06:00–23:00, red now-line moving each minute, auto-scroll to now, current block
 highlighted with "until 15:05", pins shown as small icons.

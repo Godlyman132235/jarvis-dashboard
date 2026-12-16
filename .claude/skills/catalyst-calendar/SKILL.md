@@ -3,6 +3,21 @@ name: catalyst-calendar
 description: Build and maintain a calendar of upcoming catalysts across a coverage universe — earnings dates, conferences, product launches, regulatory decisions, and macro events. Helps prioritize attention and position ahead of events. Triggers on "catalyst calendar", "upcoming events", "what's coming up", "earnings calendar", "event calendar", or "catalyst tracker".
 ---
 
+> **Jarvis house rules (override anything below).** This skill was written for banks with
+> paid data; here it serves Sahaj, a student heading toward investment banking.
+> - **Ask first:** if Sahaj hasn't said, ask "Summary or full report?" Summary = one screen
+>   (≤150 words + a key-numbers table). Full report only when he picks it.
+> - **Free data only:** Yahoo (via our Worker), SEC EDGAR, Alpha Vantage, FRED, OpenBB,
+>   company filings and IR pages, ASX announcements. If a figure needs a paid source
+>   (FactSet, Bloomberg, S&P CapIQ), say `[NO DATA: paid source]` instead.
+> - **Research, never advice:** no buy/sell/hold, price targets or position sizes. End with
+>   "Research only. Not financial advice."
+> - **Never one-sided:** always give the bull case *and* the bear case (and the main
+>   disagreement between analysts), in proportion to the evidence.
+> - **Finance terms are fine, explained in brackets the first time**, e.g. "EPS (earnings per
+>   share: profit divided by the number of shares)".
+> - Every number has a source and a date (market-data-integrity skill).
+
 # Catalyst Calendar
 
 ## Workflow

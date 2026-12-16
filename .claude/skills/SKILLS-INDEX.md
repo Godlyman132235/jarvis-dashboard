@@ -23,14 +23,19 @@ number, and free only.
 | **World map** (Phase 6: layers, pins, hotspots, chokepoints) | world-map (project skill with verified sources), maplibre-tile-sources, maplibre-source-wiring, maplibre-cartography, maplibre-fonts-glyphs (MIT, from maplibre/maplibre-agent-skills, installed 26 Nov 2026), frontend-design, dataviz | context7 (MapLibre docs), cloudflare-docs (Worker route) | USGS, GDACS, NASA EONET, NWS, IODA, GDELT files, adsb.lol, Wikidata, OFAC, IMF PortWatch, OpenFreeMap (see world-map) |
 | **Schedule** (Google-Calendar-like, colours, pins) | schedule-todo-ui | context7 (FullCalendar docs) | own data in jarvis-data |
 | **To-do** (Todoist-like, fully customisable) and **habits** | schedule-todo-ui | Todoist connector only for the one-off import | own data in jarvis-data |
-| **jarvis-mcp** (link to Roamies) | mcp-builder | n/a | n/a |
+| **jarvis-mcp** (link to Roamies) | jarvis-mcp, mcp-builder, jarvis-data | n/a | n/a |
+| **Jarvis / Roamies changes** (Phase 9) | roamies-upgrade, jarvis-mcp | n/a | n/a |
 | **Testing and wrap-up** | webapp-testing, finish-step | playwright | n/a |
 | **Session start** | start-phase | n/a | n/a |
+| **Any read/write of jarvis-data** (app, Jarvis, jobs) | jarvis-data | n/a | n/a |
 
 ## Every skill in this folder
 
 | Skill | Made by | Purpose |
 |---|---|---|
+| jarvis-data | Custom | Data store rules: merge by id, schemas first, Perth time, offline queue, snapshot.md |
+| jarvis-mcp | Custom | Jarvis tools for to-dos/habits/requests; how Jarvis asks follow-up questions |
+| roamies-upgrade | Custom | Jarvis memory, fewer Allow prompts, fewer tokens, casual voice (phase-9.md wins on detail) |
 | start-phase | Custom | `/start-phase`: pull, read plan, 8-line plan, wait for go |
 | finish-step | Custom | `/finish-step`: tests, screenshots, reviews, commit, build log, Sahaj's checks |
 | frontend-design | Anthropic (Apache-2.0) | Distinctive, non-generic UI |
@@ -49,8 +54,9 @@ number, and free only.
 | mcp-builder | Anthropic (Apache-2.0) | Building jarvis-mcp well |
 | webapp-testing | Anthropic (Apache-2.0) | Click-through tests in a real browser |
 
-The Anthropic financial-services skills were written for banks with paid data. Here
-they must use only the free sources above, and output research, not buy/sell advice.
+The Anthropic financial-services skills were written for banks with paid data. Each now
+starts with a "Jarvis house rules" block: ask summary or full report, free data only,
+research not advice, bull and bear sides, finance terms explained in brackets.
 
 ## MCPs: what they are and how to add them (Sahaj does this once)
 
