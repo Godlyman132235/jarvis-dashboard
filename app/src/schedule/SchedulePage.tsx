@@ -7,6 +7,7 @@ import pulseTheme from '@fullcalendar/react/themes/pulse'
 import timeGridPlugin from '@fullcalendar/react/timegrid'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { FEATURES } from '../edition'
 import { addDays, DAY_LONG, DAY_SHORT, prettyTime, timeRange, todayPerth, weekday } from '../lib/dates'
 import { expandRepeats, hmToMin, iso, minToHm, ms, occurrenceRef, startOfWeek, toPerthIso, wall } from '../lib/schedule'
 import { addMark, applyStandardWeek, deleteBlock, deleteMark, isSeriesOccurrence, moveRoutine, restoreBlocks, saveStandardWeek, topUpRoutine, updateBlock, useStore, type Scope } from '../lib/store'
@@ -429,7 +430,7 @@ export function SchedulePage() {
           )}
         </div>
         <p className="mt-2 mb-0 text-[11.5px] text-faint">
-          Drag on empty time to add. Drag a block to move it, its bottom edge to resize. Faded, striped blocks are your routine: dragging one changes it for every week from then on.
+          Drag on empty time to add. Drag a block to move it, its bottom edge to resize.{FEATURES.routine && ' Faded, striped blocks are your routine: dragging one changes it for every week from then on.'}
           <span className="hidden lg:inline"> Keys: c new, t today, j/k next/previous, d/w/m view, z undo, Delete removes the open block.</span>
         </p>
       </div>
@@ -449,7 +450,7 @@ export function SchedulePage() {
               <section aria-labelledby="std-h">
                 <h3 id="std-h" className="m-0 text-[14px] font-medium">Standard week</h3>
                 <p className="mt-1 mb-3 text-[12.5px] text-mute">
-                  {template.length ? `${template.length} block${template.length === 1 ? '' : 's'} saved.` : 'Not saved yet.'} Routine is always added for you.
+                  {template.length ? `${template.length} block${template.length === 1 ? '' : 's'} saved.` : 'Not saved yet.'}{FEATURES.routine && ' Routine is always added for you.'}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button className="btn min-h-8! text-[12.5px]" onClick={() => {
