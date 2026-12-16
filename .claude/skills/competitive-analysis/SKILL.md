@@ -3,6 +3,21 @@ name: competitive-analysis
 description: Framework for building competitive landscape decks — market positioning, competitor deep-dives, comparative analysis, strategic synthesis. Use when the user asks for a competitive landscape, competitor analysis, peer comparison, market positioning assessment, strategic review, or investment memo deck. Also triggers on "who are the competitors to X", "benchmark X against peers", "build a market map", or any request to systematically evaluate competitive dynamics across an industry.
 ---
 
+> **Jarvis house rules (override anything below).** This skill was written for banks with
+> paid data; here it serves Sahaj, a student heading toward investment banking.
+> - **Ask first:** if Sahaj hasn't said, ask "Summary or full report?" Summary = one screen
+>   (≤150 words + a key-numbers table). Full report only when he picks it.
+> - **Free data only:** Yahoo (via our Worker), SEC EDGAR, Alpha Vantage, FRED, OpenBB,
+>   company filings and IR pages, ASX announcements. If a figure needs a paid source
+>   (FactSet, Bloomberg, S&P CapIQ), say `[NO DATA: paid source]` instead.
+> - **Research, never advice:** no buy/sell/hold, price targets or position sizes. End with
+>   "Research only. Not financial advice."
+> - **Never one-sided:** always give the bull case *and* the bear case (and the main
+>   disagreement between analysts), in proportion to the evidence.
+> - **Finance terms are fine, explained in brackets the first time**, e.g. "EPS (earnings per
+>   share: profit divided by the number of shares)".
+> - Every number has a source and a date (market-data-integrity skill).
+
 # Competitive Landscape Mapping
 
 Build a complete competitive analysis deck. This is a two-phase process: gather requirements and get outline approval first, then build.

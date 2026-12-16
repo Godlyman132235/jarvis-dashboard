@@ -50,10 +50,12 @@ when the task matches. Quick map:
 | Statements, estimates, ownership, supply chain, private cos | company-research (+ openbb, sec-edgar, alphavantage MCPs) |
 | Written research for Sahaj | earnings-preview, earnings-analysis, thesis-tracker, catalyst-calendar, competitive-analysis, sector-overview |
 | To-do, habits, schedule (pins, colours), Today strip | schedule-todo-ui |
-| jarvis-mcp (phase 2+) | mcp-builder |
+| jarvis-mcp (phase 2+) | jarvis-mcp, mcp-builder |
+| Any jarvis-data read/write | jarvis-data |
 | World map (phase 6) | world-map + maplibre-* skills |
 | Discord alerts and reminders (phase 7) | discord-pings + workers-best-practices, wrangler |
 | Mac app, menu bar, widgets, status board (phase 8) | tauri-v2 + mac-app-widgets; guides in docs/ for Sahaj |
+| Roamies / Jarvis (phase 9) | roamies-upgrade |
 | Testing the app in a browser | webapp-testing |
 | Start a session / end a sub-step | /start-phase, /finish-step |
 - Library code (React, Vite, Tailwind, Tauri 2, Lightweight Charts, FullCalendar,

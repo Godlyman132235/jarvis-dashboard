@@ -3,6 +3,22 @@ name: earnings-analysis
 description: Create professional equity research earnings update reports (8-12 pages, 3,000-5,000 words) analyzing quarterly results for companies already under coverage. Fast-turnaround format focusing on beat/miss analysis, key metrics, updated estimates, and revised thesis. Includes 1-3 summary tables and 8-12 charts. Use when user requests "earnings update", "quarterly update", "earnings analysis", "Q1/Q2/Q3/Q4 results", or post-earnings report.
 ---
 
+> **Jarvis house rules (override anything below).** This skill was written for banks with
+> paid data; here it serves Sahaj, a student heading toward investment banking.
+> - **Ask first:** if Sahaj hasn't said, ask "Summary or full report?" Summary = one screen
+>   (≤150 words + a key-numbers table). Full report only when he picks it.
+> - **Free data only:** Yahoo (via our Worker), SEC EDGAR, Alpha Vantage, FRED, OpenBB,
+>   company filings and IR pages, ASX announcements. If a figure needs a paid source
+>   (FactSet, Bloomberg, S&P CapIQ), say `[NO DATA: paid source]` instead.
+> - **Research, never advice:** no buy/sell/hold, price targets or position sizes. End with
+>   "Research only. Not financial advice."
+> - **Never one-sided:** always give the bull case *and* the bear case (and the main
+>   disagreement between analysts), in proportion to the evidence.
+> - **Finance terms are fine, explained in brackets the first time**, e.g. "EPS (earnings per
+>   share: profit divided by the number of shares)".
+> - Every number has a source and a date (market-data-integrity skill).
+> - **Save tokens:** read the `references/` files only after Sahaj picks the full report.
+
 # Equity Research Earnings Update
 
 Create professional **EARNINGS UPDATE REPORTS** analyzing quarterly results for companies already under coverage, following institutional standards (JPMorgan, Goldman Sachs, Morgan Stanley format).
