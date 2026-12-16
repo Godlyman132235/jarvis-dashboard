@@ -138,25 +138,30 @@ export function TickerTape({ onOpen, covered = false, slim = false, className = 
   const copies = still ? 1 : reps * 2
   return (
     <section aria-label="Stock ticker: today's change" data-slim={slim || undefined} className={`group/tape flex min-w-0 shrink-0 overflow-hidden rounded-[10px] border border-rule bg-[#08111a] ${className}`}>
-      <div
-        ref={box}
-        onPointerEnter={() => setHeld(true)}
-        onPointerLeave={() => setHeld(false)}
-        onPointerCancel={() => setHeld(false)}
-        onFocus={onFocus}
-        onBlur={() => setFocused(false)}
-        className={`scroll-quiet min-w-0 flex-1 ${still || paused ? 'overflow-x-auto' : 'overflow-x-hidden'}`}
-      >
-        <div ref={track} className="relative flex w-max">
-          {Array.from({ length: copies }, (_, c) => (
-            <ul key={c} aria-hidden={c > 0 || undefined} className="m-0 flex shrink-0 list-none p-0">
-              {items.map((item) => {
-                const m = lineMarket(item.symbol)
-                return <Item key={item.symbol} item={item} state={m && markets[m]} copy={c > 0} onOpen={onOpen} />
-              })}
-            </ul>
-          ))}
+      <div className="relative flex min-w-0 flex-1">
+        <div
+          ref={box}
+          onPointerEnter={() => setHeld(true)}
+          onPointerLeave={() => setHeld(false)}
+          onPointerCancel={() => setHeld(false)}
+          onFocus={onFocus}
+          onBlur={() => setFocused(false)}
+          className={`scroll-quiet min-w-0 flex-1 ${still || paused ? 'overflow-x-auto' : 'overflow-x-hidden'}`}
+        >
+          <div ref={track} className="relative flex w-max">
+            {Array.from({ length: copies }, (_, c) => (
+              <ul key={c} aria-hidden={c > 0 || undefined} className="m-0 flex shrink-0 list-none p-0">
+                {items.map((item) => {
+                  const m = lineMarket(item.symbol)
+                  return <Item key={item.symbol} item={item} state={m && markets[m]} copy={c > 0} onOpen={onOpen} />
+                })}
+              </ul>
+            ))}
+          </div>
         </div>
+        {/* a number slides out softly at each end instead of being sliced in half */}
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-[#08111a] to-transparent" />
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-[#08111a] to-transparent" />
       </div>
       {!still && (
         <button onClick={() => setPaused(!paused)} aria-label={paused ? 'Play the stock ticker' : 'Pause the stock ticker'} title={paused ? 'Play' : 'Pause'}

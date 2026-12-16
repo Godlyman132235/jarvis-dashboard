@@ -9,6 +9,7 @@ import {
   HistogramSeries,
   LineSeries,
   LineStyle,
+  type AutoscaleInfoProvider,
   type IChartApi,
   type IPriceLine,
   type ISeriesApi,
@@ -18,7 +19,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts'
 import { useEffect, useRef, useState } from 'react'
-import { percentStep, percentTicks } from './axis'
+import { percentRange, percentStep, percentTicks } from './axis'
 import { splitRuns } from './chartRuns'
 import { pointAt } from './hover'
 
@@ -107,7 +108,7 @@ export function Chart({
       grid: { vertLines: { color: 'rgba(38,40,56,0.45)' }, horzLines: { color: 'rgba(38,40,56,0.6)' } },
       // the top margin keeps lines clear of the Zoom button
       // entireTextOnly: a label that would be cut in half at the top or bottom edge is left out
-      rightPriceScale: { borderColor: '#12303d', entireTextOnly: true, scaleMargins: { top: typeof height === 'number' ? Math.max(0.08, 32 / height) : 0.16, bottom: 0.08 } },
+      rightPriceScale: { borderColor: '#12303d', entireTextOnly: true, tickMarkDensity: height === '100%' ? 1.5 : 2.5, scaleMargins: { top: typeof height === 'number' ? Math.max(0.08, 32 / height) : 0.04, bottom: height === '100%' ? 0.02 : 0.08 } },
       timeScale: { borderColor: '#12303d', rightOffset: 4, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
       crosshair: { mode: CrosshairMode.Normal, vertLine: { color: '#4d6a77', labelBackgroundColor: '#12303d' }, horzLine: { visible: false, labelVisible: false } },
       localization: { locale: 'en-AU', timeFormatter: (t: Time) => fFull.format(toDate(t)) },
@@ -183,7 +184,13 @@ export function Chart({
           ? (v: number) => `${v.toFixed(1)}×`
           : (v: number) => v.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: v < 1 ? 4 : 2 })
     const step = mode === 'percent' && !zoom ? percentStep(lines) : 0.01 // zoomed in, the scale may need decimals
-    const ticks = (v: readonly number[]) => percentTicks(v)
+    const ticks = (v: readonly number[]) => percentTicks(v, step)
+    // room for half a label above and below, so the end labels are never cut (zoomed in, the chart fits the lines)
+    const fit: AutoscaleInfoProvider = (base) => {
+      const b = base()
+      if (mode !== 'percent' || zoom || !b?.priceRange) return b
+      return { priceRange: percentRange(b.priceRange.minValue, b.priceRange.maxValue, step), margins: { above: 8, below: 8 } }
+    }
     const live = new Set(lines.map((l) => l.id))
     const drop = (s: ISeriesApi<'Line'>) => {
       c.removeSeries(s)
@@ -214,6 +221,7 @@ export function Chart({
           lastValueVisible: endLabels && last,
           crosshairMarkerRadius: 3,
           priceFormat: { type: 'custom' as const, formatter: fmt, minMove: step, tickmarksFormatter: mode === 'percent' ? ticks : undefined },
+          autoscaleInfoProvider: fit,
           pointMarkersVisible: l.gaps !== undefined,
           pointMarkersRadius: 2.5,
           lineVisible: l.gaps === undefined || run.length > 1, // a lone point is just its dot

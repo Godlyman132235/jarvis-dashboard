@@ -63,7 +63,7 @@ export function Performance({ range, setRange, height = 380, compact = false, on
       )}
       <div className={compact ? 'pb-1.5' : 'px-3 pt-2'}>
         <p className="m-0 pb-1 text-[10.5px] text-faint" aria-live="off">
-          {hoverT === null && compact ? `${status ? `${status}. ` : ''}Times in Perth.` : hoverT === null ? `Latest price of each line, at its own time (Perth).${status ? ` ${status}.` : ''} Hover the chart for any moment.` : timeLabel(hoverT, b.intraday)}
+          {hoverT === null && compact ? `${status ? `${status} ` : ''}(Perth)` : hoverT === null ? `Latest price of each line, at its own time (Perth).${status ? ` ${status}.` : ''} Hover the chart for any moment.` : timeLabel(hoverT, b.intraday)}
         </p>
         {[
           { key: 'bench', title: compact ? 'Benchmarks' : 'Benchmarks (market indexes)', rows: legend.filter((l) => l.id.startsWith('^')) },

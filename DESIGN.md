@@ -323,7 +323,7 @@ outline.
   rolls to the new value.
 - **Stock ticker** (top of the Portfolio page, and a slimmer row at the top of the home Portfolio card): benchmarks, then holdings, then AUD/USD, right to left at 20px a
   second in a seamless loop. Holds still under the pointer or a finger; has a Pause button; stops with
-  other ambient motion; with Reduce motion it is a row to swipe. Hard edges, no fade.
+  other ambient motion; with Reduce motion it is a row to swipe. Numbers fade out over the last 24px at each end.
 - Every figure shows its source and time. Missing values show `[NO DATA: reason]` and stale
   ones show a Warn tag.
 

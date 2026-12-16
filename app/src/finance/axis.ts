@@ -13,12 +13,24 @@ export function percentStep(lines: { data: { value: number }[] }[]): number {
   return spread >= 2 ? 1 : spread >= 1 ? 0.5 : spread >= 0.2 ? 0.1 : 0.01
 }
 
-/** All the scale's labels together, with only the decimals they need: +2%, 0%, −2% or +0.5%, 0.0%, −0.5%. */
-export function percentTicks(values: readonly number[]): string[] {
+/**
+ * All the scale's labels together, with only the decimals they need: +2%, 0%, −2% or +0.5%, 0.0%, −0.5%.
+ * On a whole-number scale (step 1) the chart may still draw a line at 2.5: that line gets no label.
+ */
+export function percentTicks(values: readonly number[], step = 0.01): string[] {
   const whole = (dp: number) => values.every((v) => Math.abs(v * 10 ** dp - Math.round(v * 10 ** dp)) < 1e-6)
-  const dp = whole(0) ? 0 : whole(1) ? 1 : 2
+  const dp = step >= 1 || whole(0) ? 0 : whole(1) ? 1 : 2
   return values.map((v) => {
+    if (step >= 1 && Math.abs(v - Math.round(v)) > 1e-6) return ''
     const n = Math.abs(v).toFixed(dp)
     return `${Number(n) === 0 ? '' : v > 0 ? '+' : '−'}${n}%`
   })
+}
+
+/** The scale's ends moved out to the next label, so the top and bottom labels are there and fit whole. */
+export function percentRange(min: number, max: number, step: number): { minValue: number; maxValue: number } {
+  // the tiny nudge keeps 2.0000000001 from asking for a whole extra step
+  const lo = Math.floor(min / step + 1e-6) * step
+  const hi = Math.ceil(max / step - 1e-6) * step
+  return { minValue: lo, maxValue: hi > lo ? hi : lo + step }
 }
