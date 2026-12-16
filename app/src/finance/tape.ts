@@ -31,7 +31,7 @@ export function tapeStatus(q: Pick<Quote, 'stale' | 'delayed'>, open: boolean | 
 /** One pass of the animation at playback rate 1. The rate is set from the real width, so the speed is the same for 4 stocks or 40. */
 export const LOOP_MS = 60_000
 /** Calm enough to read, in pixels a second. */
-export const SPEED = 40
+export const SPEED = 20
 
 /** How many times the list repeats in each half of the track, so a short list still fills a wide screen. */
 export function repeats(box: number, group: number): number {

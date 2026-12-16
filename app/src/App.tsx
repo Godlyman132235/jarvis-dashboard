@@ -36,7 +36,7 @@ import { riseGroup } from './ui/motion'
 import { ToastHost } from './ui/Toast'
 import { useMorphId, useReducedMotionSafe } from './ui/motion'
 import { AskJarvis } from './ask/AskJarvis'
-import { APP_NAME, FEATURES } from './edition'
+import { FEATURES, HEADER_NAME } from './edition'
 import { Core } from './ui/Core'
 
 const TITLES: Record<PageId, string> = {
@@ -94,7 +94,7 @@ function TopBar() {
       <div className="min-w-0">
         <h1 className="hud m-0 flex items-center gap-2.5 text-[19px] leading-none tracking-[0.28em] text-ice [text-shadow:0_0_18px_rgb(28_203_232/0.45)]">
           <Core size={22} />
-          {APP_NAME}
+          {HEADER_NAME}
         </h1>
         <p className="readout m-0 mt-1.5 truncate">{longDatePerth()}</p>
       </div>

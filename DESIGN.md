@@ -321,7 +321,7 @@ outline.
 - **Rings:** progress rings filled with the Arc-to-Arc Hot gradient over a Teal track.
 - **Big numbers:** Display number plus a muted label. A change pulses the number once, then it
   rolls to the new value.
-- **Stock ticker** (top of the Portfolio page, and a slimmer row at the top of the home Portfolio card): benchmarks, then holdings, then AUD/USD, right to left at 40px a
+- **Stock ticker** (top of the Portfolio page, and a slimmer row at the top of the home Portfolio card): benchmarks, then holdings, then AUD/USD, right to left at 20px a
   second in a seamless loop. Holds still under the pointer or a finger; has a Pause button; stops with
   other ambient motion; with Reduce motion it is a row to swipe. Hard edges, no fade.
 - Every figure shows its source and time. Missing values show `[NO DATA: reason]` and stale

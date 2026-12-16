@@ -18,6 +18,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts'
 import { useEffect, useRef, useState } from 'react'
+import { percentStep, percentTicks } from './axis'
 import { splitRuns } from './chartRuns'
 import { pointAt } from './hover'
 
@@ -105,7 +106,8 @@ export function Chart({
       layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: '#93adb8', fontFamily: "'IBM Plex Mono', ui-monospace, monospace", fontSize: 11, attributionLogo: false },
       grid: { vertLines: { color: 'rgba(38,40,56,0.45)' }, horzLines: { color: 'rgba(38,40,56,0.6)' } },
       // the top margin keeps lines clear of the Zoom button
-      rightPriceScale: { borderColor: '#12303d', scaleMargins: { top: typeof height === 'number' ? Math.max(0.08, 32 / height) : 0.16, bottom: 0.08 } },
+      // entireTextOnly: a label that would be cut in half at the top or bottom edge is left out
+      rightPriceScale: { borderColor: '#12303d', entireTextOnly: true, scaleMargins: { top: typeof height === 'number' ? Math.max(0.08, 32 / height) : 0.16, bottom: 0.08 } },
       timeScale: { borderColor: '#12303d', rightOffset: 4, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
       crosshair: { mode: CrosshairMode.Normal, vertLine: { color: '#4d6a77', labelBackgroundColor: '#12303d' }, horzLine: { visible: false, labelVisible: false } },
       localization: { locale: 'en-AU', timeFormatter: (t: Time) => fFull.format(toDate(t)) },
@@ -180,6 +182,8 @@ export function Chart({
         : mode === 'ratio'
           ? (v: number) => `${v.toFixed(1)}×`
           : (v: number) => v.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: v < 1 ? 4 : 2 })
+    const step = mode === 'percent' && !zoom ? percentStep(lines) : 0.01 // zoomed in, the scale may need decimals
+    const ticks = (v: readonly number[]) => percentTicks(v)
     const live = new Set(lines.map((l) => l.id))
     const drop = (s: ISeriesApi<'Line'>) => {
       c.removeSeries(s)
@@ -209,7 +213,7 @@ export function Chart({
           // small charts: the legend above lists every value; stacked axis tags overlapped and clipped
           lastValueVisible: endLabels && last,
           crosshairMarkerRadius: 3,
-          priceFormat: { type: 'custom' as const, formatter: fmt, minMove: 0.01 },
+          priceFormat: { type: 'custom' as const, formatter: fmt, minMove: step, tickmarksFormatter: mode === 'percent' ? ticks : undefined },
           pointMarkersVisible: l.gaps !== undefined,
           pointMarkersRadius: 2.5,
           lineVisible: l.gaps === undefined || run.length > 1, // a lone point is just its dot
@@ -241,7 +245,7 @@ export function Chart({
       c.timeScale().fitContent()
       fitted.current = key
     }
-  }, [lines, mode, volume, endLabels])
+  }, [lines, mode, volume, endLabels, zoom])
 
   useEffect(() => {
     for (const l of lines) {
