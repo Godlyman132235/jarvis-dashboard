@@ -38,7 +38,7 @@ vi.mock('../lib/live', () => ({ useQuote: (symbol: string) => h.quotes.get(symbo
 vi.mock('../lib/store', () => ({ useStore: <T,>(select: (s: { lots: { ticker: string }[] }) => T) => select({ lots: h.lots }) }))
 vi.mock('../ui/motion', async (orig) => ({
   ...(await orig<typeof import('../ui/motion')>()),
-  useAmbient: () => true,
+  usePageVisible: () => true,
   useReduceMotionLive: () => false,
 }))
 vi.mock('../news/data', () => ({ useNews: () => ({ stories: [] }), usePickedTicker: () => null, pickTicker: () => {} }))

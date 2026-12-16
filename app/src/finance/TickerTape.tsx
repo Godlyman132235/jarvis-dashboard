@@ -2,13 +2,14 @@
 // holding with today's change, moving right to left in an endless loop like an exchange's board.
 // The track is two identical halves moved by -50% and repeated (a Web Animation on transform only, so
 // the graphics chip runs it). It holds still under the pointer or a finger, while a key has focus in it,
-// with its Pause button, and whenever ambient motion stops (useAmbient). Reduce motion: a row to swipe.
+// with its Pause button, and while nobody can see it (window hidden, or a page on top). Unlike other ambient motion it keeps going
+// when another window or screen is in use: it is there to be glanced at (Sahaj, 16 Dec 2026). Reduce motion: a row to swipe.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useQuote } from '../lib/live'
 import { asOfLabel } from '../lib/market'
 import { useStore } from '../lib/store'
 import { Pause, Play } from '../ui/icons'
-import { useAmbient, useReduceMotionLive } from '../ui/motion'
+import { usePageVisible, useReduceMotionLive } from '../ui/motion'
 import { lineMarket, session, type Session } from './session'
 import { LOOP_MS, loopRate, repeats, resumeAt, tapeItems, tapeStatus, type TapeItem } from './tape'
 import { DelayedPill, LivePrice, Move, NoData, StalePill } from './ui'
@@ -65,7 +66,7 @@ export function TickerTape({ onOpen, covered = false, slim = false, className = 
   const lots = useStore((s) => s.lots)
   const items = useMemo(() => tapeItems(lots), [lots])
   const still = useReduceMotionLive()
-  const ambient = useAmbient()
+  const visible = usePageVisible()
   const paused = useSyncExternalStore(subscribePause, () => pausedNow, () => false)
   const [held, setHeld] = useState(false) // under the pointer or a finger
   const [focused, setFocused] = useState(false) // reached with the keyboard
@@ -73,7 +74,14 @@ export function TickerTape({ onOpen, covered = false, slim = false, className = 
   const box = useRef<HTMLDivElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const anim = useRef<Animation | null>(null)
-  const running = ambient && !covered && !paused && !held && !focused
+  const running = visible && !covered && !paused && !held && !focused
+
+  // leaving for another window or screen: the pointer is gone too, even if its last move was over the tape
+  useEffect(() => {
+    const gone = () => setHeld(false)
+    window.addEventListener('blur', gone)
+    return () => window.removeEventListener('blur', gone)
+  }, [])
 
   // open or closed, looked at again every minute
   const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60_000))
