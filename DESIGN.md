@@ -305,8 +305,10 @@ outline.
   dial with a travelling spark, the middle ring with a comet arc (Ice head, fading tail) turning
   the other way, a notched inner ring; an Ice centre and four ticks. Each ring is its own layer
   turned by a Web Animation (graphics chip, no per-frame script). An answer sends one ripple out.
-- **Battery:** all ambient motion (core idle, haze, particles, scan lines) stops when the window
-  is in the background or unused for 90 s (`useAmbient` in ui/motion.ts). The stock ticker is the one exception.
+- **When it moves:** all ambient motion (core, haze, particles, scan lines, stock ticker) keeps going while
+  another window or screen is in use, and stops only when the window is hidden (`useAmbient` in ui/motion.ts).
+  The lights that follow the mouse (cursor light, card edge) go out when the mouse leaves the window or
+  another window is in use (`onPointerGone`).
 - **Sizes:** 28px in the Ask bar, 22px in the header, and a static version for the app icon,
   the menu-bar icon, the Glance window and the widget.
 - **States:**

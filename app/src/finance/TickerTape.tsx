@@ -2,7 +2,7 @@
 // holding with today's change, moving right to left in an endless loop like an exchange's board.
 // The track is two identical halves moved by -50% and repeated (a Web Animation on transform only, so
 // the graphics chip runs it). It holds still under the pointer or a finger, while a key has focus in it,
-// with its Pause button, and while nobody can see it (window hidden, or a page on top). Unlike other ambient motion it keeps going
+// with its Pause button, and while nobody can see it (window hidden, or a page on top). Like all ambient motion it keeps going
 // when another window or screen is in use: it is there to be glanced at (Sahaj, 16 Dec 2026). Reduce motion: a row to swipe.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useQuote } from '../lib/live'

@@ -1,7 +1,7 @@
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { Expand } from './icons'
-import { glowAllowed, riseIn, scanTiming, stepGlow, useMorphId, type Point } from './motion'
+import { glowAllowed, onPointerGone, pointerLights, riseIn, scanTiming, stepGlow, useMorphId, type Point } from './motion'
 import type { PageId } from './nav'
 
 /** Home panels rise 12px from blurred to sharp as the page opens (ui/motion.ts). */
@@ -17,12 +17,27 @@ export function CardScan({ id }: { id: string }) {
  * The card edge light. Pointer moves only store the position; one requestAnimationFrame loop reads the
  * card's box once, eases the light toward the pointer and writes --mx/--my straight onto the element
  * (no React re-render). The loop stops as soon as the light has caught up. --glow-on fades in CSS.
+ * It goes out when the mouse leaves the card or the window, or another window is in use.
  * Off for touch / coarse pointers, small screens and reduced motion.
  */
 function useCardGlow(enabled: boolean) {
   const [on] = useState(() => enabled && glowAllowed())
-  const g = useRef({ el: null as HTMLElement | null, raf: 0, last: 0, cur: { x: 0, y: 0 } as Point, px: 0, py: 0, snap: true, leftAt: 0 })
-  useEffect(() => () => cancelAnimationFrame(g.current.raf), [])
+  const g = useRef({ el: null as HTMLElement | null, raf: 0, last: 0, cur: { x: 0, y: 0 } as Point, px: 0, py: 0, snap: true, leftAt: 0, lit: false })
+  const off = () => {
+    const s = g.current
+    if (!s.lit) return
+    s.lit = false
+    s.leftAt = performance.now()
+    s.el?.style.removeProperty('--glow-on') // back to the stylesheet value (0, or 1 while keyboard focus is inside)
+  }
+  useEffect(() => {
+    const s = g.current
+    const unwatch = on ? onPointerGone(off) : undefined
+    return () => {
+      unwatch?.()
+      cancelAnimationFrame(s.raf)
+    }
+  }, [on])
   if (!on) return {}
 
   const frame = (now: number) => {
@@ -45,27 +60,20 @@ function useCardGlow(enabled: boolean) {
     }
   }
   const track = (e: PointerEvent<HTMLElement>) => {
-    if (e.pointerType !== 'mouse') return false
+    if (!pointerLights(e)) return
     const s = g.current
     s.el = e.currentTarget
     s.px = e.clientX
     s.py = e.clientY
-    if (!s.raf) s.raf = requestAnimationFrame(frame)
-    return true
-  }
-  return {
-    onPointerEnter: (e: PointerEvent<HTMLElement>) => {
-      const s = g.current
+    if (!s.lit) {
+      s.lit = true
       // coming back while the light is still fading out: glide from where it is; otherwise appear under the pointer
       s.snap = performance.now() - s.leftAt > 450
-      if (track(e)) e.currentTarget.style.setProperty('--glow-on', '1')
-    },
-    onPointerMove: track,
-    onPointerLeave: (e: PointerEvent<HTMLElement>) => {
-      g.current.leftAt = performance.now()
-      e.currentTarget.style.removeProperty('--glow-on') // back to the stylesheet value (0, or 1 while keyboard focus is inside)
-    },
+      s.el.style.setProperty('--glow-on', '1')
+    }
+    if (!s.raf) s.raf = requestAnimationFrame(frame)
   }
+  return { onPointerEnter: track, onPointerMove: track, onPointerLeave: off }
 }
 
 interface Props {
