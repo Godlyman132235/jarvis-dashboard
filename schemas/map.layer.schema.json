@@ -1,0 +1,210 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "map.layer",
+  "title": "map/layers/{layer}.geojson — one map layer, ≤ 900 KB (Phase 6)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "features"
+  ],
+  "properties": {
+    "type": {
+      "const": "FeatureCollection"
+    },
+    "features": {
+      "type": "array",
+      "maxItems": 3000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "geometry",
+          "properties"
+        ],
+        "properties": {
+          "type": {
+            "const": "Feature"
+          },
+          "geometry": {
+            "type": "object",
+            "required": [
+              "type",
+              "coordinates"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "Point",
+                  "Polygon",
+                  "MultiPolygon"
+                ]
+              },
+              "coordinates": {
+                "type": "array"
+              }
+            }
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "layer",
+              "id",
+              "title",
+              "place",
+              "time",
+              "severity",
+              "source",
+              "sourceUrl",
+              "asOf"
+            ],
+            "properties": {
+              "layer": {
+                "enum": [
+                  "natural",
+                  "weather",
+                  "outages",
+                  "conflicts",
+                  "hotspots",
+                  "military",
+                  "bases",
+                  "nuclear",
+                  "sanctions",
+                  "waterways",
+                  "economic"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "place": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "time": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "severity": {
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3
+                ]
+              },
+              "value": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "unit": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 40
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "sourceUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^https?://"
+              },
+              "asOf": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "kind": {
+                "type": "string",
+                "maxLength": 30
+              },
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 400
+              },
+              "iso2": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[A-Z]{2}$"
+              },
+              "w": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "d1",
+                  "d2",
+                  "d7"
+                ],
+                "properties": {
+                  "d1": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "d2": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "d7": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "parts": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "description": "hotspots: the inputs of the score"
+              },
+              "stories": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "description": "ids of news stories at this place"
+              },
+              "importance": {
+                "enum": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "description": "importance.ts: our rule, not a fact"
+              },
+              "why": {
+                "type": "string",
+                "maxLength": 300
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

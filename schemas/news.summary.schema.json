@@ -1,26 +1,123 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "news.summary",
-  "title": "news/summaries/{id}.json",
+  "title": "news/summaries/{id}.json — written by the 07:00 Perth summary task",
   "type": "object",
   "additionalProperties": false,
-  "required": ["short","sources","written"],
+  "required": [
+    "short",
+    "sources",
+    "written"
+  ],
   "properties": {
-    "short": { "type": "string", "minLength": 1 },
-    "long": { "type": ["string","null"] },
+    "short": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "long": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 2500
+    },
+    "framing": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "left": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 300
+        },
+        "right": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 300
+        }
+      }
+    },
+    "sentiment": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": -1,
+      "maximum": 1,
+      "description": "finance only, when Alpha Vantage gave no score: \"Claude's read\""
+    },
+    "sentimentReason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 200
+    },
     "sources": {
       "type": "array",
       "minItems": 1,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["outlet","url"],
+        "required": [
+          "outlet",
+          "url"
+        ],
         "properties": {
-          "outlet": { "type": "string", "minLength": 1 },
-          "url": { "type": "string", "format": "uri" }
+          "outlet": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
         }
       }
     },
-    "written": { "type": "string", "format": "date-time" }
+    "written": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "perSource": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "maxItems": 30,
+      "description": "finance only, when Alpha Vantage gave no score: Claude's read of EACH article in the story (one dot per source on the bearish↔bullish bar), from its headline and description",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "url",
+          "outlet",
+          "sentiment"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "outlet": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sentiment": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          }
+        }
+      }
+    }
   }
 }

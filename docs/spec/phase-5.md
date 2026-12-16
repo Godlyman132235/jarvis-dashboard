@@ -27,6 +27,12 @@ Finance news column on the home screen is filtered to holdings / watchlist / eco
 clicking a chart line filters it to that ticker; news about a ticker shows a marker on
 its line.
 
+**Built 26 Nov 2026 (notes):** ratings from Media Bias/Fact Check pages read on 26 Nov 2026
+(50 outlets, 4 "Not rated", 7 listed as questionable: shown with a hollow dot, never counted
+toward Confirmed). Outlets with no working feed use a Google News search for their site.
+Hourly job: `.github/workflows/news.yml` (needs secret JARVIS_GITHUB_TOKEN; optional
+ALPHAVANTAGE_API_KEY). Summary task prompt: `jobs/summaries-prompt.md`.
+
 **Checks (Sahaj):**
 - [ ] a big story shows dots on both sides of centre on the left/right bar
 - [ ] a finance story shows a bearish/bullish dot with who scored it

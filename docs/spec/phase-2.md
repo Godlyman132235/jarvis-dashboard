@@ -14,3 +14,15 @@ Snapshot script v1 (to-dos + habits) → `snapshot.md`.
 **Checks (Sahaj):**
 - [ ] "Jarvis, add 'back up photos' to AI" appears in the app
 - [ ] a request typed in the app gets done when Jarvis next starts
+
+**Built 25 Nov 2026 (decisions from the vault Phase 2 Plan, section 6):**
+- `requests/<id>.json` = `{id, text, created, device, status: pending|done, doneAt, result}`, one file
+  per ask (schema `schemas/requests.request.schema.json`). The app always files a request; it never
+  calls Claude.
+- `jarvis-mcp` lives in `mcp/` (MCP SDK v2, stdio), token from the macOS Keychain item
+  `jarvis-mcp`/`github`. Read-only: `get_snapshot`, `list_todos`, `list_requests`. Every write is
+  validated against `schemas/` and re-reads before writing. Snapshot: `jobs/snapshot.ts`; write
+  tools refresh `snapshot.md`.
+- Cards: `docs/spec/cards.md`, validator `mcp/src/cards.ts`.
+- Roamies picks up requests when told "Jarvis, check my requests" (skill
+  `~/Roamies/Skills/jarvis-requests`). Automatic pickup at start needs the Phase 9 fork.

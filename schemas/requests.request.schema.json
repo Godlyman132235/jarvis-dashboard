@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "requests.request",
+  "title": "requests/<id>.json (one file per ask, so two devices never clash)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "text", "created", "device", "status"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^r[0-9a-z]{6,40}$" },
+    "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "created": { "type": "string", "format": "date-time" },
+    "device": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "status": { "enum": ["pending", "done"] },
+    "doneAt": { "type": ["string", "null"], "format": "date-time" },
+    "result": { "type": ["string", "null"], "maxLength": 500 }
+  }
+}

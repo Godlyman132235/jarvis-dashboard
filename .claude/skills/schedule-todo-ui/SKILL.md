@@ -38,7 +38,7 @@ Days-of-week pills, tick today, streak, 7-day dot grid. Missed only on scheduled
   the day header). Filter the view by pin. Manage pins in Settings → Schedule.
 - Theme FullCalendar with our CSS variables (no default blue).
 
-## School timetable (repeats; in the app itself)
+## School timetable (repeats; in the app itself; docs/spec/phase-3.md wins on detail)
 - Sahaj's timetable repeats, and he wants the **repeat feature in the app**, not a one-off
   import. Build a "Repeating timetable" in Settings → Schedule: a set of blocks with a
   cycle (**1-week or 2-week**, his choice; week A/B labels for 2-week), a start date and

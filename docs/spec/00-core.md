@@ -47,23 +47,31 @@ round 3 answers (22 Nov 2026, B7) folded in. This file plus the current
 | Schedule UI | FullCalendar (MIT core: timeGrid week/day, drag, resize, now-indicator) |
 | Map | MapLibre GL, free tiles (OpenFreeMap or Protomaps), GeoJSON layers |
 | Data | private repo `jarvis-data` via GitHub REST, fine-grained token per device; app re-reads before write, item-level merge, newest wins |
-| Hosting | Cloudflare Pages + free password lock (`functions/_middleware.js`, password in a Cloudflare secret, device remembered 400 days). **No Cloudflare Access / Zero Trust** (needs a card) |
-| Live prices | Cloudflare Worker proxying Yahoo Finance, 60 s cache |
+| Hosting | **Vercel Hobby** (free, no card, no paid features; moved from Cloudflare Pages 27 Nov 2026) + free password lock (`middleware.js` → `api/_lib/lock.js`, password and key in Vercel environment variables, device remembered 400 days). Address: `https://jarvis-dashboard-1389.vercel.app` (confirmed 29 Nov 2026) |
+| Live prices | Vercel function `api/price.js` (code in `api/_lib/proxy.js`) proxying Yahoo Finance, 60 s cache |
 | Jobs | GitHub Actions: prices every 30 min in ASX/US hours; news hourly 06:00–23:00 Perth; map layers daily; snapshot + `widget.json` after each job; habit check 18:00 Perth; **block/to-do pings every 5 min** |
 | Summaries | scheduled Claude Code cloud task, reads `news/stories.json`, writes `news/summaries/*.json`. **Once a day, 07:00 Perth**, one batched run: ~25–30 long summaries (top stories across sections + anything about holdings/watchlist), short summaries for the rest from feed descriptions. Compact JSON out, no repetition (Pro usage) |
 | Alerts | Discord webhook from Actions; alerts within 10 minutes bundled into one message |
-| Widget | Scriptable (iPhone, large size) reading `widget.json`; shown on Mac via macOS iPhone widgets |
+| Widget | Scriptable (iPhone, large size) reading `widget.json`; Mac: menu-bar item + Glance window (Tauri), iPhone widgets on Mac if it works (Phase 8) |
 | Jarvis | Roamies + `jarvis-mcp` (Node, stdio); fork in phase 9 |
 
 ## B3. Data (private repo `jarvis-data`)
 ```
-todos/items.json      [{id,title,desc,due,dueTime,priority:1-4,categories[],subtasks[],done,doneAt,created,updated}]
-habits/habits.json    [{id,name,days[0-6],remindAt:"18:00",created}]
+todos/items.json      [{id,title,desc,due,dueTime,priority:1-4,categories[],subtasks[],done,doneAt,created,updated,
+                       remind?:{time:"HH:MM"}|{before:min} (+ every?:15|30|60) | null}]
+                      remind missing = at dueTime if set (as before); null = no reminder; every = repeat until done (phase-7)
+habits/habits.json    [{id,name,days[0-6],remindAt:"HH:MM"|null (own time, null = none),remindEvery?:15|30|60|null,created}]
 habits/log.json       {"YYYY-MM-DD":[habitId]}
-schedule/blocks.json  [{id,title,category,start,end,source:"app|jarvis|reconnect|routine",templateId?,updated}]
+schedule/blocks.json  [{id,title,category,start,end,source:"app|jarvis|reconnect|routine",templateId?,color?,note?,pins[]?,
+                       allDay?,location?,remindMin?(min before; missing=5, null=none),
+                       repeat?:{freq:"daily|weekly",interval,byDay?[0-6],ends:{type:"never"}|{type:"until",date}|{type:"count",n},
+                                exdates?[date],tz:"Australia/Perth"}   (only on a series' first block),
+                       seriesId?,recurrenceId?(date)   (a detached exception of series seriesId),updated}]
+                      Repeats are stored once and expanded only for the window needed (lib/schedule.ts expandRepeats)
 schedule/template.json    standard week blocks
 schedule/categories.json  [{name,color}]  default: School, Study, Training, Work, Gym, Projects, Social, Rest (all editable)
 schedule/pins.json    [{id,name,icon,color,note}]  custom pins; blocks carry pins[] (B8)
+schedule/routine.json [{id,kind:"sleep|school|muaythai|work",weekday,from,startMin,endMin,updated}]  routine changed by dragging: from `from` on, that weekday's block uses these minutes after its own midnight (newest change wins)
 holdings/lots.json    [{id,ticker,exchange,date,units,price,fees,currency,source:"manual|cmc-email"}]
 watchlist.json        [{ticker|null,name,industry,listed:bool,tier:"major|emerging",note}]
 market/quotes.json, market/history/{ticker}.json, market/fx.json
@@ -72,10 +80,13 @@ news/outlets.json     [{name,url,feed,country,lean:-1.0..1.0|null,rater,raterLab
 news/stories.json     [{id,title,section,topic,articles[{outlet,url,time,headline,sentiment?,sentimentLabel?,sentimentBy?}],badges[],tickers[],geo?}]
                       finance articles: sentiment -1..1 bearish→bullish, sentimentBy alphavantage|claude (B8)
 news/summaries/{id}.json  {short,long,sources[],written}
+research/stocks.json  {built,avDate,avCalls,note,names:{TICKER:{overview?{fetched,source,sector,industry,eps,peTrailing,peForward,peg,beta,
+                       dividendPerShare,dividendYield,targetPrice,ratings,…},earnings?{reportDate,estimate,…}|null}}}  daily, Alpha Vantage free
+                       tier, US names only (Step 6, jobs/research.ts; schema schemas/research.stocks.schema.json)
 map/layers/{layer}.geojson
 requests/*.json       queued asks from the app (school time / Claude unreachable)
 snapshot.md           <=1 page context for Jarvis (built by script)
-widget.json           {portfolio{aud,usd,pctToday},now{block,until},todos[],headline}
+widget.json           {v,written,portfolio{aud,usd,pctToday,asOf,stale},blocks[],now,next,todos[],headline{},health{}}  (Phase 8: see phase-8.md)
 cards/*.md            Claude work (card format from vault note 01)
 ```
 Categories for to-dos: School, AI, Finance, Muay Thai, Personal, Other (a task can have

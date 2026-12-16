@@ -1,0 +1,70 @@
+/* Shared by the week grid and the home Today strip. */
+/* Blocks: dark tinted fill, solid category edge. Text never sits on a saturated colour. */
+.jb {
+  --c: #93adb8;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  /* the block's own size drives how much text shows (see .jb-in below) */
+  container-type: size;
+  border-radius: 7px;
+  padding: 0;
+  background: color-mix(in srgb, var(--c) 20%, #12131b);
+  box-shadow: inset 3px 0 0 var(--c), inset 0 0 0 1px color-mix(in srgb, var(--c) 32%, transparent);
+  color: #f2f2f2;
+  font-size: 12px;
+  line-height: 1.25;
+  transition: box-shadow 0.2s, opacity 0.2s;
+}
+.jb:hover { box-shadow: inset 3px 0 0 var(--c), inset 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent); }
+/* Text fits the block, never cut in half: the title always wins, the time shows when there is room.
+   tall: title (up to 3 lines) then time | medium: one line each | short: one line, title then time | tiny: smaller title */
+.jb-in { display: flex; flex-direction: column; height: 100%; min-width: 0; padding: 3px 6px 3px 9px; overflow: hidden; }
+.jb .jb-time { font-family: var(--font-mono); font-size: 10.5px; color: #c9cad4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jb .jb-title { font-weight: 500; flex-shrink: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+@container (max-height: 58px) { .jb .jb-title { -webkit-line-clamp: 2; line-clamp: 2; } }
+@container (max-height: 44px) { .jb .jb-title { display: block; white-space: nowrap; text-overflow: ellipsis; } }
+@container (max-height: 31px) {
+  .jb-in { flex-direction: row; align-items: center; gap: 4px; padding-block: 0; }
+  .jb .jb-title { flex-shrink: 1; min-width: 0; }
+  .jb .jb-time { flex: 1 1 0; min-width: 0; }
+}
+@container (max-height: 15px) {
+  .jb-in { padding-inline: 4px 3px; }
+  .jb .jb-title { font-size: 10.5px; line-height: 1; }
+  .jb .jb-time { display: none; }
+}
+/* very narrow side-by-side blocks: room for the title only */
+@container (max-width: 60px) { .jb .jb-time { display: none; } .jb-in { padding-inline: 6px 3px; } }
+.jb .jb-pins { margin-left: 4px; }
+/* Routine (sleep, school, Muay Thai, work): the default week, shown faded and hatched. */
+.jb.routine {
+  background:
+    repeating-linear-gradient(135deg, rgb(255 255 255 / 0.035) 0 6px, transparent 6px 12px),
+    color-mix(in srgb, var(--c) 9%, #08111a);
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--c) 55%, transparent);
+  color: #a6a7b4;
+}
+.jb.selected { box-shadow: inset 3px 0 0 var(--c), 0 0 0 2px #67e8ff, 0 0 18px rgb(28 203 232 / 0.35); }
+.jb.dim { opacity: 0.22; }
+.jb.mark { background: transparent; box-shadow: inset 0 2px 0 var(--c); padding: 2px 6px 0 9px; font-size: 11px; color: #f2f2f2; container-type: normal; }
+.jb .jb-rep { margin-left: 4px; color: color-mix(in srgb, var(--c) 55%, #f2f2f2); font-size: 10.5px; }
+.jb .jb-loc { color: #93adb8; }
+/* all-day row: one line, no time */
+.jb.allday { height: auto; padding: 1px 6px 1px 9px; white-space: nowrap; text-overflow: ellipsis; container-type: normal; }
+/* month view: no time span to fill, so one plain line (title, then time) */
+.jb.flat { container-type: normal; height: auto; }
+.jb.flat .jb-in { flex-direction: row; align-items: baseline; gap: 4px; padding-block: 1px; }
+.jb.flat .jb-title { display: block; flex-shrink: 1; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
+.jb.flat .jb-time { flex: 1 1 0; min-width: 0; }
+
+/* Resize handles: the theme's edge zones, made easy to find. A short line shows on the edge
+   while the mouse is over a block, and the whole edge zone takes the resize cursor. */
+.jarvis-cal .jb-grip { cursor: ns-resize; z-index: 3; }
+.jarvis-cal .jb-grip::after {
+  content: ''; position: absolute; left: 50%; width: 22px; height: 3px; margin-left: -11px;
+  border-radius: 2px; background: rgb(242 242 242 / 0.7); opacity: 0; transition: opacity 120ms ease-out;
+}
+.jarvis-cal .jb-grip-top::after { top: 2px; }
+.jarvis-cal .jb-grip-bottom::after { bottom: 2px; }
+.jarvis-cal :hover > .jb-grip::after { opacity: 1; }

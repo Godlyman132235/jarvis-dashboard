@@ -1,0 +1,86 @@
+/* FullCalendar v7 Pulse theme, re-coloured with the Phase 1 tokens (no default blue). */
+@import '@fullcalendar/react/skeleton.css';
+@import '@fullcalendar/react/themes/pulse/theme.css';
+@import '@fullcalendar/react/themes/pulse/palettes/blue.css';
+
+.jarvis-cal[data-color-scheme='dark'],
+.jarvis-cal [data-color-scheme='dark'] {
+  --fc-pulse-primary: #1ccbe8;
+  --fc-pulse-primary-over: #67e8ff;
+  --fc-pulse-primary-down: #67e8ff;
+  --fc-pulse-primary-foreground: #021016;
+  --fc-pulse-tertiary: #1ccbe8;
+  --fc-pulse-tertiary-over: #67e8ff;
+  --fc-pulse-tertiary-down: #67e8ff;
+  --fc-pulse-background: transparent;
+  --fc-pulse-faint: rgb(255 255 255 / 0.025);
+  --fc-pulse-muted: rgb(255 255 255 / 0.05);
+  --fc-pulse-strong: rgb(255 255 255 / 0.08);
+  --fc-pulse-foreground: #f2f2f2;
+  --fc-pulse-faint-foreground: #6e8b98;
+  --fc-pulse-muted-foreground: #93adb8;
+  --fc-pulse-border: #20222f;
+  --fc-pulse-strong-border: #2b2d3e;
+  --fc-pulse-now: #e5484d;
+  --fc-pulse-highlight: rgb(28 203 232 / 0.12);
+  --fc-pulse-ring-color: #67e8ff;
+  font-family: var(--font-sans);
+}
+
+/* day header pins */
+.jd { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 0; }
+.jd-w { font-size: 11px; color: #93adb8; }
+.jd-n { font-family: var(--font-mono); font-size: 15px; line-height: 1.2; }
+.jd.today .jd-n { color: #021016; background: #1ccbe8; border-radius: 999px; min-width: 26px; padding: 0 6px; }
+.jd-pins { font-size: 11px; min-height: 14px; }
+.jd-add { font-size: 10.5px; color: #67e8ff; border: 1px dashed rgb(28 203 232 / 0.6); border-radius: 999px; padding: 0 6px; }
+
+/* FullCalendar's own event box stays invisible: our .jb is the block. */
+.jarvis-cal { --fc-pulse-event: transparent; --fc-pulse-event-contrast: #f2f2f2; }
+
+/* Fit the chosen hours on one screen: FullCalendar's Pulse theme pads each hour label by 8px
+   (which sets a 32px minimum per row). Pinned to @fullcalendar/react 7.1.5's class names; if they
+   change this simply stops applying and the grid scrolls a little instead. */
+@media (min-width: 768px) {
+  .jarvis-cal .fc-pulse-bvX.fc-pulse-uqG { margin-block: 0; top: -8px; }
+}
+
+/* ---------- Phones (under 768px): readable first, desktop untouched ---------- */
+@media (max-width: 767px) {
+  .jarvis-cal .jb { font-size: 13.5px; line-height: 1.3; padding: 4px 6px 4px 10px; }
+  .jarvis-cal .jb .jb-time { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .jarvis-cal .jb .jb-title { overflow-wrap: break-word; hyphens: auto; }
+  .jarvis-cal .jb.mark { font-size: 12.5px; }
+  .jd-w { font-size: 12px; }
+  .jd-n { font-size: 16px; }
+}
+
+/* Routine drawn behind the phone grid (sleep, school, training): a soft hatched band + small label. */
+.jb-bg {
+  --c: #9a9aa8;
+  height: 100%;
+  padding: 3px 6px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: #a6a7b4;
+  text-align: right;
+  background:
+    repeating-linear-gradient(135deg, rgb(255 255 255 / 0.03) 0 6px, transparent 6px 12px),
+    color-mix(in srgb, var(--c) 10%, transparent);
+  border-left: 2px solid color-mix(in srgb, var(--c) 45%, transparent);
+}
+.jarvis-cal .fc-bg-event { opacity: 1; background: transparent; }
+
+/* List view: one readable line per block. */
+.jl { font-size: 14.5px; line-height: 1.35; color: #f2f2f2; }
+.jl.routine { color: #a6a7b4; }
+.jl .jl-title { font-weight: 500; }
+.jl .jl-loc { color: #9a9aa8; }
+.jl .jl-time { display: inline-block; min-width: 132px; margin-right: 8px; font-family: var(--font-mono); font-size: 12.5px; color: #c9cad4; }
+
+/* Blocks fill their real time span. The Pulse theme wraps each event in a 4px-padded, 2px-margined,
+   bordered box, which ate ~14px of every block (a 1-hour block showed 6px tall). Matched by
+   structure, not hashed class names, so a FullCalendar update can't silently undo it. */
+.jarvis-cal :has(> .jb) { padding: 0; align-items: stretch; }
+.jarvis-cal :has(> * > .jb:not(.allday)) { margin-block: 0 1px; border-width: 0; }
+.jarvis-cal .jb:not(.allday) { flex: 1 1 auto; min-width: 0; }

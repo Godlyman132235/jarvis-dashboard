@@ -1,0 +1,17 @@
+{
+  "name": "jarvis-mac",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Jarvis Mac app (Tauri 2). The window shows the built app (app/dist) with a local price helper; see docs/mac-app.md.",
+  "scripts": {
+    "tauri": "tauri",
+    "proxy": "../mcp/node_modules/.bin/esbuild proxy/server.mjs --bundle --platform=node --format=esm --outfile=src-tauri/resources/jarvis-proxy.mjs --log-level=warning",
+    "prepare-app": "npm --prefix ../app run build && npm run proxy",
+    "dev": "npm run prepare-app && PATH=$HOME/.cargo/bin:$PATH JARVIS_NODE=\"$(command -v node)\" tauri dev",
+    "build": "npm run prepare-app && PATH=$HOME/.cargo/bin:$PATH JARVIS_NODE=\"$(command -v node)\" tauri build --bundles app",
+    "install-app": "npm run build && rm -rf /Applications/Jarvis.app && cp -R src-tauri/target/release/bundle/macos/Jarvis.app /Applications/ && open /Applications/Jarvis.app"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.6"
+  }
+}

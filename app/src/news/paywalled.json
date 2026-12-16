@@ -1,0 +1,35 @@
+{
+  "checked": "2026-12-05",
+  "note": "Sites Sahaj cannot read without paying (from Australia). hard = subscription needed; metered = a few free articles then a pay wall; mixed = paid-only articles that cannot be told apart by their address. Recheck every few months; CNN is free in Australia but metered in the US, UK and Canada.",
+  "domains": [
+    { "domain": "theaustralian.com.au", "status": "hard", "evidence": "https://www.bandt.com.au/the-australian-to-drop-its-paywall-for-one-weekend-only/" },
+    { "domain": "afr.com", "status": "hard", "evidence": "https://mumbrella.com.au/three-strategic-questions-crucial-to-nine-publishings-future-905348" },
+    { "domain": "crikey.com.au", "status": "hard", "evidence": "https://campaigns.crikey.com.au/subscribe" },
+    { "domain": "wsj.com", "status": "hard", "evidence": "https://en.wikipedia.org/wiki/The_Wall_Street_Journal" },
+    { "domain": "barrons.com", "status": "hard", "evidence": "https://seekingalpha.com/mp/206-sifting-the-world/articles/4914071-how-to-read-barron-s-and-the-wsj" },
+    { "domain": "ft.com", "status": "hard", "evidence": "https://en.wikipedia.org/wiki/Financial_Times" },
+    { "domain": "pro.thestreet.com", "status": "hard", "evidence": "https://talkingbiznews.com/media-moves/qa-how-callaway-has-turned-around-thestreet-com/" },
+    { "domain": "smh.com.au", "status": "metered", "evidence": "https://www.inma.org/blogs/value-content/post.cfm/nine-publishing-drives-subscription-growth-by-tightening-paywalls" },
+    { "domain": "spectator.com.au", "status": "metered", "evidence": "https://spectator.com.au/about/faqs/" },
+    { "domain": "nytimes.com", "status": "metered", "evidence": "https://en.wikipedia.org/wiki/Paywall" },
+    { "domain": "washingtonpost.com", "status": "metered", "evidence": "https://techyorker.com/?p=1053875" },
+    { "domain": "bloomberg.com", "status": "metered", "evidence": "https://en.wikipedia.org/wiki/Bloomberg_News" },
+    { "domain": "reuters.com", "status": "metered", "evidence": "https://talkingbiznews.com/media-news/reuters-expands-digital-subscription-to-australia-new-zealand/" },
+    { "domain": "economist.com", "status": "metered", "evidence": "https://digiday.com/media/economist-tightens-paywall/" },
+    { "domain": "scmp.com", "status": "metered", "evidence": "https://en.wikipedia.org/wiki/South_China_Morning_Post" },
+    { "domain": "marketwatch.com", "status": "metered", "evidence": "https://talkingbiznews.com/they-talk-biz-news/marketwatch-com-is-adding-a-paywall/" },
+    { "domain": "thehindu.com", "status": "metered", "evidence": "https://wan-ifra.org/?p=7359" },
+    { "domain": "indianexpress.com", "status": "metered", "evidence": "https://pressgazette.co.uk/news-leaders/indian-express-paywall/" },
+    { "domain": "business-standard.com", "status": "metered", "evidence": "https://www.business-standard.com/subscription-cart/faq" },
+    { "domain": "hindustantimes.com", "status": "metered", "evidence": "https://subger.com/en/service/hindustan-times-premium" },
+    { "domain": "seekingalpha.com", "status": "metered", "evidence": "https://seekingalpha.com/article/4396836-important-update-for-seeking-alpha-users" },
+    { "domain": "forbes.com", "status": "metered", "evidence": "https://digiday.com/media/forbes-launches-dynamic-ai-paywall-as-it-ramps-up-post-search-commercial-diversification-plans" },
+    { "domain": "livemint.com", "status": "mixed", "evidence": "https://pressgazette.co.uk/paywalls/biggest-subscription-news-websites-2026/" },
+    { "domain": "fortune.com", "status": "mixed", "evidence": "https://fortunemedia.mediaroom.com/2020-03-04-FORTUNE-Media-Introduces-Paywall-to-Website,-App,-with-Three-Subscription-Tiers" },
+    { "domain": "investors.com", "status": "mixed", "evidence": "https://www.valuewalk.com/subscription-to-ibd-digital/" }
+  ],
+  "premiumPaths": [
+    { "domain": "washingtonexaminer.com", "path": "/premium/", "evidence": "https://www.washingtonexaminer.com/premium/4821242/which-way-for-the-democrats/" },
+    { "domain": "economictimes.indiatimes.com", "path": "/prime/", "evidence": "https://www.exchange4media.com/digital-news/times-group-launches-et-primea-members-only-business-news-website-89624.html" }
+  ]
+}

@@ -6,14 +6,91 @@
   "items": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["ticker","name","industry","listed","tier"],
+    "required": [
+      "id",
+      "ticker",
+      "name",
+      "industry",
+      "listed",
+      "tier",
+      "source"
+    ],
     "properties": {
-      "ticker": { "type": ["string","null"] },
-      "name": { "type": "string", "minLength": 1 },
-      "industry": { "type": "string", "minLength": 1 },
-      "listed": { "type": "boolean" },
-      "tier": { "enum": ["major","emerging"] },
-      "note": { "type": ["string","null"] }
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "ticker": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "industry": {
+        "enum": [
+          "defence",
+          "energy",
+          "banking-fintech",
+          "ai-tech",
+          "healthcare",
+          "entertainment",
+          "other"
+        ]
+      },
+      "listed": {
+        "type": "boolean"
+      },
+      "tier": {
+        "enum": [
+          "major",
+          "emerging"
+        ]
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "source": {
+        "type": "string",
+        "minLength": 1,
+        "description": "who says this company belongs here (index, filing, report)"
+      },
+      "sourceUrl": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^https?://"
+      },
+      "ipo": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "private companies: IPO status in words, with who reported it"
+      },
+      "asOf": {
+        "type": "string",
+        "format": "date"
+      },
+      "researched": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "format": "date",
+        "description": "date of the research run that added it (refreshed every 3 months, B7)"
+      },
+      "updated": {
+        "type": "string",
+        "format": "date-time"
+      }
     }
   }
 }

@@ -1,0 +1,174 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 29277817,
+    "osm_key": "place",
+    "osm_value": "city",
+    "type": "city",
+    "name": "Perth",
+    "state": "Western Australia",
+    "country": "Australia",
+    "postcode": "6000",
+    "countrycode": "AU"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     115.8605784,
+     -31.9558967
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 21262494,
+    "osm_key": "place",
+    "osm_value": "city",
+    "type": "city",
+    "name": "Perth",
+    "county": "Perth and Kinross",
+    "state": "Scotland",
+    "country": "United Kingdom",
+    "postcode": "PH1 5TZ",
+    "countrycode": "GB"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.4303103,
+     56.3958757
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "R",
+    "osm_id": 2064400,
+    "osm_key": "place",
+    "osm_value": "county",
+    "type": "county",
+    "name": "Perth",
+    "state": "Ontario",
+    "country": "Canada",
+    "countrycode": "CA",
+    "extra": {
+     "admin_level": "6"
+    },
+    "extent": [
+     -81.4430952,
+     43.8446506,
+     -80.7357918,
+     43.2033344
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -81.0164111,
+     43.4935991
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "R",
+    "osm_id": 3143392,
+    "osm_key": "place",
+    "osm_value": "village",
+    "type": "city",
+    "name": "Perth",
+    "county": "Fulton",
+    "state": "New York",
+    "country": "United States",
+    "postcode": "12086",
+    "countrycode": "US",
+    "extra": {
+     "admin_level": "7"
+    },
+    "extent": [
+     -74.295367,
+     43.028978,
+     -74.097504,
+     42.982828
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -74.193982,
+     43.0175246
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "R",
+    "osm_id": 181478,
+    "osm_key": "place",
+    "osm_value": "hamlet",
+    "type": "district",
+    "name": "Perth",
+    "county": "Towner",
+    "state": "North Dakota",
+    "country": "United States",
+    "countrycode": "US",
+    "extra": {
+     "admin_level": "8"
+    },
+    "extent": [
+     -99.461051,
+     48.718336,
+     -99.455001,
+     48.711388
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -99.4579209,
+     48.7163932
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "R",
+    "osm_id": 7426100,
+    "osm_key": "place",
+    "osm_value": "town",
+    "type": "city",
+    "name": "Perth",
+    "county": "Lanark",
+    "state": "Ontario",
+    "country": "Canada",
+    "countrycode": "CA",
+    "extra": {
+     "admin_level": "8"
+    },
+    "extent": [
+     -76.2822604,
+     44.9242329,
+     -76.2247183,
+     44.8809221
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -76.2487294,
+     44.8992423
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,58 @@
+# Prices + alerts (Phase 7b/7c). Plain code, no model.
+#   1. npm run prices: every 30 min while the ASX or the US market is open, fills market/quotes.json,
+#      market/fx.json and market/history/*.json in jarvis-data. Both markets closed: it stops in seconds.
+#   2. npm run alerts: right after, decides what to send or hold and posts to Discord #alerts.
+# Cron is UTC and best-effort, so odd minutes (never :00). The code decides market hours itself
+# (Intl, daylight saving, holidays in jobs/market-holidays.json); these times only cover both
+# daylight-saving cases. Extra runs release held alerts when Sahaj becomes free: 07:47 Perth
+# (after sleep), Sat 13:07 (after work), 15:07 (after school), 21:07 Mon/Tue/Thu (after Muay Thai).
+# About 32 runs a weekday × ~1 min ≈ 700-800 Actions minutes a month (keep the total under ~1,400).
+# Secrets (Settings → Secrets and variables → Actions):
+#   JARVIS_GITHUB_TOKEN   fine-grained token, Contents read/write on jarvis-data only (required)
+#   DISCORD_WEBHOOK_URL   the webhook of the #alerts channel (required to send alerts)
+# Test: Actions → prices → Run workflow → tick "test_alert" → one TEST message in #alerts, nothing else.
+name: prices
+on:
+  schedule:
+    - cron: '7,37 23 * * 0-4' # ASX open (Sun-Thu UTC = Mon-Fri Sydney)
+    - cron: '47 23 * * 0-4' # 07:47 Perth: release alerts held overnight
+    - cron: '7,37 0-5 * * 1-5' # ASX
+    - cron: '7 6 * * 1-5' # ASX closing print (standard time)
+    - cron: '7 5 * * 6' # Sat 13:07 Perth: release alerts held through sleep + work
+    - cron: '7 7 * * 1-5' # 15:07 Perth: release alerts held through school
+    - cron: '7 13 * * 1,2,4' # 21:07 Perth: release alerts held through Muay Thai
+    - cron: '37 13 * * 1-5' # US open (daylight time)
+    - cron: '7,37 14-20 * * 1-5' # US
+    - cron: '7 21 * * 1-5' # US closing print (standard time)
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: 'Only send one TEST message to #alerts (no prices, no data written)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: prices
+  cancel-in-progress: false
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix mcp --no-audit --no-fund
+      - run: npm run prices
+        if: ${{ !inputs.test_alert }}
+        env:
+          JARVIS_GITHUB_TOKEN: ${{ secrets.JARVIS_GITHUB_TOKEN }}
+          PRICES_FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+      - run: npm run alerts
+        if: ${{ !cancelled() }}
+        env:
+          JARVIS_GITHUB_TOKEN: ${{ secrets.JARVIS_GITHUB_TOKEN }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ALERTS_TEST: ${{ inputs.test_alert && '1' || '' }}

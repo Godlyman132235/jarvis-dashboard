@@ -1,42 +1,490 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "widget",
-  "title": "widget.json — Scriptable widget feed. Keys absent until a job writes them.",
+  "title": "widget.json — feed for the iPhone widget, Mac menu bar, Glance and Status (Phase 8). Old shape still valid.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
+    "v": {
+      "const": 1
+    },
+    "written": {
+      "type": "string",
+      "format": "date-time"
+    },
     "portfolio": {
-      "type": ["object","null"],
+      "type": [
+        "object",
+        "null"
+      ],
       "additionalProperties": false,
-      "required": ["aud","usd","pctToday"],
+      "required": [
+        "aud",
+        "usd",
+        "pctToday"
+      ],
       "properties": {
-        "aud": { "type": ["number","null"] },
-        "usd": { "type": ["number","null"] },
-        "pctToday": { "type": ["number","null"] }
+        "aud": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "usd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pctToday": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "asOf": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "lots": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Fingerprint of the holdings the total was made from (lotsKey in jobs/widget.ts)."
+        }
+      }
+    },
+    "blocks": {
+      "type": "array",
+      "maxItems": 14,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "start",
+          "end",
+          "category",
+          "routine"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "routine": {
+            "type": "boolean"
+          }
+        }
       }
     },
     "now": {
-      "type": ["object","null"],
+      "type": [
+        "object",
+        "null"
+      ],
       "additionalProperties": false,
-      "required": ["block","until"],
+      "required": [
+        "block",
+        "until"
+      ],
       "properties": {
-        "block": { "type": ["string","null"] },
-        "until": { "type": ["string","null"] }
+        "block": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "until": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "next": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "block",
+        "at"
+      ],
+      "properties": {
+        "block": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        }
       }
     },
     "todos": {
       "type": "array",
+      "maxItems": 12,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["title"],
+        "required": [
+          "title"
+        ],
         "properties": {
-          "title": { "type": "string", "minLength": 1 },
-          "due": { "type": ["string","null"] }
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "due": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "p": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          }
         }
       }
     },
-    "headline": { "type": ["string","null"] },
-    "written": { "type": "string", "format": "date-time" }
+    "headline": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "maxLength": 160
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "outlet",
+            "section"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 160
+            },
+            "outlet": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "section": {
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      ]
+    },
+    "health": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "news": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "label"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "warn",
+                "bad",
+                "off"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 160
+            },
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300
+            }
+          }
+        },
+        "map": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "label"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "warn",
+                "bad",
+                "off"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 160
+            },
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300
+            }
+          }
+        },
+        "prices": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "label"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "warn",
+                "bad",
+                "off"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 160
+            },
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300
+            }
+          }
+        },
+        "alerts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "label"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "warn",
+                "bad",
+                "off"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 160
+            },
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300
+            }
+          }
+        },
+        "reminders": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "label"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "warn",
+                "bad",
+                "off"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 160
+            },
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300
+            }
+          }
+        },
+        "summaries": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "label"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "warn",
+                "bad",
+                "off"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 160
+            },
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300
+            }
+          }
+        },
+        "jarvis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "label"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "warn",
+                "bad",
+                "off"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 160
+            },
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300
+            }
+          }
+        },
+        "requests": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "label"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "warn",
+                "bad",
+                "off"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 160
+            },
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300
+            }
+          }
+        }
+      }
+    }
   }
 }

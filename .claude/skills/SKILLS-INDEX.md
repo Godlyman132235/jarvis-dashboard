@@ -12,17 +12,18 @@ number, and free only.
 |---|---|---|---|
 | **Whole app look** | frontend-design, trading-terminal-ui | playwright (screenshots), context7 (library docs) | n/a |
 | **World news** (India, Australia, USA first, then world) | unbiased-news | (none needed; fetchers are plain code) | Outlet RSS feeds, GDELT DOC API, Guardian Open Platform (free key) |
-| **Far-left ↔ far-right bar** | unbiased-news | n/a | Ratings from AllSides / Ad Fontes / MBFC, entered by hand with rater named |
+| **Far-left ↔ far-right bar** | unbiased-news | n/a | Ratings from MBFC (main), AllSides / Ad Fontes (by hand), rater named |
+| **Claim checks and "Confirmed" badge** (Phase 5) | source-verification, fact-check-workflow (MIT, from jamditis/claude-skills-journalism, installed 26 Nov 2026) | n/a | Primary sources, filings, court records |
 | **Finance news** + **bearish ↔ bullish bar** | finance-news-sentiment, unbiased-news (grouping, badges) | alphavantage | Alpha Vantage NEWS_SENTIMENT (free key), outlet RSS |
 | **Finance terminal: prices and charts** | trading-terminal-ui, market-data-integrity | context7 (Lightweight Charts docs) | Yahoo via our Worker, Frankfurter FX |
 | **Company data: statements, estimates, ownership, supply chain, private cos** | company-research, market-data-integrity | openbb, sec-edgar, alphavantage | SEC EDGAR, Yahoo, Alpha Vantage, FRED, Form D |
 | **Written research** (when Sahaj asks Claude/Jarvis) | earnings-preview, earnings-analysis, thesis-tracker, catalyst-calendar, competitive-analysis, sector-overview | openbb, sec-edgar, alphavantage | same as above |
-| **Alerts** (stocks, world, company news, reminders) + Discord setup | alerts-discord, market-data-integrity | n/a | our fetched prices |
+| **Alerts (5% / 15%) and reminders** (Phase 7: Discord, quiet hours, per-habit times, block and to-do pings, repeat until a `done` reply) | discord-pings (project skill), market-data-integrity, schedule-todo-ui, security-review, workers-best-practices, wrangler, workers-development, workers-profiling (official Cloudflare, Apache-2.0, installed 26 Nov 2026) | cloudflare-docs, context7 | our fetched prices (Yahoo via our code), Discord webhooks (secrets DISCORD_WEBHOOK_URL = alerts, DISCORD_WEBHOOK_URL_2 = reminders) |
+| **Mac app, menu bar, Glance window, iPhone widget, Status board** (Phase 8) | tauri-v2 (MIT, from pedronauck/skills, installed 26 Nov 2026), mac-app-widgets (project skill), schedule-todo-ui, market-data-integrity, frontend-design, security-review | context7 (Tauri docs), cloudflare-docs | our own `widget.json`, GitHub API with a read-only token, macOS Keychain (item jarvis-mcp / github) |
+| **World map** (Phase 6: layers, pins, hotspots, chokepoints) | world-map (project skill with verified sources), maplibre-tile-sources, maplibre-source-wiring, maplibre-cartography, maplibre-fonts-glyphs (MIT, from maplibre/maplibre-agent-skills, installed 26 Nov 2026), frontend-design, dataviz | context7 (MapLibre docs), cloudflare-docs (Worker route) | USGS, GDACS, NASA EONET, NWS, IODA, GDELT files, adsb.lol, Wikidata, OFAC, IMF PortWatch, OpenFreeMap (see world-map) |
 | **Schedule** (Google-Calendar-like, colours, pins) | schedule-todo-ui | context7 (FullCalendar docs) | own data in jarvis-data |
 | **To-do** (Todoist-like, fully customisable) and **habits** | schedule-todo-ui | Todoist connector only for the one-off import | own data in jarvis-data |
 | **jarvis-mcp** (link to Roamies) | jarvis-mcp, mcp-builder, jarvis-data | n/a | n/a |
-| **World map** (layers, news + stock links) | world-map | n/a | GDELT, GDACS, EONET, USGS, IODA, OSM, IAEA |
-| **Mac app + widget** (Scriptable) | mac-app-widget | n/a | widget.json |
 | **Jarvis / Roamies changes** (Phase 9) | roamies-upgrade, jarvis-mcp | n/a | n/a |
 | **Testing and wrap-up** | webapp-testing, finish-step | playwright | n/a |
 | **Session start** | start-phase | n/a | n/a |
@@ -34,10 +35,7 @@ number, and free only.
 |---|---|---|
 | jarvis-data | Custom | Data store rules: merge by id, schemas first, Perth time, offline queue, snapshot.md |
 | jarvis-mcp | Custom | Jarvis tools for to-dos/habits/requests; how Jarvis asks follow-up questions |
-| world-map | Custom | worldmonitor-style map layers, exposure links to holdings |
-| alerts-discord | Custom | What pings, 2–3 line format, quiet hours, Discord setup guide |
-| mac-app-widget | Custom | Tauri Dock app, widget with current task, Scriptable setup guide |
-| roamies-upgrade | Custom | Jarvis memory, fewer Allow prompts, fewer tokens, casual voice |
+| roamies-upgrade | Custom | Jarvis memory, fewer Allow prompts, fewer tokens, casual voice (phase-9.md wins on detail) |
 | start-phase | Custom | `/start-phase`: pull, read plan, 8-line plan, wait for go |
 | finish-step | Custom | `/finish-step`: tests, screenshots, reviews, commit, build log, Sahaj's checks |
 | frontend-design | Anthropic (Apache-2.0) | Distinctive, non-generic UI |
@@ -83,3 +81,9 @@ security-guidance, typescript-lsp, commit-commands, skill-creator (Anthropic's o
 Copy the research skills (company-research, finance-news-sentiment, unbiased-news,
 earnings-preview, thesis-tracker, catalyst-calendar) into `jarvis-brain/skills/`, and add
 the same three finance MCPs plus jarvis-mcp to `~/Roamies/Data/mcp.json`.
+
+## UI review
+`web-design-guidelines` (Vercel, installed 24 Nov 2026): checklist for forms, focus, hover, touch and copy. Use with frontend-design; our sentence-case copy rule wins over its Title Case rule.
+
+## Verification
+`verification-before-completion` (obra/superpowers, installed 25 Nov 2026): no "done" claim without fresh test/build output; check the phase plan line by line before finishing.
