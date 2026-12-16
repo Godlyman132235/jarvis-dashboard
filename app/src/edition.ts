@@ -15,6 +15,8 @@ declare const __APP_EDITION__: string | undefined
 export const EDITION: Edition = editionOf(typeof __APP_EDITION__ === 'string' ? __APP_EDITION__ : undefined)
 export const IS_JARVIS = EDITION === 'jarvis'
 export const APP_NAME = appNameOf(EDITION)
+/** The word at the top of the home screen: the same on the Mac and on phones, whichever edition (Sahaj, 16 Dec 2026). */
+export const HEADER_NAME = 'Dashboard'
 export const FEATURES: Features = featuresOf(EDITION)
 
 /** How the app names the data repo in messages: Sahaj's jarvis-data, or the friend's own. */
