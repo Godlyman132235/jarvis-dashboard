@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { percentRange, percentStep, percentTicks } from './axis'
+import { percentRange, percentScaleWidth, percentStep, percentTicks } from './axis'
 
 /** One chart line holding these values, as percentStep reads it. */
 const line = (...values: number[]) => ({ data: values.map((value) => ({ value })) })
@@ -80,5 +80,33 @@ describe('percentRange: the ends land on a label', () => {
   it('never collapses to nothing for a flat line', () => {
     const r = percentRange(0, 0, 0.01)
     expect(r.maxValue).toBeGreaterThan(r.minValue)
+  })
+})
+
+describe('percentScaleWidth', () => {
+  it('is the same width for every line within plus or minus 9.99', () => {
+    const w = percentScaleWidth([line(0, 2)])
+    expect(percentScaleWidth([line(-9.99, 9.99)])).toBe(w)
+    expect(percentScaleWidth([line(-1.27, 3)])).toBe(w)
+    expect(percentScaleWidth([line(0)])).toBe(w)
+  })
+
+  it('is wider once a value reaches 10, and wider again at 100', () => {
+    const small = percentScaleWidth([line(9.99)])
+    const ten = percentScaleWidth([line(10)])
+    const hundred = percentScaleWidth([line(100)])
+    expect(ten).toBeGreaterThan(small)
+    expect(hundred).toBeGreaterThan(ten)
+  })
+
+  it('works for no lines and for lines with no points', () => {
+    const w = percentScaleWidth([line(0)])
+    expect(percentScaleWidth([])).toBe(w)
+    expect(percentScaleWidth([{ data: [] }])).toBe(w)
+  })
+
+  it('a negative and a positive value of the same size give the same width', () => {
+    expect(percentScaleWidth([line(-12.5)])).toBe(percentScaleWidth([line(12.5)]))
+    expect(percentScaleWidth([line(-150)])).toBe(percentScaleWidth([line(150)]))
   })
 })

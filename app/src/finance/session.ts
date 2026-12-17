@@ -4,7 +4,7 @@
 import holidaysJson from '../../../jobs/market-holidays.json'
 import { marketState, type Holidays, type Market } from '../lib/alerts'
 
-const HOLIDAYS = holidaysJson as unknown as Holidays
+export const HOLIDAYS = holidaysJson as unknown as Holidays
 
 /** Which market a chart line or stock trades on; null for "My holdings" (a mix) and for other exchanges (no hours known). */
 export function lineMarket(id: string): Market | null {

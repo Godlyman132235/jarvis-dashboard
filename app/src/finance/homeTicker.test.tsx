@@ -7,8 +7,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { PortfolioPanel } from './PortfolioPanel'
 import { Performance } from './Performance'
 import { clearStockNext, peekStockNext, stockNext } from './data'
+import { lineMarket } from './session'
 import type { Line } from './Chart'
 import type { Quote } from '../lib/market'
+import type { Market } from '../lib/alerts'
 
 interface Bench {
   lines: Line[]
@@ -17,6 +19,7 @@ interface Bench {
   intraday: boolean
   errors: string[]
   loading: boolean
+  board: { market: Market; asOf: string | null }[]
 }
 interface TapeProps {
   onOpen: (s: string) => void
@@ -94,7 +97,21 @@ const MINE = () => line('mine', 'Mine', 1.25, 12345.67, 'AUD', 3)
 const NVDA = () => line('NVDA', 'NVDA', -1.2, 99.5, 'USD')
 const CBA = () => line('CBA.AX', 'CBA', 0.4, 150.25, 'AUD')
 
-const bench = (lines: Line[], more: Partial<Bench> = {}): Bench => ({ lines, missing: [], mineNote: null, intraday: true, errors: [], loading: false, ...more })
+/** The board rows the real hook would give: each market's newest price time, from the lines that trade there. */
+const boardOf = (lines: Line[]): Bench['board'] => {
+  const newest = new Map<Market, number>()
+  for (const l of lines) {
+    const m = lineMarket(l.id)
+    if (!m || !l.data.length) continue
+    newest.set(m, Math.max(newest.get(m) ?? 0, l.data[l.data.length - 1].time))
+  }
+  return [...newest].map(([market, t]) => ({ market, asOf: new Date(t * 1000).toISOString() }))
+}
+const bench = (lines: Line[], more: Partial<Bench> = {}): Bench => ({ lines, missing: [], mineNote: null, intraday: true, errors: [], loading: false, board: boardOf(lines), ...more })
+/** The "Now … · US updated …" line (data-board) as the reader sees it. */
+const boardLine = (html: string) => text(html.match(/<p\b[^>]*data-board[\s\S]*?<\/p>/)?.[0] ?? '')
+/** The key button whose label starts with the given text. */
+const buttonFor = (html: string, label: string) => (html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? []).find((b) => text(b).startsWith(`${label} `)) ?? ''
 
 const emptyHoldings = () => ({
   lots: [] as { ticker: string }[],
@@ -268,7 +285,7 @@ describe('PortfolioPanel: the card', () => {
     expect(h.benchArgs?.withMine).toBe(true)
     expect(t).toContain('Benchmarks')
     expect(t).not.toContain('Benchmarks (market indexes)')
-    expect(t).toContain('(Perth)')
+    expect(t).toContain('Now 11:00pm US updated')
   })
 
   it('a tap on a ticker item remembers that stock, then opens the Portfolio page', () => {
@@ -333,8 +350,9 @@ describe('Performance with compact (the home card)', () => {
     expect(key(html, 'Mine').title).toBe('Hide line · A$12,345.67, 2:15pm · all your holdings combined')
     // none of those prices, and no time, shows on screen
     const screen = text(html)
-    for (const p of ['21,000.50', '5,800.00', '99.50', '150.25', '12,345.67', '2:15pm']) expect(screen).not.toContain(p)
-    for (const one of k) expect(one.text).not.toMatch(/\d{2,}[.,]\d/)
+    for (const p of ['21,000.50', '5,800.00', '99.50', '150.25', '12,345.67']) expect(screen).not.toContain(p)
+    // the time is on the board line above, not on the key
+    for (const one of k) expect(one.text).not.toMatch(/\d{2,}[.,]\d|\d:\d\d[ap]m/)
   })
 
   it('a line with no reading says [NO DATA: reason] and shows no arrow, no per cent and no 0', () => {
@@ -352,11 +370,33 @@ describe('Performance with compact (the home card)', () => {
     expect(key(html, 'NDX').text).toBe(`NDX ${UP}+0.80%`)
   })
 
-  it('the line above the key is short: which markets are open, and "(Perth)"', () => {
+  it('the line above the key is short: "Now" in Perth time, then each market\'s own updated time and delay', () => {
     const html = perf(true)
-    const above = text(html.match(/<p\b[^>]*aria-live="off"[^>]*>[\s\S]*?<\/p>/)?.[0] ?? '')
-    expect(above).toBe('US open (Perth)')
+    // the newest US price is 2:15pm Perth, 8 h 45 min before the 11:00pm clock: late for a 1-day chart (normal is 10 min)
+    expect(boardLine(html)).toBe('Now 11:00pm US updated 2:15pm (8 h 45 min ago)')
     expect(text(html)).not.toContain('Latest price of each line')
+  })
+
+  it('a late market is in the warning colour; an on-time one is not', () => {
+    const late = perf(true)
+    expect(late).toMatch(/<span class="text-warn">US updated 2:15pm \(8 h 45 min ago\)<\/span>/)
+    h.bench = bench([NDX(), SPX()], { board: [{ market: 'US', asOf: '2026-12-16T14:55:00Z' }] })
+    const onTime = perf(true)
+    expect(boardLine(onTime)).toBe('Now 11:00pm US updated 10:55pm (5 min ago)')
+    expect(onTime).not.toMatch(/text-warn">US updated/)
+  })
+
+  it('compact key values sit in a fixed 8-character slot, so hovering cannot change the key width', () => {
+    h.bench = bench([NDX(), SPX(), MINE(), NVDA(), CBA()])
+    const html = perf(true)
+    for (const label of ['NDX', 'SPX', 'Mine', 'NVDA', 'CBA']) {
+      expect(buttonFor(html, label)).toMatch(/class="num w-\[8ch\] whitespace-nowrap /)
+    }
+  })
+
+  it('the Portfolio page board line is in Perth time with "AWST"; the home one is not', () => {
+    expect(boardLine(perf(true))).not.toContain('AWST')
+    expect(boardLine(perf(false))).toMatch(/^Now 11:00pm AWST US updated 2:15pm \(8 h 45 min ago\)$/)
   })
 })
 
@@ -381,6 +421,20 @@ describe('Performance without compact (the Portfolio page)', () => {
     expect(t).toContain('Your holdings · Mine = all of them combined')
     expect(t).toContain('Latest price of each line, at its own time (Perth).')
     expect(t).not.toMatch(/\bYours\b/)
+  })
+
+  it('each row has a fixed 18px height and does not wrap, so the rows line up', () => {
+    h.bench = bench([NDX(), SPX(), MINE(), NVDA(), CBA()])
+    const html = perf(false)
+    for (const label of ['NDX', 'SPX', 'Mine', 'NVDA', 'CBA']) {
+      const b = buttonFor(html, label)
+      expect(b).toContain('h-[18px]')
+      expect(b).toContain('whitespace-nowrap')
+    }
+  })
+
+  it('a late market is in the warning colour on the Portfolio page too', () => {
+    expect(perf(false)).toMatch(/<span class="text-warn">US updated 2:15pm \(8 h 45 min ago\)<\/span>/)
   })
 
   it('a line with no reading says [NO DATA: reason] here too, with no price and no 0', () => {

@@ -34,3 +34,13 @@ export function percentRange(min: number, max: number, step: number): { minValue
   const hi = Math.ceil(max / step - 1e-6) * step
   return { minValue: lo, maxValue: hi > lo ? hi : lo + step }
 }
+
+/**
+ * Width to keep for the percent scale, in px, so it is already wide enough for the tags that appear under the cursor
+ * ("−1.27%" is wider than "+3%"). Without it the scale grows on hover and pushes the whole graph sideways.
+ */
+export function percentScaleWidth(lines: { data: { value: number }[] }[]): number {
+  let chars = 6 // "−0.00%"
+  for (const l of lines) for (const p of l.data) chars = Math.max(chars, Math.abs(p.value).toFixed(2).length + 2)
+  return Math.ceil(chars * 6.6) + 22 // 11px IBM Plex Mono, plus the tag's own padding
+}
