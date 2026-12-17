@@ -97,6 +97,20 @@ export function previousClose(m, ts, closes, price) {
   return null
 }
 
+/**
+ * US shares and ETFs trade outside 9:30am-4pm too (23 hours a day since Dec 2026). Yahoo puts the newest price of
+ * any session in `fulldayPrice`, without its trade time (`fetched` says when we looked). Kept apart from `price`,
+ * which stays the official one. Null when there is nothing newer, or the gap is too big to trust.
+ */
+export function extendedPrice(m) {
+  const us = m.exchangeTimezoneName === 'America/New_York' && m.hasPrePostMarketData === true && /^(EQUITY|ETF)$/.test(m.instrumentType ?? '')
+  const p = m.fulldayPrice
+  const base = m.regularMarketPrice
+  if (!us || !(typeof p === 'number' && Number.isFinite(p) && p > 0) || !(base > 0) || p === base) return null
+  const changePct = round(((p - base) / base) * 100, 4)
+  return Math.abs(changePct) > 60 ? null : { price: p, change: round(p - base, 6), changePct }
+}
+
 /** Turn Yahoo's chart JSON into {quote, points}. Rejects impossible quotes instead of guessing. */
 export function normaliseChart(raw, symbol, now = Date.now()) {
   const r = raw?.chart?.result?.[0]
@@ -117,6 +131,7 @@ export function normaliseChart(raw, symbol, now = Date.now()) {
     const px = (x) => (typeof x === 'number' ? round(x, 4) : round(c, 4))
     points.push({ t: ts[i], o: px(q.open?.[i]), h: px(q.high?.[i]), l: px(q.low?.[i]), c: round(c, 4), v: q.volume?.[i] ?? null })
   }
+  const ext = extendedPrice(m)
   const asx = m.exchangeName === 'ASX' || /\.AX$/i.test(symbol)
   return {
     quote: {
@@ -140,6 +155,7 @@ export function normaliseChart(raw, symbol, now = Date.now()) {
       source: 'Yahoo Finance',
       delayed: asx,
       suspect,
+      ...(ext && { ext }),
     },
     points,
   }

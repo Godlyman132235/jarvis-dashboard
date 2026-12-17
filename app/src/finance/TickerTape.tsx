@@ -10,9 +10,9 @@ import { asOfLabel } from '../lib/market'
 import { useStore } from '../lib/store'
 import { Pause, Play } from '../ui/icons'
 import { usePageVisible, useReduceMotionLive } from '../ui/motion'
-import { lineMarket, session, type Session } from './session'
+import { extendedFor, extendedQuote, lineMarket, session, type Session } from './session'
 import { LOOP_MS, loopRate, repeats, resumeAt, tapeItems, tapeStatus, type TapeItem } from './tape'
-import { DelayedPill, LivePrice, Move, NoData, StalePill } from './ui'
+import { DelayedPill, ExtPrice, LivePrice, Move, NoData, StalePill } from './ui'
 
 const PKEY = 'jarvis.tape.paused'
 const wasPaused = () => {
@@ -34,6 +34,7 @@ function setPaused(v: boolean) {
 const Item = memo(function Item({ item, state, copy, onOpen }: { item: TapeItem; state: Session | null; copy: boolean; onOpen: (s: string) => void }) {
   const { quote, error } = useQuote(item.symbol)
   const status = quote && tapeStatus(quote, state ? state.open : null)
+  const ext = status === 'closed' ? extendedFor(item.symbol) : null // a US share trading outside the main session
   return (
     <li className="flex shrink-0 items-center border-r border-rule">
       <button
@@ -48,7 +49,8 @@ const Item = memo(function Item({ item, state, copy, onOpen }: { item: TapeItem;
             <LivePrice q={quote} ccy={item.money ? quote.currency : null} className="text-[12.5px] text-mute" />
             {quote.changePct === null ? <NoData reason="no previous close" /> : <Move value={quote.changePct} className="text-[12.5px]" />}
             {status === 'stale' && <StalePill at={quote.asOf} />}
-            {status === 'closed' && <span className="text-[10.5px] text-faint">closed</span>}
+            {status === 'closed' && (ext && extendedQuote(quote) ? <ExtPrice q={quote} className="text-[12px]" />
+              : <span className="text-[10.5px] text-faint">{ext ? `no ${ext} price` : 'closed'}</span>)}
             {status === 'delayed' && <DelayedPill />}
           </>
         ) : error ? (

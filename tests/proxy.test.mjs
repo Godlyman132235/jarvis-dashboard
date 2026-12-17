@@ -267,3 +267,86 @@ test('Form D: newest first, link built from the accession number, funds named af
   assert.equal(d.rows[1].vehicle, true)
   assert.match(d.source, /Form D/)
 })
+
+// ---------- US shares outside 9:30am-4pm: quote.ext (the newest price of any session, from Yahoo's fulldayPrice) ----------
+// NVDA meta as Yahoo sent it for the 1-day chart. regularMarketTime 1797454800 = 2026-12-16T21:00:00Z = 4:00pm in New York (EST):
+// the official close is 123.28, and fulldayPrice 127.22 is the newest price after it. Hand check: 127.22 − 123.28 = 3.94,
+// 3.94 ÷ 123.28 = 3.196%. (The three gate fields are what Yahoo sends for a US share; the tests below change one at a time.)
+const nvda = { symbol: 'NVDA', currency: 'USD', exchangeName: 'NMS', exchangeTimezoneName: 'America/New_York', instrumentType: 'EQUITY', hasPrePostMarketData: true, range: '1d', regularMarketPrice: 123.28, previousClose: 119.22, fulldayPrice: 127.22, regularMarketTime: 1797454800 }
+const extNow = Date.parse('2026-12-17T01:00:00Z') // a fixed "now" so two quotes can be compared whole
+const nvdaQuote = (over = {}) => normaliseChart(chart({ ...nvda, ...over }), 'NVDA', extNow).quote
+const hasExt = (q) => 'ext' in q || Object.hasOwn(q, 'ext') || JSON.stringify(q).includes('"ext"')
+
+test('US share after hours: quote.ext is {price, change, changePct} measured from the regular price', () => {
+  const { quote } = normaliseChart(chart(nvda), 'NVDA', extNow)
+  assert.deepEqual(quote.ext, { price: 127.22, change: 3.94, changePct: 3.196 })
+})
+
+test('quote.ext is kept apart: price, prevClose, change, changePct and asOf are the same with and without fulldayPrice', () => {
+  const withExt = nvdaQuote()
+  const { fulldayPrice, ...noFullday } = nvda
+  const without = normaliseChart(chart(noFullday), 'NVDA', extNow).quote
+  assert.ok(withExt.ext)
+  assert.equal(hasExt(without), false)
+  for (const k of ['price', 'prevClose', 'change', 'changePct', 'asOf']) assert.equal(withExt[k], without[k], k)
+  // and the real numbers, worked by hand: price is the 4pm close; 123.28 − 119.22 = 4.06; 4.06 ÷ 119.22 = 3.4055%
+  assert.equal(withExt.price, 123.28)
+  assert.equal(withExt.prevClose, 119.22)
+  assert.equal(withExt.change, 4.06)
+  assert.equal(withExt.changePct, 3.4055)
+  assert.equal(withExt.asOf, '2026-12-16T21:00:00.000Z')
+  // nothing else on the quote changes either
+  const { ext, ...rest } = withExt
+  assert.deepEqual(rest, without)
+})
+
+test('quote.ext: ETFs count, and a price below the regular price is a negative move', () => {
+  const { ext } = nvdaQuote({ symbol: 'SPY', instrumentType: 'ETF', regularMarketPrice: 500, previousClose: 498, fulldayPrice: 495 }) // round made-up numbers: 495 − 500 = −5; −5 ÷ 500 = −1%
+  assert.deepEqual(ext, { price: 495, change: -5, changePct: -1 })
+})
+
+test('quote.ext is left out (the key is absent, not null) for anything that is not a US share or ETF with a newer price', () => {
+  const absent = {
+    'ASX share (Sydney time, no extended hours)': { symbol: 'BHP.AX', exchangeName: 'ASX', exchangeTimezoneName: 'Australia/Sydney', hasPrePostMarketData: false, fulldayPrice: 55 },
+    'ASX share even if Yahoo said it has pre/post data': { symbol: 'BHP.AX', exchangeName: 'ASX', exchangeTimezoneName: 'Australia/Sydney', fulldayPrice: 55 },
+    'index': { symbol: '^NDX', instrumentType: 'INDEX' },
+    'cryptocurrency': { symbol: 'BTC-USD', instrumentType: 'CRYPTOCURRENCY' },
+    'currency pair': { symbol: 'AUDUSD=X', instrumentType: 'CURRENCY' },
+    'managed fund': { symbol: 'VFINX', instrumentType: 'MUTUALFUND' },
+    'future': { symbol: 'GC=F', instrumentType: 'FUTURE' },
+    'no instrument type': { instrumentType: undefined },
+    'no pre/post data flag': { hasPrePostMarketData: undefined },
+    'pre/post data false': { hasPrePostMarketData: false },
+    'no exchange time zone': { exchangeTimezoneName: undefined },
+    'another time zone': { exchangeTimezoneName: 'America/Chicago' },
+    'fulldayPrice missing': { fulldayPrice: undefined },
+    'fulldayPrice null': { fulldayPrice: null },
+    'fulldayPrice zero': { fulldayPrice: 0 },
+    'fulldayPrice negative': { fulldayPrice: -127.22 },
+    'fulldayPrice NaN': { fulldayPrice: NaN },
+    'fulldayPrice Infinity': { fulldayPrice: Infinity },
+    'fulldayPrice equal to the regular price (nothing newer)': { fulldayPrice: 123.28 },
+    'gap over 60% up (123.28 → 198.49 is +61%)': { fulldayPrice: 198.49 },
+    'gap over 60% down (123.28 → 48.08 is −61%)': { fulldayPrice: 48.08 },
+  }
+  for (const [what, over] of Object.entries(absent)) {
+    const q = nvdaQuote(over)
+    assert.equal(hasExt(q), false, what)
+    assert.equal(q.price, 123.28, `${what}: the regular price is untouched`)
+  }
+})
+
+test('quote.ext: a gap of exactly 60% is kept, anything over is dropped (both ways)', () => {
+  // regular price 100, so the percentage is just the difference; made-up round numbers
+  const at = (p) => nvdaQuote({ regularMarketPrice: 100, previousClose: 99, fulldayPrice: p }).ext
+  assert.deepEqual(at(160), { price: 160, change: 60, changePct: 60 })
+  assert.equal(at(160.01), undefined)
+  assert.deepEqual(at(40), { price: 40, change: -60, changePct: -60 })
+  assert.equal(at(39.99), undefined)
+})
+
+test('quote.ext is part of the proxy answer: it survives the JSON the app receives, and is not there when absent', () => {
+  const json = JSON.parse(JSON.stringify(nvdaQuote()))
+  assert.deepEqual(json.ext, { price: 127.22, change: 3.94, changePct: 3.196 })
+  assert.equal('ext' in JSON.parse(JSON.stringify(nvdaQuote({ fulldayPrice: 123.28 }))), false)
+})

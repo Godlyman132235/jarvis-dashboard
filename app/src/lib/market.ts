@@ -39,6 +39,8 @@ export interface Quote {
   /** set by the app when the last fetch failed and this is the last good value */
   stale?: boolean
   spark?: [number, number][]
+  /** US shares and ETFs: newest price outside the main session, measured from `price`. Seen at `fetched`; Yahoo gives no trade time. */
+  ext?: { price: number; change: number; changePct: number }
 }
 
 /** rate converts 1 unit of `base` into `to`. */

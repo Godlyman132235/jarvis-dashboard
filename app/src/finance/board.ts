@@ -1,8 +1,9 @@
 // "Now 1:12pm · ASX updated 12:52pm (20 min ago) · US closed, last 5:00am": how far behind the chart is.
+// Outside the US main session but inside its 23-hour day: "US overnight, last 5:00am".
 // The delay is measured (now minus the price's own time from the exchange), never the usual "about 20 minutes".
 import { localParts, SESSIONS, type Holidays, type Market } from '../lib/alerts'
 import { hmToMin } from '../lib/schedule'
-import { HOLIDAYS, perthWhen, session } from './session'
+import { HOLIDAYS, perthWhen, session, usExtended } from './session'
 
 export interface BoardPart {
   market: Market
@@ -40,6 +41,9 @@ export function boardParts(rows: { market: Market; asOf: string | null }[], now:
     if (!Number.isFinite(t)) return { market, open: s.open, text: `${market} [NO DATA: no price time]`, late: false }
     if (!s.open) {
       const last = perthWhen(new Date(atClose(market, t, holidays)), now)
+      const ext = market === 'US' ? usExtended(now, holidays) : null
+      // shares still trade, but Yahoo sends no chart points for it: say so, and where the lines end (short on the home card: a second line would squeeze the chart)
+      if (ext) return { market, open: false, text: o.long ? `US ${ext} trading, chart to ${last}${s.text.replace(/^.*? · opens/, ' · main session opens')}` : `US ${ext}, last ${last}`, late: false }
       return { market, open: false, text: o.long ? s.text.replace(' · ', `, last price ${last} · `) : `${market} closed, last ${last}`, late: false }
     }
     const tz = SESSIONS[market].tz

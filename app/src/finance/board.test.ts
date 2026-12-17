@@ -1,12 +1,14 @@
-// The time line above the chart: "Now 12:54pm · ASX updated 12:34pm (20 min ago) · US closed, last 5:00am".
+// The time line above the chart: "Now 12:54pm · ASX updated 12:34pm (20 min ago) · US overnight, last 5:00am".
 // Fixed clocks, holidays passed in (null or a fixture) so the answers do not depend on the real calendar.
-// Perth is UTC+8 all year. On Thu 17 Dec 2026: ASX trades 07:00-13:10 Perth, US 22:30-05:00 Perth.
+// Perth is UTC+8 all year. On Thu 17 Dec 2026: ASX trades 07:00-13:10 Perth, US 22:30-05:00 Perth
+// (main session; since 6 Dec 2026 also 10:00-22:30 and 05:00-09:00, with a pause 09:00-10:00).
 import { describe, expect, it } from 'vitest'
 import type { Holidays } from '../lib/alerts'
 import { ago, boardParts } from './board'
 
 const at = (iso: string) => Date.parse(iso)
-const PERTH_NOON_THU = at('2026-12-17T04:54:00Z') // 12:54pm Thu in Perth; ASX open, US closed
+const PERTH_NOON_THU = at('2026-12-17T04:54:00Z') // 12:54pm Thu in Perth; ASX open, US in overnight trading
+const US_PAUSE_THU = at('2026-12-17T01:30:00Z') // 9:30am Thu in Perth, 8:30pm Wed in New York: the daily pause
 const US_OPEN_THU = at('2026-12-17T15:00:00Z') // 10:00 in New York, 11:00pm in Perth
 
 describe('ago()', () => {
@@ -33,8 +35,13 @@ describe('boardParts(): reading the two markets at Thu 12:54pm Perth', () => {
     expect(asx).toEqual({ market: 'ASX', open: true, text: 'ASX updated 12:34pm (20 min ago)', late: false })
   })
 
-  it('US closed, last price 5:00am Perth: "US closed, last 5:00am", not open, not late', () => {
+  it('US main session over, shares trading overnight: says so and where the chart ends, not open, not late', () => {
     const [us] = boardParts([{ market: 'US', asOf: '2026-12-16T21:00:00Z' }], PERTH_NOON_THU, { holidays: null })
+    expect(us).toEqual({ market: 'US', open: false, text: 'US overnight, last 5:00am', late: false })
+  })
+
+  it('in the daily pause (9-10am Perth) the US is closed: "US closed, last 5:00am"', () => {
+    const [us] = boardParts([{ market: 'US', asOf: '2026-12-16T21:00:00Z' }], US_PAUSE_THU, { holidays: null })
     expect(us).toEqual({ market: 'US', open: false, text: 'US closed, last 5:00am', late: false })
   })
 
@@ -105,7 +112,7 @@ describe('boardParts(): special cases', () => {
   })
 
   it('an index stamped after trading ended (Nasdaq 100 settlement, 6:15am) shows the close, 5:00am', () => {
-    const us = (asOf: string, holidays: Holidays | null = null) => boardParts([{ market: 'US', asOf }], PERTH_NOON_THU, { holidays })[0].text
+    const us = (asOf: string, holidays: Holidays | null = null) => boardParts([{ market: 'US', asOf }], US_PAUSE_THU, { holidays })[0].text
     expect(us('2026-12-16T22:15:59Z')).toBe('US closed, last 5:00am')
     // a price from before the close keeps its own time
     expect(us('2026-12-16T20:58:00Z')).toBe('US closed, last 4:58am')
@@ -114,7 +121,9 @@ describe('boardParts(): special cases', () => {
   })
 
   it('long form, closed market: says both the last price and when it opens', () => {
-    const [p] = boardParts([{ market: 'US', asOf: '2026-12-16T21:00:00Z' }], PERTH_NOON_THU, { holidays: null, long: true })
+    const [night] = boardParts([{ market: 'US', asOf: '2026-12-16T21:00:00Z' }], PERTH_NOON_THU, { holidays: null, long: true })
+    expect(night.text).toBe('US overnight trading, chart to 5:00am · main session opens 10:30pm')
+    const [p] = boardParts([{ market: 'US', asOf: '2026-12-16T21:00:00Z' }], US_PAUSE_THU, { holidays: null, long: true })
     expect(p.text).toContain('last price 5:00am')
     expect(p.text).toContain('opens 10:30pm')
     expect(p.text).toBe('US closed, last price 5:00am · opens 10:30pm')

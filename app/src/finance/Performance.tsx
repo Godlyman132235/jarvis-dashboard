@@ -6,7 +6,7 @@ import { boardParts } from './board'
 import { Chart } from './Chart'
 import { MINE, useBenchmark, useChartSymbols } from './data'
 import { asOfShort, readings, timeLabel } from './hover'
-import { lineMarket, perthWhen, session, type Session } from './session'
+import { extendedFor, lineMarket, perthWhen, session, type Session } from './session'
 import { Head, NoData } from './ui'
 import { useNews, usePickedTicker } from '../news/data'
 
@@ -131,7 +131,7 @@ export function Performance({ range, setRange, height = 380, compact = false, on
                   <>
                     <span className="num text-ink">{r.price}</span>
                     <span className={`num ${tone(r.change)}`}>{arrow(r.change)} {r.pct}</span>
-                    {hoverT === null && <span className="num text-[10px] text-faint">{asOfShort(r.at, b.intraday)}{b.intraday && lineMarket(l.id) && sessions.get(lineMarket(l.id)!)?.open === false ? ' · closed' : ''}</span>}
+                    {hoverT === null && <span className="num text-[10px] text-faint">{asOfShort(r.at, b.intraday)}{b.intraday && lineMarket(l.id) && sessions.get(lineMarket(l.id)!)?.open === false ? (extendedFor(l.id, minute * 60_000) ? ' · at the close' : ' · closed') : ''}</span>}
                   </>
                 ) : (
                   <span className="truncate text-[10.5px] text-faint" title={r?.reason ?? 'no prices'}>[NO DATA: {r?.reason ?? 'no prices'}]</span>

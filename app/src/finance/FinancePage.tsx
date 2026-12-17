@@ -11,7 +11,7 @@ import { clearStockNext, peekStockNext, useHoldings } from './data'
 import { Performance } from './Performance'
 import { localMatches, mergeResults, type Hit } from './search'
 import { TickerTape } from './TickerTape'
-import { Box, DelayedPill, Footer, Head, LivePrice, Move, StalePill } from './ui'
+import { Box, DelayedPill, ExtLine, ExtPill, Footer, Head, LivePrice, Move, StalePill } from './ui'
 import { Watchlist } from './Watchlist'
 import { usePopupOpen } from '../ui/popup'
 const StockPage = lazy(() => import('./StockPage'))
@@ -192,11 +192,11 @@ function HoldingRow({ ticker, rows, selected, onOpen, onSelect }: { ticker: stri
         <td className="py-1.5 pr-2 pl-3 text-left">
           <button className="font-sans text-[12.5px] font-semibold text-ink hover:text-arc-hot" onClick={() => onOpen(ticker)}>{displayTicker(ticker)}</button>
           {rows.length > 1 && <button className="ml-1.5 text-[10.5px] text-faint hover:text-ink" onClick={(e) => { e.stopPropagation(); setOpen(!open) }} aria-expanded={open}>{rows.length} lots {open ? '▴' : '▾'}</button>}
-          <div className="flex gap-1">{quote?.delayed && <DelayedPill />}{quote?.stale && <StalePill at={quote.asOf} />}</div>
+          <div className="flex gap-1">{quote?.delayed && <DelayedPill />}{quote?.stale && <StalePill at={quote.asOf} />}{quote && <ExtPill q={quote} />}</div>
         </td>
         <td className="px-2 text-right">{units}</td>
-        <td className="px-2 text-right">{quote ? <LivePrice q={quote} /> : error ? <span className="text-faint" title={error}>—</span> : '…'}</td>
-        <td className="px-2 text-right"><Move value={quote?.changePct} /></td>
+        <td className="px-2 text-right">{quote ? <><LivePrice q={quote} /><ExtLine q={quote} show="price" /></> : error ? <span className="text-faint" title={error}>—</span> : '…'}</td>
+        <td className="px-2 text-right"><Move value={quote?.changePct} />{quote && <ExtLine q={quote} show="move" />}</td>
         <td className="px-2 text-right text-ink">{valueAud !== null ? money(valueAud, 'AUD') : '—'}</td>
         <td className={`px-2 text-right ${tone(gainAud)}`}>{gainAud !== null ? money(gainAud, 'AUD', true) : '—'}</td>
         <td className="px-2 text-right"><Move value={gainAud !== null && costAud ? (gainAud / costAud) * 100 : null} /></td>
