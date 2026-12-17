@@ -122,4 +122,7 @@ describe('sanctions, chokepoints, economic news', () => {
     expect(rate(pin([121, 23.5], { layer: 'economic', place: 'Taiwan', value: 12, detail: 'tickers TSM NVDA' }), ctx)).toMatchObject({ importance: 5, why: expect.stringContaining('about TSM, NVDA (your list)') })
     expect(rate(pin([0, 0], { layer: 'economic', place: 'Atlantis', value: 1, time: old }), ctx).importance).toBe(1)
   })
+  it('a trade story that names tickers on your list is still read as those tickers', () => {
+    expect(rate(pin([121, 23.5], { layer: 'economic', place: 'Taiwan', value: 12, detail: 'about trade · tickers TSM NVDA' }), ctx).why).toContain('about TSM, NVDA (your list)')
+  })
 })

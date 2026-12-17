@@ -7,6 +7,7 @@ import {
   baselineDays, hotspotScore, layerJson, parseGdelt, pruneCells, webUrl, type Cells, type LayerId, type Pin, type Place,
 } from '../app/src/map/core'
 import type { Story } from '../app/src/news/core'
+import { economicWhy } from '../app/src/news/economic'
 import { DataClient, noTokenHelp, readToken } from '../mcp/src/github'
 import { validate } from '../mcp/src/validate'
 import { addToWarState, currentWars, emptyWarState, pruneWarState, warDetail, warKey, type WarList, type WarState, type WarSummary } from '../app/src/map/wars'
@@ -58,7 +59,7 @@ const INFO: Record<LayerId, { source: string; licence: string; limits: string }>
   nuclear: { source: 'Wikidata', licence: 'CC0', limits: 'Power plants listed on Wikidata; built weekly' },
   sanctions: { source: 'US Treasury OFAC SDN list', licence: 'public (US government)', limits: 'US sanctions only; country fill from a programme table (see source link)' },
   waterways: { source: 'IMF PortWatch', licence: 'IMF PortWatch (licence not stated by the service)', limits: 'Daily transits ~4 days behind; last 7 days vs previous 30' },
-  economic: { source: 'Jarvis news (Phase 5)', licence: 'headlines link to outlets', limits: 'Only stories placed confidently on one place' },
+  economic: { source: 'Jarvis news (Phase 5)', licence: 'headlines link to outlets', limits: 'Only stories about the economy, trade, markets or company business (word check on the headlines), placed confidently on one place' },
 }
 
 const get = async (url: string, ms = 40_000) => {
@@ -329,14 +330,19 @@ export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string
     })
   }, { days: 1 })
 
-  // 11. economic: Phase 5 stories about the economy that are placed on one place
+  // 11. economic: stories whose own headlines are about the economy (news/economic.ts) and that sit on one place.
+  // Not the finance column: that also takes any story naming a watched stock and a business outlet's leftovers.
   let stories: Story[] = []
   await layer('economic', async () => {
     stories = (await data.readJson<Story[]>('news/stories.json')).data ?? []
-    return stories.filter((s) => s.geo && s.section === 'finance').slice(0, 300).map((s): Pin => ({
-      type: 'Feature', geometry: { type: 'Point', coordinates: [s.geo!.lon, s.geo!.lat] },
-      properties: { layer: 'economic', kind: 'story', id: `story:${s.id}`, title: clean(s.title, 180), place: s.geo!.name, time: s.last, severity: s.badges.includes('Confirmed') ? 1 : 0, value: new Set(s.articles.map((a) => a.outlet)).size, unit: 'outlets', detail: s.tickers.length ? `tickers ${s.tickers.join(' ')}` : null, source: 'Jarvis news', sourceUrl: webUrl(s.articles[0]?.url), asOf },
-    }))
+    return stories.flatMap((s): Pin[] => {
+      const about = s.geo ? economicWhy(s) : null
+      if (!about) return []
+      return [{
+        type: 'Feature', geometry: { type: 'Point', coordinates: [s.geo!.lon, s.geo!.lat] },
+        properties: { layer: 'economic', kind: 'story', id: `story:${s.id}`, title: clean(s.title, 180), place: s.geo!.name, time: s.last, severity: s.badges.includes('Confirmed') ? 1 : 0, value: new Set(s.articles.map((a) => a.outlet)).size, unit: 'outlets', detail: [`about ${about}`, s.tickers.length ? `tickers ${s.tickers.join(' ')}` : ''].filter(Boolean).join(' · '), source: 'Jarvis news', sourceUrl: webUrl(s.articles[0]?.url), asOf },
+      }]
+    }).slice(0, 300)
   })
 
   // 5. hotspots: top 10 countries by activity score, parts shown (after the layers it is built from)

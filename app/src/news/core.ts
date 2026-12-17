@@ -449,6 +449,27 @@ export function leanPoints(story: Pick<Story, 'articles'>, outlets: Map<string, 
   return { points: [...points, ...dots.map((d) => ({ key: d.outlet.id, value: d.value, outlet: d.outlet, read: null }))], unrated }
 }
 
+/**
+ * The bar is 21 evenly spaced places, −1 to +1 in steps of 0.1, so dots line up instead of drifting.
+ * A dot's exact score stays in its label; only where it is drawn is rounded (0.15 → 0.2, as leanLabel does).
+ */
+export const SLOTS = 21
+export const slotOf = (v: number): number => {
+  const half = (SLOTS - 1) / 2
+  const n = Math.floor(Math.min(1, Math.abs(v)) * half + 0.5 + 1e-9)
+  return half + (v < 0 ? -n : n)
+}
+/** Where each dot is drawn: its place across the bar, and how high in that place's straight column (0 = on the line). */
+export function dotColumns(values: number[]): { slot: number; row: number }[] {
+  const height = new Map<number, number>()
+  return values.map((v) => {
+    const slot = slotOf(v)
+    const row = height.get(slot) ?? 0
+    height.set(slot, row + 1)
+    return { slot, row }
+  })
+}
+
 /** Dots this close together cover each other under a finger. */
 export const NEAR = 0.12
 

@@ -112,7 +112,7 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
           {IS_JARVIS
             ? 'Cyan dots are articles, placed by Claude’s read of what each one says: its wording, who it quotes, what it leaves out and which side its facts help. It is a judgement, not a measurement. Faded dots are articles not read yet, at their outlet’s usual position (Media Bias/Fact Check). The Confirmed and Blind spot badges still use the outlets’ ratings.'
             : 'Dots are outlets, placed by Media Bias/Fact Check ratings (hover for the rating and date).'}{' '}
-          Hollow dots: the rater lists the outlet as a questionable source, so it never counts toward “Confirmed”.
+          Dots stand at the nearest of 21 evenly spaced places, in one column when they share it; tap one for its exact score. Hollow dots: the rater lists the outlet as a questionable source, so it never counts toward “Confirmed”.
         </p>
       </section>
 

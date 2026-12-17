@@ -45,6 +45,9 @@ source, licence, stale?, error?, gdeltCursor?}`. Static layers carry `built`.
 - Conflict wording: "media-reported events (GDELT)", never casualty claims; hotspot score
   shows its parts, "activity score, not a forecast".
 - Gazetteer → `geo` only when one place dominates; ties → null.
+- Economic news layer: only stories whose own headlines are about the economy (`app/src/news/economic.ts`, at least half
+  of them); never `section === 'finance'`, which also holds any story naming a watched stock. The popup says what it is about.
+- Names are not places: `app/src/map/placeNames.ts` blanks people ("Sydney Sweeney"), organisations and nationalities before counting.
 - Holdings overlay: factual ("near", distance, source, AWST time); no advice words.
 - GDELT job fetches only files newer than `gdeltCursor`; back off on 429.
 - Keys (AISSTREAM_KEY, UCDP_TOKEN, FIRMS_MAP_KEY, CF_RADAR_TOKEN): Actions secrets only.

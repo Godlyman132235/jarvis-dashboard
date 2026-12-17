@@ -1,6 +1,7 @@
 // World map, plain code (skill world-map). Every pin: what, where, when, source. Outside data
 // is untrusted: text is cleaned and clipped, links must be http(s), unknown fields dropped.
 // Never invent a number: missing → no feature / [NO DATA], not a guess.
+import { maskNames } from './placeNames'
 
 export const LAYERS = [
   { id: 'natural', label: 'Natural disasters', color: '#e5484d', live: true },
@@ -442,8 +443,13 @@ function mentions(text: string, p: Place): number {
   return n
 }
 
-/** One place clearly dominates the text → its point; a tie or nothing → null (never a guess). */
-export function geocode(text: string, places: Place[]): Geo | null {
+const cityNames = new WeakMap<Place[], Set<string>>()
+
+/** One place clearly dominates the text → its point; a tie or nothing → null (never a guess). Names of people and organisations do not count (placeNames.ts). */
+export function geocode(raw: string, places: Place[]): Geo | null {
+  let names = cityNames.get(places)
+  if (!names) cityNames.set(places, (names = new Set(places.filter((p) => p.t === 'city').flatMap((p) => [p.n, ...p.a]))))
+  const text = maskNames(raw, names)
   const byCountry = new Map<string, number>()
   const cities: { p: Place; n: number }[] = []
   const chokes: { p: Place; n: number }[] = []

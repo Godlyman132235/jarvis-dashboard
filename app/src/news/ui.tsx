@@ -1,7 +1,7 @@
 // News building blocks: the far-left ↔ far-right bar, the bearish ↔ bullish bar, badges, cards.
 // Neutral colours on purpose (no red/blue team colours); every dot names its outlet and rater.
-import { memo, useRef, useState } from 'react'
-import { leanLabel, leanPoints, nearDots, nextTap, sentimentLabel, type Tap, type LeanPoint, type Outlet, type Read, type Story } from './core'
+import { memo, useRef, useState, type ReactNode } from 'react'
+import { dotColumns, leanLabel, leanPoints, nearDots, nextTap, sentimentLabel, slotOf, SLOTS, type Tap, type LeanPoint, type Outlet, type Read, type Story } from './core'
 import { asOfLabel } from '../lib/market'
 import { noScoreWhy, useClaudeByUrl, useNewsMeta, useReads, useSummary } from './data'
 import { IS_JARVIS } from '../edition'
@@ -29,17 +29,63 @@ export function raterLine(o: Outlet): string {
   return `${o.name}: ${o.raterLabel} (${leanWord(o.lean)}) · ${o.rater}${upd}${o.factual ? ` · factual reporting ${o.factual}` : ''}${o.questionable ? ' · listed as a questionable source' : ''}`
 }
 
-/** Dots at the same spot stack upwards (at most 3 high; the bar's label lists every outlet). */
-function stack(values: number[], step = 0.06): number[] {
-  const rows: number[] = []
-  const placed: { v: number; r: number }[] = []
-  for (const v of values) {
-    let r = 0
-    while (r < 2 && placed.some((p) => p.r === r && Math.abs(p.v - v) < step)) r++
-    placed.push({ v, r })
-    rows.push(r)
-  }
-  return rows
+interface BarDot {
+  key: string
+  value: number
+  text: string
+  /** colours and fading */
+  look: string
+}
+
+/**
+ * The scale both bars share: 21 evenly spaced places with a small mark each. Dots at the same place stand in one
+ * straight column and the bar grows as tall as its tallest column, so every dot is whole and none is hidden.
+ */
+function DotScale({ ends, label, dots, tapped, onTap, lg }: { ends: [string, string]; label?: string; dots: BarDot[]; tapped: string | null; onTap: (key: string, e: { detail: number; clientX: number; clientY: number }) => void; lg: boolean }) {
+  const at = dotColumns(dots.map((d) => d.value))
+  const size = lg ? 9 : 7
+  const step = size + 1
+  const tallest = Math.max(1, ...at.map((p) => p.row + 1))
+  const end = `shrink-0 leading-none text-faint ${lg ? 'text-[11px]' : 'text-[10px]'}`
+  return (
+    <div className="flex items-end gap-2" aria-label={label}>
+      <span className={end}>{ends[0]}</span>
+      <div className="relative flex-1" style={{ height: tallest * step + 2 }}>
+        <div className="absolute inset-y-0" style={{ left: size / 2, right: size / 2 }}>
+          <span className="absolute -inset-x-1 h-[3px] rounded-full bg-gradient-to-r from-white/[0.10] via-white/[0.04] to-white/[0.10]" style={{ bottom: (size - 3) / 2 }} aria-hidden />
+          <span
+            className="absolute inset-x-0 h-[3px] border-r border-white/15"
+            style={{ bottom: (size - 3) / 2, right: -0.5, left: -0.5, backgroundImage: 'linear-gradient(to right, rgb(255 255 255 / 0.15) 1px, transparent 1px)', backgroundSize: `${100 / (SLOTS - 1)}% 100%` }}
+            aria-hidden
+          />
+          <span className="absolute bottom-0 left-1/2 w-px -translate-x-1/2 bg-white/25" style={{ height: size }} aria-hidden />
+          {dots.map((d, i) => (
+            <button
+              type="button"
+              key={`${d.key}-${i}`}
+              title={d.text}
+              aria-label={d.text}
+              aria-pressed={tapped === d.key}
+              onClick={(e) => { e.stopPropagation(); onTap(d.key, e) }}
+              className={`absolute -translate-x-1/2 rounded-full border p-0 ${d.look} ${tapped === d.key ? 'z-[2] ring-2 ring-ink' : ''} ${lg ? 'h-[9px] w-[9px]' : 'h-[7px] w-[7px]'} pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']`}
+              style={{ left: `${(at[i].slot / (SLOTS - 1)) * 100}%`, bottom: at[i].row * step }}
+            />
+          ))}
+        </div>
+      </div>
+      <span className={end}>{ends[1]}</span>
+    </div>
+  )
+}
+
+/** The line under a bar: what a tapped dot says, and a chip at the end (kept off the bar so the dots have its full width). */
+function BarNote({ children, chip, chipTitle }: { children: ReactNode; chip?: string | null; chipTitle?: string }) {
+  return (
+    <div className="flex items-start justify-between gap-2">
+      <p className="m-0 text-[10px] leading-snug text-faint">{children}</p>
+      {chip && <span className="shrink-0 rounded-full border border-rule-2 px-1.5 text-[10px] leading-4 text-faint" title={chipTitle}>{chip}</span>}
+    </div>
+  )
 }
 
 const BASIS_TEXT: Record<Read['basis'], string> = { page: 'the full article', text: 'the headline and description', headline: 'the headline only' }
@@ -76,12 +122,10 @@ export function readLine(o: Outlet, r: Read): string {
 export const LeanBar = memo(function LeanBar({ story, outlets, size = 'sm' }: { story: Pick<Story, 'articles'>; outlets: Map<string, Outlet>; size?: 'sm' | 'lg' }) {
   const reads = useReads()
   const { points, unrated } = leanPoints(story, outlets, reads)
-  const { tapped, onTap, more } = useDotTaps(points)
+  const { tapped, onTap, more } = useDotTaps(points.map((p) => ({ key: p.key, value: slotOf(p.value) / 10 - 1 })))
   const text = (p: LeanPoint) => (p.read ? readLine(p.outlet, p.read) : `${raterLine(p.outlet)}${IS_JARVIS ? ' · article not read yet, so this is the outlet’s usual position' : ''}`)
-  const sorted = [...points].sort((a, b) => a.value - b.value)
-  const rows = stack(sorted.map((d) => d.value))
-  const lg = size === 'lg'
-  const h = lg ? 10 + Math.max(0, ...rows) * 9 : 4 + Math.max(0, ...rows) * 6
+  // left to right; in one column the articles Claude read stand at the bottom, then the faded ones
+  const sorted = [...points].sort((a, b) => slotOf(a.value) - slotOf(b.value) || Number(!a.read) - Number(!b.read) || a.value - b.value)
   const nRead = points.filter((p) => p.read).length
   const raters = [...new Set(sorted.filter((p) => !p.read).map((d) => d.outlet.rater))].join(', ')
   const shown = sorted.find((p) => p.key === tapped)
@@ -95,32 +139,19 @@ export const LeanBar = memo(function LeanBar({ story, outlets, size = 'sm' }: { 
           ? `Not read yet: faded dots are each outlet’s usual position (${raters}) · tap a dot`
           : 'Not read yet, and no rating for this outlet'
   return (
-    <div className="flex flex-col gap-0.5">
-    <div className="flex items-center gap-2" aria-label={`Left or right: ${sorted.map(text).join('; ')}${unrated.length ? `; not rated: ${unrated.map((u) => u.name).join(', ')}` : ''}`}>
-      <span className={`shrink-0 text-faint ${lg ? 'text-[11px]' : 'text-[10px]'}`}>Far left</span>
-      <div className="relative flex-1" style={{ height: h + (lg ? 10 : 6) }}>
-        <span className="absolute inset-x-0 bottom-[3px] h-[3px] rounded-full bg-gradient-to-r from-white/[0.10] via-white/[0.04] to-white/[0.10]" />
-        <span className="absolute bottom-0 left-1/2 h-[9px] w-px -translate-x-1/2 bg-white/25" aria-hidden />
-        {sorted.map((d, i) => (
-          <button
-            type="button"
-            key={d.key}
-            title={text(d)}
-            aria-label={text(d)}
-            onClick={(e) => { e.stopPropagation(); onTap(d.key, e) }}
-            className={`absolute -translate-x-1/2 rounded-full border p-0 ${d.read ? `${tapped === d.key ? '' : 'z-[1]'} border-night bg-arc-hot` : d.outlet.questionable ? 'border-mute bg-transparent' : 'border-night bg-[#c9cad4]'} ${!d.read && IS_JARVIS && tapped !== d.key ? 'opacity-45' : ''} ${tapped === d.key ? 'z-[2] ring-2 ring-ink' : ''} ${lg ? 'h-[9px] w-[9px]' : 'h-[7px] w-[7px]'} pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']`}
-            style={{ left: `${((d.value + 1) / 2) * 100}%`, bottom: (lg ? 0 : 1) + rows[i] * (lg ? 9 : 6) }}
-          />
-        ))}
-      </div>
-      <span className={`shrink-0 text-faint ${lg ? 'text-[11px]' : 'text-[10px]'}`}>Far right</span>
-      {unrated.length > 0 && (
-        <span className="shrink-0 rounded-full border border-rule-2 px-1.5 text-[10px] leading-4 text-faint" title={unrated.map((u) => `${u.name}: ${u.raterLabel}`).join('\n')}>
-          Not rated {unrated.length}
-        </span>
-      )}
-    </div>
-    <p className="m-0 text-[10px] leading-snug text-faint">{shown ? more + text(shown) : caption}</p>
+    <div className="flex flex-col gap-1">
+      <DotScale
+        ends={['Far left', 'Far right']}
+        label={`Left or right: ${sorted.map(text).join('; ')}${unrated.length ? `; not rated: ${unrated.map((u) => u.name).join(', ')}` : ''}`}
+        dots={sorted.map((d) => ({
+          key: d.key, value: d.value, text: text(d),
+          look: `${d.read ? 'border-night bg-arc-hot' : d.outlet.questionable ? 'border-mute bg-transparent' : 'border-night bg-[#c9cad4]'} ${!d.read && IS_JARVIS && tapped !== d.key ? 'opacity-45' : ''}`,
+        }))}
+        tapped={tapped}
+        onTap={onTap}
+        lg={size === 'lg'}
+      />
+      <BarNote chip={unrated.length ? `Not rated ${unrated.length}` : null} chipTitle={unrated.map((u) => `${u.name}: ${u.raterLabel}`).join('\n')}>{shown ? more + text(shown) : caption}</BarNote>
     </div>
   )
 })
@@ -136,7 +167,6 @@ export const SentimentBar = memo(function SentimentBar({ story, outlets, claude,
   const perUrl = useClaudeByUrl()
   const reads = useReads()
   const av = story.articles.filter((a) => a.sentimentBy === 'alphavantage' && typeof a.sentiment === 'number')
-  const lg = size === 'lg'
   const name = (id: string) => outlets.get(id)?.name ?? id
   type Pt = { k: string; v: number; t: string; who: 'av' | 'claude' | 'words' }
   const pts: Pt[] = av.length
@@ -152,43 +182,24 @@ export const SentimentBar = memo(function SentimentBar({ story, outlets, claude,
       })
   // Claude's one read of the whole story, when it did not score the articles one by one
   if (!av.length && claude && !pts.some((p) => p.who === 'claude')) pts.unshift({ k: 'claude', v: claude.score, who: 'claude', t: `Claude's read: ${sentimentLabel(claude.score)} (${claude.score.toFixed(2)})${claude.reason ? ` · ${claude.reason}` : ''}` })
-  const { tapped, onTap, more } = useDotTaps(pts.map((p) => ({ key: p.k, value: p.v })))
+  const { tapped, onTap, more } = useDotTaps(pts.map((p) => ({ key: p.k, value: slotOf(p.v) / 10 - 1 })))
   const hasClaude = pts.some((p) => p.who === 'claude')
   const hasWords = pts.some((p) => p.who === 'words')
   const by = av.length ? 'Alpha Vantage' : hasClaude && hasWords ? 'Claude + word check' : hasClaude ? 'Claude’s read' : hasWords ? 'Word check' : null
-  const rows = stack(pts.map((p) => p.v))
-  const h = (lg ? 10 : 4) + Math.max(0, ...rows) * (lg ? 9 : 6)
   const shown = pts.find((p) => p.k === tapped)
   return (
-    <div className="flex flex-col gap-0.5">
-    <div className="flex items-center gap-2" aria-label={pts.length ? `Market tone by source: ${pts.map((p) => p.t).join('; ')}` : undefined}>
-      <span className={`shrink-0 text-faint ${lg ? 'text-[11px]' : 'text-[10px]'}`}>Bearish</span>
-      <div className="relative flex-1" style={{ height: h + (lg ? 10 : 6) }}>
-        <span className="absolute inset-x-0 bottom-[3px] h-[3px] rounded-full bg-gradient-to-r from-white/[0.10] via-white/[0.04] to-white/[0.10]" />
-        <span className="absolute bottom-0 left-1/2 h-[9px] w-px -translate-x-1/2 bg-white/25" aria-hidden />
-        {pts.map((p, i) => (
-          <button
-            type="button"
-            key={`${p.k}-${i}`}
-            title={p.t}
-            aria-label={p.t}
-            aria-pressed={tapped === p.k}
-            onClick={(e) => { e.stopPropagation(); onTap(p.k, e) }}
-            className={`absolute -translate-x-1/2 rounded-full border border-night p-0 ${p.who === 'claude' ? 'bg-arc-hot' : 'bg-[#c9cad4]'} ${tapped === p.k ? 'z-[2] ring-2 ring-ink' : ''} ${lg ? 'h-[9px] w-[9px]' : 'h-[7px] w-[7px]'} pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']`}
-            style={{ left: `${((p.v + 1) / 2) * 100}%`, bottom: (lg ? 0 : 1) + rows[i] * (lg ? 9 : 6) }}
-          />
-        ))}
-      </div>
-      <span className={`shrink-0 text-faint ${lg ? 'text-[11px]' : 'text-[10px]'}`}>Bullish</span>
-      <span className="shrink-0 rounded-full border border-rule-2 px-1.5 text-[10px] leading-4 text-faint" title={by ? `Scored by ${by}` : noScoreWhy(meta, (iso) => asOfLabel(iso))}>
-        {by ?? 'No score yet'}
-      </span>
-    </div>
-    {pts.length > 0 && (
-      <p className="m-0 text-[10px] leading-snug text-faint">
-        {shown ? more + shown.t : `${hasClaude && hasWords ? 'Cyan = Claude’s read, grey = word check' : `Scored by ${by}`} · tap a dot for its source`}
-      </p>
-    )}
+    <div className="flex flex-col gap-1">
+      <DotScale
+        ends={['Bearish', 'Bullish']}
+        label={pts.length ? `Market tone by source: ${pts.map((p) => p.t).join('; ')}` : undefined}
+        dots={pts.map((p) => ({ key: p.k, value: p.v, text: p.t, look: `border-night ${p.who === 'claude' ? 'bg-arc-hot' : 'bg-[#c9cad4]'}` }))}
+        tapped={tapped}
+        onTap={onTap}
+        lg={size === 'lg'}
+      />
+      <BarNote chip={by ?? 'No score yet'} chipTitle={by ? `Scored by ${by}` : noScoreWhy(meta, (iso) => asOfLabel(iso))}>
+        {pts.length > 0 && (shown ? more + shown.t : `${hasClaude && hasWords ? 'Cyan = Claude’s read, grey = word check' : `Scored by ${by}`} · tap a dot for its source`)}
+      </BarNote>
     </div>
   )
 })
