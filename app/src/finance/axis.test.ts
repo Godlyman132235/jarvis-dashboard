@@ -33,22 +33,25 @@ describe('percentStep', () => {
   })
 })
 
+/** A space the chart draws as wide as a digit. */
+const GAP = '\u00a0'
+
 describe('percentTicks', () => {
   it('gives whole numbers with a true minus sign', () => {
     const ticks = percentTicks([2, 0, -2])
-    expect(ticks).toEqual(['+2%', '0%', '−2%'])
+    expect(ticks).toEqual(['+2%', `${GAP}0%`, '−2%'])
     expect(ticks[2].charCodeAt(0)).toBe(0x2212)
     expect(ticks.join('')).not.toContain('-')
   })
   it('gives one decimal when a value needs it', () => {
-    expect(percentTicks([0.5, 0, -0.5])).toEqual(['+0.5%', '0.0%', '−0.5%'])
+    expect(percentTicks([0.5, 0, -0.5])).toEqual(['+0.5%', `${GAP}0.0%`, '−0.5%'])
   })
   it('gives two decimals when a value needs them', () => {
-    expect(percentTicks([0.25, 0])).toEqual(['+0.25%', '0.00%'])
+    expect(percentTicks([0.25, 0])).toEqual(['+0.25%', `${GAP}0.00%`])
   })
   it('ignores floating-point noise when choosing decimals', () => {
-    expect(percentTicks([2.0000000001, 0, -2])).toEqual(['+2%', '0%', '−2%'])
-    expect(percentTicks([0.1 + 0.2, 0])).toEqual(['+0.3%', '0.0%'])
+    expect(percentTicks([2.0000000001, 0, -2])).toEqual(['+2%', `${GAP}0%`, '−2%'])
+    expect(percentTicks([0.1 + 0.2, 0])).toEqual(['+0.3%', `${GAP}0.0%`])
   })
   it('reads a tiny value as 0% with no sign', () => {
     expect(percentTicks([-0.0000001])).toEqual(['0%'])
@@ -56,12 +59,17 @@ describe('percentTicks', () => {
   it('gives an empty list for no values', () => {
     expect(percentTicks([])).toEqual([])
   })
+  it('pads every label to one width, so the digits and % signs line up', () => {
+    const ticks = percentTicks([10, 5, 0, -5], 1)
+    expect(ticks).toEqual(['+10%', `${GAP}+5%`, `${GAP}${GAP}0%`, `${GAP}−5%`])
+    expect(new Set(ticks.map((t) => t.length)).size).toBe(1)
+  })
 })
 
 describe('a whole-number scale (step 1)', () => {
   it('leaves a 2.5 line without a label and keeps the whole ones whole', () => {
-    expect(percentTicks([0, -2.5, -5], 1)).toEqual(['0%', '', '−5%'])
-    expect(percentTicks([2, 0, -2], 1)).toEqual(['+2%', '0%', '−2%'])
+    expect(percentTicks([0, -2.5, -5], 1)).toEqual([`${GAP}0%`, '', '−5%'])
+    expect(percentTicks([2, 0, -2], 1)).toEqual(['+2%', `${GAP}0%`, '−2%'])
   })
 })
 

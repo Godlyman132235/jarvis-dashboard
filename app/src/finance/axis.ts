@@ -20,11 +20,15 @@ export function percentStep(lines: { data: { value: number }[] }[]): number {
 export function percentTicks(values: readonly number[], step = 0.01): string[] {
   const whole = (dp: number) => values.every((v) => Math.abs(v * 10 ** dp - Math.round(v * 10 ** dp)) < 1e-6)
   const dp = step >= 1 || whole(0) ? 0 : whole(1) ? 1 : 2
-  return values.map((v) => {
+  const labels = values.map((v) => {
     if (step >= 1 && Math.abs(v - Math.round(v)) > 1e-6) return ''
     const n = Math.abs(v).toFixed(dp)
     return `${Number(n) === 0 ? '' : v > 0 ? '+' : '−'}${n}%`
   })
+  // the chart draws labels from the left, so "0%" (no sign) sat a character out of line: pad to one width (the font is
+  // monospaced) and the digits and % signs stand in one column
+  const wide = Math.max(0, ...labels.map((l) => l.length))
+  return labels.map((l) => (l ? l.padStart(wide, '\u00a0') : l))
 }
 
 /** The scale's ends moved out to the next label, so the top and bottom labels are there and fit whole. */
