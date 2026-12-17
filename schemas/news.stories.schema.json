@@ -192,9 +192,28 @@
           "precision": {
             "enum": [
               "city",
+              "state",
               "country",
               "chokepoint"
             ]
+          },
+          "iso2": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{2}$"
+          },
+          "by": {
+            "enum": [
+              "claude",
+              "words"
+            ],
+            "description": "Claude's read of the articles, or the words in them"
+          },
+          "why": {
+            "type": "string",
+            "maxLength": 160
           }
         }
       }

@@ -8,6 +8,7 @@ import {
 } from '../app/src/map/core'
 import type { Story } from '../app/src/news/core'
 import { economicWhy } from '../app/src/news/economic'
+import { placeLabel } from '../app/src/news/where'
 import { DataClient, noTokenHelp, readToken } from '../mcp/src/github'
 import { validate } from '../mcp/src/validate'
 import { addToWarState, currentWars, emptyWarState, pruneWarState, warDetail, warKey, type WarList, type WarState, type WarSummary } from '../app/src/map/wars'
@@ -340,7 +341,7 @@ export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string
       if (!about) return []
       return [{
         type: 'Feature', geometry: { type: 'Point', coordinates: [s.geo!.lon, s.geo!.lat] },
-        properties: { layer: 'economic', kind: 'story', id: `story:${s.id}`, title: clean(s.title, 180), place: s.geo!.name, time: s.last, severity: s.badges.includes('Confirmed') ? 1 : 0, value: new Set(s.articles.map((a) => a.outlet)).size, unit: 'outlets', detail: [`about ${about}`, s.tickers.length ? `tickers ${s.tickers.join(' ')}` : ''].filter(Boolean).join(' · '), source: 'Jarvis news', sourceUrl: webUrl(s.articles[0]?.url), asOf },
+        properties: { layer: 'economic', kind: 'story', id: `story:${s.id}`, title: clean(s.title, 180), place: placeLabel(s.geo!), time: s.last, severity: s.badges.includes('Confirmed') ? 1 : 0, value: new Set(s.articles.map((a) => a.outlet)).size, unit: 'outlets', iso2: s.geo!.iso2 ?? null, detail: [`about ${about}`, s.geo!.why ? `placed by: ${s.geo!.why}` : '', s.tickers.length ? `tickers ${s.tickers.join(' ')}` : ''].filter(Boolean).join(' · '), source: 'Jarvis news', sourceUrl: webUrl(s.articles[0]?.url), asOf },
       }]
     }).slice(0, 300)
   })
@@ -378,8 +379,7 @@ export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string
     for (const p of outages) if (p.properties.iso2 && p.properties.severity >= 2) row(p.properties.iso2).outages++
     for (const s of stories) {
       if (!s.geo) continue
-      const c = countries.find((x) => x.n === s.geo!.name) ?? places.find((x) => x.n === s.geo!.name && x.iso2)
-      if (c?.iso2) row(c.iso2).stories++
+      if (s.geo.iso2) row(s.geo.iso2).stories++
     }
     return [...rows.entries()]
       .map(([iso2, parts]) => ({ iso2, parts, score: hotspotScore(parts) }))
@@ -402,7 +402,14 @@ export async function runMap(data: DataClient, o: { now?: Date; log?: (s: string
 
   const problem = validate('map/meta.json', meta)
   if (problem) throw new Error(problem)
-  await data.writeText('map/meta.json', JSON.stringify(meta, null, 1) + '\n', 'map: meta')
+  // the news job refreshes the economic layer between map runs: write only what this run built, over the newest file
+  const mine = meta.layers
+  await data.rewrite('map/meta.json', (cur) => {
+    const now0 = cur ? (JSON.parse(cur) as MapMeta) : { layers: {} }
+    const layers = { ...now0.layers }
+    for (const id of Object.keys(mine)) if (want(id as LayerId) || !layers[id]) layers[id] = mine[id]
+    return JSON.stringify({ ...now0, ...(want('conflicts') ? { gdeltCursor: meta.gdeltCursor } : {}), layers }, null, 1) + '\n'
+  }, 'map: meta')
   // widget.json carries the map's health too (best effort)
   if (!o.only) await writeWidget(data, { now }).then((r) => log(`widget: ${r}`)).catch((e) => log(`widget: not written (${(e as Error).message})`))
   return meta

@@ -8,6 +8,7 @@ import { usePopupOpen } from '../ui/popup'
 import { leanLabel, sentimentLabel, type Outlet, type Story } from './core'
 import { useNews, useReads, useSummary } from './data'
 import { isPaywalled } from './paywall'
+import { placeLabel } from './where'
 import { ago, Badges, LeanBar, outletCount, raterLine, readLine, SentimentBar, TOPIC_LABEL } from './ui'
 import { flyTo } from '../map/data'
 import { IS_JARVIS } from '../edition'
@@ -67,7 +68,7 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
               flyTo(story.geo!.lon, story.geo!.lat, story.geo!.precision === 'country' ? 3.5 : 5)
               openStory(null)
               window.setTimeout(() => (location.hash = '#/map'), 50)
-            }}>Show on map · {story.geo.name}</button>
+            }} title={story.geo.why ? `Placed by: ${story.geo.why}` : undefined}>Show on map · {placeLabel(story.geo)}</button>
           )}
         </div>
       </header>

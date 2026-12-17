@@ -21,7 +21,7 @@ const GIVEN =
 
 const AFTER_GIVEN = new RegExp(`\\b(?:${GIVEN}) (Washington|Jordan|London|Berlin|Paris|Houston|Israel|Wellington|Kingston|Victoria|Rome|Vienna|Santiago|Chad|England|French|English|Holland|Ireland|Sydney)(?![\\p{L}])`, 'gu')
 
-const ORGS = /\b(?:Bank of America|Feeding America|Captain America|Miss America|Make America Great Again|American (?:Airlines|Express|Eagle|Idol|Tower))\b/g
+const ORGS = /\b(?:Bank of (?:America|England|Japan|Canada|China|India|Baroda)|Feeding America|Captain America|Miss America|Make America Great Again|American (?:Airlines|Express|Eagle|Idol|Tower))\b/g
 
 /** Who someone is, not where it happened: "Indian-origin men", "2 Indian men", "an American woman". */
 const PEOPLE = /\b\p{Lu}\p{Ll}+(?:[- ][Oo]rigin\b|[- ]born\b|[- ](?:American|Australian|Canadian|British)s?\b| (?=(?:men|man|women|woman|nationals?|couple|students?|teen|teenager|actor|actress|singer|employee|engineer|techie)\b))/gu

@@ -33,6 +33,19 @@ export interface Article {
   sentiment?: number | null
   sentimentLabel?: string | null
   sentimentBy?: 'alphavantage' | 'claude' | null
+  /** the feed's own labels, used to put the story on the map and dropped before saving (where.ts) */
+  tags?: string[]
+}
+
+/** Where a story happened. `by`: Claude's read of it, or the words in it; `why` says which clues. */
+export interface Geo {
+  lat: number
+  lon: number
+  name: string
+  precision: 'city' | 'state' | 'country' | 'chokepoint'
+  iso2?: string | null
+  by?: 'claude' | 'words'
+  why?: string
 }
 
 export type Region = 'IN' | 'AU' | 'US' | 'WORLD'
@@ -52,8 +65,8 @@ export interface Story {
   first: string
   last: string
   score: number
-  /** set by the news job from the gazetteer only when one place clearly dominates (Phase 6) */
-  geo?: { lat: number; lon: number; name: string; precision: 'city' | 'country' | 'chokepoint' } | null
+  /** where it happened, or null when that is not clear (where.ts, set by the news job) */
+  geo?: Geo | null
 }
 
 // ---------- feeds ----------
@@ -104,6 +117,7 @@ export function parseFeed(xml: string, outlet: Outlet): Article[] {
     if (outlet.via === 'google-news') headline = headline.replace(/\s+[-–—]\s+[^-–—]{2,60}$/, '')
     const desc = outlet.via === 'google-news' ? null : clip(strip(field(b, ['description', 'summary', 'content']) ?? ''), 280) || null
     const category = strip(field(b, ['category']) ?? '')
+    const tags = [...b.matchAll(/<category(?:\s[^>]*)?>([\s\S]*?)<\/category>/gi)].flatMap((m) => strip(m[1]).split(/\s*\/\s*/)).filter((t) => t && t.length < 60).slice(0, 25)
     out.push({
       outlet: outlet.id,
       url,
@@ -111,6 +125,7 @@ export function parseFeed(xml: string, outlet: Outlet): Article[] {
       headline,
       description: desc,
       opinion: OPINION_URL.test(url) || OPINION_HEAD.test(headline) || /^(opinion|comment|editorial)$/i.test(category),
+      ...(tags.length ? { tags } : {}),
     })
   }
   return out
@@ -422,6 +437,8 @@ export interface Read {
   sentiment: number | null
   sentimentWhy: string | null
   scored: string
+  /** where it happened: "Miami, Florida, US", "US", or null for no single place; missing in files from before 17 Dec 2026 */
+  where?: string | null
 }
 
 export interface LeanPoint {

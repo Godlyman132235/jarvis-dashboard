@@ -44,9 +44,13 @@ source, licence, stale?, error?, gdeltCursor?}`. Static layers carry `built`.
 - Time windows 24h/48h/7d from `time`, never from fetch time.
 - Conflict wording: "media-reported events (GDELT)", never casualty claims; hotspot score
   shows its parts, "activity score, not a forecast".
-- Gazetteer → `geo` only when one place dominates; ties → null.
+- `geo` only when one place clearly leads; ties → null. It carries `iso2`, `by` (claude or words) and `why`, shown in the popup.
 - Economic news layer: only stories whose own headlines are about the economy (`app/src/news/economic.ts`, at least half
   of them); never `section === 'finance'`, which also holds any story naming a watched stock. The popup says what it is about.
+- Where a story happened: `app/src/news/where.ts`. Claude's read decides ("where" in news/scores, asked for in
+  jobs/summaries-prompt.md, checked by jobs/scores.mjs); until then headline, description, web address and the feed's tags
+  are weighed, and a tie or thin evidence means no dot. Coordinates only from `jobs/where-places.json` (jobs/build-where.mjs).
+  The news job refreshes the economic layer itself after every run.
 - Names are not places: `app/src/map/placeNames.ts` blanks people ("Sydney Sweeney"), organisations and nationalities before counting.
 - Holdings overlay: factual ("near", distance, source, AWST time); no advice words.
 - GDELT job fetches only files newer than `gdeltCursor`; back off on 429.

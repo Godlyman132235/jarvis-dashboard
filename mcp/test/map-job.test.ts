@@ -24,6 +24,11 @@ function store(files: Record<string, unknown> = {}) {
   const client = {
     readJson: async (p: string) => ({ data: p in f ? JSON.parse(f[p]) : null, sha: null }),
     writeText: async (p: string, t: string) => void (f[p] = t),
+    rewrite: async (p: string, make: (cur: string | null) => string | null) => {
+      const next = make(f[p] ?? null)
+      if (next !== null) f[p] = next
+      return next !== null
+    },
   }
   return { client: client as unknown as DataClient, json: (p: string) => (p in f ? JSON.parse(f[p]) : null) }
 }
@@ -87,5 +92,30 @@ describe('map job: kept weekly layers', () => {
     expect(f).toHaveLength(2000)
     expect(s.json('map/meta.json').layers.bases.count).toBe(2000)
     expect(f.every((x: { properties: { importance?: number } }) => x.properties.importance! >= 1)).toBe(true)
+  })
+})
+
+describe('map job: economic news dots', () => {
+  const art = (headline: string) => ({ outlet: 'x', url: 'https://x.example/1', time: '2026-11-28T14:00:00Z', headline })
+  const story = (id: string, headline: string, geo: unknown) => ({ id, title: headline, section: 'finance', regions: ['US'], topic: 'economy', articles: [art(headline)], badges: ['Single-source'], tickers: [], first: '2026-11-28T14:00:00Z', last: '2026-11-28T14:00:00Z', score: 1, geo })
+  const FL = { lat: 28.1, lon: -81.6, name: 'Florida', precision: 'state', iso2: 'US', by: 'words', why: 'named in the headline' }
+
+  it('only stories about the economy with a place get a dot, which says where and why', async () => {
+    const s = store({ 'news/stories.json': [story('a', 'Florida unemployment rises', FL), story('b', 'House gets a makeover', FL), story('c', 'Inflation slows', null)] })
+    await runMap(s.client, { now: NOW, only: ['economic'], log: () => {} })
+    const pins = s.json('map/layers/economic.geojson').features
+    expect(pins).toHaveLength(1)
+    expect(pins[0].properties).toMatchObject({ title: 'Florida unemployment rises', place: 'Florida, United States', iso2: 'US', detail: 'about jobs and growth · placed by: named in the headline' })
+    expect(pins[0].geometry.coordinates).toEqual([-81.6, 28.1])
+  })
+
+  it('the news job’s refresh leaves every other layer’s entry and the GDELT cursor alone', async () => {
+    const other = { asOf: '2026-11-28T10:00:00Z', ok: true, count: 5, source: 'USGS', licence: 'public domain' }
+    const s = store({ 'map/meta.json': { gdeltCursor: '20261128100000', layers: { natural: other } }, 'news/stories.json': [story('a', 'Florida unemployment rises', FL)] })
+    await runMap(s.client, { now: NOW, only: ['economic'], log: () => {} })
+    const meta = s.json('map/meta.json')
+    expect(meta.gdeltCursor).toBe('20261128100000')
+    expect(meta.layers.natural).toEqual(other)
+    expect(meta.layers.economic).toMatchObject({ ok: true, count: 1 })
   })
 })

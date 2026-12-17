@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { keyOf, articlesOf, listUnscored, readProblems, batchItems, lazyProblems, checkScores, run, perthDate } from '../jobs/scores.mjs'
+import { keyOf, articlesOf, listUnscored, readProblems, batchItems, lazyProblems, checkScores, run, perthDate, whereProblem } from '../jobs/scores.mjs'
 import { buildAjv } from './validate.mjs'
 
 // 03:00 UTC is 11:00 in Perth (UTC+8, no daylight saving): the Perth day is 2026-12-16
@@ -165,7 +165,7 @@ test('listUnscored: never "open" for paywalled sites or Google News links, even 
 const worldArt = { section: 'world', description: 'Some text' }
 const headArt = { section: 'world', description: null }
 const finArt = { section: 'finance', description: 'Some text' }
-const goodRead = { basis: 'page', lean: 0.2, leanWhy: 'Sets out both sides of the dispute.' }
+const goodRead = { basis: 'page', lean: 0.2, leanWhy: 'Sets out both sides of the dispute.', where: null }
 const goodFin = { ...goodRead, sentiment: -0.3, sentimentWhy: 'Profit fell 12%, the company said.' }
 const probs = (r, a = worldArt) => readProblems(r, a).join('\n')
 
@@ -258,23 +258,23 @@ const K = Object.fromEntries(Object.entries(U).map(([n, u]) => [n, keyOf(u)]))
 
 test('batchItems: a good batch becomes file items keyed by article address', () => {
   const batch = {
-    [K.flood1]: { basis: 'text', lean: -0.3, leanWhy: '  Blames the council for slow warnings.  ' },
-    [K.rates1]: { basis: 'text', lean: 0, leanWhy: 'Neutral account of the decision.', sentiment: 0.1, sentimentWhy: ' Rates unchanged, as markets expected. ' },
+    [K.flood1]: { basis: 'text', lean: -0.3, leanWhy: '  Blames the council for slow warnings.  ', where: null },
+    [K.rates1]: { basis: 'text', lean: 0, leanWhy: 'Neutral account of the decision.', where: null, sentiment: 0.1, sentimentWhy: ' Rates unchanged, as markets expected. ' },
   }
   const { items, problems } = batchItems(batch, stories(), NOW_ISO)
   assert.deepEqual(problems, [])
   assert.deepEqual(items, {
-    [U.flood1]: { outlet: 'zeta-wire', basis: 'text', lean: -0.3, leanWhy: 'Blames the council for slow warnings.', sentiment: null, sentimentWhy: null, scored: NOW_ISO },
-    [U.rates1]: { outlet: 'zeta-wire', basis: 'text', lean: 0, leanWhy: 'Neutral account of the decision.', sentiment: 0.1, sentimentWhy: 'Rates unchanged, as markets expected.', scored: NOW_ISO },
+    [U.flood1]: { outlet: 'zeta-wire', basis: 'text', lean: -0.3, leanWhy: 'Blames the council for slow warnings.', where: null, sentiment: null, sentimentWhy: null, scored: NOW_ISO },
+    [U.rates1]: { outlet: 'zeta-wire', basis: 'text', lean: 0, leanWhy: 'Neutral account of the decision.', where: null, sentiment: 0.1, sentimentWhy: 'Rates unchanged, as markets expected.', scored: NOW_ISO },
   })
   assert.deepEqual(batchItems({}, stories(), NOW_ISO), { items: {}, problems: [] })
 })
 
 test('batchItems: when one entry is bad nothing at all is added, and the problem names its key', () => {
   const batch = {
-    [K.flood1]: { basis: 'page', lean: 0.1, leanWhy: 'A fair read.' }, // fine
-    [K.flood2]: { basis: 'text', lean: 0.1, leanWhy: 'Headline only.' }, // "text" but only a headline
-    [K.rates1]: { basis: 'page', lean: 0.1, leanWhy: 'Fine, but no sentiment.' }, // finance without sentiment: two problems
+    [K.flood1]: { basis: 'page', lean: 0.1, leanWhy: 'A fair read.', where: null }, // fine
+    [K.flood2]: { basis: 'text', lean: 0.1, leanWhy: 'Headline only.', where: null }, // "text" but only a headline
+    [K.rates1]: { basis: 'page', lean: 0.1, leanWhy: 'Fine, but no sentiment.', where: null }, // finance without sentiment: two problems
   }
   const { items, problems } = batchItems(batch, stories(), NOW_ISO)
   assert.deepEqual(items, {})
@@ -284,7 +284,7 @@ test('batchItems: when one entry is bad nothing at all is added, and the problem
 })
 
 test('batchItems: an unknown key is reported (and blocks the batch)', () => {
-  const { items, problems } = batchItems({ [K.flood1]: { basis: 'page', lean: 0, leanWhy: 'Fine.' }, a1nope: { basis: 'page', lean: 0, leanWhy: 'Fine.' } }, stories(), NOW_ISO)
+  const { items, problems } = batchItems({ [K.flood1]: { basis: 'page', lean: 0, leanWhy: 'Fine.', where: null }, a1nope: { basis: 'page', lean: 0, leanWhy: 'Fine.', where: null } }, stories(), NOW_ISO)
   assert.deepEqual(items, {})
   assert.deepEqual(problems, ['a1nope: no such article in news/stories.json'])
 })
@@ -452,20 +452,20 @@ test('run list: files whose names are not a date are ignored; the four newest sc
 
 test('run add: creates today\'s file (Perth date), then merges a second batch and keeps the first', () => {
   withRoot((root) => {
-    const first = { [K.flood1]: { basis: 'text', lean: -0.3, leanWhy: 'Blames the council for slow warnings.' }, [K.rates1]: { basis: 'text', lean: 0, leanWhy: 'Neutral account of the decision.', sentiment: 0.1, sentimentWhy: 'Rates unchanged, as markets expected.' } }
+    const first = { [K.flood1]: { basis: 'text', lean: -0.3, leanWhy: 'Blames the council for slow warnings.', where: null }, [K.rates1]: { basis: 'text', lean: 0, leanWhy: 'Neutral account of the decision.', where: null, sentiment: 0.1, sentimentWhy: 'Rates unchanged, as markets expected.' } }
     let r = run(['add', writeBatch(root, first)], root, NOW)
     assert.deepEqual(r, { code: 0, text: 'added 2; 2 still to score' })
     assert.deepEqual(readDay(root, '2026-12-16'), {
       written: NOW_ISO,
       items: {
-        [U.flood1]: { outlet: 'zeta-wire', basis: 'text', lean: -0.3, leanWhy: 'Blames the council for slow warnings.', sentiment: null, sentimentWhy: null, scored: NOW_ISO },
-        [U.rates1]: { outlet: 'zeta-wire', basis: 'text', lean: 0, leanWhy: 'Neutral account of the decision.', sentiment: 0.1, sentimentWhy: 'Rates unchanged, as markets expected.', scored: NOW_ISO },
+        [U.flood1]: { outlet: 'zeta-wire', basis: 'text', lean: -0.3, leanWhy: 'Blames the council for slow warnings.', where: null, sentiment: null, sentimentWhy: null, scored: NOW_ISO },
+        [U.rates1]: { outlet: 'zeta-wire', basis: 'text', lean: 0, leanWhy: 'Neutral account of the decision.', where: null, sentiment: 0.1, sentimentWhy: 'Rates unchanged, as markets expected.', scored: NOW_ISO },
       },
     })
 
     // later the same Perth day (15:30): two more articles
     const later = new Date('2026-12-16T07:30:00Z')
-    const second = { [K.flood2]: { basis: 'headline', lean: 0.2, leanWhy: 'Headline stresses the failure to prepare.' }, [K.rates2]: { basis: 'headline', lean: 0, leanWhy: 'Neutral headline.', sentiment: -0.1, sentimentWhy: 'Headline only: rates on hold again.' } }
+    const second = { [K.flood2]: { basis: 'headline', lean: 0.2, leanWhy: 'Headline stresses the failure to prepare.', where: null }, [K.rates2]: { basis: 'headline', lean: 0, leanWhy: 'Neutral headline.', where: null, sentiment: -0.1, sentimentWhy: 'Headline only: rates on hold again.' } }
     r = run(['add', writeBatch(root, second, 'second.json')], root, later)
     assert.deepEqual(r, { code: 0, text: 'added 2; 0 still to score' })
     const day = readDay(root, '2026-12-16')
@@ -482,7 +482,7 @@ test('run add: creates today\'s file (Perth date), then merges a second batch an
 
 test('run add: a bad batch adds nothing, creates no file, and says so', () => {
   withRoot((root) => {
-    const batch = { [K.flood1]: { basis: 'page', lean: 0, leanWhy: 'A fair read.' }, [K.flood2]: { basis: 'page', lean: 2, leanWhy: 'Lean out of range.' } }
+    const batch = { [K.flood1]: { basis: 'page', lean: 0, leanWhy: 'A fair read.', where: null }, [K.flood2]: { basis: 'page', lean: 2, leanWhy: 'Lean out of range.', where: null } }
     const r = run(['add', writeBatch(root, batch)], root, NOW)
     assert.equal(r.code, 1)
     assert.match(r.text, /^2 problem\(s\):/)
@@ -521,7 +521,7 @@ test('run check: fails when today has no file, says ok once it has one', () => {
     let r = run(['check'], root, NOW)
     assert.equal(r.code, 1)
     assert.match(r.text, /news\/scores\/2026-12-16\.json does not exist yet/)
-    run(['add', writeBatch(root, { [K.flood1]: { basis: 'page', lean: 0, leanWhy: 'A fair read.' } })], root, NOW)
+    run(['add', writeBatch(root, { [K.flood1]: { basis: 'page', lean: 0, leanWhy: 'A fair read.', where: null } })], root, NOW)
     r = run(['check'], root, NOW)
     assert.deepEqual(r, { code: 0, text: 'ok (3 article(s) not scored)' })
   })
@@ -546,10 +546,10 @@ test('run: at 16:00 UTC the next Perth day starts a new file; the old one is kep
   withRoot((root) => {
     const lastSecond = new Date('2026-12-16T15:59:59Z')
     const midnight = new Date('2026-12-16T16:00:00Z')
-    run(['add', writeBatch(root, { [K.flood1]: { basis: 'page', lean: 0, leanWhy: 'A fair read.' } })], root, lastSecond)
+    run(['add', writeBatch(root, { [K.flood1]: { basis: 'page', lean: 0, leanWhy: 'A fair read.', where: null } })], root, lastSecond)
     assert.ok(existsSync(scorePath(root, '2026-12-16')))
     assert.ok(!existsSync(scorePath(root, '2026-12-17')))
-    const r = run(['add', writeBatch(root, { [K.flood2]: { basis: 'headline', lean: 0.1, leanWhy: 'A headline.' } }, 'b2.json')], root, midnight)
+    const r = run(['add', writeBatch(root, { [K.flood2]: { basis: 'headline', lean: 0.1, leanWhy: 'A headline.', where: null } }, 'b2.json')], root, midnight)
     assert.deepEqual(r, { code: 0, text: 'added 1; 2 still to score' }) // flood1 was scored yesterday, so only rates1 and rates2 remain
     assert.deepEqual(Object.keys(readDay(root, '2026-12-16').items), [U.flood1])
     assert.deepEqual(Object.keys(readDay(root, '2026-12-17').items), [U.flood2]) // a fresh file, not a copy
@@ -565,9 +565,9 @@ test('a file written by run(add) passes the JSON schema', () => {
   const validate = ajv.getSchema('news.scores.day')
   assert.ok(validate, 'schema news.scores.day is missing')
   withRoot((root) => {
-    const first = { [K.flood1]: { basis: 'text', lean: -0.3, leanWhy: 'Blames the council for slow warnings.' }, [K.rates1]: { basis: 'page', lean: 0, leanWhy: 'Neutral account of the decision.', sentiment: 0.1, sentimentWhy: 'Rates unchanged, as markets expected.' } }
+    const first = { [K.flood1]: { basis: 'text', lean: -0.3, leanWhy: 'Blames the council for slow warnings.', where: null }, [K.rates1]: { basis: 'page', lean: 0, leanWhy: 'Neutral account of the decision.', where: null, sentiment: 0.1, sentimentWhy: 'Rates unchanged, as markets expected.' } }
     assert.equal(run(['add', writeBatch(root, first)], root, NOW).code, 0)
-    const second = { [K.flood2]: { basis: 'headline', lean: 1, leanWhy: 'x'.repeat(160) }, [K.rates2]: { basis: 'headline', lean: -1, leanWhy: 'Neutral headline.', sentiment: -1, sentimentWhy: 'Headline only: rates on hold.' } }
+    const second = { [K.flood2]: { basis: 'headline', lean: 1, leanWhy: 'x'.repeat(160), where: null }, [K.rates2]: { basis: 'headline', lean: -1, leanWhy: 'Neutral headline.', where: null, sentiment: -1, sentimentWhy: 'Headline only: rates on hold.' } }
     assert.equal(run(['add', writeBatch(root, second, 's.json')], root, new Date('2026-12-16T07:30:00Z')).code, 0)
     const day = readDay(root, '2026-12-16')
     assert.equal(Object.keys(day.items).length, 4)
@@ -577,4 +577,23 @@ test('a file written by run(add) passes the JSON schema', () => {
     // sanity: the schema really does look at the file
     assert.equal(validate({ ...day, items: { ...day.items, [U.flood1]: { ...day.items[U.flood1], lean: 5 } } }), false)
   })
+})
+
+// ---------- where it happened (17 Dec 2026) ----------
+test('where: "City, State, COUNTRY", "State, COUNTRY", "COUNTRY" or null', () => {
+  for (const ok of ['Miami, Florida, US', 'Florida, US', 'West Bengal, IN', 'GB', 'Kyiv, UA', null]) assert.equal(whereProblem(ok), null, String(ok))
+  for (const bad of ['Florida', 'Florida, USA', 'a, b, c, US', ', US', '', 42, {}, 'x'.repeat(90) + ', US', '<b>Miami</b>, US']) assert.match(whereProblem(bad), /"where" must be/, String(bad))
+  assert.match(whereProblem('London, UK'), /GB/) // says what to write instead
+})
+test('where: a read without it is refused, so it cannot be forgotten; older files without it stay valid', () => {
+  const { where: _w, ...without } = goodRead
+  assert.match(readProblems(without, worldArt).join(), /"where" is missing/)
+  assert.deepEqual(checkScores(dayOf({ 'https://x.test/1': item() })), [])
+  assert.match(checkScores(dayOf({ 'https://x.test/1': item({ where: 'Narnia' }) })).join(), /country code/)
+})
+test('where: it reaches the file, and null on nearly everything is called out', () => {
+  const { items } = batchItems({ [K.flood1]: { ...goodRead, where: 'Florida, US' } }, stories(), NOW_ISO)
+  assert.equal(items[U.flood1].where, 'Florida, US')
+  assert.match(lazyProblems(many(50, () => ({ where: null })), rates).join(), /"where" is null on 50 of 50/)
+  assert.deepEqual(lazyProblems(many(50, (i) => ({ where: i % 2 ? 'US' : null })), rates), [])
 })

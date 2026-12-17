@@ -1,5 +1,5 @@
 // One-off: build the gazetteers from Natural Earth (public domain) + hand lists below.
-//  - jobs/gazetteer.json        1:110m, small: used to tag stories with a place (news job, geocode())
+//  - jobs/gazetteer.json        1:110m, small: importance ratings and conflict codes (stories use where-places.json, build-where.mjs)
 //  - jobs/gazetteer-search.json 1:10m populated places, trimmed: used only by the map search box
 //    (more towns/cities; kept out of the news job so headline tagging does not change)
 // Run: node jobs/build-gazetteer.mjs   (re-run only to refresh; output is committed)

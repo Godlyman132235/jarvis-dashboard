@@ -6,8 +6,8 @@ import { collect } from './src/news/collect'
 import type { Outlet } from './src/news/core'
 import seedOutlets from '../jobs/news-outlets.json'
 import { RESEARCH } from './src/finance/research'
-import { geocode, type Place } from './src/map/core'
-import gazetteer from '../jobs/gazetteer.json'
+import type { WherePlace } from './src/news/where'
+import wherePlaces from '../jobs/where-places.json'
 import manifestBase from './manifest.json'
 import { appNameOf, editionOf } from './src/editionCore'
 
@@ -89,9 +89,7 @@ function liveNews(): Plugin {
   const build = async () => {
     const outlets = seedOutlets as Outlet[]
     const watch = RESEARCH.filter((r) => r.ticker).map((r) => ({ ticker: r.ticker!, name: r.name }))
-    const c = await collect({ outlets, watch, held: [] })
-    // same as the news job: place a story only when one place clearly dominates
-    for (const st of c.stories) st.geo = geocode(st.articles.map((a) => `${a.headline}. ${a.description ?? ''}`).join(' \n '), gazetteer.places as Place[])
+    const c = await collect({ outlets, watch, held: [], places: wherePlaces.places as WherePlace[] })
     return JSON.stringify({ stories: c.stories, outlets, meta: { built: c.built, feeds: c.feeds, extraOutlets: c.extraOutlets, sentiment: 'none' } })
   }
   return {

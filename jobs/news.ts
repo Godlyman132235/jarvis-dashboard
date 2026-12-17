@@ -9,10 +9,11 @@ import { DataClient, noTokenHelp, readToken } from '../mcp/src/github'
 import { validate } from '../mcp/src/validate'
 import seed from './news-outlets.json'
 import { todayPerth } from '../app/src/lib/dates'
-import { geocode, type Place } from '../app/src/map/core'
+import type { WherePlace } from '../app/src/news/where'
+import { runMap } from './map'
 import { writeWidget } from './widget-write'
 import { writeQueue } from './reminders-write'
-import gazetteer from './gazetteer.json'
+import wherePlaces from './where-places.json'
 
 interface Meta {
   built: string
@@ -89,8 +90,14 @@ export async function runNews(data: DataClient, o: { avKey?: string | null; now?
   const today = todayPerth(now)
   // Alpha Vantage: up to twice a Perth day (3 calls each), never on every run
   const avKey = o.avKey && avDue(prevMeta, today, now) ? o.avKey : null
+  // where Claude's read says each article happened (the stories cover 48 h: the last 3 day files)
+  const reads = new Map<string, { where?: string | null }>()
+  for (const back of [2, 1, 0]) {
+    const day = await data.readJson<{ items: Record<string, { where?: string | null }> }>(`news/scores/${todayPerth(new Date(now.getTime() - back * 86400_000))}.json`).catch(() => ({ data: null }))
+    for (const [url, r] of Object.entries(day.data?.items ?? {})) reads.set(url, r)
+  }
   // 3. fetch and build
-  const c = await collect({ outlets: outlets.filter((x) => x.feed), watch, held, previous, avKey, now, fetch: o.fetch, extraOutlets: prevMeta?.extraOutlets, avPauseMs: o.avPauseMs })
+  const c = await collect({ outlets: outlets.filter((x) => x.feed), watch, held, previous, avKey, now, fetch: o.fetch, extraOutlets: prevMeta?.extraOutlets, avPauseMs: o.avPauseMs, places: wherePlaces.places as WherePlace[], reads })
   if (c.av) log(`alpha vantage: ${c.av.calls} calls, ${c.av.kept} articles matched our news, ${c.avScored} finance articles scored${c.av.notes.length ? `; said: ${c.av.notes.join(' | ')}` : ''}`)
   else if (o.avKey) log(prevMeta?.avNote && /premium/i.test(prevMeta.avNote) ? 'alpha vantage: skipped (its news feed is paid-only; asking again weekly)' : 'alpha vantage: not due (twice a day at most)')
   const bad = c.feeds.filter((f) => !f.ok)
@@ -100,10 +107,11 @@ export async function runNews(data: DataClient, o: { avKey?: string | null; now?
   const partial = okShare < 0.7 && previous.length > 0
   if (partial) log(`only ${Math.round(okShare * 100)}% of feeds worked: kept the last good stories, marked stale`)
   else {
-    // place each story on the map only when one place clearly dominates its headlines
-    for (const st of c.stories) st.geo = geocode(st.articles.map((a) => `${a.headline}. ${a.description ?? ''}`).join(' \n '), gazetteer.places as Place[])
-    log(`stories: ${c.stories.length} (${c.stories.filter((x) => x.geo).length} placed on the map)`)
+    const placed = c.stories.filter((x) => x.geo)
+    log(`stories: ${c.stories.length} (${placed.length} placed on the map, ${placed.filter((x) => x.geo!.by === 'claude').length} by Claude's read)`)
     await save(data, 'news/stories.json', c.stories, 'news: hourly stories', true)
+    // the map's green dots are these stories: refresh them now, not at the map job's next 6-hourly run (best effort)
+    await runMap(data, { now, log, only: ['economic'] }).catch((e) => log(`map dots: not refreshed (${(e as Error).message})`))
   }
   // 5. meta: only when feed health changes, the AV day changes, or every 2 hours (the app calls news stale after 3 h)
   const failing = bad.map((b) => b.outlet).sort().join(',')

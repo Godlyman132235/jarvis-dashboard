@@ -6,14 +6,12 @@ import { asOfLabel } from '../lib/market'
 import { useStore } from '../lib/store'
 import { useNews } from '../news/data'
 import { openStory } from '../news/StoryView'
-import { distanceKm, inWindow, LAYERS, type LayerId, type Pin, type PinProps, type Place, type Window } from './core'
+import { distanceKm, inWindow, LAYERS, type LayerId, type Pin, type PinProps, type Window } from './core'
 import { flyTo, pickPin, setPrefs, toggleLayer, useFocus, useMapData, usePickedPin, usePrefs } from './data'
 import { PlaceSearch } from './PlaceSearch'
 import type { PickedPin } from './MapView'
-import gazetteer from '../../../jobs/gazetteer.json'
 const MapView = lazy(() => import('./MapView'))
 
-const places = gazetteer.places as Place[]
 const WINDOWS: Window[] = ['24h', '48h', '7d']
 const SEV = ['low', 'moderate', 'high', 'severe']
 
@@ -73,7 +71,7 @@ function PinCard({ pin }: { pin: PickedPin }) {
   const p = pin.props
   const { stories, outlets } = useNews()
   const near = useMemo(
-    () => stories.filter((s) => s.geo && (distanceKm([s.geo.lon, s.geo.lat], [pin.lon, pin.lat]) <= 600 || (p.iso2 && places.find((x) => x.n === s.geo!.name)?.iso2 === p.iso2))).slice(0, 6),
+    () => stories.filter((s) => s.geo && (distanceKm([s.geo.lon, s.geo.lat], [pin.lon, pin.lat]) <= 600 || (p.iso2 && s.geo.iso2 === p.iso2 && s.geo.precision === 'country'))).slice(0, 6),
     [stories, pin.lon, pin.lat, p.iso2],
   )
   void outlets
