@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { keyOf, articlesOf, listUnscored, readProblems, batchItems, lazyProblems, checkScores, run, perthDate, whereProblem } from '../jobs/scores.mjs'
+import { keyOf, articlesOf, listUnscored, readProblems, batchItems, lazyProblems, bunchedProblems, checkScores, run, perthDate, whereProblem } from '../jobs/scores.mjs'
 import { buildAjv } from './validate.mjs'
 
 // 03:00 UTC is 11:00 in Perth (UTC+8, no daylight saving): the Perth day is 2026-12-16
@@ -91,7 +91,7 @@ test('articlesOf: an article shared by two stories is listed once, under the bes
   const m = articlesOf(st)
   assert.equal(m.size, 2)
   assert.deepEqual([...m.keys()], [shared, 'https://news-one.test/own']) // best story first
-  assert.deepEqual(m.get(shared), { outlet: 'o1', section: 'world', story: 'Top story', headline: 'First headline', description: 'First text', open: true })
+  assert.deepEqual(m.get(shared), { outlet: 'o1', section: 'world', sid: 's1', story: 'Top story', headline: 'First headline', description: 'First text', open: true })
   assert.equal(m.get('https://news-one.test/own').section, 'finance')
   // and it is listed once for scoring too
   assert.equal(listUnscored(st, new Set()).filter((l) => l.k === keyOf(shared)).length, 1)
@@ -165,16 +165,19 @@ test('listUnscored: never "open" for paywalled sites or Google News links, even 
 const worldArt = { section: 'world', description: 'Some text' }
 const headArt = { section: 'world', description: null }
 const finArt = { section: 'finance', description: 'Some text' }
-const goodRead = { basis: 'page', lean: 0.2, leanWhy: 'Sets out both sides of the dispute.', where: null }
-const goodFin = { ...goodRead, sentiment: -0.3, sentimentWhy: 'Profit fell 12%, the company said.' }
+// parts that all sit on one value (a lean of 0.2 with all four parts 0.2, etc.)
+const lp = (v) => ({ words: v, voices: v, missing: v, helps: v })
+const sp = (v) => ({ facts: v, numbers: v, tone: v, outlook: v })
+const goodRead = { basis: 'page', lean: 0.2, leanParts: { words: 0.1, voices: 0.3, missing: 0.2, helps: 0.2 }, leanWhy: 'Sets out both sides of the dispute.', where: null }
+const goodFin = { ...goodRead, sentiment: -0.3, sentimentParts: { facts: -0.2, numbers: -0.4, tone: -0.3, outlook: -0.3 }, sentimentWhy: 'Profit fell 12%, the company said.' }
 const probs = (r, a = worldArt) => readProblems(r, a).join('\n')
 
 test('readProblems: good reads pass, including the edges', () => {
   assert.deepEqual(readProblems(goodRead, worldArt), [])
   assert.deepEqual(readProblems(goodFin, finArt), [])
   for (const basis of ['page', 'text', 'headline']) assert.deepEqual(readProblems({ ...goodRead, basis }, worldArt), [])
-  for (const lean of [-1, 0, 1, 0.35]) assert.deepEqual(readProblems({ ...goodRead, lean }, worldArt), [])
-  for (const sentiment of [-1, 0, 1]) assert.deepEqual(readProblems({ ...goodFin, sentiment }, finArt), [])
+  for (const lean of [-1, 0, 1, 0.35]) assert.deepEqual(readProblems({ ...goodRead, lean, leanParts: lp(lean) }, worldArt), [])
+  for (const sentiment of [-1, 0, 1]) assert.deepEqual(readProblems({ ...goodFin, sentiment, sentimentParts: sp(sentiment) }, finArt), [])
   assert.deepEqual(readProblems({ ...goodRead, leanWhy: 'x'.repeat(160) }, worldArt), [])
   // a headline-only article may still be read as "headline", or as "page" if the page was opened
   for (const basis of ['headline', 'page']) assert.deepEqual(readProblems({ ...goodRead, basis }, headArt), [])
@@ -216,7 +219,7 @@ test('readProblems: "leanWhy" is required, one line of up to 160 characters', ()
 })
 
 test('readProblems: a finance article needs a sentiment number and a sentimentWhy', () => {
-  const p = readProblems(goodRead, finArt) // neither given
+  const p = readProblems({ ...goodRead, sentimentParts: sp(0) }, finArt) // neither sentiment nor sentimentWhy given
   assert.equal(p.length, 2)
   assert.match(p.join('\n'), /finance article: "sentiment" must be a number from -1 \(bearish\) to 1 \(bullish\)/)
   assert.match(p.join('\n'), /finance article: "sentimentWhy" must be one line, up to 160 characters/)
@@ -236,7 +239,7 @@ test('readProblems: a world article must not carry sentiment or sentimentWhy', (
   for (const extra of [{ sentiment: 0.2 }, { sentimentWhy: 'Markets liked it.' }, { sentiment: 0, sentimentWhy: 'x' }, { sentiment: 0 }]) {
     const p = readProblems({ ...goodRead, ...extra }, worldArt)
     assert.equal(p.length, 1, JSON.stringify(extra))
-    assert.match(p[0], /"sentiment" and "sentimentWhy" are only for finance articles/)
+    assert.match(p[0], /"sentiment", "sentimentParts" and "sentimentWhy" are only for finance articles/)
   }
 })
 
@@ -253,28 +256,79 @@ test('readProblems: the read must be an object, not a list or a plain value', ()
   }
 })
 
+// ---------- parts of a read (18 Dec 2026) ----------
+test('readProblems: leanParts is required, each part a number from -1 to 1', () => {
+  const { leanParts: _p, ...noParts } = goodRead
+  assert.match(probs(noParts), /"leanParts" must be \{"words": …, "voices": …, "missing": …, "helps": …\}/)
+  for (const bad of [undefined, null, [], 0.2]) {
+    const p = readProblems({ ...goodRead, leanParts: bad }, worldArt)
+    assert.equal(p.length, 1, JSON.stringify(bad))
+    assert.match(p[0], /"leanParts" must be \{/)
+  }
+  for (const v of [1.5, -2, '0.1', null]) {
+    const p = readProblems({ ...goodRead, leanParts: { ...goodRead.leanParts, words: v } }, worldArt)
+    assert.equal(p.length, 1, String(v))
+    assert.match(p[0], /"leanParts\.words" must be a number from -1 to 1/)
+  }
+})
+
+test('readProblems: an unexpected part name is refused', () => {
+  const p = readProblems({ ...goodRead, leanParts: { ...goodRead.leanParts, tone: 0.1 } }, worldArt)
+  assert.equal(p.length, 1)
+  assert.match(p[0], /"leanParts" has an unexpected part "tone"/)
+})
+
+test('readProblems: the lean must sit between its lowest and highest part', () => {
+  const p = readProblems({ ...goodRead, lean: 0.5, leanParts: lp(0.1) }, worldArt)
+  assert.equal(p.length, 1)
+  assert.match(p[0], /"lean" 0.5 must sit between its lowest part \(0.1\) and highest part \(0.1\)/)
+  assert.deepEqual(readProblems({ ...goodRead, lean: 0.1, leanParts: lp(0.1) }, worldArt), [])
+})
+
+test('readProblems: voices and missing may be null only on a headline-only read', () => {
+  const nulls = { words: 0.1, voices: null, missing: null, helps: 0.2 }
+  assert.deepEqual(readProblems({ ...goodRead, basis: 'headline', leanParts: nulls }, headArt), [])
+  for (const basis of ['page', 'text']) {
+    const p = readProblems({ ...goodRead, basis, leanParts: nulls }, worldArt)
+    assert.equal(p.length, 2, basis)
+    assert.match(p.join('\n'), /"leanParts\.voices" must be a number from -1 to 1 \(or null when it cannot be judged\)/)
+    assert.match(p.join('\n'), /"leanParts\.missing" must be/)
+  }
+})
+
+test('readProblems: a finance read needs sentimentParts; numbers may be null; sentimentParts on a world article is refused', () => {
+  const { sentimentParts: _s, ...noParts } = goodFin
+  const p = readProblems(noParts, finArt)
+  assert.equal(p.length, 1)
+  assert.match(p[0], /"sentimentParts" must be \{"facts": …, "numbers": …, "tone": …, "outlook": …\}/)
+  assert.deepEqual(readProblems({ ...goodFin, sentimentParts: { facts: -0.2, numbers: null, tone: -0.3, outlook: -0.4 } }, finArt), [])
+  const w = readProblems({ ...goodRead, sentimentParts: sp(0) }, worldArt)
+  assert.equal(w.length, 1)
+  assert.match(w[0], /"sentiment", "sentimentParts" and "sentimentWhy" are only for finance articles/)
+})
+
 // ---------- batchItems ----------
 const K = Object.fromEntries(Object.entries(U).map(([n, u]) => [n, keyOf(u)]))
 
 test('batchItems: a good batch becomes file items keyed by article address', () => {
   const batch = {
-    [K.flood1]: { basis: 'text', lean: -0.3, leanWhy: '  Blames the council for slow warnings.  ', where: null },
-    [K.rates1]: { basis: 'text', lean: 0, leanWhy: 'Neutral account of the decision.', where: null, sentiment: 0.1, sentimentWhy: ' Rates unchanged, as markets expected. ' },
+    [K.flood1]: { basis: 'text', lean: -0.3, leanParts: { words: -0.2, voices: -0.4, missing: -0.3, helps: -0.3 }, leanWhy: '  Blames the council for slow warnings.  ', where: null },
+    [K.rates1]: { basis: 'text', lean: 0, leanParts: lp(0), leanWhy: 'Neutral account of the decision.', where: null, sentiment: 0.1, sentimentParts: { facts: 0.1, numbers: 0.1, tone: 0.1, outlook: 0.1 }, sentimentWhy: ' Rates unchanged, as markets expected. ' },
   }
   const { items, problems } = batchItems(batch, stories(), NOW_ISO)
   assert.deepEqual(problems, [])
   assert.deepEqual(items, {
-    [U.flood1]: { outlet: 'zeta-wire', basis: 'text', lean: -0.3, leanWhy: 'Blames the council for slow warnings.', where: null, sentiment: null, sentimentWhy: null, scored: NOW_ISO },
-    [U.rates1]: { outlet: 'zeta-wire', basis: 'text', lean: 0, leanWhy: 'Neutral account of the decision.', where: null, sentiment: 0.1, sentimentWhy: 'Rates unchanged, as markets expected.', scored: NOW_ISO },
+    [U.flood1]: { outlet: 'zeta-wire', basis: 'text', lean: -0.3, leanParts: { words: -0.2, voices: -0.4, missing: -0.3, helps: -0.3 }, leanWhy: 'Blames the council for slow warnings.', where: null, sentiment: null, sentimentWhy: null, scored: NOW_ISO },
+    [U.rates1]: { outlet: 'zeta-wire', basis: 'text', lean: 0, leanParts: lp(0), leanWhy: 'Neutral account of the decision.', where: null, sentiment: 0.1, sentimentParts: { facts: 0.1, numbers: 0.1, tone: 0.1, outlook: 0.1 }, sentimentWhy: 'Rates unchanged, as markets expected.', scored: NOW_ISO },
   })
   assert.deepEqual(batchItems({}, stories(), NOW_ISO), { items: {}, problems: [] })
 })
 
 test('batchItems: when one entry is bad nothing at all is added, and the problem names its key', () => {
   const batch = {
-    [K.flood1]: { basis: 'page', lean: 0.1, leanWhy: 'A fair read.', where: null }, // fine
-    [K.flood2]: { basis: 'text', lean: 0.1, leanWhy: 'Headline only.', where: null }, // "text" but only a headline
-    [K.rates1]: { basis: 'page', lean: 0.1, leanWhy: 'Fine, but no sentiment.', where: null }, // finance without sentiment: two problems
+    [K.flood1]: { basis: 'page', lean: 0.1, leanParts: lp(0.1), leanWhy: 'A fair read.', where: null }, // fine
+    [K.flood2]: { basis: 'text', lean: 0.1, leanParts: lp(0.1), leanWhy: 'Headline only.', where: null }, // "text" but only a headline
+    [K.rates1]: { basis: 'page', lean: 0.1, leanParts: lp(0.1), sentimentParts: sp(0), leanWhy: 'Fine, but no sentiment.', where: null }, // finance without sentiment: two problems
   }
   const { items, problems } = batchItems(batch, stories(), NOW_ISO)
   assert.deepEqual(items, {})
@@ -284,7 +338,7 @@ test('batchItems: when one entry is bad nothing at all is added, and the problem
 })
 
 test('batchItems: an unknown key is reported (and blocks the batch)', () => {
-  const { items, problems } = batchItems({ [K.flood1]: { basis: 'page', lean: 0, leanWhy: 'Fine.', where: null }, a1nope: { basis: 'page', lean: 0, leanWhy: 'Fine.', where: null } }, stories(), NOW_ISO)
+  const { items, problems } = batchItems({ [K.flood1]: { basis: 'page', lean: 0, leanParts: lp(0), leanWhy: 'Fine.', where: null }, a1nope: { basis: 'page', lean: 0, leanParts: lp(0), leanWhy: 'Fine.', where: null } }, stories(), NOW_ISO)
   assert.deepEqual(items, {})
   assert.deepEqual(problems, ['a1nope: no such article in news/stories.json'])
 })
@@ -407,6 +461,73 @@ test('checkScores: the lazy signs are reported for a well-formed file, and shape
   assert.match(p[0], /https:\/\/x\.test\/bad: "basis", "lean" or "leanWhy" is missing or wrong/)
 })
 
+test('checkScores: an item that carries parts has them checked', () => {
+  const bad = checkScores(dayOf({ [URL1]: item({ lean: 0.5, leanParts: lp(0.1) }) }))
+  assert.equal(bad.length, 1)
+  assert.match(bad[0], new RegExp(`^${URL1}: "lean" 0.5 must sit between its lowest part`))
+  assert.deepEqual(checkScores(dayOf({ [URL1]: item({ lean: 0.1, leanParts: lp(0.1) }) })), [])
+})
+
+// ---------- bunchedProblems (18 Dec 2026) ----------
+/** a finished read that carries its parts, as batchItems stores it now */
+const withParts = (lean, extra = {}) => ({ ...item({ lean, leanWhy: `Reason at ${lean}.` }), leanParts: lp(lean), ...extra })
+const urlsOf = (name, n) => Array.from({ length: n }, (_, i) => `https://b.test/${name}/${i}`)
+/** articles(url -> {section, sid, story}); each article is its own story unless sidOf says otherwise */
+const artMap = (urls, section = 'world', sidOf = (i) => `s${i}`) => new Map(urls.map((u, i) => [u, { section, sid: sidOf(i), story: `Story ${i}` }]))
+
+test('bunchedProblems: more than half of 20+ world leans exactly 0 is flagged (11 of 20, not 10 of 20)', () => {
+  const urls = urlsOf('w', 20)
+  const items = (zeros) => Object.fromEntries(urls.map((u, i) => [u, withParts(i < zeros ? 0 : 0.2 + i / 100)]))
+  const p = bunchedProblems(items(11), artMap(urls))
+  assert.equal(p.length, 1)
+  assert.match(p[0], /11 of 20 world "lean" scores are exactly 0/)
+  assert.deepEqual(bunchedProblems(items(10), artMap(urls)), [])
+})
+
+test('bunchedProblems: items without leanParts never count', () => {
+  const oldUrls = urlsOf('old', 30)
+  const old = Object.fromEntries(oldUrls.map((u) => [u, item({ lean: 0 })]))
+  assert.deepEqual(bunchedProblems(old, artMap(oldUrls)), [])
+  // 30 old zeros do not add to the 20 new reads (11 of them 0): only the new reads are counted
+  const newUrls = urlsOf('new', 20)
+  const both = { ...old, ...Object.fromEntries(newUrls.map((u, i) => [u, withParts(i < 11 ? 0 : 0.3 + i / 100)])) }
+  const p = bunchedProblems(both, artMap([...oldUrls, ...newUrls]))
+  assert.equal(p.length, 1)
+  assert.match(p[0], /11 of 20 world "lean" scores/)
+})
+
+test('bunchedProblems: more than half of 10+ finance sentiments exactly 0 is flagged', () => {
+  const urls = urlsOf('fin', 10)
+  const arts = artMap(urls, 'finance')
+  const fin = (zeros) => Object.fromEntries(urls.map((u, i) => [u, withParts(0.2 + i / 100, { sentiment: i < zeros ? 0 : -0.4 - i / 100, sentimentWhy: 'Profit fell.' })]))
+  const p = bunchedProblems(fin(6), arts)
+  assert.equal(p.length, 1)
+  assert.match(p[0], /6 of 10 finance "sentiment" scores are exactly 0/)
+  assert.deepEqual(bunchedProblems(fin(5), arts), [])
+})
+
+test('bunchedProblems: 3+ stories whose articles all got the same score, over a third of such stories, is flagged', () => {
+  // six stories of three world articles each; the first `same` stories give every article one score
+  const build = (same) => {
+    const items = {}
+    const arts = new Map()
+    for (let s = 0; s < 6; s++) {
+      for (let j = 0; j < 3; j++) {
+        const u = `https://b.test/story${s}/${j}`
+        items[u] = withParts(s < same ? 0.4 + s / 10 : 0.1 + j / 10 + s / 100)
+        arts.set(u, { section: 'world', sid: `t${s}`, story: `Story ${s}` })
+      }
+    }
+    return { items, arts }
+  }
+  const three = build(3) // 3 of 6 stories: over a third
+  const p = bunchedProblems(three.items, three.arts)
+  assert.equal(p.length, 1)
+  assert.match(p[0], /3 of 6 stories with 3\+ articles gave every article the same score/)
+  const two = build(2) // 2 of 6 stories: fewer than three
+  assert.deepEqual(bunchedProblems(two.items, two.arts), [])
+})
+
 // ---------- run ----------
 test('perthDate: the Perth day rolls over at 16:00 UTC', () => {
   assert.equal(perthDate(new Date('2026-12-16T00:00:00Z')), '2026-12-16') // 08:00 in Perth
@@ -452,20 +573,20 @@ test('run list: files whose names are not a date are ignored; the four newest sc
 
 test('run add: creates today\'s file (Perth date), then merges a second batch and keeps the first', () => {
   withRoot((root) => {
-    const first = { [K.flood1]: { basis: 'text', lean: -0.3, leanWhy: 'Blames the council for slow warnings.', where: null }, [K.rates1]: { basis: 'text', lean: 0, leanWhy: 'Neutral account of the decision.', where: null, sentiment: 0.1, sentimentWhy: 'Rates unchanged, as markets expected.' } }
+    const first = { [K.flood1]: { basis: 'text', lean: -0.3, leanParts: lp(-0.3), leanWhy: 'Blames the council for slow warnings.', where: null }, [K.rates1]: { basis: 'text', lean: 0, leanParts: lp(0), leanWhy: 'Neutral account of the decision.', where: null, sentiment: 0.1, sentimentParts: sp(0.1), sentimentWhy: 'Rates unchanged, as markets expected.' } }
     let r = run(['add', writeBatch(root, first)], root, NOW)
     assert.deepEqual(r, { code: 0, text: 'added 2; 2 still to score' })
     assert.deepEqual(readDay(root, '2026-12-16'), {
       written: NOW_ISO,
       items: {
-        [U.flood1]: { outlet: 'zeta-wire', basis: 'text', lean: -0.3, leanWhy: 'Blames the council for slow warnings.', where: null, sentiment: null, sentimentWhy: null, scored: NOW_ISO },
-        [U.rates1]: { outlet: 'zeta-wire', basis: 'text', lean: 0, leanWhy: 'Neutral account of the decision.', where: null, sentiment: 0.1, sentimentWhy: 'Rates unchanged, as markets expected.', scored: NOW_ISO },
+        [U.flood1]: { outlet: 'zeta-wire', basis: 'text', lean: -0.3, leanParts: lp(-0.3), leanWhy: 'Blames the council for slow warnings.', where: null, sentiment: null, sentimentWhy: null, scored: NOW_ISO },
+        [U.rates1]: { outlet: 'zeta-wire', basis: 'text', lean: 0, leanParts: lp(0), leanWhy: 'Neutral account of the decision.', where: null, sentiment: 0.1, sentimentParts: sp(0.1), sentimentWhy: 'Rates unchanged, as markets expected.', scored: NOW_ISO },
       },
     })
 
     // later the same Perth day (15:30): two more articles
     const later = new Date('2026-12-16T07:30:00Z')
-    const second = { [K.flood2]: { basis: 'headline', lean: 0.2, leanWhy: 'Headline stresses the failure to prepare.', where: null }, [K.rates2]: { basis: 'headline', lean: 0, leanWhy: 'Neutral headline.', where: null, sentiment: -0.1, sentimentWhy: 'Headline only: rates on hold again.' } }
+    const second = { [K.flood2]: { basis: 'headline', lean: 0.2, leanParts: { words: 0.2, voices: null, missing: null, helps: 0.2 }, leanWhy: 'Headline stresses the failure to prepare.', where: null }, [K.rates2]: { basis: 'headline', lean: 0, leanParts: lp(0), leanWhy: 'Neutral headline.', where: null, sentiment: -0.1, sentimentParts: sp(-0.1), sentimentWhy: 'Headline only: rates on hold again.' } }
     r = run(['add', writeBatch(root, second, 'second.json')], root, later)
     assert.deepEqual(r, { code: 0, text: 'added 2; 0 still to score' })
     const day = readDay(root, '2026-12-16')
@@ -482,7 +603,7 @@ test('run add: creates today\'s file (Perth date), then merges a second batch an
 
 test('run add: a bad batch adds nothing, creates no file, and says so', () => {
   withRoot((root) => {
-    const batch = { [K.flood1]: { basis: 'page', lean: 0, leanWhy: 'A fair read.', where: null }, [K.flood2]: { basis: 'page', lean: 2, leanWhy: 'Lean out of range.', where: null } }
+    const batch = { [K.flood1]: { basis: 'page', lean: 0, leanParts: lp(0), leanWhy: 'A fair read.', where: null }, [K.flood2]: { basis: 'page', lean: 2, leanParts: lp(0.5), leanWhy: 'Lean out of range.', where: null } }
     const r = run(['add', writeBatch(root, batch)], root, NOW)
     assert.equal(r.code, 1)
     assert.match(r.text, /^2 problem\(s\):/)
@@ -521,7 +642,7 @@ test('run check: fails when today has no file, says ok once it has one', () => {
     let r = run(['check'], root, NOW)
     assert.equal(r.code, 1)
     assert.match(r.text, /news\/scores\/2026-12-16\.json does not exist yet/)
-    run(['add', writeBatch(root, { [K.flood1]: { basis: 'page', lean: 0, leanWhy: 'A fair read.', where: null } })], root, NOW)
+    run(['add', writeBatch(root, { [K.flood1]: { basis: 'page', lean: 0, leanParts: lp(0), leanWhy: 'A fair read.', where: null } })], root, NOW)
     r = run(['check'], root, NOW)
     assert.deepEqual(r, { code: 0, text: 'ok (3 article(s) not scored)' })
   })
@@ -546,10 +667,10 @@ test('run: at 16:00 UTC the next Perth day starts a new file; the old one is kep
   withRoot((root) => {
     const lastSecond = new Date('2026-12-16T15:59:59Z')
     const midnight = new Date('2026-12-16T16:00:00Z')
-    run(['add', writeBatch(root, { [K.flood1]: { basis: 'page', lean: 0, leanWhy: 'A fair read.', where: null } })], root, lastSecond)
+    run(['add', writeBatch(root, { [K.flood1]: { basis: 'page', lean: 0, leanParts: lp(0), leanWhy: 'A fair read.', where: null } })], root, lastSecond)
     assert.ok(existsSync(scorePath(root, '2026-12-16')))
     assert.ok(!existsSync(scorePath(root, '2026-12-17')))
-    const r = run(['add', writeBatch(root, { [K.flood2]: { basis: 'headline', lean: 0.1, leanWhy: 'A headline.', where: null } }, 'b2.json')], root, midnight)
+    const r = run(['add', writeBatch(root, { [K.flood2]: { basis: 'headline', lean: 0.1, leanParts: lp(0.1), leanWhy: 'A headline.', where: null } }, 'b2.json')], root, midnight)
     assert.deepEqual(r, { code: 0, text: 'added 1; 2 still to score' }) // flood1 was scored yesterday, so only rates1 and rates2 remain
     assert.deepEqual(Object.keys(readDay(root, '2026-12-16').items), [U.flood1])
     assert.deepEqual(Object.keys(readDay(root, '2026-12-17').items), [U.flood2]) // a fresh file, not a copy
@@ -565,9 +686,9 @@ test('a file written by run(add) passes the JSON schema', () => {
   const validate = ajv.getSchema('news.scores.day')
   assert.ok(validate, 'schema news.scores.day is missing')
   withRoot((root) => {
-    const first = { [K.flood1]: { basis: 'text', lean: -0.3, leanWhy: 'Blames the council for slow warnings.', where: null }, [K.rates1]: { basis: 'page', lean: 0, leanWhy: 'Neutral account of the decision.', where: null, sentiment: 0.1, sentimentWhy: 'Rates unchanged, as markets expected.' } }
+    const first = { [K.flood1]: { basis: 'text', lean: -0.3, leanParts: lp(-0.3), leanWhy: 'Blames the council for slow warnings.', where: null }, [K.rates1]: { basis: 'page', lean: 0, leanParts: lp(0), leanWhy: 'Neutral account of the decision.', where: null, sentiment: 0.1, sentimentParts: sp(0.1), sentimentWhy: 'Rates unchanged, as markets expected.' } }
     assert.equal(run(['add', writeBatch(root, first)], root, NOW).code, 0)
-    const second = { [K.flood2]: { basis: 'headline', lean: 1, leanWhy: 'x'.repeat(160), where: null }, [K.rates2]: { basis: 'headline', lean: -1, leanWhy: 'Neutral headline.', where: null, sentiment: -1, sentimentWhy: 'Headline only: rates on hold.' } }
+    const second = { [K.flood2]: { basis: 'headline', lean: 1, leanParts: { words: 1, voices: null, missing: null, helps: 1 }, leanWhy: 'x'.repeat(160), where: null }, [K.rates2]: { basis: 'headline', lean: -1, leanParts: lp(-1), leanWhy: 'Neutral headline.', where: null, sentiment: -1, sentimentParts: sp(-1), sentimentWhy: 'Headline only: rates on hold.' } }
     assert.equal(run(['add', writeBatch(root, second, 's.json')], root, new Date('2026-12-16T07:30:00Z')).code, 0)
     const day = readDay(root, '2026-12-16')
     assert.equal(Object.keys(day.items).length, 4)

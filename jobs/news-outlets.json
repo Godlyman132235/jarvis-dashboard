@@ -8,14 +8,14 @@
   "country": "AU",
   "region": "AU",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.28,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−2.8 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/abc-news-australia/",
   "raterUpdated": "2026-04-09",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "guardian-au",
@@ -26,14 +26,14 @@
   "country": "AU",
   "region": "AU",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.36,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−3.6 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/the-guardian/",
   "raterUpdated": "2025-09-26",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "sbs",
@@ -62,14 +62,14 @@
   "country": "AU",
   "region": "AU",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.23,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−2.3 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/the-sydney-morning-herald/",
   "raterUpdated": "2026-07-07",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "newscomau",
@@ -80,14 +80,14 @@
   "country": "AU",
   "region": "AU",
   "desk": "general",
-  "lean": 0.33,
+  "lean": 0.28,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center",
+  "raterLabel": "Right-Center (+2.8 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/news-com-au/",
   "raterUpdated": "2026-06-27",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "skynews-au",
@@ -98,14 +98,14 @@
   "country": "AU",
   "region": "AU",
   "desk": "general",
-  "lean": 0.67,
+  "lean": 0.66,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right",
+  "raterLabel": "Right (+6.6 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/sky-news-australia/",
   "raterUpdated": "2024-12-13",
   "factual": "Mixed",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "spectator-au",
@@ -134,14 +134,14 @@
   "country": "AU",
   "region": "AU",
   "desk": "general",
-  "lean": -0.67,
+  "lean": -0.65,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left",
+  "raterLabel": "Left (−6.5 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/crikey/",
   "raterUpdated": "2025-02-08",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "conversation-au",
@@ -152,14 +152,14 @@
   "country": "AU",
   "region": "AU",
   "desk": "general",
-  "lean": 0,
+  "lean": -0.09,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Least Biased",
+  "raterLabel": "Least Biased (−0.9 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/the-conversation/",
   "raterUpdated": "2026-07-02",
   "factual": "Very High",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "the-australian",
@@ -170,14 +170,14 @@
   "country": "AU",
   "region": "AU",
   "desk": "general",
-  "lean": 0.33,
+  "lean": 0.37,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center",
+  "raterLabel": "Right-Center (+3.7 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/the-australian/",
   "raterUpdated": "2026-07-02",
   "factual": "Mixed",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "afr",
@@ -188,14 +188,14 @@
   "country": "AU",
   "region": "AU",
   "desk": "finance",
-  "lean": 0.33,
+  "lean": 0.29,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center",
+  "raterLabel": "Right-Center (+2.9 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/the-australian-financial-review/",
   "raterUpdated": "2026-09-01",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "npr",
@@ -206,14 +206,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.28,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−2.8 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/npr/",
   "raterUpdated": "2024-12-06",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "nyt",
@@ -224,14 +224,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.41,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−4.1 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/new-york-times/",
   "raterUpdated": "2024-12-02",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "wapo",
@@ -242,14 +242,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.36,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−3.6 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/washington-post/",
   "raterUpdated": "2024-12-06",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "cnn",
@@ -260,14 +260,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.36,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−3.6 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/cnn/",
   "raterUpdated": "2026-07-11",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "fox",
@@ -278,14 +278,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": 0.67,
+  "lean": 0.78,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right",
+  "raterLabel": "Right (+7.8 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/fox-news/",
   "raterUpdated": "2026-10-27",
   "factual": "Low",
   "questionable": true,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "nypost",
@@ -296,14 +296,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": 0.33,
+  "lean": 0.49,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center",
+  "raterLabel": "Right-Center (+4.9 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/new-york-post/",
   "raterUpdated": "2025-09-26",
   "factual": "Mixed",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "examiner",
@@ -314,14 +314,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": 0.33,
+  "lean": 0.38,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center",
+  "raterLabel": "Right-Center (+3.8 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/washington-examiner/",
   "raterUpdated": "2025-07-14",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "federalist",
@@ -332,14 +332,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": 0.67,
+  "lean": 0.78,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right",
+  "raterLabel": "Right (+7.8 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/the-federalist/",
   "raterUpdated": "2024-12-13",
   "factual": "Mixed",
   "questionable": true,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "breitbart",
@@ -350,14 +350,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": 0.67,
+  "lean": 0.81,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right",
+  "raterLabel": "Right (+8.1 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/breitbart/",
   "raterUpdated": "2026-04-09",
   "factual": "Mixed",
   "questionable": true,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "dailywire",
@@ -368,14 +368,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": 0.67,
+  "lean": 0.72,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right",
+  "raterLabel": "Right (+7.2 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/the-daily-wire/",
   "raterUpdated": "2026-07-02",
   "factual": "Mixed",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "jacobin",
@@ -404,14 +404,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.67,
+  "lean": -0.68,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left",
+  "raterLabel": "Left (−6.8 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/the-intercept/",
   "raterUpdated": "2026-07-02",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "motherjones",
@@ -422,14 +422,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.44,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−4.4 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/mother-jones/",
   "raterUpdated": "2024-12-14",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "axios",
@@ -440,14 +440,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.28,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−2.8 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/axios/",
   "raterUpdated": "2026-04-09",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "thehill",
@@ -458,14 +458,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": 0,
+  "lean": 0.04,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Least Biased",
+  "raterLabel": "Least Biased (+0.4 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/the-hill/",
   "raterUpdated": "2025-12-05",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "wsj",
@@ -476,14 +476,14 @@
   "country": "US",
   "region": "US",
   "desk": "finance",
-  "lean": 0.33,
+  "lean": 0.42,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center",
+  "raterLabel": "Right-Center (+4.2 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/wall-street-journal/",
   "raterUpdated": "2025-07-14",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "ap",
@@ -494,14 +494,14 @@
   "country": "US",
   "region": "INTL",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.21,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−2.1 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/associated-press/",
   "raterUpdated": "2026-04-09",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "cnbc",
@@ -512,14 +512,14 @@
   "country": "US",
   "region": "US",
   "desk": "finance",
-  "lean": 0,
+  "lean": -0.08,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Least Biased",
+  "raterLabel": "Least Biased (−0.8 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/cnbc/",
   "raterUpdated": "2026-10-30",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "marketwatch",
@@ -530,14 +530,14 @@
   "country": "US",
   "region": "US",
   "desk": "finance",
-  "lean": 0.33,
+  "lean": 0.28,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center",
+  "raterLabel": "Right-Center (+2.8 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/marketwatch/",
   "raterUpdated": "2025-01-05",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "bloomberg",
@@ -548,14 +548,14 @@
   "country": "US",
   "region": "INTL",
   "desk": "finance",
-  "lean": -0.33,
+  "lean": -0.24,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−2.4 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/bloomberg/",
   "raterUpdated": "2026-04-09",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "reuters",
@@ -566,14 +566,14 @@
   "country": "GB",
   "region": "INTL",
   "desk": "general",
-  "lean": 0,
+  "lean": -0.05,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Least Biased",
+  "raterLabel": "Least Biased (−0.5 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/reuters/",
   "raterUpdated": "2026-04-10",
   "factual": "Very High",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "bbc",
@@ -584,14 +584,14 @@
   "country": "GB",
   "region": "INTL",
   "desk": "general",
-  "lean": 0,
+  "lean": 0.15,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Least Biased",
+  "raterLabel": "Least Biased (+1.5 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/bbc/",
   "raterUpdated": "2026-04-09",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "economist",
@@ -602,14 +602,14 @@
   "country": "GB",
   "region": "INTL",
   "desk": "general",
-  "lean": 0,
+  "lean": 0.04,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Least Biased",
+  "raterLabel": "Least Biased (+0.4 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/the-economist/",
   "raterUpdated": "2024-12-06",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "aljazeera",
@@ -620,14 +620,14 @@
   "country": "QA",
   "region": "INTL",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.32,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−3.2 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/al-jazeera/",
   "raterUpdated": "2026-04-09",
   "factual": "Mixed",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "scmp",
@@ -638,14 +638,14 @@
   "country": "HK",
   "region": "INTL",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.29,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−2.9 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/south-china-morning-post/",
   "raterUpdated": "2024-11-22",
   "factual": "Mixed",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "thehindu",
@@ -674,14 +674,14 @@
   "country": "IN",
   "region": "IN",
   "desk": "general",
-  "lean": 0.33,
+  "lean": 0.48,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center",
+  "raterLabel": "Right-Center (+4.8 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/ndtv/",
   "raterUpdated": "2024-12-30",
   "factual": "Mixed",
   "questionable": true,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "indianexpress",
@@ -692,14 +692,14 @@
   "country": "IN",
   "region": "IN",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.28,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−2.8 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/the-indian-express/",
   "raterUpdated": "2026-05-01",
   "factual": "Mixed",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "hindustantimes",
@@ -710,14 +710,14 @@
   "country": "IN",
   "region": "IN",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.23,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−2.3 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/hindustan-times/",
   "raterUpdated": "2024-12-13",
   "factual": "Mixed",
   "questionable": true,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "toi",
@@ -728,14 +728,14 @@
   "country": "IN",
   "region": "IN",
   "desk": "general",
-  "lean": 0.33,
+  "lean": 0.29,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center",
+  "raterLabel": "Right-Center (+2.9 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/times-of-india/",
   "raterUpdated": "2024-12-13",
   "factual": "Mixed",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "thewire",
@@ -746,14 +746,14 @@
   "country": "IN",
   "region": "IN",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.24,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−2.4 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/the-wire-india/",
   "raterUpdated": "2025-06-19",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "scroll",
@@ -764,14 +764,14 @@
   "country": "IN",
   "region": "IN",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.3,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−3 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/scroll-in/",
   "raterUpdated": "2025-05-18",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "newslaundry",
@@ -800,14 +800,14 @@
   "country": "IN",
   "region": "IN",
   "desk": "general",
-  "lean": 0.67,
+  "lean": 0.6,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right",
+  "raterLabel": "Right (+6 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/opindia/",
   "raterUpdated": "2025-04-25",
   "factual": "Mixed",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "republic",
@@ -818,14 +818,14 @@
   "country": "IN",
   "region": "IN",
   "desk": "general",
-  "lean": 0.33,
+  "lean": 0.35,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center",
+  "raterLabel": "Right-Center (+3.5 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/republic-world/",
   "raterUpdated": "2025-05-09",
   "factual": "Mixed",
   "questionable": true,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "indiatoday",
@@ -836,14 +836,14 @@
   "country": "IN",
   "region": "IN",
   "desk": "general",
-  "lean": 0.33,
+  "lean": 0.36,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center",
+  "raterLabel": "Right-Center (+3.6 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/india-today/",
   "raterUpdated": "2025-01-03",
   "factual": "Mixed",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "mint",
@@ -872,14 +872,14 @@
   "country": "IN",
   "region": "IN",
   "desk": "finance",
-  "lean": 0.33,
+  "lean": 0.32,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center",
+  "raterLabel": "Right-Center (+3.2 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/the-economic-times/",
   "raterUpdated": "2024-12-06",
   "factual": "Mixed",
   "questionable": true,
-  "checked": "2026-11-26"
+  "checked": "2026-12-18"
  },
  {
   "id": "businessstandard",
@@ -926,14 +926,14 @@
   "country": "AU",
   "region": "AU",
   "desk": "general",
-  "lean": 0.33,
+  "lean": 0.28,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center",
+  "raterLabel": "Right-Center (+2.8 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/the-nightly-australia-bias-and-credibility/",
   "raterUpdated": "2026-06-12",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-12-05"
+  "checked": "2026-12-18"
  },
  {
   "id": "pbs",
@@ -944,14 +944,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.33,
+  "lean": -0.24,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center",
+  "raterLabel": "Left-Center (−2.4 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/pbs-news-hour/",
   "raterUpdated": "2025-01-20",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-12-05"
+  "checked": "2026-12-18"
  },
  {
   "id": "kiplinger",
@@ -962,14 +962,14 @@
   "country": "US",
   "region": "US",
   "desk": "finance",
-  "lean": 0,
+  "lean": -0.05,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Least Biased",
+  "raterLabel": "Least Biased (−0.5 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/kiplinger/",
   "raterUpdated": "2025-03-21",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-12-05"
+  "checked": "2026-12-18"
  },
  {
   "id": "cnbctv18",
@@ -980,14 +980,14 @@
   "country": "IN",
   "region": "IN",
   "desk": "finance",
-  "lean": 0.33,
+  "lean": 0.36,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center",
+  "raterLabel": "Right-Center (+3.6 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/cnbc-tv18-bias-and-credibility/",
   "raterUpdated": "2025-05-15",
   "factual": "Mixed",
   "questionable": false,
-  "checked": "2026-12-05"
+  "checked": "2026-12-18"
  },
  {
   "id": "businesstoday",
@@ -1016,13 +1016,13 @@
   "country": "FR",
   "region": "INTL",
   "desk": "general",
-  "lean": 0,
+  "lean": -0.17,
   "rater": "Media Bias/Fact Check",
-  "raterLabel": "Least Biased",
+  "raterLabel": "Least Biased (−1.75 of ±10)",
   "raterUrl": "https://mediabiasfactcheck.com/france24/",
   "raterUpdated": "2024-11-12",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-12-05"
+  "checked": "2026-12-18"
  }
 ]

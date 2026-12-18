@@ -467,20 +467,24 @@ export function leanPoints(story: Pick<Story, 'articles'>, outlets: Map<string, 
 }
 
 /**
- * The bar is 21 evenly spaced places, −1 to +1 in steps of 0.1, so dots line up instead of drifting.
+ * The bar is 21 evenly spaced places, −1 to +1 in steps of 0.1, so dots line up instead of drifting; a bar
+ * with room for it (the laptop and Mac app) has 41, in steps of 0.05, so close scores stay apart (FINE_SLOTS).
  * A dot's exact score stays in its label; only where it is drawn is rounded (0.15 → 0.2, as leanLabel does).
  */
 export const SLOTS = 21
-export const slotOf = (v: number): number => {
-  const half = (SLOTS - 1) / 2
+export const FINE_SLOTS = 41
+export const slotOf = (v: number, slots = SLOTS): number => {
+  const half = (slots - 1) / 2
   const n = Math.floor(Math.min(1, Math.abs(v)) * half + 0.5 + 1e-9)
   return half + (v < 0 ? -n : n)
 }
+/** 41 places when each still has room for a whole dot and a gap (`dot` + 3 px), else 21 (phones). */
+export const slotsFor = (width: number, dot: number): number => (width >= FINE_SLOTS * (dot + 3) ? FINE_SLOTS : SLOTS)
 /** Where each dot is drawn: its place across the bar, and how high in that place's straight column (0 = on the line). */
-export function dotColumns(values: number[]): { slot: number; row: number }[] {
+export function dotColumns(values: number[], slots = SLOTS): { slot: number; row: number }[] {
   const height = new Map<number, number>()
   return values.map((v) => {
-    const slot = slotOf(v)
+    const slot = slotOf(v, slots)
     const row = height.get(slot) ?? 0
     height.set(slot, row + 1)
     return { slot, row }
