@@ -121,6 +121,17 @@ c. **A read-only GitHub token** (the timer may look at jarvis-data, never change
   Status will warn within 15 minutes. That is how you know the warning works.
 - **Update the timer after the code changes.** Run step 3 again. Your secrets stay.
 
+## Breaking news channel (added 18 Dec 2026, about 3 minutes)
+Breaking news (India, Australia, USA) goes to its own channel so it never buries price alerts.
+1. In Discord, in your server, click **+** next to "Text channels", name it `breaking-news`, click **Create Channel**.
+2. Hover the new channel, click the **gear** (Edit Channel) → **Integrations** → **Webhooks** → **New Webhook**.
+3. Click the new webhook, then **Copy Webhook URL**. Treat it like a password: never paste it in a chat.
+4. On GitHub open `jarvis-dashboard` → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**.
+5. Name: `DISCORD_WEBHOOK_URL_NEWS`. Secret: paste the address. Click **Add secret**.
+6. Done. The next news run (every 2 hours, 06:07–22:07 Perth) starts checking. The very first run only
+   remembers what is already in the news, so the first ping comes at the run after that, when something new
+   is covered by 3 or more outlets. Switch it off or pick countries in Jarvis → Settings → Alerts → Breaking news.
+
 ## For the builder (not needed to set up)
 
 - The timer reads **only** `reminders/queue.json` (the next 48 hours, about a few KB). The app, Jarvis

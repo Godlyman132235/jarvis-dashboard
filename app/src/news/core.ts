@@ -185,7 +185,7 @@ export function sameStory(a: string, b: string): boolean {
 const WINDOW_MS = 36 * 3600_000
 
 /** Sport and celebrity (skipped unless they turn into a markets or policy story). */
-export const SPORT_CELEB = /\b(nfl|nba|mlb|nhl|afl|nrl|ipl|bbl|epl|premier league|champions league|cricket|test match|odi|t20|wickets?|innings|football|soccer|rugby|tennis|golf|f1|formula 1|grand prix|olympics?|world cup|quarterback|coach|steelers|playoffs?|touchdown|super bowl|grammys?|oscars?|emmys?|celebrity|actor|actress|singer|rapper|guitarist|album|box office|red carpet|reality tv|royal baby|kardashian|taylor swift)\b/i
+export const SPORT_CELEB = /\b(nfl|nba|mlb|nhl|afl|nrl|ipl|bbl|epl|premier league|champions league|cricket|test match|odi|t20|wickets?|innings|football|soccer|rugby|tennis|golf|f1|formula 1|grand prix|olympics?|world cup|quarterback|qb|cfp|ncaa|college football|coach|steelers|playoffs?|touchdown|super bowl|grammys?|oscars?|emmys?|celebrity|actor|actress|singer|rapper|guitarist|album|box office|red carpet|reality tv|royal baby|kardashian|taylor swift)\b/i
 
 const ROUNDUP = /^(live( updates)?|live blog|as it happened|morning (briefing|report)|evening (briefing|report)|news (wrap|roundup)|the latest)\b/i
 

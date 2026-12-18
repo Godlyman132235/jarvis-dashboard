@@ -85,6 +85,8 @@ export interface AlertSettings {
   remindTimes?: [string, string]
   /** address of the reminders timer's /health page (Settings → Alerts); empty = timer not set up */
   remindersUrl?: string | null
+  /** breaking-news pings to Discord #breaking-news (lib/breaking.ts); missing = on, India + Australia + USA */
+  breaking?: { on?: boolean; regions?: string[] }
   updated?: string
 }
 

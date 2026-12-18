@@ -29,3 +29,4 @@ jobs:
         env:
           JARVIS_GITHUB_TOKEN: ${{ secrets.JARVIS_GITHUB_TOKEN }}
           ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+          DISCORD_WEBHOOK_URL_NEWS: ${{ secrets.DISCORD_WEBHOOK_URL_NEWS }}

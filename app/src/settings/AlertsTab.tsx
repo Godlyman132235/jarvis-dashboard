@@ -1,9 +1,10 @@
-// Settings → Alerts (Phase 7e): pause all pings, school term dates, what is quiet right now, and
-// when the alert check and the reminders timer last ran. Plain code behind it; no Claude.
+// Settings → Alerts (Phase 7e): pause all pings, school term dates, what is quiet right now,
+// when the alert check and the reminders timer last ran, and the breaking-news switch. Plain code behind it; no Claude.
 import { useCallback, useEffect, useState } from 'react'
 import { heartbeat } from '../lib/health'
 import { describeQuiet, pauseFromInput, pauseLabel, pauseOneHour, pauseUntilMorning, termProblem } from '../lib/alertsui'
 import { isSnoozed, remindTimesOf } from '../lib/alerts'
+import { BREAKING_REGIONS, breakingSettings, PER_DAY, type BreakingRegion } from '../lib/breaking'
 import { asOfLabel } from '../lib/market'
 import { quietState, type Term } from '../lib/quiet'
 import { deleteTerm, setSnooze, updateAlertSettings, upsertTerm, useStore } from '../lib/store'
@@ -36,7 +37,7 @@ function Pause() {
   const [custom, setCustom] = useState('')
   const paused = isSnoozed(settings, now)
   return (
-    <Section title="Pause all pings" note="Stops price alerts and reminders on Discord. Pings that fall due while paused are skipped, not saved up.">
+    <Section title="Pause all pings" note="Stops price alerts, breaking news and reminders on Discord. Pings that fall due while paused are skipped, not saved up.">
       <p className={`m-0 mb-3 text-[13.5px] ${paused ? 'text-arc-hot' : 'text-mute'}`} role="status">{pauseLabel(settings, now)}</p>
       <div className="flex flex-wrap items-end gap-2">
         <button className="btn" onClick={() => { setSnooze(pauseOneHour(now)); toast('Paused for 1 hour') }}>Pause for 1 hour</button>
@@ -153,6 +154,36 @@ function Timing() {
   )
 }
 
+/** Breaking-news pings to Discord #breaking-news (lib/breaking.ts; sent by the news job). */
+function Breaking() {
+  const s = useStore((x) => x.alertSettings)
+  const b = breakingSettings(s)
+  const save = (next: { on: boolean; regions: BreakingRegion[] }) => {
+    updateAlertSettings({ breaking: next })
+    toast(next.on ? `Breaking news on: ${next.regions.map((r) => REGION_LABEL[r]).join(', ') || 'no country ticked'}` : 'Breaking news off')
+  }
+  return (
+    <Section title="Breaking news" note={`Serious politics, economy, conflict, courts, disaster and health stories that 3 or more outlets cover (state media not counted). Checked with the news every 2 hours; at most ${PER_DAY} a day, each story once. Quiet hours hold them for one catch-up message when you are free.`}>
+      <div className="flex flex-wrap items-center gap-4">
+        <label className="flex items-center gap-2 text-[13.5px]">
+          <input type="checkbox" checked={b.on} onChange={(e) => save({ ...b, on: e.target.checked })} />
+          Send breaking news to Discord
+        </label>
+        <fieldset className="m-0 flex items-center gap-3 border-0 p-0" disabled={!b.on}>
+          <legend className="sr-only">Countries</legend>
+          {BREAKING_REGIONS.map((r) => (
+            <label key={r} className={`flex items-center gap-1.5 text-[13px] ${b.on ? '' : 'text-faint'}`}>
+              <input type="checkbox" checked={b.regions.includes(r)} onChange={(e) => save({ ...b, regions: e.target.checked ? [...b.regions, r] : b.regions.filter((x) => x !== r) })} />
+              {REGION_LABEL[r]}
+            </label>
+          ))}
+        </fieldset>
+      </div>
+    </Section>
+  )
+}
+const REGION_LABEL: Record<BreakingRegion, string> = { IN: 'India', AU: 'Australia', US: 'USA' }
+
 interface Runs {
   alerts: string | null
   timer: string | null
@@ -229,6 +260,7 @@ export function AlertsTab() {
       <Status />
       <Terms />
       <Timing />
+      <Breaking />
     </>
   )
 }

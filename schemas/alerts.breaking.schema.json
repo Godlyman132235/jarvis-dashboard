@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "alerts.breaking",
+  "title": "alerts/breaking.json: written only by the news job (lib/breaking.ts): breaking-news stories pinged, outlets seen at the last run, stories held through quiet time",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "sent": { "type": "object", "description": "story id -> when it was pinged (kept 3 days)", "additionalProperties": { "type": "string", "format": "date-time" } },
+    "seen": { "type": "object", "description": "story id -> outlets counted at the last run (state media not counted)", "additionalProperties": { "type": "integer", "minimum": 0 } },
+    "held": { "type": "array", "maxItems": 200, "description": "story ids found in quiet time, sent at the next free time", "items": { "type": "string", "minLength": 1, "maxLength": 40 } },
+    "day": { "type": "string", "format": "date", "description": "Perth day that `today` counts" },
+    "today": { "type": "integer", "minimum": 0, "maximum": 50, "description": "pings sent that Perth day (5 at most)" },
+    "updated": { "type": "string", "format": "date-time" }
+  }
+}

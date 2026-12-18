@@ -25,6 +25,7 @@ import history from '../../schemas/market.history.schema.json'
 import top20 from '../../schemas/market.top20.schema.json'
 import alertSettings from '../../schemas/alerts.settings.schema.json'
 import alertState from '../../schemas/alerts.state.schema.json'
+import alertBreaking from '../../schemas/alerts.breaking.schema.json'
 import terms from '../../schemas/schedule.terms.schema.json'
 import remindersQueue from '../../schemas/reminders.queue.schema.json'
 import research from '../../schemas/research.stocks.schema.json'
@@ -32,7 +33,7 @@ import type { Validator } from './github'
 
 const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true })
 addFormats(ajv)
-for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, scoresDay, mapLayer, mapMeta, widget, quotes, fx, history, top20, alertSettings, alertState, terms, remindersQueue, research]) ajv.addSchema(s)
+for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, scoresDay, mapLayer, mapMeta, widget, quotes, fx, history, top20, alertSettings, alertState, alertBreaking, terms, remindersQueue, research]) ajv.addSchema(s)
 
 const BY_PATH: Record<string, string> = {
   'todos/items.json': 'todos.items',
@@ -52,6 +53,7 @@ const BY_PATH: Record<string, string> = {
   'market/top20.json': 'market.top20',
   'alerts/settings.json': 'alerts.settings',
   'alerts/state.json': 'alerts.state',
+  'alerts/breaking.json': 'alerts.breaking',
   'schedule/terms.json': 'schedule.terms',
   'reminders/queue.json': 'reminders.queue',
   'research/stocks.json': 'research.stocks',
