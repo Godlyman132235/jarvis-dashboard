@@ -52,6 +52,7 @@
           "AU",
           "US",
           "IN",
+          "CN",
           "INTL"
         ]
       },
@@ -101,6 +102,18 @@
       "questionable": {
         "type": "boolean",
         "description": "rater lists it as a questionable source: shown, never counted toward Confirmed"
+      },
+      "stateMedia": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60,
+        "description": "who runs it, shown as a label, e.g. \"Chinese state media\": never counted toward Confirmed, never a story's headline"
+      },
+      "extraFeeds": {
+        "type": "array",
+        "maxItems": 4,
+        "items": { "type": "string", "format": "uri" },
+        "description": "more feeds from the same outlet (e.g. its China page); every article still counts as this one outlet"
       },
       "checked": {
         "type": "string",

@@ -5,7 +5,8 @@ import { isPaywalled } from './paywall'
 import { placeStory, type WherePlace } from './where'
 export { unratedOutlet }
 
-const UA = 'Mozilla/5.0 (compatible; jarvis-news/1.0; personal reader)'
+// a plain name, not a browser look-alike: the Guardian refuses "Mozilla/5.0 (compatible…)" with 403 (18 Dec 2026)
+const UA = 'jarvis-dashboard personal-research-tool (news job)'
 
 export interface FeedResult {
   outlet: string
@@ -14,9 +15,13 @@ export interface FeedResult {
   error?: string
 }
 
-async function fetchFeed(o: Outlet, f: typeof fetch): Promise<{ arts: Article[]; res: FeedResult }> {
+/** A topic or index page that came through a feed as if it were an article ("Xi Jinping", "China – All Content on this topic – Page 1 of 60"). */
+export const isHubPage = (headline: string): boolean =>
+  /\ball content on this topic\b|\bpage \d+ of \d+\b/i.test(headline) || headline.trim().split(/\s+/).length <= 2
+
+async function fetchFeed(o: Outlet, f: typeof fetch, feed: string = o.feed): Promise<{ arts: Article[]; res: FeedResult }> {
   try {
-    const r = await f(o.feed, { headers: { 'User-Agent': UA, Accept: 'application/rss+xml, application/atom+xml, text/xml, */*' }, signal: AbortSignal.timeout(20_000) })
+    const r = await f(feed, { headers: { 'User-Agent': UA, Accept: 'application/rss+xml, application/atom+xml, text/xml, */*' }, signal: AbortSignal.timeout(20_000) })
     if (!r.ok) return { arts: [], res: { outlet: o.id, ok: false, count: 0, error: `HTTP ${r.status}` } }
     const arts = parseFeed(await r.text(), o)
     return { arts, res: { outlet: o.id, ok: arts.length > 0, count: arts.length, error: arts.length ? undefined : 'no items' } }
@@ -27,15 +32,17 @@ async function fetchFeed(o: Outlet, f: typeof fetch): Promise<{ arts: Article[];
 
 /** All feeds, a few at a time (polite, and avoids connection limits). */
 export async function fetchAll(outlets: Outlet[], f: typeof fetch = fetch, concurrency = 4): Promise<{ articles: Article[]; feeds: FeedResult[] }> {
-  const queue = [...outlets]
+  // an outlet's extra feeds (its China page…) are fetched too; their articles still count as that outlet
+  const queue = outlets.flatMap((o) => [o.feed, ...(o.extraFeeds ?? [])].map((feed, i) => ({ o, feed, i })))
   const articles: Article[] = []
   const feeds: FeedResult[] = []
+  const seen = new Set<string>()
   await Promise.all(
     Array.from({ length: concurrency }, async () => {
-      for (let o = queue.shift(); o; o = queue.shift()) {
-        const { arts, res } = await fetchFeed(o, f)
-        articles.push(...arts)
-        feeds.push(res)
+      for (let q = queue.shift(); q; q = queue.shift()) {
+        const { arts, res } = await fetchFeed(q.o, f, q.feed)
+        for (const a of arts) if (!seen.has(a.url)) (seen.add(a.url), articles.push(a)) // one story on two feeds counts once
+        feeds.push(q.i ? { ...res, outlet: `${q.o.id}#${q.i}` } : res)
       }
     }),
   )
@@ -164,7 +171,7 @@ export async function collect(o: { outlets: Outlet[]; watch: WatchName[]; held: 
   // free news only: paywalled outlets are not fetched, and paid-only pages are dropped (paywall.ts)
   const fetched = await fetchAll(o.outlets.filter((x) => !isPaywalled(x.url)), o.fetch)
   const feeds = fetched.feeds
-  const articles = fetched.articles.filter((a) => !isPaywalled(a.url))
+  const articles = fetched.articles.filter((a) => !isPaywalled(a.url) && !isHubPage(a.headline))
   const extraOutlets: Record<string, string> = {}
   // Alpha Vantage allows ~25 calls a day: it is called only when the job passes a key (once a day),
   // and earlier scores are carried forward from the previous stories by URL.
@@ -188,7 +195,9 @@ export async function collect(o: { outlets: Outlet[]; watch: WatchName[]; held: 
     }
   }
   const outlets = [...o.outlets, ...Object.entries(extraOutlets).map(([id, name]) => unratedOutlet(id, name))]
-  const stories = buildStories({ articles, outlets, watch: o.watch, held: o.held, previous: o.previous, now }).slice(0, 220)
+  const built = buildStories({ articles, outlets, watch: o.watch, held: o.held, previous: o.previous, now })
+  // the best 220, plus up to 40 more China stories so the China tab is not just what made the overall cut
+  const stories = [...built.slice(0, 220), ...built.slice(220).filter((s) => s.section === 'world' && s.regions.includes('CN')).slice(0, 40)]
   // where each story happened: before the descriptions and feed clues are dropped below
   if (o.places) for (const s of stories) s.geo = placeStory(s.articles, o.places, o.reads)
   // keep the file small: one description per story, from the most central non-opinion outlet

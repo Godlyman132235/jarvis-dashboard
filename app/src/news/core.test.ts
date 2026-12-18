@@ -1,6 +1,6 @@
 // Fixtures from skill unbiased-news / finance-news-sentiment. No live calls.
 import { describe, expect, it } from 'vitest'
-import { badgesFor, buildStories, group, leanDots, parseFeed, regionsOf, sameStory, sentimentLabel, tickersIn, topicOf, type Article, type Outlet } from './core'
+import { badgesFor, buildStories, group, leanDots, neutralPick, parseFeed, regionsOf, sameStory, sentimentLabel, tickersIn, topicOf, type Article, type Outlet } from './core'
 
 const o = (id: string, lean: number | null, p: Partial<Outlet> = {}): Outlet => ({
   id, name: id.toUpperCase(), url: `https://${id}.example`, feed: `https://${id}.example/rss`, via: 'rss', country: 'US', region: 'US', desk: 'general',
@@ -134,5 +134,48 @@ describe('neutral pick', () => {
     const arts = [art('quest', 'Loaded headline'), art('right', 'Right headline'), art('centre', 'Opinion: centre view', undefined, { opinion: true }), art('lc', 'Plain headline')]
     expect(neutralPick(arts, M)?.headline).toBe('Plain headline')
     expect(clip('one two three four five', 12)).toBe('one two…')
+  })
+})
+
+describe('China tag and state media', () => {
+  it('a China, Hong Kong or Taiwan headline is tagged CN', () => {
+    expect(regionsOf('Beijing hits back at new US tariffs', [])).toContain('CN')
+    expect(regionsOf('Hong Kong stocks rally', [])).toContain('CN')
+    expect(regionsOf('Taiwan reports Chinese jets', [])).toContain('CN')
+  })
+
+  // a bare "US" is not a US clue on purpose: the pattern ignores case, so it would match the word "us"
+  it('"US tariffs" alone tags China, not the USA', () => {
+    expect(regionsOf('Beijing hits back at new US tariffs', [])).toEqual(['CN'])
+  })
+
+  it('a cricket "playing XI" is not China\'s Xi', () => {
+    expect(regionsOf("India name their playing XI for the Perth Test", [])).not.toContain('CN')
+    expect(regionsOf('President Xi meets Albanese', [])).toContain('CN')
+  })
+
+  it('an Indian headline with no China words is not tagged CN', () => {
+    expect(regionsOf('Modi meets Albanese in Delhi', [])).not.toContain('CN')
+  })
+
+  it('a story from only CN outlets with no place named is World: Chinese outlets report the whole world', () => {
+    expect(regionsOf('', ['CN', 'CN'])).toEqual(['WORLD'])
+  })
+
+  it('a state-media outlet does not count toward Confirmed', () => {
+    const state = o('right', 0.67, { stateMedia: 'Chinese state media' })
+    const outlets = new Map([...M, ['right', state]])
+    expect(badgesFor([art('left', 'x'), art('centre', 'x'), art('right', 'x')], outlets).badges).not.toContain('Confirmed')
+  })
+
+  it('the same three outlets without stateMedia are Confirmed', () => {
+    const outlets = new Map([...M, ['right', o('right', 0.67)]])
+    expect(badgesFor([art('left', 'x'), art('centre', 'x'), art('right', 'x')], outlets).badges).toContain('Confirmed')
+  })
+
+  it('neutralPick prefers a centre non-state outlet over a centre state-media outlet', () => {
+    const outlets = new Map([...M, ['statecentre', o('statecentre', 0, { stateMedia: 'Chinese state media' })]])
+    const arts = [art('statecentre', 'State headline'), art('centre', 'Plain centre headline')]
+    expect(neutralPick(arts, outlets)?.headline).toBe('Plain centre headline')
   })
 })

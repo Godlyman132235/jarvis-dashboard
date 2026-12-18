@@ -10,6 +10,13 @@ tell fact from claim. Ground News-style, Apple News look.
 
 ## Coverage
 - **Priority regions:** India, Australia, USA (own sections, shown first). Then World.
+- **China tab (since 18 Dec 2026, Sahaj):** China, Hong Kong and Taiwan, from the Western point of view. Region `CN`
+  needs China words in the headlines (Chinese outlets report the whole world, so their region alone is not enough).
+  Western China pages come in as `extraFeeds` of existing outlets (BBC, Guardian, ABC, France 24, AP); Hong Kong:
+  HKFP, RTHK; mainland: Global Times, China Daily, Xinhua, CGTN with `stateMedia` (label shown, hollow dot, never
+  Confirmed, never the headline, listed after every story a Western or Hong Kong outlet covered). Taiwan is one
+  topic among many: the tab takes each topic's best story in turn (news/china.ts). Small China stories are kept
+  (up to 40 past the 220 cut). Summaries end with one attributed "Chinese state media…" paragraph when they covered it.
 - **Topics that count as major:** politics, policy and law changes, elections,
   geopolitics and conflict, natural disasters and emergencies, economic shocks
   (rates, inflation, jobs, currency, commodity, market crashes), public health,

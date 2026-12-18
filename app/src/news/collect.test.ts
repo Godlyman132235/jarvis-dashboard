@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AV_TOPICS, avArticles, collect, fetchAll, fetchSentiment, matchAv, type AvArticle } from './collect'
+import { AV_TOPICS, avArticles, collect, fetchAll, fetchSentiment, isHubPage, matchAv, type AvArticle } from './collect'
 import type { Outlet, Story } from './core'
 
 const AV = {
@@ -440,5 +440,53 @@ describe('fetchSentiment never saves the key', () => {
       expect(n).not.toContain(key)
       expect(n).toContain('[key]')
     }
+  })
+})
+
+describe('fetchAll: extra feeds of an outlet', () => {
+  // one fake fetch that answers each feed URL with its own items
+  const byUrl = (feeds: Record<string, string[]>) =>
+    (async (u: string | URL) => new Response(`<rss>${(feeds[String(u)] ?? []).join('')}</rss>`)) as unknown as typeof fetch
+
+  const guardian = (extra: string[]) => outlet('guardian', -0.3, { feed: 'https://guardian.example/a', extraFeeds: extra })
+
+  it('articles from the main feed and the extra feed both come back as that outlet', async () => {
+    const f = byUrl({
+      'https://guardian.example/a': [rssItem('Main feed story about rates', 'https://guardian.example/main')],
+      'https://guardian.example/b': [rssItem('China page story about exports', 'https://guardian.example/china')],
+    })
+    const r = await fetchAll([guardian(['https://guardian.example/b'])], f)
+    expect(r.articles.map((a) => a.url).sort()).toEqual(['https://guardian.example/china', 'https://guardian.example/main'])
+    expect(r.articles.every((a) => a.outlet === 'guardian')).toBe(true)
+  })
+
+  it('an article URL present on both feeds appears once', async () => {
+    const f = byUrl({
+      'https://guardian.example/a': [rssItem('Shared story about rates', 'https://guardian.example/shared')],
+      'https://guardian.example/b': [rssItem('Shared story about rates', 'https://guardian.example/shared')],
+    })
+    const r = await fetchAll([guardian(['https://guardian.example/b'])], f)
+    expect(r.articles).toHaveLength(1)
+    expect(r.articles[0].url).toBe('https://guardian.example/shared')
+  })
+
+  it('two feed results: the main feed under the outlet id, the extra feed as `${id}#1`', async () => {
+    const f = byUrl({
+      'https://guardian.example/a': [rssItem('Main feed story', 'https://guardian.example/main')],
+      'https://guardian.example/b': [rssItem('China page story', 'https://guardian.example/china')],
+    })
+    const r = await fetchAll([guardian(['https://guardian.example/b'])], f)
+    expect(r.feeds).toHaveLength(2)
+    expect(r.feeds.map((x) => x.outlet)).toEqual(['guardian', 'guardian#1'])
+    expect(r.feeds.every((x) => x.ok && x.count === 1)).toBe(true)
+  })
+})
+
+describe('isHubPage: topic pages are not articles', () => {
+  it('drops index and topic pages', () => {
+    expect(isHubPage('Xi Jinping')).toBe(true)
+    expect(isHubPage('China – All Content on this topic – Page 1 of 60')).toBe(true)
+    expect(isHubPage('Taiwan receives 3 more delayed US fighter jets')).toBe(false)
+    expect(isHubPage('Pandas head home')).toBe(false)
   })
 })

@@ -7,9 +7,11 @@ export interface Outlet {
   name: string
   url: string
   feed: string
+  /** more feeds from the same outlet, e.g. its China page (each article still counts as this one outlet) */
+  extraFeeds?: string[]
   via: 'rss' | 'google-news'
   country: string
-  region: 'AU' | 'US' | 'IN' | 'INTL'
+  region: 'AU' | 'US' | 'IN' | 'CN' | 'INTL'
   desk: 'general' | 'finance'
   /** −1 far left … +1 far right; null = not rated (never on the bar) */
   lean: number | null
@@ -20,6 +22,8 @@ export interface Outlet {
   factual: string | null
   /** the rater lists it as a questionable source: shown, never counted toward Confirmed */
   questionable: boolean
+  /** run by a government (Global Times, Xinhua…): shown with that label, never counted toward Confirmed, never the headline */
+  stateMedia?: string
   checked: string
 }
 
@@ -48,7 +52,7 @@ export interface Geo {
   why?: string
 }
 
-export type Region = 'IN' | 'AU' | 'US' | 'WORLD'
+export type Region = 'IN' | 'AU' | 'US' | 'CN' | 'WORLD'
 export type Topic = 'politics' | 'elections' | 'conflict' | 'disaster' | 'economy' | 'health' | 'courts' | 'other'
 export type Badge = 'Confirmed' | 'Single-source' | 'Blind-spot' | 'Opinion'
 
@@ -218,6 +222,8 @@ const has = (text: string, re: RegExp) => re.test(text)
 
 const R_IN = /\b(india|indian|indians|modi|delhi|mumbai|bengaluru|bangalore|kolkata|chennai|hyderabad|bjp|lok sabha|rajya sabha|rbi|rupee|kashmir|punjab|kerala|bihar|maharashtra|gujarat|tamil nadu|uttar pradesh|karnataka|sensex|nifty|adani|ambani|isro)\b/i
 const R_AU = /\b(australia|australian|australians|albanese|canberra|sydney|melbourne|brisbane|perth|adelaide|hobart|darwin|queensland|nsw|new south wales|victoria'?s? (?:government|premier|police)|tasmania|wa government|rba|asx|aussie|dutton|ley|coalition government|anzac)\b/i
+/** China, Hong Kong and Taiwan: one section, with Taiwan one topic among many (china.ts mixes them). */
+const R_CN = /\b(china|chinese|beijing|shanghai|shenzhen|guangzhou|wuhan|chongqing|hong kong|macau|xi jinping|president xi|xi's|li qiang|wang yi|ccp|communist party of china|politburo|pla|people'?s liberation army|taiwan|taiwanese|taipei|lai ching-te|cross-strait|taiwan strait|south china sea|tibet|tibetan|xinjiang|uyghur|uyghurs|yuan|renminbi|pboc|huawei|alibaba|tencent|byd|baidu|xiaomi|deepseek|tiktok's chinese|jimmy lai)\b/i
 const R_US = /\b(trump|biden|vance|white house|congress|senate|house republicans|house democrats|pentagon|u\.s\.|us president|united states|america|american|americans|washington dc|federal reserve|the fed|fed chair|wall street|supreme court justice|gop|democrats|republicans|california|texas|florida|new york|chicago)\b/i
 
 const T: [Topic, RegExp][] = [
@@ -259,8 +265,10 @@ export function regionsOf(text: string, outletRegions: string[]): Region[] {
   if (has(text, R_IN)) r.add('IN')
   if (has(text, R_AU)) r.add('AU')
   if (has(text, R_US)) r.add('US')
+  if (has(text, R_CN)) r.add('CN')
   // a domestic outlet's story with no other place named is about its own country
   if (!r.size) {
+    // (not China: Chinese and Hong Kong outlets report the whole world, so a China story must name China)
     const local = outletRegions.filter((x) => x === 'IN' || x === 'AU' || x === 'US')
     if (local.length && local.length === outletRegions.length && new Set(local).size === 1) r.add(local[0] as Region)
   }
@@ -296,7 +304,7 @@ export function badgesFor(articles: Article[], outlets: Map<string, Outlet>): { 
   const ids = [...new Set(articles.map((a) => a.outlet))]
   const counted = ids.filter((id) => {
     const o = outlets.get(id)
-    return o && !o.questionable && articles.some((a) => a.outlet === id && !a.opinion)
+    return o && !o.questionable && !o.stateMedia && articles.some((a) => a.outlet === id && !a.opinion)
   })
   const leans = counted.map((id) => outlets.get(id)!.lean).filter((l): l is number => l !== null)
   if (counted.length >= 3 && leans.some((l) => l < 0) && leans.some((l) => l > 0)) badges.push('Confirmed')
@@ -325,7 +333,7 @@ export function neutralPick(arts: Article[], outlets: Map<string, Outlet>, need:
   for (const a of arts) {
     if (!need(a)) continue
     const o = outlets.get(a.outlet)
-    const score = (a.opinion ? 10 : 0) + (o?.questionable ? 5 : 0) + (o?.lean === null || o?.lean === undefined ? 1.5 : Math.abs(o.lean))
+    const score = (a.opinion ? 10 : 0) + (o?.stateMedia ? 20 : 0) + (o?.questionable ? 5 : 0) + (o?.lean === null || o?.lean === undefined ? 1.5 : Math.abs(o.lean))
     if (score < bestScore) {
       best = a
       bestScore = score
@@ -341,7 +349,7 @@ export function hashId(s: string): string {
   return `s${(h >>> 0).toString(36)}`
 }
 
-const REGION_WEIGHT: Record<Region, number> = { IN: 3, AU: 3, US: 3, WORLD: 1 }
+const REGION_WEIGHT: Record<Region, number> = { IN: 3, AU: 3, US: 3, CN: 2, WORLD: 1 }
 
 export interface BuildInput {
   articles: Article[]
@@ -374,10 +382,11 @@ export function buildStories(i: BuildInput): Story[] {
     const financeDesk = arts.filter((a) => outlets.get(a.outlet)?.desk === 'finance').length >= arts.length / 2
     const section: Story['section'] = tickers.length || topic === 'economy' || (financeDesk && topic === 'other') ? 'finance' : 'world'
     const nOutlets = new Set(arts.map((a) => a.outlet)).size
-    // skip celebrity and sport (unless it is a markets or policy story), and small unclassified items
-    if (topic === 'other' && section === 'world' && (nOutlets < 3 || heads.filter((h) => SPORT_CELEB.test(h)).length * 2 >= heads.length)) continue
-    const { badges, blindSide } = badgesFor(arts, outlets)
     const regions = storyRegions(heads, outletRegions)
+    // skip celebrity and sport (unless it is a markets or policy story), and small unclassified items,
+    // except small China stories: the China tab is built from them (one outlet's China page often has it alone)
+    if (topic === 'other' && section === 'world' && ((nOutlets < 3 && !regions.includes('CN')) || heads.filter((h) => SPORT_CELEB.test(h)).length * 2 >= heads.length)) continue
+    const { badges, blindSide } = badgesFor(arts, outlets)
     // keep an id: the earlier story most of these articles belonged to
     const votes = new Map<string, number>()
     for (const a of arts) {
