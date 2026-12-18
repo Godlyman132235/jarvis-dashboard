@@ -58,14 +58,35 @@ function periodsStartingOn(date: string, terms: Term[] | null | undefined): Peri
   return out
 }
 
-function periodsFrom(fromDate: string, days: number, terms: Term[] | null | undefined): Period[] {
+/**
+ * Quiet hours someone sets for themselves (the friend's Dashboard has no built-in routine): one window every
+ * night, Perth time, e.g. 22:00–07:30. A window whose end is before its start runs past midnight.
+ */
+export interface OwnQuiet {
+  own: { from: string; to: string }
+}
+/** Sahaj's routine (with his school terms), or someone's own nightly window. */
+export type QuietSource = Term[] | null | undefined | OwnQuiet
+const isOwn = (x: QuietSource): x is OwnQuiet => !!x && !Array.isArray(x) && typeof (x as OwnQuiet).own === 'object'
+const HM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/
+/** settings.quietHours as a quiet source, or the routine (terms) when there is none or it is malformed. */
+export function quietSource(hours: { from?: string; to?: string } | null | undefined, terms?: Term[] | null): QuietSource {
+  return hours?.from && hours?.to && HM.test(hours.from) && HM.test(hours.to) && hours.from !== hours.to ? { own: { from: hours.from, to: hours.to } } : terms
+}
+
+function ownPeriods(date: string, own: OwnQuiet['own']): Period[] {
+  const end = own.to > own.from ? date : addDays(date, 1)
+  return [{ kind: 'sleep', start: ms(iso(date, own.from)), end: ms(iso(end, own.to)) }]
+}
+
+function periodsFrom(fromDate: string, days: number, terms: QuietSource): Period[] {
   const all: Period[] = []
-  for (let i = 0; i < days; i++) all.push(...periodsStartingOn(addDays(fromDate, i), terms))
+  for (let i = 0; i < days; i++) all.push(...(isOwn(terms) ? ownPeriods(addDays(fromDate, i), terms.own) : periodsStartingOn(addDays(fromDate, i), terms)))
   return all.sort((a, b) => a.start - b.start)
 }
 
 /** What Sahaj is doing at `now` (Perth routine), and when that ends. */
-export function quietState(now: Date | number, terms?: Term[] | null): Quiet {
+export function quietState(now: Date | number, terms?: QuietSource): Quiet {
   const t = typeof now === 'number' ? now : now.getTime()
   const ps = periodsFrom(addDays(wall(t).date, -1), 10, terms)
   const cur = ps.find((p) => p.start <= t && t < p.end)
@@ -76,7 +97,7 @@ export function quietState(now: Date | number, terms?: Term[] | null): Quiet {
 }
 
 /** The first instant at or after `now` when Sahaj is free (back-to-back periods are chained). */
-export function nextFree(now: Date | number, terms?: Term[] | null): number {
+export function nextFree(now: Date | number, terms?: QuietSource): number {
   let t = typeof now === 'number' ? now : now.getTime()
   for (let i = 0; i < 12; i++) {
     const q = quietState(t, terms)

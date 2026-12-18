@@ -16,7 +16,7 @@
 import { addDays } from './dates'
 import { isSnoozed, type AlertSettings } from './alerts'
 import { createdDay, isDone, scheduledOn, type Habit, type HabitLog } from './habits'
-import { nextFree, quietState, type Term } from './quiet'
+import { nextFree, quietSource, quietState, type Term } from './quiet'
 import { HELD_WINDOW_MS, perthHm, SEND_WINDOW_MS, type Queue, type QueueItem } from './remindersend'
 import { expandRepeats, iso, ms, remindLead, wall, type Block } from './schedule'
 import type { Todo, TodoRemind } from './todo'
@@ -68,6 +68,8 @@ export function planReminders(a: PlanInput): Queue {
   const now = typeof a.now === 'number' ? a.now : a.now.getTime()
   const horizon = now + HORIZON_MS
   const settings = a.settings ?? null
+  // the friend's own quiet hours when he set them, else Sahaj's routine with his school terms
+  const quiet = quietSource(settings?.quietHours, a.terms)
   const items: QueueItem[] = []
   const at = (t: number) => new Date(t).toISOString()
 
@@ -85,7 +87,7 @@ export function planReminders(a: PlanInput): Queue {
     const due = start - l * 60_000
     if (due > horizon || start <= now) continue
     if (stamp(b.updated) > due) continue // made or moved after its reminder time: he knows
-    if (quietState(due, a.terms).kind !== 'free') continue // block reminders are dropped in quiet time
+    if (quietState(due, quiet).kind !== 'free') continue // block reminders are dropped in quiet time
     items.push({ id: `block|${b.id}|${b.start}`, kind: 'block', at: at(due), send: at(due), expire: at(Math.min(start, due + SEND_WINDOW_MS)), title: b.title.slice(0, 120), start: b.start })
   }
 
@@ -97,7 +99,7 @@ export function planReminders(a: PlanInput): Queue {
     const day = wall(send).date
     const step = every * 60_000
     for (let n = 1, t = send + step; n < MAX_PER_DAY && t <= horizon && wall(t).date === day; t += step) {
-      const q = quietState(t, a.terms).kind
+      const q = quietState(t, quiet).kind
       if (q === 'sleep') break
       if (q !== 'free') continue // skipped, not held: the next repeat in free time carries on
       const expire = t + Math.min(SEND_WINDOW_MS, step)
@@ -119,7 +121,7 @@ export function planReminders(a: PlanInput): Queue {
     for (let d = every && t.due < wall(now).date ? wall(now).date : t.due; d <= lastDay; d = addDays(d, 1)) {
       const due = ms(iso(d, r.hm))
       if (!Number.isFinite(due)) break
-      const send = nextFree(due, a.terms) // = due when free
+      const send = nextFree(due, quiet) // = due when free
       const held = send > due
       if (send > horizon) break
       const chain = `todo|${t.id}|${d}T${r.hm}`
@@ -137,7 +139,7 @@ export function planReminders(a: PlanInput): Queue {
     for (const hm of [...new Set(open.map((h) => h.remindAt as string))].sort()) {
       const group = open.filter((h) => h.remindAt === hm)
       const due = ms(iso(d, hm))
-      const send = nextFree(due, a.terms)
+      const send = nextFree(due, quiet)
       if (send > due && wall(send).date !== d) continue // held past midnight: dropped
       if (send > horizon) continue
       const held = send > due
