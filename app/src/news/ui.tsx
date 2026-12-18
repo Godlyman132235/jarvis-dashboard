@@ -1,7 +1,7 @@
 // News building blocks: the far-left ↔ far-right bar, the bearish ↔ bullish bar, badges, cards.
 // Neutral colours on purpose (no red/blue team colours); every dot names its outlet and rater.
-import { memo, useRef, useState, type ReactNode } from 'react'
-import { dotColumns, leanLabel, leanPoints, nearDots, nextTap, sentimentLabel, slotOf, SLOTS, type Tap, type LeanPoint, type Outlet, type Read, type Story } from './core'
+import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { dotColumns, leanLabel, leanPoints, nearDots, nextTap, sentimentLabel, slotOf, slotsFor, type Tap, type LeanPoint, type Outlet, type Read, type Story } from './core'
 import { asOfLabel } from '../lib/market'
 import { noScoreWhy, useClaudeByUrl, useNewsMeta, useReads, useSummary } from './data'
 import { IS_JARVIS } from '../edition'
@@ -38,12 +38,25 @@ interface BarDot {
 }
 
 /**
- * The scale both bars share: 21 evenly spaced places with a small mark each. Dots at the same place stand in one
- * straight column and the bar grows as tall as its tallest column, so every dot is whole and none is hidden.
+ * The scale both bars share: 21 evenly spaced places with a small mark each (41 when the bar is wide enough,
+ * slotsFor). Dots at the same place stand in one straight column and the bar grows as tall as its tallest
+ * column, so every dot is whole and none is hidden.
  */
 function DotScale({ ends, label, dots, tapped, onTap, lg }: { ends: [string, string]; label?: string; dots: BarDot[]; tapped: string | null; onTap: (key: string, e: { detail: number; clientX: number; clientY: number }) => void; lg: boolean }) {
-  const at = dotColumns(dots.map((d) => d.value))
   const size = lg ? 9 : 7
+  const track = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const el = track.current
+    if (!el) return
+    const fit = () => setWidth(el.clientWidth)
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const SLOTS = slotsFor(width, size)
+  const at = dotColumns(dots.map((d) => d.value), SLOTS)
   const step = size + 1
   const tallest = Math.max(1, ...at.map((p) => p.row + 1))
   const end = `shrink-0 leading-none text-faint ${lg ? 'text-[11px]' : 'text-[10px]'}`
@@ -51,7 +64,7 @@ function DotScale({ ends, label, dots, tapped, onTap, lg }: { ends: [string, str
     <div className="flex items-end gap-2" aria-label={label}>
       <span className={end}>{ends[0]}</span>
       <div className="relative flex-1" style={{ height: tallest * step + 2 }}>
-        <div className="absolute inset-y-0" style={{ left: size / 2, right: size / 2 }}>
+        <div ref={track} className="absolute inset-y-0" style={{ left: size / 2, right: size / 2 }}>
           <span className="absolute -inset-x-1 h-[3px] rounded-full bg-gradient-to-r from-white/[0.10] via-white/[0.04] to-white/[0.10]" style={{ bottom: (size - 3) / 2 }} aria-hidden />
           <span
             className="absolute inset-x-0 h-[3px] border-r border-white/15"

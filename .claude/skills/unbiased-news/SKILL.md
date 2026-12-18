@@ -22,6 +22,10 @@ tell fact from claim. Ground News-style, Apple News look.
 - Map raters to `lean`: AllSides Left −0.67, Lean Left −0.33, Center 0, Lean Right
   +0.33, Right +0.67. Ad Fontes bias score ÷ 42. MBFC: Extreme Left −1.0, Left −0.67,
   Left-Center −0.33, Least Biased 0, Right-Center +0.33, Right +0.67, Extreme Right +1.0.
+  **Since 18 Dec 2026, MBFC's own number wins:** its page says e.g. "Bias Rating: LEFT-CENTER (-3.6)" on a
+  −10 to +10 scale, so `lean` = that number ÷ 10 (−0.36) and `raterLabel` = "Left-Center (−3.6 of ±10)".
+  The category steps above are only for a page with no number (The Hindu, Newslaundry, and Jacobin, whose
+  page shows "LEFT (7.0)" without the minus sign). Bucketed ratings stacked whole groups of outlets on one dot.
   Use the rater that exists for that outlet and name it. Indian outlets are hand-rated
   from MBFC where listed, otherwise `lean: null` and the UI says "Not rated".
 - **Include both ends on purpose** so Sahaj sees the full range: at least one far-left
