@@ -15,7 +15,10 @@
   "raterUpdated": "2026-04-09",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-18",
+  "extraFeeds": [
+   "https://www.abc.net.au/news/feed/26458/rss.xml"
+  ]
  },
  {
   "id": "guardian-au",
@@ -33,7 +36,10 @@
   "raterUpdated": "2025-09-26",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-18",
+  "extraFeeds": [
+   "https://www.theguardian.com/world/china/rss"
+  ]
  },
  {
   "id": "sbs",
@@ -501,7 +507,10 @@
   "raterUpdated": "2026-04-09",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-18",
+  "extraFeeds": [
+   "https://news.google.com/rss/search?q=(intitle:china+OR+intitle:chinese+OR+intitle:beijing+OR+intitle:taiwan+OR+intitle:%22hong+kong%22+OR+intitle:xi)+site:apnews.com+when:3d&hl=en-AU&gl=AU&ceid=AU:en"
+  ]
  },
  {
   "id": "cnbc",
@@ -591,7 +600,10 @@
   "raterUpdated": "2026-04-09",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-18",
+  "extraFeeds": [
+   "https://feeds.bbci.co.uk/news/world/asia/china/rss.xml"
+  ]
  },
  {
   "id": "economist",
@@ -1023,6 +1035,158 @@
   "raterUpdated": "2024-11-12",
   "factual": "High",
   "questionable": false,
+  "checked": "2026-12-18",
+  "extraFeeds": [
+   "https://www.france24.com/en/tag/china/rss"
+  ]
+ },
+ {
+  "id": "diplomat",
+  "name": "The Diplomat",
+  "url": "https://thediplomat.com",
+  "feed": "https://thediplomat.com/feed/",
+  "via": "rss",
+  "country": "JP",
+  "region": "INTL",
+  "desk": "general",
+  "lean": -0.04,
+  "rater": "Media Bias/Fact Check",
+  "raterLabel": "Least Biased (−0.4 of ±10)",
+  "raterUrl": "https://mediabiasfactcheck.com/the-diplomat-magazine/",
+  "raterUpdated": null,
+  "factual": "High",
+  "questionable": false,
+  "checked": "2026-12-18"
+ },
+ {
+  "id": "dw",
+  "name": "Deutsche Welle",
+  "url": "https://www.dw.com",
+  "feed": "https://news.google.com/rss/search?q=(intitle:china+OR+intitle:chinese+OR+intitle:beijing+OR+intitle:taiwan+OR+intitle:%22hong+kong%22+OR+intitle:xi)+site:dw.com+when:3d&hl=en-AU&gl=AU&ceid=AU:en",
+  "via": "google-news",
+  "country": "DE",
+  "region": "INTL",
+  "desk": "general",
+  "lean": -0.25,
+  "rater": "Media Bias/Fact Check",
+  "raterLabel": "Left-Center (−2.5 of ±10)",
+  "raterUrl": "https://mediabiasfactcheck.com/dw-news/",
+  "raterUpdated": null,
+  "factual": "High",
+  "questionable": false,
+  "checked": "2026-12-18"
+ },
+ {
+  "id": "hkfp",
+  "name": "Hong Kong Free Press",
+  "url": "https://hongkongfp.com",
+  "feed": "https://hongkongfp.com/feed/",
+  "via": "rss",
+  "country": "HK",
+  "region": "CN",
+  "desk": "general",
+  "lean": -0.34,
+  "rater": "Media Bias/Fact Check",
+  "raterLabel": "Left-Center (−3.4 of ±10)",
+  "raterUrl": "https://mediabiasfactcheck.com/hong-kong-free-press-bias/",
+  "raterUpdated": null,
+  "factual": "High",
+  "questionable": false,
+  "checked": "2026-12-18"
+ },
+ {
+  "id": "rthk",
+  "name": "RTHK News",
+  "url": "https://news.rthk.hk/rthk/en",
+  "feed": "https://rthk.hk/rthk/news/rss/e_expressnews_egreaterchina.xml",
+  "via": "rss",
+  "country": "HK",
+  "region": "CN",
+  "desk": "general",
+  "lean": -0.29,
+  "rater": "Media Bias/Fact Check",
+  "raterLabel": "Left-Center (−2.9 of ±10)",
+  "raterUrl": "https://mediabiasfactcheck.com/radio-television-hong-kong-bias-and-credibility/",
+  "raterUpdated": null,
+  "factual": "Mixed",
+  "questionable": true,
+  "stateMedia": "Hong Kong government broadcaster",
+  "checked": "2026-12-18"
+ },
+ {
+  "id": "globaltimes",
+  "name": "Global Times",
+  "url": "https://www.globaltimes.cn",
+  "feed": "https://news.google.com/rss/search?q=site:globaltimes.cn+when:2d&hl=en-AU&gl=AU&ceid=AU:en",
+  "via": "google-news",
+  "country": "CN",
+  "region": "CN",
+  "desk": "general",
+  "lean": -0.67,
+  "rater": "Media Bias/Fact Check",
+  "raterLabel": "Left",
+  "raterUrl": "https://mediabiasfactcheck.com/global-times-china/",
+  "raterUpdated": null,
+  "factual": "Mixed",
+  "questionable": true,
+  "stateMedia": "Chinese state media",
+  "checked": "2026-12-18"
+ },
+ {
+  "id": "chinadaily",
+  "name": "China Daily",
+  "url": "https://www.chinadaily.com.cn",
+  "feed": "https://news.google.com/rss/search?q=site:chinadaily.com.cn+when:2d&hl=en-AU&gl=AU&ceid=AU:en",
+  "via": "google-news",
+  "country": "CN",
+  "region": "CN",
+  "desk": "general",
+  "lean": -0.65,
+  "rater": "Media Bias/Fact Check",
+  "raterLabel": "Left (−6.5 of ±10)",
+  "raterUrl": "https://mediabiasfactcheck.com/china-daily/",
+  "raterUpdated": null,
+  "factual": "Mixed",
+  "questionable": true,
+  "stateMedia": "Chinese state media",
+  "checked": "2026-12-18"
+ },
+ {
+  "id": "xinhua",
+  "name": "Xinhua (English)",
+  "url": "https://english.news.cn",
+  "feed": "https://news.google.com/rss/search?q=site:english.news.cn+when:2d&hl=en-AU&gl=AU&ceid=AU:en",
+  "via": "google-news",
+  "country": "CN",
+  "region": "CN",
+  "desk": "general",
+  "lean": -0.68,
+  "rater": "Media Bias/Fact Check",
+  "raterLabel": "Left (−6.8 of ±10)",
+  "raterUrl": "https://mediabiasfactcheck.com/xinhua-english/",
+  "raterUpdated": null,
+  "factual": "Mixed",
+  "questionable": true,
+  "stateMedia": "Chinese state media",
+  "checked": "2026-12-18"
+ },
+ {
+  "id": "cgtn",
+  "name": "CGTN",
+  "url": "https://www.cgtn.com",
+  "feed": "https://www.cgtn.com/subscribe/rss/section/china.xml",
+  "via": "rss",
+  "country": "CN",
+  "region": "CN",
+  "desk": "general",
+  "lean": -0.33,
+  "rater": "Media Bias/Fact Check",
+  "raterLabel": "Left-Center",
+  "raterUrl": "https://mediabiasfactcheck.com/china-global-television-network-cgtn/",
+  "raterUpdated": null,
+  "factual": "Mixed",
+  "questionable": true,
+  "stateMedia": "Chinese state media",
   "checked": "2026-12-18"
  }
 ]

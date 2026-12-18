@@ -1,27 +1,36 @@
-// News pages and home panels. Sections (phase 5): India, Australia, USA (first), World,
+// News pages and home panels. Sections (phase 5): India, Australia, USA (first), China, World,
 // Geopolitics, Economy & markets, My stocks. Finance news on the home screen follows the
 // portfolio chart: click a line and it filters to that ticker.
 import { motion } from 'motion/react'
 import { useId, useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
-import type { Story } from './core'
+import type { Outlet, Story } from './core'
 import { pickTicker, useNews, usePickedTicker } from './data'
 import { pickPin, usePickedPin } from '../map/data'
 import { openStory } from './StoryView'
 import { ago, StoryCard, TOPIC_LABEL } from './ui'
 import { IS_JARVIS } from '../edition'
 import { showPending, useFreshWaiting } from './hold'
+import { mixChina } from './china'
+
 
 export const SECTIONS = [
   { id: 'IN', label: 'India' },
   { id: 'AU', label: 'Australia' },
   { id: 'US', label: 'USA' },
+  { id: 'CN', label: 'China' },
   { id: 'WORLD', label: 'World' },
   { id: 'geo', label: 'Geopolitics' },
   { id: 'economy', label: 'Economy & markets' },
   { id: 'mine', label: 'My stocks' },
 ] as const
 export type SectionId = (typeof SECTIONS)[number]['id']
+
+/** A section's stories in the order shown: China mixes its topics (china.ts), the rest keep the ranking. */
+const ordered = (list: Story[], sec: SectionId, outlets: Map<string, Outlet>): Story[] =>
+  sec === 'CN' ? mixChina(list, (s) => s.articles.every((a) => !!outlets.get(a.outlet)?.stateMedia)) : list
+/** The region tabs on the home card (the full page also has Economy & markets and My stocks). */
+const REGION_TABS = SECTIONS.filter((x) => x.id !== 'economy' && x.id !== 'mine')
 
 export function inSection(s: Story, sec: SectionId, mine: Set<string>): boolean {
   if (sec === 'geo') return s.topic === 'conflict'
@@ -69,7 +78,7 @@ export function NewsPage({ initial = 'IN' }: { initial?: SectionId }) {
   const mine = useMine()
   const [sec, setSec] = useState<SectionId>(initial)
   const [topic, setTopic] = useState<Story['topic'] | null>(null)
-  const list = stories.filter((s) => inSection(s, sec, mine))
+  const list = ordered(stories.filter((s) => inSection(s, sec, mine)), sec, outlets)
   const topics = [...new Set(list.map((s) => s.topic))].filter((t) => t !== 'other')
   const shown = topic ? list.filter((s) => s.topic === topic) : list
   const [lead, ...rest] = shown
@@ -134,7 +143,7 @@ export function WorldNewsPanel() {
   const [sec, setSec] = useState<SectionId>('IN')
   const mine = useMine()
   const pin = usePickedPin()
-  const list = pin ? stories.filter((s) => nearPin(s, pin)).slice(0, 8) : stories.filter((s) => s.section === 'world' && inSection(s, sec, mine)).slice(0, 8)
+  const list = pin ? stories.filter((s) => nearPin(s, pin)).slice(0, 8) : ordered(stories.filter((s) => s.section === 'world' && inSection(s, sec, mine)), sec, outlets).slice(0, 8)
   return (
     <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">
       {pin && (
@@ -143,10 +152,11 @@ export function WorldNewsPanel() {
           <button className="text-faint underline-offset-2 hover:text-ink hover:underline" onClick={() => pickPin(null)}>Show all</button>
         </div>
       )}
-      <div className={`flex items-center gap-1 ${pin ? 'hidden' : ''}`} role="tablist" aria-label="Region">
-        {SECTIONS.slice(0, 5).map((x) => (
+      {/* six tabs since China joined: a little less padding on phones so they still fit in one row (it scrolls if not) */}
+      <div className={`flex items-center gap-1 overflow-x-auto [scrollbar-width:none] ${pin ? 'hidden' : ''}`} role="tablist" aria-label="Region">
+        {REGION_TABS.map((x) => (
           <button key={x.id} role="tab" aria-selected={sec === x.id} onClick={() => setSec(x.id)}
-            className={`relative isolate rounded-full px-2 py-0.5 text-[12px] ${sec === x.id ? 'text-ink' : 'text-mute hover:text-ink'}`}>
+            className={`relative isolate shrink-0 rounded-full px-1.5 py-0.5 text-[12px] sm:px-2 ${sec === x.id ? 'text-ink' : 'text-mute hover:text-ink'}`}>
             {sec === x.id && <motion.span layoutId={`news-region-${tabs}`} className="absolute inset-0 -z-10 rounded-full border border-arc/40 bg-arc/[0.1]" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
             {x.label}
           </button>

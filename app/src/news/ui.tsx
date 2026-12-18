@@ -26,7 +26,7 @@ const leanWord = (l: number) => (l <= -0.85 ? 'Far left' : l <= -0.5 ? 'Left' : 
 export function raterLine(o: Outlet): string {
   if (o.lean === null) return `${o.name}: ${o.raterLabel}`
   const upd = o.raterUpdated ? `, page updated ${new Date(o.raterUpdated).toLocaleDateString('en-AU', { month: 'short', year: 'numeric' })}` : ''
-  return `${o.name}: ${o.raterLabel} (${leanWord(o.lean)}) · ${o.rater}${upd}${o.factual ? ` · factual reporting ${o.factual}` : ''}${o.questionable ? ' · listed as a questionable source' : ''}`
+  return `${o.name}: ${o.raterLabel} (${leanWord(o.lean)}) · ${o.rater}${upd}${o.factual ? ` · factual reporting ${o.factual}` : ''}${o.questionable ? ' · listed as a questionable source' : ''}${o.stateMedia ? ` · ${o.stateMedia}, never counted toward Confirmed` : ''}`
 }
 
 interface BarDot {
@@ -124,7 +124,7 @@ function useDotTaps(dots: { key: string; value: number }[]) {
 
 /** What a tapped dot says: where the article sits, why, and what Claude read. */
 export function readLine(o: Outlet, r: Read): string {
-  return `${o.name}: ${leanLabel(r.lean)} (${signed(r.lean)}) · ${r.leanWhy.replace(/[.\s]+$/, '')} · Claude’s read of ${BASIS_TEXT[r.basis]}${o.questionable ? ' · outlet listed as a questionable source' : ''}`
+  return `${o.name}: ${leanLabel(r.lean)} (${signed(r.lean)}) · ${r.leanWhy.replace(/[.\s]+$/, '')} · Claude’s read of ${BASIS_TEXT[r.basis]}${o.questionable ? ' · outlet listed as a questionable source' : ''}${o.stateMedia ? ` · ${o.stateMedia}` : ''}`
 }
 
 /**
@@ -158,7 +158,7 @@ export const LeanBar = memo(function LeanBar({ story, outlets, size = 'sm' }: { 
         label={`Left or right: ${sorted.map(text).join('; ')}${unrated.length ? `; not rated: ${unrated.map((u) => u.name).join(', ')}` : ''}`}
         dots={sorted.map((d) => ({
           key: d.key, value: d.value, text: text(d),
-          look: `${d.read ? 'border-night bg-arc-hot' : d.outlet.questionable ? 'border-mute bg-transparent' : 'border-night bg-[#c9cad4]'} ${!d.read && IS_JARVIS && tapped !== d.key ? 'opacity-45' : ''}`,
+          look: `${d.read ? 'border-night bg-arc-hot' : d.outlet.questionable || d.outlet.stateMedia ? 'border-mute bg-transparent' : 'border-night bg-[#c9cad4]'} ${!d.read && IS_JARVIS && tapped !== d.key ? 'opacity-45' : ''}`,
         }))}
         tapped={tapped}
         onTap={onTap}
