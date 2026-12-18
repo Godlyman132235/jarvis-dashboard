@@ -144,6 +144,9 @@ test('stop hook: blocks only when work was committed recently and NOW.md is olde
   assert.equal(stopDecision({ ...base, stopHookActive: true, lastCommitSec: hourAgo, nowMtimeMs: 0 }), null);
   // no commits at all
   assert.equal(stopDecision({ ...base, lastCommitSec: null, nowMtimeMs: 0 }), null);
+  // a commit made before this session started is not this session's work
+  assert.equal(stopDecision({ ...base, lastCommitSec: hourAgo, nowMtimeMs: 0, sessionStartMs: NOW_MS - 30 * 60_000 }), null);
+  assert.equal(stopDecision({ ...base, lastCommitSec: hourAgo, nowMtimeMs: 0, sessionStartMs: NOW_MS - 2 * 3_600_000 }).decision, 'block');
 });
 
 test('start and report text', () => {

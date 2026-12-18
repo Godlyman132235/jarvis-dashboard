@@ -159,11 +159,12 @@ export function logBehindWarning(repoName, lastCommitSec, logMtimeMs, logRel) {
 }
 
 // Stop hook: should Claude be asked to update NOW.md before stopping?
-export function stopDecision({ stopHookActive, nowMs, nowMtimeMs, lastCommitSec, nowPath, windowHours = 12 }) {
+export function stopDecision({ stopHookActive, nowMs, nowMtimeMs, lastCommitSec, nowPath, sessionStartMs = null, windowHours = 12 }) {
   if (stopHookActive === true) return null;
   if (lastCommitSec == null || Number.isNaN(Number(lastCommitSec))) return null;
   const commitMs = Number(lastCommitSec) * 1000;
   if (nowMs - commitMs > windowHours * 3_600_000) return null; // no recent work
+  if (sessionStartMs != null && commitMs < sessionStartMs) return null; // committed before this session
   if (nowMtimeMs != null && nowMtimeMs >= commitMs) return null; // NOW.md already updated since
   return {
     decision: 'block',
@@ -355,6 +356,15 @@ function isMain() {
   }
 }
 
+// When this session began: the transcript file is created at session start.
+function sessionStart(transcriptPath) {
+  try {
+    if (typeof transcriptPath !== 'string' || !existsSync(transcriptPath)) return null;
+    const st = statSync(transcriptPath);
+    return st.birthtimeMs > 0 ? st.birthtimeMs : null;
+  } catch { return null; }
+}
+
 function runStop(cfg, input) {
   if (input.stop_hook_active === true) return;
   if (!existsSync(dirname(cfg.nowPath))) return;
@@ -368,6 +378,7 @@ function runStop(cfg, input) {
     nowMtimeMs: existsSync(cfg.nowPath) ? statSync(cfg.nowPath).mtimeMs : null,
     lastCommitSec: sec ? Number(sec) : null,
     nowPath: cfg.nowPath,
+    sessionStartMs: sessionStart(input.transcript_path),
   });
   if (decision) process.stdout.write(`${JSON.stringify(decision)}\n`);
 }
