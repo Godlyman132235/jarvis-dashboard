@@ -22,6 +22,8 @@ import { expandRepeats, iso, ms, remindLead, wall, type Block } from './schedule
 import type { Todo, TodoRemind } from './todo'
 
 export const HORIZON_MS = 48 * 3600_000
+/** The friend's Dashboard plans a week ahead: only his app writes his queue, so it keeps working if he opens it weekly. */
+export const FRIEND_HORIZON_MS = 7 * 24 * 3600_000
 export const DEFAULT_HABIT_TIME = '18:00'
 const MAX_ITEMS = 200
 const MAX_LEAD_MIN = 120
@@ -36,6 +38,8 @@ export interface PlanInput {
   settings?: AlertSettings | null
   terms?: Term[] | null
   now: Date | number
+  /** how far ahead to plan (default HORIZON_MS, 48 h) */
+  horizonMs?: number
 }
 
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -66,7 +70,7 @@ const stamp = (s: string | undefined) => (s ? Date.parse(s) : NaN)
 
 export function planReminders(a: PlanInput): Queue {
   const now = typeof a.now === 'number' ? a.now : a.now.getTime()
-  const horizon = now + HORIZON_MS
+  const horizon = now + (a.horizonMs ?? HORIZON_MS)
   const settings = a.settings ?? null
   // the friend's own quiet hours when he set them, else Sahaj's routine with his school terms
   const quiet = quietSource(settings?.quietHours, a.terms)

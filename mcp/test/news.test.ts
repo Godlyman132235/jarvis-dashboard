@@ -39,7 +39,7 @@ describe('news job', () => {
     expect(nv.section).toBe('finance')
     // Fox is a questionable source on MBFC, so this is not "Confirmed" yet (Guardian left of centre, BBC centre)
     expect(nv.badges).not.toContain('Confirmed')
-    const meta = gh.json<{ feeds: { ok: boolean }[]; sentiment: string }>('news/meta.json')
+    const meta = gh.json<{ feeds: { ok: boolean; outlet: string }[]; sentiment: string }>('news/meta.json')
     // 47 free outlets + 5 extra China feeds (BBC, Guardian, ABC, France 24, AP) since 18 Dec 2026
     expect(meta.feeds.length).toBe(52)
     // only the Guardian, Fox and BBC answer here, each Guardian and BBC feed counted (their China pages too)
