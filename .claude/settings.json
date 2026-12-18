@@ -1,8 +1,15 @@
 {
-  "enabledMcpjsonServers": ["context7", "cloudflare-docs", "playwright"],
+  "enabledMcpjsonServers": [
+    "context7",
+    "cloudflare-docs",
+    "playwright"
+  ],
   "extraKnownMarketplaces": {
     "claude-plugins-official": {
-      "source": { "source": "github", "repo": "anthropics/claude-plugins-official" }
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-plugins-official"
+      }
     }
   },
   "enabledPlugins": {
@@ -10,5 +17,30 @@
     "typescript-lsp@claude-plugins-official": true,
     "commit-commands@claude-plugins-official": true,
     "skill-creator@claude-plugins-official": true
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -f \"$HOME/.claude/hooks/context-check.mjs\" ] || node \"$HOME/.claude/hooks/context-check.mjs\" --start",
+            "timeout": 10,
+            "statusMessage": "Reading NOW.md"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -f \"$HOME/.claude/hooks/context-check.mjs\" ] || node \"$HOME/.claude/hooks/context-check.mjs\" --stop",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }

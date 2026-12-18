@@ -33,7 +33,8 @@ round 3 answers (22 Nov 2026, B7) folded in. This file plus the current
    vault note "01 Features and layout" — copy it into the repo when phase 2 needs it.
 7. **Jarvis permissions (decided 22 Nov 2026, B7):** no limits on the laptop, except
    (a) never handle passwords, and (b) a one-tap OK before any payment and before any
-   message or email sent to someone. Deleting and everything else run without asking.
+   message or email sent to someone, and before deleting anything (files, to-dos, habits,
+   schedule blocks, reminders; changed 18 Dec 2026, Sahaj). Everything else runs without asking.
    Enforced in Roamies `safety.mjs` with tests (phase 9).
 
 ## B2. Stack
