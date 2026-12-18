@@ -58,22 +58,22 @@ function spyWrites(d: DataClient) {
   return [vi.spyOn(d, 'writeText'), vi.spyOn(d, 'update'), vi.spyOn(d, 'rewrite')]
 }
 
-describe('friend: set-up check', () => {
+describe('dashboard: set-up check', () => {
   it('all three secrets missing -> "not set up" message', () => {
     const msg = friendMissing(friendEnv({}))
     expect(msg).toMatch(/not set up/)
-    expect(msg).not.toMatch(/FRIEND_DATA_REPO|FRIEND_DATA_TOKEN|FRIEND_DISCORD_WEBHOOK/)
+    expect(msg).not.toMatch(/DASHBOARD_DATA_REPO|DASHBOARD_DATA_TOKEN|DASHBOARD_DISCORD_WEBHOOK/)
   })
 
-  it('only the webhook missing -> names FRIEND_DISCORD_WEBHOOK', () => {
+  it('only the webhook missing -> names DASHBOARD_DISCORD_WEBHOOK', () => {
     const msg = friendMissing({ repo: 'mate/data', token: 'x', webhook: null })
-    expect(msg).toMatch(/FRIEND_DISCORD_WEBHOOK/)
-    expect(msg).not.toMatch(/FRIEND_DATA_REPO|FRIEND_DATA_TOKEN/)
+    expect(msg).toMatch(/DASHBOARD_DISCORD_WEBHOOK/)
+    expect(msg).not.toMatch(/DASHBOARD_DATA_REPO|DASHBOARD_DATA_TOKEN/)
   })
 
   it('a non-Discord webhook counts as missing', () => {
     const msg = friendMissing({ repo: 'mate/data', token: 'x', webhook: 'https://example.com/hook' })
-    expect(msg).toMatch(/FRIEND_DISCORD_WEBHOOK/)
+    expect(msg).toMatch(/DASHBOARD_DISCORD_WEBHOOK/)
     expect(friendMissing(ENV)).toBeNull()
   })
 
@@ -91,7 +91,7 @@ describe('friend: set-up check', () => {
   })
 })
 
-describe('friend: when nothing is sent', () => {
+describe('dashboard: when nothing is sent', () => {
   it('no discordSetUp -> nothing posted, no state written', async () => {
     const { data: mine, gh: mg } = mineData()
     const { gh, data: friend } = friendRepo({ priceAlerts: true })
@@ -114,7 +114,7 @@ describe('friend: when nothing is sent', () => {
   })
 })
 
-describe('friend: price alerts', () => {
+describe('dashboard: price alerts', () => {
   it('a +6% holding while the US is open and he is free -> one post to his webhook; state goes to mine only', async () => {
     const { gh: mg, data: mine } = mineData()
     const { gh: fg, data: friend } = friendRepo({ discordSetUp: true, quietHours: { from: '02:00', to: '06:00' } })
@@ -135,7 +135,7 @@ describe('friend: price alerts', () => {
   })
 })
 
-describe('friend: his quiet hours (not Sahaj routine)', () => {
+describe('dashboard: his quiet hours (not Sahaj routine)', () => {
   it('his own window 22:00-07:30 holds a 6% move at 23:30 Perth: nothing posted, alert held in state', async () => {
     const { gh: mg, data: mine } = mineData()
     const { data: friend } = friendRepo({ discordSetUp: true, quietHours: { from: '22:00', to: '07:30' } })
@@ -176,7 +176,7 @@ describe('friend: his quiet hours (not Sahaj routine)', () => {
   })
 })
 
-describe('friend: tickers missing from Sahaj quotes', () => {
+describe('dashboard: tickers missing from Sahaj quotes', () => {
   it('a holding with no quote in market/quotes.json is fetched through api, can alert, and is not written to market/quotes.json', async () => {
     const quotesBefore = { NVDA: nvdaQuote(100) }
     const { gh: mg, data: mine } = mineData(quotesBefore)
@@ -196,7 +196,7 @@ describe('friend: tickers missing from Sahaj quotes', () => {
   })
 })
 
-describe('friend: breaking news', () => {
+describe('dashboard: breaking news', () => {
   const outlets = ['abc', 'smh', 'guardian'].map((id) => ({ id, name: id.toUpperCase(), url: `https://${id}.example`, feed: '', via: 'rss', country: 'AU', region: 'AU', desk: 'general', lean: null, rater: '', raterLabel: '', raterUrl: null, raterUpdated: null, factual: null, questionable: false, checked: '2026-11-01' })) as unknown as Outlet[]
 
   function story(now: Date): Story {
@@ -256,7 +256,7 @@ describe('friend: breaking news', () => {
   })
 })
 
-describe('friend: test message', () => {
+describe('dashboard: test message', () => {
   it('says TEST and the footer says "Research only. Not financial advice."', () => {
     const m = friendTestMessage(PERTH_TUE_10.getTime())
     expect(m.content).toMatch(/TEST/)
@@ -269,7 +269,7 @@ describe('friend: test message', () => {
     const { posts, fetchFn } = discord()
     const err = await runFriendTest({ env: { repo: 'mate/data', token: 'x', webhook: bad }, now: PERTH_TUE_10, fetch: fetchFn, log: () => {} }).catch((e: Error) => e)
     expect(err).toBeInstanceOf(Error)
-    expect((err as Error).message).toMatch(/FRIEND_DISCORD_WEBHOOK/)
+    expect((err as Error).message).toMatch(/DASHBOARD_DISCORD_WEBHOOK/)
     expect((err as Error).message).not.toContain('bad-hook-zz')
     expect(posts).toHaveLength(0)
   })
@@ -282,7 +282,7 @@ describe('friend: test message', () => {
   })
 })
 
-describe('friend: logs', () => {
+describe('dashboard: logs', () => {
   it('a run that posts never logs the webhook address or its token', async () => {
     const token = 'tok_LOGCHECK_55'
     const { data: mine } = mineData()
@@ -293,7 +293,7 @@ describe('friend: logs', () => {
     expect(r.posted).toBe(true)
     expect(posts).toHaveLength(1)
     const all = logs.join('\n')
-    expect(logs.some((l) => l.includes('friend: posted 1 message'))).toBe(true)
+    expect(logs.some((l) => l.includes('dashboard: posted 1 message'))).toBe(true)
     expect(all).not.toMatch(/abcDEF|discord\.com|\/webhooks\/|123\/|tok_LOGCHECK_55/)
   })
 })

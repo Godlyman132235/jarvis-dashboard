@@ -23,7 +23,7 @@ import type { Todo, TodoRemind } from './todo'
 
 export const HORIZON_MS = 48 * 3600_000
 /** The friend's Dashboard plans a week ahead: only his app writes his queue, so it keeps working if he opens it weekly. */
-export const FRIEND_HORIZON_MS = 7 * 24 * 3600_000
+export const DASHBOARD_HORIZON_MS = 7 * 24 * 3600_000
 export const DEFAULT_HABIT_TIME = '18:00'
 const MAX_ITEMS = 200
 const MAX_LEAD_MIN = 120

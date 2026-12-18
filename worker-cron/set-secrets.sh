@@ -65,15 +65,15 @@ save DISCORD_WEBHOOK_URL_2 "$V" address; unset V
 V="$(ask 'Paste the NEWS TIMER GitHub token, the one named jarvis-news-timer (starts with github_pat_), then press Return:' '^github_pat_[A-Za-z0-9_]{20,}$' 'github_pat_')"
 save JARVIS_ACTIONS_TOKEN "$V" token; unset V
 
-# optional: the friend's Dashboard reminders (docs/friend-pings.md). Press Return three times to skip.
+# optional: the Dashboard reminders (docs/friend-pings.md). Press Return three times to skip.
 echo
-echo "Your mate's reminders (press Return to skip each one):"
-V="$(ask "Paste your MATE's storage repo name, owner/name (e.g. sam/dashboard-data), then press Return:" '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' 'owner/name')"
-save FRIEND_DATA_REPO "$V" 'repo name'; unset V
-V="$(ask "Paste your MATE's read-only GitHub key (starts with github_pat_), then press Return:" '^github_pat_[A-Za-z0-9_]{20,}$' 'github_pat_')"
-save FRIEND_READ_TOKEN "$V" key; unset V
-V="$(ask "Paste your MATE's Discord webhook address (starts with https://discord.com/api/webhooks/), then press Return:" '^https://((ptb|canary)\.)?discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$' 'https://discord.com/api/webhooks/')"
-save FRIEND_DISCORD_WEBHOOK "$V" address; unset V
+echo "Dashboard reminders (press Return to skip each one):"
+V="$(ask "Paste the DASHBOARD storage repo name, owner/name (e.g. sam/dashboard-data), then press Return:" '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' 'owner/name')"
+save DASHBOARD_DATA_REPO "$V" 'repo name'; unset V
+V="$(ask "Paste the DASHBOARD read-only GitHub key (starts with github_pat_), then press Return:" '^github_pat_[A-Za-z0-9_]{20,}$' 'github_pat_')"
+save DASHBOARD_READ_TOKEN "$V" key; unset V
+V="$(ask "Paste the DASHBOARD Discord webhook address (starts with https://discord.com/api/webhooks/), then press Return:" '^https://((ptb|canary)\.)?discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$' 'https://discord.com/api/webhooks/')"
+save DASHBOARD_DISCORD_WEBHOOK "$V" address; unset V
 
 echo
 echo "Secrets now on Cloudflare (names only):"

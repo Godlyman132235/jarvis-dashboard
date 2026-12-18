@@ -29,8 +29,8 @@ export const MAP = [
   { file: 'alerts/settings.json',     schema: 'alerts.settings', optional: true }, // app creates on first sync
   { file: 'alerts/state.json',        schema: 'alerts.state', optional: true },    // written by the alerts job
   { file: 'alerts/breaking.json',     schema: 'alerts.breaking', optional: true }, // written by the news job (breaking-news pings)
-  { file: 'friend/alerts-state.json', schema: 'alerts.state', optional: true },    // the friend's price alerts sent (jobs/friend.ts)
-  { file: 'friend/breaking.json',     schema: 'alerts.breaking', optional: true }, // the friend's breaking news sent (jobs/friend.ts)
+  { file: 'dashboard/alerts-state.json', schema: 'alerts.state', optional: true },    // the friend's price alerts sent (jobs/friend.ts)
+  { file: 'dashboard/breaking.json',     schema: 'alerts.breaking', optional: true }, // the friend's breaking news sent (jobs/friend.ts)
   { file: 'schedule/terms.json',      schema: 'schedule.terms', optional: true },  // Sahaj enters his term dates
   { file: 'reminders/queue.json',     schema: 'reminders.queue', optional: true }, // built by the app, Jarvis and the news job
   { file: 'market/fx.json',           schema: 'market.fx' },

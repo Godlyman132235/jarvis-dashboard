@@ -23,9 +23,9 @@ export interface RunEnv {
   REMINDERS_KV: KvLike
   /** the friend's Dashboard (docs/friend-pings.md): his storage repo, a read-only key for it, his webhook.
    *  All three are Cloudflare secrets; with any missing his pass is skipped. */
-  FRIEND_DATA_REPO?: string
-  FRIEND_READ_TOKEN?: string
-  FRIEND_DISCORD_WEBHOOK?: string
+  DASHBOARD_DATA_REPO?: string
+  DASHBOARD_READ_TOKEN?: string
+  DASHBOARD_DISCORD_WEBHOOK?: string
 }
 
 /** Whose reminders one pass sends: Sahaj's, or the friend's (own repo, key, webhook and sent list). */
@@ -41,7 +41,7 @@ interface Profile {
 }
 
 export const KV_SENT = 'sent'
-export const KV_FRIEND_SENT = 'friend:sent'
+export const KV_DASHBOARD_SENT = 'dashboard:sent'
 export const KV_LAST_RUN = 'lastRun'
 export const SENT_TTL_S = 3 * 24 * 3600
 /** never handle more than this many in one run (keeps the subrequest and CPU budget) */
@@ -89,12 +89,12 @@ export function runReminders(env: RunEnv, o: RunOptions = {}): Promise<RunResult
 
 /** The friend's reminders: the queue his Dashboard writes into his own repo → his own Discord. Separate sent list. */
 export function runFriendReminders(env: RunEnv, o: RunOptions = {}): Promise<RunResult> {
-  const repo = env.FRIEND_DATA_REPO?.trim()
-  const token = env.FRIEND_READ_TOKEN?.trim()
-  if (!repo && !token && !env.FRIEND_DISCORD_WEBHOOK) return Promise.resolve({ alive: true, sent: 0, note: 'friend: not set up' })
+  const repo = env.DASHBOARD_DATA_REPO?.trim()
+  const token = env.DASHBOARD_READ_TOKEN?.trim()
+  if (!repo && !token && !env.DASHBOARD_DISCORD_WEBHOOK) return Promise.resolve({ alive: true, sent: 0, note: 'dashboard: not set up' })
   if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo) || !token)
-    return Promise.resolve({ alive: false, sent: 0, note: 'friend: FRIEND_DATA_REPO (owner/name) or FRIEND_READ_TOKEN is missing or wrong' })
-  return runPass(env.REMINDERS_KV, { repo, token, webhook: env.FRIEND_DISCORD_WEBHOOK, webhookName: 'FRIEND_DISCORD_WEBHOOK', sentKey: KV_FRIEND_SENT, heartbeat: false }, o)
+    return Promise.resolve({ alive: false, sent: 0, note: 'dashboard: DASHBOARD_DATA_REPO (owner/name) or DASHBOARD_READ_TOKEN is missing or wrong' })
+  return runPass(env.REMINDERS_KV, { repo, token, webhook: env.DASHBOARD_DISCORD_WEBHOOK, webhookName: 'DASHBOARD_DISCORD_WEBHOOK', sentKey: KV_DASHBOARD_SENT, heartbeat: false }, o)
 }
 
 async function runPass(kv: KvLike, p: Profile, o: RunOptions): Promise<RunResult> {
@@ -110,7 +110,7 @@ async function runPass(kv: KvLike, p: Profile, o: RunOptions): Promise<RunResult
       await beat()
       return { alive: true, sent: 0, note: 'no queue file yet' }
     }
-    if (r.text === null) return { alive: false, sent: 0, note: `could not read the queue (GitHub ${r.status}); check ${p.heartbeat ? 'JARVIS_READ_TOKEN' : 'FRIEND_READ_TOKEN'}` }
+    if (r.text === null) return { alive: false, sent: 0, note: `could not read the queue (GitHub ${r.status}); check ${p.heartbeat ? 'JARVIS_READ_TOKEN' : 'DASHBOARD_READ_TOKEN'}` }
     queue = parse<Queue>(r.text)
   } catch (e) {
     // the key is hidden too, should an error ever repeat it

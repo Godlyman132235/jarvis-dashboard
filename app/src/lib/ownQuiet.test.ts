@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { nextFree, quietSource, quietState } from './quiet'
-import { FRIEND_HORIZON_MS, planReminders } from './reminders'
+import { DASHBOARD_HORIZON_MS, planReminders } from './reminders'
 
 const perth = (date: string, hm: string) => Date.parse(`${date}T${hm}:00+08:00`)
 const own = quietSource({ from: '22:00', to: '07:30' })
@@ -43,6 +43,6 @@ describe("the friend's own quiet hours (his copy has no routine)", () => {
     const todo = { id: 't5', title: 'Dentist', desc: null, due: '2026-12-21', dueTime: '10:00', priority: 2, categories: [], labels: [], section: null, repeat: null, subtasks: [], done: false, doneAt: null, created: OLD, updated: OLD }
     const base = { blocks: [], habits: [], habitLog: {}, now: perth('2026-12-16', '09:00'), todos: [todo as never], settings: null }
     expect(planReminders(base).items).toHaveLength(0)
-    expect(planReminders({ ...base, horizonMs: FRIEND_HORIZON_MS }).items).toHaveLength(1)
+    expect(planReminders({ ...base, horizonMs: DASHBOARD_HORIZON_MS }).items).toHaveLength(1)
   })
 })

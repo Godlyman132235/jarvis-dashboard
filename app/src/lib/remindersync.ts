@@ -3,7 +3,7 @@
 // planReminders() and saved (after a short wait, so a burst of edits is one save). The save is
 // skipped when the plan did not change. Jarvis (mcp) and the news job do the same from their side.
 import { getState, subscribe, type State } from './store'
-import { FRIEND_HORIZON_MS, planReminders, sameQueue } from './reminders'
+import { DASHBOARD_HORIZON_MS, planReminders, sameQueue } from './reminders'
 import { IS_JARVIS } from '../edition'
 import { QUEUE_PATH, type Queue } from './remindersend'
 import { getToken, writeWhole } from './sync'
@@ -18,7 +18,7 @@ export async function writeQueue(now: Date = new Date()): Promise<'written' | 'u
   const s = getState()
   if (!getToken() || !s.lastSync) return 'skipped' // never plan from data that has not been merged with jarvis-data yet
   // Sahaj's queue is also replanned by the news job and jarvis-mcp; the friend's only by his app, so a week ahead
-  const next = planReminders({ blocks: s.blocks, todos: s.todos, habits: s.habits, habitLog: s.log, settings: s.alertSettings, terms: s.terms, now, horizonMs: IS_JARVIS ? undefined : FRIEND_HORIZON_MS })
+  const next = planReminders({ blocks: s.blocks, todos: s.todos, habits: s.habits, habitLog: s.log, settings: s.alertSettings, terms: s.terms, now, horizonMs: IS_JARVIS ? undefined : DASHBOARD_HORIZON_MS })
   return writeWhole<Queue>(QUEUE_PATH, (cur) => (sameQueue(cur, next) ? null : next))
 }
 

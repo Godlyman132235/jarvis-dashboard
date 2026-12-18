@@ -5,7 +5,7 @@ interface Env {
   /** starts the news job on GitHub; optional until Sahaj adds it */
   JARVIS_ACTIONS_TOKEN?: string
   /** the friend's reminders (docs/friend-pings.md); optional */
-  FRIEND_DATA_REPO?: string
-  FRIEND_READ_TOKEN?: string
-  FRIEND_DISCORD_WEBHOOK?: string
+  DASHBOARD_DATA_REPO?: string
+  DASHBOARD_READ_TOKEN?: string
+  DASHBOARD_DISCORD_WEBHOOK?: string
 }

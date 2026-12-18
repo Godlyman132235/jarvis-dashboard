@@ -92,8 +92,8 @@ if (process.argv[1] && /alerts\.(m?js|ts)$/.test(process.argv[1])) {
     console.error(`${what} failed: ${redact((e as Error).message)}`)
     process.exit(1)
   }
-  if (process.env.FRIEND_TEST === '1') {
-    runFriendTest().then(() => process.exit(0), fail('friend test'))
+  if (process.env.DASHBOARD_TEST === '1') {
+    runFriendTest().then(() => process.exit(0), fail('dashboard test'))
   } else if (process.env.ALERTS_TEST === '1') {
     runTestAlert().then(() => process.exit(0), fail('test alert'))
   } else {

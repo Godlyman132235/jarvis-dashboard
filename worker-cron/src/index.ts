@@ -17,8 +17,8 @@ export default {
     // the friend's reminders: their own pass, so a problem on his side never touches Sahaj's
     ctx.waitUntil(
       runFriendReminders(env).then(
-        (r) => console.log(JSON.stringify({ event: 'friend-reminders', alive: r.alive, sent: r.sent, note: r.note })),
-        (e: unknown) => console.error(JSON.stringify({ event: 'friend-reminders-failed', error: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })),
+        (r) => console.log(JSON.stringify({ event: 'dashboard-reminders', alive: r.alive, sent: r.sent, note: r.note })),
+        (e: unknown) => console.error(JSON.stringify({ event: 'dashboard-reminders-failed', error: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })),
       ),
     )
     ctx.waitUntil(

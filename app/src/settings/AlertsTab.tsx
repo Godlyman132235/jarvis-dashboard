@@ -300,7 +300,7 @@ function DiscordSetup() {
         <summary className="cursor-pointer font-medium">{ready ? 'Set up: show the steps again' : 'Steps'}</summary>
         <p className="mt-3 mb-1 text-mute">A. Your Discord channel</p>
         <ol className="m-0 grid list-none gap-1.5 p-0">
-          <Step n={1}>In Discord, click the <b>+</b> at the bottom of your server list, then <b>Create My Own</b> → <b>For me and my friends</b>. Name it, e.g. "My dashboard", and click <b>Create</b>.</Step>
+          <Step n={1}>In Discord, click the <b>+</b> at the bottom of your server list, then <b>Create My Own</b> and pick either option on the next screen. Name it, e.g. "My dashboard", and click <b>Create</b>.</Step>
           <Step n={2}>Hover the <b>#general</b> channel, click the <b>gear</b> (Edit Channel) → <b>Integrations</b> → <b>Webhooks</b> → <b>New Webhook</b>.</Step>
           <Step n={3}>Click the new webhook, then <b>Copy Webhook URL</b>. Keep it secret: anyone with it can post in your channel.</Step>
         </ol>
