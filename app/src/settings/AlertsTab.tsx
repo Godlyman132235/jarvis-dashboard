@@ -11,6 +11,7 @@ import { deleteTerm, setSnooze, updateAlertSettings, upsertTerm, useStore } from
 import { getToken, readFile } from '../lib/sync'
 import { Plus, Trash } from '../ui/icons'
 import { toast } from '../ui/Toast'
+import { IS_JARVIS } from '../edition'
 
 function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
@@ -254,6 +255,8 @@ function Status() {
 }
 
 export function AlertsTab() {
+  // the friend's Dashboard: his own Discord, sent by Sahaj's timers (docs/friend-pings.md); no routine, no status board
+  if (!IS_JARVIS) return <FriendAlerts />
   return (
     <>
       <Pause />
@@ -262,5 +265,100 @@ export function AlertsTab() {
       <Timing />
       <Breaking />
     </>
+  )
+}
+
+function FriendAlerts() {
+  const s = useStore((x) => x.alertSettings)
+  const ready = !!s.discordSetUp
+  return (
+    <>
+      <DiscordSetup />
+      {ready && (
+        <>
+          <Pause />
+          <OwnQuiet />
+          <FriendKinds />
+          <Breaking />
+          <Timing />
+        </>
+      )}
+    </>
+  )
+}
+
+/** The friend's own Discord: what to make, what to send Sahaj, and what Sahaj can then see. */
+function DiscordSetup() {
+  const s = useStore((x) => x.alertSettings)
+  const ready = !!s.discordSetUp
+  const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
+    <li className="grid grid-cols-[1.5rem_1fr] gap-2"><span className="num text-arc">{n}</span><span>{children}</span></li>
+  )
+  return (
+    <Section title="Set up Discord pings" note="Price alerts for your stocks, reminders for your to-dos, habits and schedule, and breaking news, sent to your own Discord. Sahaj's timers send them, so he needs two things from you. About 10 minutes.">
+      <details open={!ready} className="rounded-lg border border-rule-2 p-3 text-[13.5px] leading-relaxed">
+        <summary className="cursor-pointer font-medium">{ready ? 'Set up: show the steps again' : 'Steps'}</summary>
+        <p className="mt-3 mb-1 text-mute">A. Your Discord channel</p>
+        <ol className="m-0 grid list-none gap-1.5 p-0">
+          <Step n={1}>In Discord, click the <b>+</b> at the bottom of your server list, then <b>Create My Own</b> → <b>For me and my friends</b>. Name it, e.g. "My dashboard", and click <b>Create</b>.</Step>
+          <Step n={2}>Hover the <b>#general</b> channel, click the <b>gear</b> (Edit Channel) → <b>Integrations</b> → <b>Webhooks</b> → <b>New Webhook</b>.</Step>
+          <Step n={3}>Click the new webhook, then <b>Copy Webhook URL</b>. Keep it secret: anyone with it can post in your channel.</Step>
+        </ol>
+        <p className="mt-3 mb-1 text-mute">B. A read-only key for your storage</p>
+        <ol className="m-0 grid list-none gap-1.5 p-0" start={4}>
+          <Step n={4}>Open <b>github.com/settings/personal-access-tokens/new</b> (signed in).</Step>
+          <Step n={5}>Token name: <b>Sahaj pings (read only)</b>. Expiration: <b>1 year</b>.</Step>
+          <Step n={6}>Repository access: <b>Only select repositories</b> → pick your storage repo (the one in Settings → Sync).</Step>
+          <Step n={7}>Permissions → Repository permissions → <b>Contents</b>: <b>Read-only</b>. Leave everything else alone. Click <b>Generate token</b> and copy it.</Step>
+        </ol>
+        <p className="mt-3 mb-1 text-mute">C. Send them to Sahaj</p>
+        <ol className="m-0 grid list-none gap-1.5 p-0" start={8}>
+          <Step n={8}>Send Sahaj, in a <b>private message</b> only: the webhook address, the key, and your storage repo's name (owner/name).</Step>
+          <Step n={9}>When he says it is saved, delete that message on both sides.</Step>
+          <Step n={10}>Tick the box below. Pick your quiet hours and what you want pinged. Sahaj sends one test message to check it works.</Step>
+        </ol>
+        <p className="mt-3 mb-0 text-[12.5px] text-faint">Good to know: the key lets Sahaj's timers (and Sahaj) read your storage: to-dos, habits, schedule, holdings and watchlist. It cannot change anything. You can cancel it any time on GitHub (Settings → Developer settings → Fine-grained tokens → Delete), and the pings stop.</p>
+      </details>
+      <label className="mt-3 flex items-center gap-2 text-[13.5px]">
+        <input type="checkbox" checked={ready} onChange={(e) => { updateAlertSettings({ discordSetUp: e.target.checked }); toast(e.target.checked ? 'Discord pings on: reminder fields now show on to-dos, habits and blocks' : 'Discord pings off') }} />
+        I sent Sahaj my webhook, key and repo name
+      </label>
+    </Section>
+  )
+}
+
+/** The friend's own quiet hours: one window every night, Perth time (no built-in routine in his copy). */
+function OwnQuiet() {
+  const s = useStore((x) => x.alertSettings)
+  const q = s.quietHours ?? { from: '22:00', to: '07:30' }
+  const set = (next: { from: string; to: string }) => {
+    if (!next.from || !next.to || next.from === next.to) return toast('Pick two different times')
+    updateAlertSettings({ quietHours: next })
+    toast(`Quiet ${next.from}–${next.to} every night`)
+  }
+  return (
+    <Section title="Quiet hours" note="No pings in this window every night (Perth time). Reminders that fall in it wait until it ends; price alerts and breaking news come together in one catch-up message.">
+      <div className="flex items-center gap-2 text-[13px] text-mute">
+        From
+        <input type="time" aria-label="Quiet from" className="field num w-auto! py-1.5! text-[13px]" defaultValue={q.from} onBlur={(e) => e.target.value !== q.from && set({ ...q, from: e.target.value })} />
+        to
+        <input type="time" aria-label="Quiet until" className="field num w-auto! py-1.5! text-[13px]" defaultValue={q.to} onBlur={(e) => e.target.value !== q.to && set({ ...q, to: e.target.value })} />
+        {!s.quietHours && <span className="text-faint">(not saved yet: change a time to save)</span>}
+      </div>
+    </Section>
+  )
+}
+
+/** What the friend wants pinged, apart from breaking news (its own section) and reminders (set on each item). */
+function FriendKinds() {
+  const s = useStore((x) => x.alertSettings)
+  const on = s.priceAlerts ?? true
+  return (
+    <Section title="Price alerts" note="When one of your holdings or watchlist stocks moves 5% or more in a day, and when a top-20 S&P 500 or ASX 200 stock moves 15% or more. Research only, not advice.">
+      <label className="flex items-center gap-2 text-[13.5px]">
+        <input type="checkbox" checked={on} onChange={(e) => { updateAlertSettings({ priceAlerts: e.target.checked }); toast(e.target.checked ? 'Price alerts on' : 'Price alerts off') }} />
+        Send price alerts to Discord
+      </label>
+    </Section>
   )
 }

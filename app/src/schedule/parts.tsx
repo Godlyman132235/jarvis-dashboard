@@ -29,7 +29,7 @@ import {
 import { CloseButton } from '../ui/CloseButton'
 import { Trash } from '../ui/icons'
 import { toast } from '../ui/Toast'
-import { FEATURES } from '../edition'
+import { usePingsOn } from '../lib/pings'
 
 export function catColor(cats: { name: string; color: string }[], b: Pick<Block, 'category' | 'color'>): string {
   return b.color ?? cats.find((c) => c.name === b.category)?.color ?? '#93adb8'
@@ -228,6 +228,7 @@ function RepeatField({ date, rule, onChange }: { date: string; rule: RepeatRule 
 
 /** Side-panel editor for one block (new or existing). */
 export function BlockEditor({ draft, onClose }: { draft: Draft; onClose: () => void }) {
+  const pings = usePingsOn() // Discord reminders: on in Jarvis; in the friend's copy once he set up Discord
   const cats = useStore((s) => s.schedCats)
   const pins = useStore((s) => s.pins)
   const blocks = useStore((s) => s.blocks)
@@ -381,7 +382,7 @@ export function BlockEditor({ draft, onClose }: { draft: Draft; onClose: () => v
 
       {!routine && <RepeatField key={d.id ?? 'new'} date={d.date} rule={d.repeat} onChange={(repeat) => set({ repeat })} />}
 
-      {FEATURES.discord && !routine && !d.allDay && (
+      {pings && !routine && !d.allDay && (
         <label className="grid gap-1 text-[12px] text-mute">
           Reminder
           <select className="field py-1.5! text-[13px]" value={d.remindMin === null ? '' : String(d.remindMin)} onChange={(e) => set({ remindMin: e.target.value === '' ? null : Number(e.target.value) })}>

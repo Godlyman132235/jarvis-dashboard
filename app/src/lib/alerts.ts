@@ -85,6 +85,12 @@ export interface AlertSettings {
   remindTimes?: [string, string]
   /** address of the reminders timer's /health page (Settings → Alerts); empty = timer not set up */
   remindersUrl?: string | null
+  /** the friend's Dashboard: his own nightly quiet hours, Perth time (Sahaj's version uses his routine instead) */
+  quietHours?: { from: string; to: string } | null
+  /** the friend's Dashboard: he sent Sahaj his webhook and read key (shows the reminder fields) */
+  discordSetUp?: boolean
+  /** the friend's Dashboard: price alerts for his holdings and watchlist (missing = on) */
+  priceAlerts?: boolean
   /** breaking-news pings to Discord #breaking-news (lib/breaking.ts); missing = on, India + Australia + USA */
   breaking?: { on?: boolean; regions?: string[] }
   updated?: string

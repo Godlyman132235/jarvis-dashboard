@@ -12,6 +12,9 @@
     "habitTime": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$", "description": "one daily habit message (default 18:00)" },
     "remindTimes": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" }, "description": "the two quick-pick times offered when setting a to-do or habit reminder (HH:MM; default 17:00 and 20:00)" },
     "remindersUrl": { "type": ["string","null"], "pattern": "^https://[^\\s]{4,300}$", "description": "address of the reminders timer's /health page (a Cloudflare Worker); empty or missing = timer not set up" },
+    "quietHours": { "type": ["object", "null"], "additionalProperties": false, "required": ["from", "to"], "description": "the friend's Dashboard: his own nightly quiet hours, Perth time (an end before the start runs past midnight); Sahaj's version uses his routine", "properties": { "from": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" }, "to": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" } } },
+    "discordSetUp": { "type": "boolean", "description": "the friend's Dashboard: he sent Sahaj his webhook and read key (shows the reminder fields)" },
+    "priceAlerts": { "type": "boolean", "description": "the friend's Dashboard: price alerts for his holdings and watchlist (missing = on)" },
     "breaking": { "type": "object", "additionalProperties": false, "description": "breaking-news pings to Discord #breaking-news; missing = on, India + Australia + USA", "properties": { "on": { "type": "boolean" }, "regions": { "type": "array", "uniqueItems": true, "maxItems": 3, "items": { "enum": ["IN", "AU", "US"] } } } },
     "updated": { "type": "string", "format": "date-time" }
   }

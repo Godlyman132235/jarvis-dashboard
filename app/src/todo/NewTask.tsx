@@ -11,7 +11,7 @@ import { closeOnEsc, usePopupOpen } from '../ui/popup'
 import { toast } from '../ui/Toast'
 import { CategoryPicker, Field, PriorityPicker, RepeatPicker } from './fields'
 import { clock12, RemindField, remindText } from './RemindField'
-import { FEATURES } from '../edition'
+import { usePingsOn } from '../lib/pings'
 
 const EVENT = 'jarvis:new-task'
 
@@ -64,6 +64,7 @@ function RemindAsk({ id, title, onDone }: { id: string; title: string; onDone: (
 
 /** The one place tasks are created. Every field can be set before the task exists. */
 export function NewTask() {
+  const pings = usePingsOn()
   const [open, setOpen] = useState(false)
   const [d, setD] = useState<Draft>(blank)
   const [labels, setLabels] = useState('')
@@ -114,7 +115,7 @@ export function NewTask() {
     else if (!d.dueTime && q.dueTime) hints.push(`at ${q.dueTime}`)
     if (!d.repeat && q.repeat) hints.push(q.repeat)
     if (d.priority === 4 && q.priority < 4) hints.push(`P${q.priority}`)
-    if (FEATURES.discord && d.remind === undefined && q.remind) hints.push(`remind ${remindText(q.remind)}`)
+    if (pings && d.remind === undefined && q.remind) hints.push(`remind ${remindText(q.remind)}`)
     hints.push(...q.categories.filter((c) => !d.categories.includes(c)).map((c) => `#${c}`))
     hints.push(...q.labels.map((l) => `@${l}`))
   }
@@ -133,7 +134,7 @@ export function NewTask() {
     }
     toast(`Added: ${t.title}${t.due ? ` (${dueInfo(t, today).label.replace(/^due /, '')})` : ''}`)
     // Discord reminders are Jarvis-only (edition.ts)
-    setAsk(FEATURES.discord && t.due && !t.dueTime && t.remind === undefined ? { id: t.id, title: t.title } : null)
+    setAsk(pings && t.due && !t.dueTime && t.remind === undefined ? { id: t.id, title: t.title } : null)
     setD(blank())
     setLabels('')
     setError('')

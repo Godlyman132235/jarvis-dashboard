@@ -11,7 +11,7 @@ import { iso, ms, wall } from '../lib/schedule'
 import { useStore } from '../lib/store'
 import { REPEAT_EVERY, type RepeatEvery, type TodoRemind } from '../lib/todo'
 import { Field } from './fields'
-import { FEATURES } from '../edition'
+import { usePingsOn } from '../lib/pings'
 
 const KIND_WORD = { sleep: 'sleep', school: 'school', muaythai: 'Muay Thai', work: 'work' }
 
@@ -82,9 +82,9 @@ interface Props {
   habitDays?: number[]
 }
 
-/** Discord reminders are Jarvis-only (edition.ts): the friend's copy shows no reminder field. */
+/** No reminder field until Discord pings are on (the friend's copy: once he set up his Discord, lib/pings.ts). */
 export function RemindField(props: Props) {
-  return FEATURES.discord ? <RemindChoice {...props} /> : null
+  return usePingsOn() ? <RemindChoice {...props} /> : null
 }
 
 function RemindChoice({ id, value, onChange, todo, habitDays }: Props) {
