@@ -337,7 +337,7 @@ function OwnQuiet() {
     toast(`Quiet ${next.from}–${next.to} every night`)
   }
   return (
-    <Section title="Quiet hours" note="No pings in this window every night (Perth time). Reminders that fall in it wait until it ends; price alerts and breaking news come together in one catch-up message.">
+    <Section title="Quiet hours" note="No pings in this window every night (Perth time). Reminders that fall in it wait until it ends; price alerts and breaking news come together in one catch-up message. Reminders are planned a week ahead by this app: open your Dashboard at least once a week so they keep coming.">
       <div className="flex items-center gap-2 text-[13px] text-mute">
         From
         <input type="time" aria-label="Quiet from" className="field num w-auto! py-1.5! text-[13px]" defaultValue={q.from} onBlur={(e) => e.target.value !== q.from && set({ ...q, from: e.target.value })} />

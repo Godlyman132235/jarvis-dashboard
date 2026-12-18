@@ -21,9 +21,27 @@ export interface RunEnv {
   DISCORD_WEBHOOK_URL_2: string
   JARVIS_DATA_REPO: string
   REMINDERS_KV: KvLike
+  /** the friend's Dashboard (docs/friend-pings.md): his storage repo, a read-only key for it, his webhook.
+   *  All three are Cloudflare secrets; with any missing his pass is skipped. */
+  FRIEND_DATA_REPO?: string
+  FRIEND_READ_TOKEN?: string
+  FRIEND_DISCORD_WEBHOOK?: string
+}
+
+/** Whose reminders one pass sends: Sahaj's, or the friend's (own repo, key, webhook and sent list). */
+interface Profile {
+  repo: string
+  token: string
+  webhook: string | undefined
+  /** the secret's name, for the note when it is missing */
+  webhookName: string
+  sentKey: string
+  /** only Sahaj's pass saves the heartbeat the app's health check reads */
+  heartbeat: boolean
 }
 
 export const KV_SENT = 'sent'
+export const KV_FRIEND_SENT = 'friend:sent'
 export const KV_LAST_RUN = 'lastRun'
 export const SENT_TTL_S = 3 * 24 * 3600
 /** never handle more than this many in one run (keeps the subrequest and CPU budget) */
@@ -43,10 +61,10 @@ export interface RunOptions {
   sleep?: (ms: number) => Promise<void>
 }
 
-async function readRepoFile(env: RunEnv, path: string, f: typeof fetch): Promise<{ status: number; text: string | null }> {
-  const res = await f(`https://api.github.com/repos/${env.JARVIS_DATA_REPO}/contents/${path}`, {
+async function readRepoFile(p: Profile, path: string, f: typeof fetch): Promise<{ status: number; text: string | null }> {
+  const res = await f(`https://api.github.com/repos/${p.repo}/contents/${path}`, {
     headers: {
-      Authorization: `Bearer ${env.JARVIS_READ_TOKEN}`,
+      Authorization: `Bearer ${p.token}`,
       Accept: 'application/vnd.github.raw',
       'X-GitHub-Api-Version': '2022-11-28',
       'User-Agent': 'jarvis-reminders-worker',
@@ -64,32 +82,48 @@ const parse = <T>(s: string | null): T | null => {
   }
 }
 
-export async function runReminders(env: RunEnv, o: RunOptions = {}): Promise<RunResult> {
+/** Sahaj's reminders: reminders/queue.json in jarvis-data → Discord #reminders. */
+export function runReminders(env: RunEnv, o: RunOptions = {}): Promise<RunResult> {
+  return runPass(env.REMINDERS_KV, { repo: env.JARVIS_DATA_REPO, token: env.JARVIS_READ_TOKEN, webhook: env.DISCORD_WEBHOOK_URL_2, webhookName: 'DISCORD_WEBHOOK_URL_2', sentKey: KV_SENT, heartbeat: true }, o)
+}
+
+/** The friend's reminders: the queue his Dashboard writes into his own repo → his own Discord. Separate sent list. */
+export function runFriendReminders(env: RunEnv, o: RunOptions = {}): Promise<RunResult> {
+  const repo = env.FRIEND_DATA_REPO?.trim()
+  const token = env.FRIEND_READ_TOKEN?.trim()
+  if (!repo && !token && !env.FRIEND_DISCORD_WEBHOOK) return Promise.resolve({ alive: true, sent: 0, note: 'friend: not set up' })
+  if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo) || !token)
+    return Promise.resolve({ alive: false, sent: 0, note: 'friend: FRIEND_DATA_REPO (owner/name) or FRIEND_READ_TOKEN is missing or wrong' })
+  return runPass(env.REMINDERS_KV, { repo, token, webhook: env.FRIEND_DISCORD_WEBHOOK, webhookName: 'FRIEND_DISCORD_WEBHOOK', sentKey: KV_FRIEND_SENT, heartbeat: false }, o)
+}
+
+async function runPass(kv: KvLike, p: Profile, o: RunOptions): Promise<RunResult> {
   const now = o.now ?? Date.now()
   const f = o.fetch ?? fetch
-  const kv = env.REMINDERS_KV
+  const beat = () => (p.heartbeat ? kv.put(KV_LAST_RUN, new Date(now).toISOString()) : Promise.resolve())
 
   // 1. the queue: one small file
   let queue: Queue | null = null
   try {
-    const r = await readRepoFile(env, QUEUE_PATH, f)
+    const r = await readRepoFile(p, QUEUE_PATH, f)
     if (r.status === 404) {
-      await kv.put(KV_LAST_RUN, new Date(now).toISOString())
+      await beat()
       return { alive: true, sent: 0, note: 'no queue file yet' }
     }
-    if (r.text === null) return { alive: false, sent: 0, note: `could not read the queue (GitHub ${r.status}); check JARVIS_READ_TOKEN` }
+    if (r.text === null) return { alive: false, sent: 0, note: `could not read the queue (GitHub ${r.status}); check ${p.heartbeat ? 'JARVIS_READ_TOKEN' : 'FRIEND_READ_TOKEN'}` }
     queue = parse<Queue>(r.text)
   } catch (e) {
-    return { alive: false, sent: 0, note: redact(`could not reach GitHub (${(e as Error).message})`) }
+    // the key is hidden too, should an error ever repeat it
+    return { alive: false, sent: 0, note: redact(`could not reach GitHub (${(e as Error).message})`).split(p.token).join('key …***') }
   }
   // the timer worked and the queue was read: save the heartbeat the app's health check reads
-  await kv.put(KV_LAST_RUN, new Date(now).toISOString())
+  await beat()
   if (!queue) return { alive: true, sent: 0, note: 'queue file is not valid JSON' }
 
   // 2. what is due (cheap check first: most runs stop here)
   const candidates = dueItems(queue, now).slice(0, MAX_PER_RUN)
   if (!candidates.length) return { alive: true, sent: 0, note: 'nothing due' }
-  const sent = parse<Record<string, number>>(await kv.get(KV_SENT)) ?? {}
+  const sent = parse<Record<string, number>>(await kv.get(p.sentKey)) ?? {}
   const fresh = candidates.filter((i) => !sent[i.id])
   if (!fresh.length) return { alive: true, sent: 0, note: 'already sent' }
 
@@ -98,7 +132,7 @@ export async function runReminders(env: RunEnv, o: RunOptions = {}): Promise<Run
   let items = fresh
   if (fresh.some((i) => i.kind === 'todo')) {
     try {
-      const todos = parse<Todo[]>((await readRepoFile(env, 'todos/items.json', f)).text)
+      const todos = parse<Todo[]>((await readRepoFile(p, 'todos/items.json', f)).text)
       if (Array.isArray(todos)) items = withoutDoneTodos(items, todos)
     } catch {
       /* keep the queue's list */
@@ -106,7 +140,7 @@ export async function runReminders(env: RunEnv, o: RunOptions = {}): Promise<Run
   }
   if (items.some((i) => i.kind === 'habit')) {
     try {
-      const log = parse<Record<string, string[]>>((await readRepoFile(env, 'habits/log.json', f)).text)
+      const log = parse<Record<string, string[]>>((await readRepoFile(p, 'habits/log.json', f)).text)
       if (log) items = withoutTicked(items, log)
     } catch {
       /* keep the queue's list */
@@ -117,18 +151,18 @@ export async function runReminders(env: RunEnv, o: RunOptions = {}): Promise<Run
   const ids = fresh.map((i) => i.id)
   const keep = Object.fromEntries(Object.entries(sent).filter(([, t]) => now - t < SENT_TTL_S * 1000))
   const marked = { ...keep, ...Object.fromEntries(ids.map((id) => [id, now])) }
-  await kv.put(KV_SENT, JSON.stringify(marked), { expirationTtl: SENT_TTL_S })
+  await kv.put(p.sentKey, JSON.stringify(marked), { expirationTtl: SENT_TTL_S })
   const message = buildReminderMessage(items, now)
-  if (!message) return { alive: true, sent: 0, note: 'nothing left to say (already ticked in Jarvis)' }
-  const url = env.DISCORD_WEBHOOK_URL_2
+  if (!message) return { alive: true, sent: 0, note: 'nothing left to say (already ticked)' }
+  const url = p.webhook
   if (!isWebhookUrl(url)) {
-    await kv.put(KV_SENT, JSON.stringify(keep), { expirationTtl: SENT_TTL_S })
-    return { alive: true, sent: 0, note: 'DISCORD_WEBHOOK_URL_2 is missing or not a Discord webhook address' }
+    await kv.put(p.sentKey, JSON.stringify(keep), { expirationTtl: SENT_TTL_S })
+    return { alive: true, sent: 0, note: `${p.webhookName} is missing or not a Discord webhook address` }
   }
   const res = await sendWebhook(url, message, { fetch: f, sleep: o.sleep })
   if (!res.ok) {
     // not delivered: forget the marks so the next run tries again (until the item expires)
-    await kv.put(KV_SENT, JSON.stringify(keep), { expirationTtl: SENT_TTL_S })
+    await kv.put(p.sentKey, JSON.stringify(keep), { expirationTtl: SENT_TTL_S })
     return { alive: true, sent: 0, note: redact(res.error, url) }
   }
   return { alive: true, sent: items.length, note: `sent ${items.length} reminder(s) in one message` }

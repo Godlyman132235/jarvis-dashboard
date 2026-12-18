@@ -1,9 +1,10 @@
 // Reminders timer: a Cloudflare Worker with a 5-minute cron (wrangler.jsonc). It reads the small
-// reminders/queue.json from jarvis-data and posts what is due to Discord #reminders.
+// reminders/queue.json from jarvis-data and posts what is due to Discord #reminders, then does the same for the
+// friend's Dashboard (his own repo, read-only key and Discord) when its secrets are set.
 // It also starts the news job on GitHub nine times a day (news.ts).
 // GET /health is open to anyone and answers only {"lastRun": ...}: no secrets, no reminders.
 import { startNews } from './news'
-import { handleRequest, runReminders } from './run'
+import { handleRequest, runFriendReminders, runReminders } from './run'
 
 export default {
   async scheduled(_controller, env, ctx): Promise<void> {
@@ -11,6 +12,13 @@ export default {
       runReminders(env).then(
         (r) => console.log(JSON.stringify({ event: 'reminders', alive: r.alive, sent: r.sent, note: r.note })),
         (e: unknown) => console.error(JSON.stringify({ event: 'reminders-failed', error: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })),
+      ),
+    )
+    // the friend's reminders: their own pass, so a problem on his side never touches Sahaj's
+    ctx.waitUntil(
+      runFriendReminders(env).then(
+        (r) => console.log(JSON.stringify({ event: 'friend-reminders', alive: r.alive, sent: r.sent, note: r.note })),
+        (e: unknown) => console.error(JSON.stringify({ event: 'friend-reminders-failed', error: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })),
       ),
     )
     ctx.waitUntil(

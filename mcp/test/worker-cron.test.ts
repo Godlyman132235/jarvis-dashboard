@@ -1,6 +1,6 @@
 // The reminders timer (worker-cron/): fake GitHub, fake Discord, fake KV. No live calls, no real secrets.
 import { describe, expect, it } from 'vitest'
-import { handleRequest, KV_LAST_RUN, KV_SENT, runReminders, SENT_TTL_S, type KvLike, type RunEnv } from '../../worker-cron/src/run'
+import { handleRequest, KV_FRIEND_SENT, KV_LAST_RUN, KV_SENT, runFriendReminders, runReminders, SENT_TTL_S, type KvLike, type RunEnv } from '../../worker-cron/src/run'
 import { planReminders } from '../../app/src/lib/reminders'
 import type { Queue } from '../../app/src/lib/remindersend'
 
@@ -234,7 +234,7 @@ describe('repeat until ticked in Jarvis', () => {
     w.files['todos/items.json'] = [{ ...laundry, done: true, doneAt: '2026-12-01T09:10:00.000Z' }]
     const r = await w.run('17:30')
     expect(w.posts).toHaveLength(1)
-    expect(r.note).toMatch(/already ticked in Jarvis/)
+    expect(r.note).toMatch(/already ticked/)
     await w.run('18:00')
     expect(w.posts).toHaveLength(1)
   })
@@ -264,5 +264,198 @@ describe('repeat until ticked in Jarvis', () => {
     for (const hm of ['17:00', '17:30']) await w.run(hm)
     expect(w.calls.filter((c) => c.url.includes('discord.com') && !c.url.startsWith(WEBHOOK))).toHaveLength(0)
     expect(w.calls.filter((c) => c.method !== 'GET' && c.url.includes('api.github.com'))).toHaveLength(0)
+  })
+})
+
+// ---------- the friend's Dashboard: his own repo, read key, webhook and sent list ----------
+describe("friend's reminders (runFriendReminders)", () => {
+  const ME_REPO = 'me/jarvis-data'
+  const FRIEND_REPO = 'friend/jarvis-data'
+  const FRIEND_TOKEN = 'github_pat_FRIENDreadonly'
+  const FRIEND_WEBHOOK = 'https://discord.com/api/webhooks/987654321098765432/FRIENDsecret_xyz-789'
+  const NOW = P('2026-12-01', '17:01')
+  const chore = { id: 'ft1', title: 'Friend laundry', desc: null, due: '2026-12-01', dueTime: null, priority: 4 as const, categories: [], labels: [], section: null, repeat: null as string | null, subtasks: [], done: false, doneAt: null, created: OLD, updated: OLD, remind: { time: '17:00', every: 30 as const } }
+  const queue = planReminders({ blocks: [], todos: [chore], habits: [], habitLog: {}, now: P('2026-12-01', '16:00') })
+  const at = (repo: string, path: string) => `${repo}|${path}`
+
+  function world() {
+    const kv = new FakeKv()
+    const files = new Map<string, unknown>()
+    const calls: { url: string; auth: string | null }[] = []
+    const posts: { url: string; content: string }[] = []
+    const f = (async (url: string | URL, init?: RequestInit) => {
+      const u = String(url)
+      if (u.includes('api.github.com')) {
+        calls.push({ url: u, auth: new Headers(init?.headers).get('Authorization') })
+        const m = /\/repos\/([^/]+\/[^/]+)\/contents\/(.+)$/.exec(u)
+        const key = m ? at(m[1], m[2]) : u
+        return files.has(key) ? new Response(JSON.stringify(files.get(key))) : new Response('{}', { status: 404 })
+      }
+      posts.push({ url: u, content: JSON.parse(String(init?.body)).content })
+      return new Response(null, { status: 204 })
+    }) as unknown as typeof fetch
+    const env = (over: Partial<RunEnv> = {}): RunEnv => ({
+      JARVIS_READ_TOKEN: TOKEN,
+      DISCORD_WEBHOOK_URL_2: WEBHOOK,
+      JARVIS_DATA_REPO: ME_REPO,
+      REMINDERS_KV: kv,
+      FRIEND_DATA_REPO: FRIEND_REPO,
+      FRIEND_READ_TOKEN: FRIEND_TOKEN,
+      FRIEND_DISCORD_WEBHOOK: FRIEND_WEBHOOK,
+      ...over,
+    })
+    return { kv, files, calls, posts, f, env }
+  }
+
+  it('1. no FRIEND_* values at all: skipped, no GitHub or Discord call', async () => {
+    const w = world()
+    const bare: RunEnv = { JARVIS_READ_TOKEN: TOKEN, DISCORD_WEBHOOK_URL_2: WEBHOOK, JARVIS_DATA_REPO: ME_REPO, REMINDERS_KV: w.kv }
+    w.files.set(at(FRIEND_REPO, 'reminders/queue.json'), queue)
+    const r = await runFriendReminders(bare, { now: NOW, fetch: w.f, sleep })
+    expect(r).toEqual({ alive: true, sent: 0, note: 'friend: not set up' })
+    expect(w.calls).toHaveLength(0)
+    expect(w.posts).toHaveLength(0)
+    expect(w.kv.ops).toHaveLength(0)
+  })
+
+  const broken: [string, Partial<RunEnv>, RegExp][] = [
+    ['token missing', { FRIEND_READ_TOKEN: undefined }, /FRIEND_READ_TOKEN/],
+    ['repo is not owner/name', { FRIEND_DATA_REPO: 'just-a-name' }, /FRIEND_DATA_REPO/],
+    ['repo has three parts', { FRIEND_DATA_REPO: 'a/b/c' }, /FRIEND_DATA_REPO/],
+    ['repo missing (token set)', { FRIEND_DATA_REPO: undefined }, /FRIEND_DATA_REPO/],
+  ]
+  for (const [name, over, note] of broken) {
+    it(`2. ${name}: alive false, names the setting, no fetch`, async () => {
+      const w = world()
+      w.files.set(at(FRIEND_REPO, 'reminders/queue.json'), queue)
+      const r = await runFriendReminders(w.env(over), { now: NOW, fetch: w.f, sleep })
+      expect(r).toMatchObject({ alive: false, sent: 0 })
+      expect(r.note).toMatch(note)
+      expect(w.calls).toHaveLength(0)
+      expect(w.posts).toHaveLength(0)
+      expect(JSON.stringify(r)).not.toContain(FRIEND_TOKEN)
+    })
+  }
+
+  it('3. due to-do: one post to the friend webhook only; friend:sent written; Sahaj\'s sent and lastRun untouched', async () => {
+    const w = world()
+    w.files.set(at(FRIEND_REPO, 'reminders/queue.json'), queue)
+    w.kv.data.set(KV_SENT, '{"sahaj-old":1}')
+    const r = await runFriendReminders(w.env(), { now: NOW, fetch: w.f, sleep })
+    expect(r).toMatchObject({ alive: true, sent: 1 })
+    expect(w.posts).toHaveLength(1)
+    expect(w.posts[0].url).toBe(FRIEND_WEBHOOK)
+    expect(w.posts[0].content).toContain('Friend laundry')
+    expect(Object.keys(JSON.parse(w.kv.data.get(KV_FRIEND_SENT)!))).toEqual([queue.items[0].id])
+    expect(w.kv.data.get(KV_SENT)).toBe('{"sahaj-old":1}')
+    expect(w.kv.ops.filter((op) => op === `get ${KV_SENT}` || op === `put ${KV_SENT}`)).toEqual([])
+    expect(w.kv.data.has(KV_LAST_RUN)).toBe(false)
+    // only his repo is read, with his key (never Sahaj's)
+    expect(w.calls.length).toBeGreaterThan(0)
+    expect(w.calls.every((c) => c.url.startsWith(`https://api.github.com/repos/${FRIEND_REPO}/contents/`))).toBe(true)
+    expect(w.calls.every((c) => c.auth === `Bearer ${FRIEND_TOKEN}`)).toBe(true)
+  })
+
+  it('4. a due to-do already done in his todos/items.json is not sent', async () => {
+    const w = world()
+    w.files.set(at(FRIEND_REPO, 'reminders/queue.json'), queue)
+    w.files.set(at(FRIEND_REPO, 'todos/items.json'), [{ ...chore, done: true, doneAt: '2026-12-01T09:10:00.000Z' }])
+    const r = await runFriendReminders(w.env(), { now: NOW, fetch: w.f, sleep })
+    expect(r.sent).toBe(0)
+    expect(r.note).toMatch(/already ticked/)
+    expect(w.posts).toHaveLength(0)
+    // the same to-do, not yet done, is sent (so the check above is what stopped it)
+    const open = world()
+    open.files.set(at(FRIEND_REPO, 'reminders/queue.json'), queue)
+    open.files.set(at(FRIEND_REPO, 'todos/items.json'), [chore])
+    expect((await runFriendReminders(open.env(), { now: NOW, fetch: open.f, sleep })).sent).toBe(1)
+  })
+
+  it('5. same item id in Sahaj\'s and his queues: each is sent once, to its own webhook, with separate sent lists', async () => {
+    const w = world()
+    w.files.set(at(ME_REPO, 'reminders/queue.json'), queue)
+    w.files.set(at(FRIEND_REPO, 'reminders/queue.json'), queue)
+    const env = w.env()
+    await runReminders(env, { now: NOW, fetch: w.f, sleep })
+    await runFriendReminders(env, { now: NOW, fetch: w.f, sleep })
+    expect(w.posts.map((p) => p.url)).toEqual([WEBHOOK, FRIEND_WEBHOOK])
+    // both timers run again: neither sends it twice
+    await runReminders(env, { now: NOW, fetch: w.f, sleep })
+    await runFriendReminders(env, { now: NOW, fetch: w.f, sleep })
+    expect(w.posts).toHaveLength(2)
+    const id = queue.items[0].id
+    expect(Object.keys(JSON.parse(w.kv.data.get(KV_SENT)!))).toEqual([id])
+    expect(Object.keys(JSON.parse(w.kv.data.get(KV_FRIEND_SENT)!))).toEqual([id])
+  })
+
+  it('6. friend webhook missing or not a webhook: nothing posted, note names FRIEND_DISCORD_WEBHOOK, marks rolled back', async () => {
+    for (const hook of [undefined, 'https://example.com/not-discord']) {
+      const w = world()
+      w.files.set(at(FRIEND_REPO, 'reminders/queue.json'), queue)
+      // an earlier, still-valid friend mark must survive the rollback; the new one must not
+      w.kv.data.set(KV_FRIEND_SENT, JSON.stringify({ 'earlier|x': NOW - 60_000 }))
+      const r = await runFriendReminders(w.env({ FRIEND_DISCORD_WEBHOOK: hook }), { now: NOW, fetch: w.f, sleep })
+      expect(r.sent).toBe(0)
+      expect(r.note).toMatch(/FRIEND_DISCORD_WEBHOOK/)
+      expect(w.posts).toHaveLength(0)
+      expect(Object.keys(JSON.parse(w.kv.data.get(KV_FRIEND_SENT)!))).toEqual(['earlier|x'])
+      // the item is still sendable: once the webhook is fixed, the next run sends it
+      const r2 = await runFriendReminders(w.env(), { now: NOW + 60_000, fetch: w.f, sleep })
+      expect(r2.sent).toBe(1)
+      expect(w.posts).toHaveLength(1)
+      expect(w.posts[0].url).toBe(FRIEND_WEBHOOK)
+    }
+  })
+
+  it('7. no note or thrown message ever contains the friend token or webhook value', async () => {
+    const texts: string[] = []
+    const secretTail = 'FRIENDsecret_xyz-789'
+    const check = (r: unknown) => texts.push(JSON.stringify(r))
+    // GitHub refuses his key
+    {
+      const w = world()
+      w.files.set(at(FRIEND_REPO, 'reminders/queue.json'), queue)
+      const f401 = (async (u: string | URL, i?: RequestInit) => (String(u).includes('api.github.com') ? new Response('no', { status: 401 }) : w.f(u, i))) as unknown as typeof fetch
+      check(await runFriendReminders(w.env(), { now: NOW, fetch: f401, sleep }))
+    }
+    // GitHub unreachable, the error text names the webhook address
+    {
+      const w = world()
+      const boom = (async () => {
+        throw new Error(`reach failed for ${FRIEND_WEBHOOK}`)
+      }) as unknown as typeof fetch
+      check(await runFriendReminders(w.env(), { now: NOW, fetch: boom, sleep }))
+    }
+    // Discord unreachable, the error text names the webhook address
+    {
+      const w = world()
+      w.files.set(at(FRIEND_REPO, 'reminders/queue.json'), queue)
+      const boomDiscord = (async (u: string | URL, i?: RequestInit) => {
+        if (String(u).includes('api.github.com')) return w.f(u, i)
+        throw new Error(`socket closed at ${FRIEND_WEBHOOK}`)
+      }) as unknown as typeof fetch
+      check(await runFriendReminders(w.env(), { now: NOW, fetch: boomDiscord, sleep }))
+    }
+    // Discord says the webhook is gone
+    {
+      const w = world()
+      w.files.set(at(FRIEND_REPO, 'reminders/queue.json'), queue)
+      const gone = (async (u: string | URL, i?: RequestInit) => (String(u).includes('api.github.com') ? w.f(u, i) : new Response('{}', { status: 404 }))) as unknown as typeof fetch
+      check(await runFriendReminders(w.env(), { now: NOW, fetch: gone, sleep }))
+    }
+    // webhook missing, token missing, repo wrong
+    {
+      const w = world()
+      w.files.set(at(FRIEND_REPO, 'reminders/queue.json'), queue)
+      check(await runFriendReminders(w.env({ FRIEND_DISCORD_WEBHOOK: undefined }), { now: NOW, fetch: w.f, sleep }))
+      check(await runFriendReminders(w.env({ FRIEND_READ_TOKEN: undefined }), { now: NOW, fetch: w.f, sleep }))
+      check(await runFriendReminders(w.env({ FRIEND_DATA_REPO: 'nope' }), { now: NOW, fetch: w.f, sleep }))
+    }
+    expect(texts.length).toBeGreaterThanOrEqual(7)
+    for (const t of texts) {
+      expect(t).not.toContain(FRIEND_TOKEN)
+      expect(t).not.toContain(FRIEND_WEBHOOK)
+      expect(t).not.toContain(secretTail)
+    }
   })
 })

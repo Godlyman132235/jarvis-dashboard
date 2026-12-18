@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { nextFree, quietSource, quietState } from './quiet'
-import { planReminders } from './reminders'
+import { FRIEND_HORIZON_MS, planReminders } from './reminders'
 
 const perth = (date: string, hm: string) => Date.parse(`${date}T${hm}:00+08:00`)
 const own = quietSource({ from: '22:00', to: '07:30' })
@@ -37,5 +37,12 @@ describe("the friend's own quiet hours (his copy has no routine)", () => {
     expect(q.items[0]).toMatchObject({ kind: 'todo', send: new Date(perth('2026-12-17', '07:30')).toISOString(), was: '23:00' })
     const routine = planReminders({ blocks: [], habits: [], habitLog: {}, now: perth('2026-12-16', '20:00'), todos: [todo as never], settings: null })
     expect(routine.items[0].send).toBe(new Date(perth('2026-12-17', '07:45')).toISOString())
+  })
+  it("the friend's app plans a week ahead: a to-do due in 5 days is in his queue, not in a 48 h plan", () => {
+    const OLD = '2026-11-01T00:00:00.000Z'
+    const todo = { id: 't5', title: 'Dentist', desc: null, due: '2026-12-21', dueTime: '10:00', priority: 2, categories: [], labels: [], section: null, repeat: null, subtasks: [], done: false, doneAt: null, created: OLD, updated: OLD }
+    const base = { blocks: [], habits: [], habitLog: {}, now: perth('2026-12-16', '09:00'), todos: [todo as never], settings: null }
+    expect(planReminders(base).items).toHaveLength(0)
+    expect(planReminders({ ...base, horizonMs: FRIEND_HORIZON_MS }).items).toHaveLength(1)
   })
 })
