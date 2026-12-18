@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "validate-data": "node tests/validate.mjs",
+    "context-check": "node scripts/context-check.mjs --report",
     "token:actions": "t=\"$(security find-generic-password -s jarvis-mcp -a github -w 2>/dev/null)\"; if [ -z \"$t\" ]; then echo 'No jarvis-data token in the Keychain yet (see docs/mac-app.md step 3). Nothing was sent.'; exit 1; fi; printf %s \"$t\" | gh secret set JARVIS_GITHUB_TOKEN && echo 'Saved as the JARVIS_GITHUB_TOKEN secret on GitHub (not shown).'",
     "mac:dev": "npm --prefix tauri run dev",
     "mac:install": "npm --prefix tauri run install-app",
@@ -14,7 +15,8 @@
     "map": "mcp/node_modules/.bin/esbuild jobs/map.ts --bundle --platform=node --format=esm --outfile=.jobs/map.mjs --log-level=warning && node .jobs/map.mjs",
     "prices": "mcp/node_modules/.bin/esbuild jobs/prices.ts --bundle --platform=node --format=esm --outfile=.jobs/prices.mjs --log-level=warning && node .jobs/prices.mjs",
     "research": "mcp/node_modules/.bin/esbuild jobs/research.ts --bundle --platform=node --format=esm --outfile=.jobs/research.mjs --log-level=warning && node .jobs/research.mjs",
-    "alerts": "mcp/node_modules/.bin/esbuild jobs/alerts.ts --bundle --platform=node --format=esm --outfile=.jobs/alerts.mjs --log-level=warning && node .jobs/alerts.mjs"
+    "alerts": "mcp/node_modules/.bin/esbuild jobs/alerts.ts --bundle --platform=node --format=esm --outfile=.jobs/alerts.mjs --log-level=warning && node .jobs/alerts.mjs",
+    "hooks:install": "mkdir -p ~/.claude/hooks && cp scripts/guard-delete.mjs scripts/context-check.mjs ~/.claude/hooks/ && echo 'Hooks installed (delete guard + context check).'"
   },
   "devDependencies": {
     "ajv": "8.17.1",
