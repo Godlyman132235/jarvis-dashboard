@@ -54,6 +54,8 @@ const BY_PATH: Record<string, string> = {
   'alerts/settings.json': 'alerts.settings',
   'alerts/state.json': 'alerts.state',
   'alerts/breaking.json': 'alerts.breaking',
+  'friend/alerts-state.json': 'alerts.state',
+  'friend/breaking.json': 'alerts.breaking',
   'schedule/terms.json': 'schedule.terms',
   'reminders/queue.json': 'reminders.queue',
   'research/stocks.json': 'research.stocks',

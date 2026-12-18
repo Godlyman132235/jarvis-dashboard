@@ -11,6 +11,8 @@ import { DataClient, noTokenHelp, readToken } from '../mcp/src/github'
 import { validate } from '../mcp/src/validate'
 import holidayFile from './market-holidays.json'
 import { loadUniverse } from './universe'
+import { runFriendAlerts, runFriendTest } from './friend'
+import { localApi } from './prices'
 
 export interface AlertsResult {
   posted: boolean
@@ -90,7 +92,9 @@ if (process.argv[1] && /alerts\.(m?js|ts)$/.test(process.argv[1])) {
     console.error(`${what} failed: ${redact((e as Error).message)}`)
     process.exit(1)
   }
-  if (process.env.ALERTS_TEST === '1') {
+  if (process.env.FRIEND_TEST === '1') {
+    runFriendTest().then(() => process.exit(0), fail('friend test'))
+  } else if (process.env.ALERTS_TEST === '1') {
     runTestAlert().then(() => process.exit(0), fail('test alert'))
   } else {
     const token = readToken()
@@ -98,6 +102,9 @@ if (process.argv[1] && /alerts\.(m?js|ts)$/.test(process.argv[1])) {
       console.error(noTokenHelp())
       process.exit(1)
     }
-    runAlerts(new DataClient({ token, repo: process.env.JARVIS_DATA_REPO })).then(() => process.exit(0), fail('alerts job'))
+    const mine = new DataClient({ token, repo: process.env.JARVIS_DATA_REPO })
+    // the friend's alerts run after Sahaj's, best effort: a problem on his side never fails Sahaj's job
+    const friend = () => runFriendAlerts(mine, { api: localApi }).catch((e) => console.error(redact((e as Error).message)))
+    runAlerts(mine).then(friend, async (e) => (await friend(), Promise.reject(e))).then(() => process.exit(0), fail('alerts job'))
   }
 }

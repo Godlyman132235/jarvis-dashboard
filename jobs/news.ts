@@ -13,6 +13,8 @@ import { todayPerth } from '../app/src/lib/dates'
 import type { WherePlace } from '../app/src/news/where'
 import { runMap } from './map'
 import { runBreaking } from './breaking'
+import { runFriendBreaking } from './friend'
+import { redact } from '../app/src/lib/discord'
 import { writeWidget } from './widget-write'
 import { writeQueue } from './reminders-write'
 import wherePlaces from './where-places.json'
@@ -115,6 +117,7 @@ export async function runNews(data: DataClient, o: { avKey?: string | null; now?
     await save(data, 'news/stories.json', c.stories, 'news: hourly stories', true)
     // breaking-news pings to Discord #breaking-news (best effort: a Discord problem never fails the news job)
     await runBreaking(data, { stories: c.stories, outlets, now, log }).catch((e) => log((e as Error).message))
+    await runFriendBreaking(data, { stories: c.stories, outlets, now, log }).catch((e) => log(redact((e as Error).message)))
     // the map's green dots are these stories: refresh them now, not at the map job's next 6-hourly run (best effort)
     await runMap(data, { now, log, only: ['economic'] }).catch((e) => log(`map dots: not refreshed (${(e as Error).message})`))
   }
