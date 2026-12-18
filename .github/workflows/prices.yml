@@ -30,6 +30,10 @@ on:
         description: 'Only send one TEST message to #alerts (no prices, no data written)'
         type: boolean
         default: false
+      test_friend:
+        description: "Only send one TEST message to my mate's Discord (no prices, no data written)"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -46,7 +50,7 @@ jobs:
           node-version: 22
       - run: npm ci --prefix mcp --no-audit --no-fund
       - run: npm run prices
-        if: ${{ !inputs.test_alert }}
+        if: ${{ !inputs.test_alert && !inputs.test_friend }}
         env:
           JARVIS_GITHUB_TOKEN: ${{ secrets.JARVIS_GITHUB_TOKEN }}
           PRICES_FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
@@ -56,3 +60,7 @@ jobs:
           JARVIS_GITHUB_TOKEN: ${{ secrets.JARVIS_GITHUB_TOKEN }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           ALERTS_TEST: ${{ inputs.test_alert && '1' || '' }}
+          FRIEND_TEST: ${{ inputs.test_friend && '1' || '' }}
+          FRIEND_DATA_REPO: ${{ secrets.FRIEND_DATA_REPO }}
+          FRIEND_DATA_TOKEN: ${{ secrets.FRIEND_DATA_TOKEN }}
+          FRIEND_DISCORD_WEBHOOK: ${{ secrets.FRIEND_DISCORD_WEBHOOK }}

@@ -30,3 +30,6 @@ jobs:
           JARVIS_GITHUB_TOKEN: ${{ secrets.JARVIS_GITHUB_TOKEN }}
           ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
           DISCORD_WEBHOOK_URL_NEWS: ${{ secrets.DISCORD_WEBHOOK_URL_NEWS }}
+          FRIEND_DATA_REPO: ${{ secrets.FRIEND_DATA_REPO }}
+          FRIEND_DATA_TOKEN: ${{ secrets.FRIEND_DATA_TOKEN }}
+          FRIEND_DISCORD_WEBHOOK: ${{ secrets.FRIEND_DISCORD_WEBHOOK }}

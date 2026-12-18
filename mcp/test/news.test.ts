@@ -7,6 +7,7 @@ import type { Outlet, Story } from '../../app/src/news/core'
 import { DataClient } from '../src/github'
 import { validate } from '../src/validate'
 import { FakeGithub } from './fakeGithub'
+import seed from '../../jobs/news-outlets.json'
 
 const NOW = new Date('2026-11-26T04:00:00Z') // Perth 12:00 on 26 Nov 2026
 const HOUR = 3600_000
@@ -29,7 +30,7 @@ describe('news job', () => {
     const data = new DataClient({ token: 't', fetch: gh.fetch })
     await runNews(data, { now: NOW, fetch: feeds, log: () => {} })
     const outlets = gh.json<Outlet[]>('news/outlets.json')
-    expect(outlets.length).toBe(57)
+    expect(outlets.length).toBe(seed.length) // every seed outlet (65 since the China tab, 18 Dec 2026)
     // free news only: the 18 paywalled outlets (NYT, AFR, WSJ, Reuters…) are listed but never fetched
     expect(asked.some((u) => /nytimes|afr\.com|wsj|reuters|bloomberg/.test(u))).toBe(false)
     const stories = gh.json<Story[]>('news/stories.json')
@@ -39,8 +40,10 @@ describe('news job', () => {
     // Fox is a questionable source on MBFC, so this is not "Confirmed" yet (Guardian left of centre, BBC centre)
     expect(nv.badges).not.toContain('Confirmed')
     const meta = gh.json<{ feeds: { ok: boolean }[]; sentiment: string }>('news/meta.json')
-    expect(meta.feeds.length).toBe(39)
-    expect(meta.feeds.filter((f) => !f.ok).length).toBe(36)
+    // 47 free outlets + 5 extra China feeds (BBC, Guardian, ABC, France 24, AP) since 18 Dec 2026
+    expect(meta.feeds.length).toBe(52)
+    // only the Guardian, Fox and BBC answer here, each Guardian and BBC feed counted (their China pages too)
+    expect(meta.feeds.filter((f) => f.ok).map((f) => f.outlet).sort()).toEqual(['bbc', 'bbc#1', 'fox', 'guardian-au', 'guardian-au#1'])
     expect(meta.sentiment).toBe('none')
     // every run also replans reminders/queue.json (so the timer's file is never ~2 h stale)
     expect(gh.json<{ v: number; items: unknown[] }>('reminders/queue.json')).toMatchObject({ v: 1, items: [] })
