@@ -7,11 +7,9 @@ import ioda from './fixtures/ioda.json'
 import nws from './fixtures/nws.json'
 import usgs from './fixtures/usgs.json'
 import gdeltTsv from './fixtures/gdelt.tsv?raw'
-import gaz from '../../../jobs/gazetteer.json'
-import { addToCells, cap, cellPins, clean, dedupeQuakes, fromAdsb, fromEonet, fromGdacs, fromIoda, fromNws, fromUsgs, geocode, hotspotScore, inWindow, layerJson, parseGdelt, pruneCells, webUrl, type Pin, type Place } from './core'
+import { addToCells, cap, cellPins, clean, dedupeQuakes, fromAdsb, fromEonet, fromGdacs, fromIoda, fromNws, fromUsgs, hotspotScore, inWindow, layerJson, parseGdelt, pruneCells, webUrl, type Pin } from './core'
 
 const AS_OF = '2026-11-26T06:00:00.000Z'
-const places = gaz.places as Place[]
 
 describe('sources → pins (what, where, when, source on every pin)', () => {
   it('USGS quakes', () => {
@@ -111,15 +109,5 @@ describe('hotspots', () => {
     // a big-media country with steady coverage scores below a small country with a sharp rise
     expect(hotspotScore({ conflict24: 1900, conflictDailyAvg7: 1850, disastersRed: 0, disastersOrange: 0, outages: 0, stories: 0 }))
       .toBeLessThan(hotspotScore({ conflict24: 60, conflictDailyAvg7: 15, disastersRed: 0, disastersOrange: 0, outages: 0, stories: 0 }))
-  })
-})
-
-describe('gazetteer', () => {
-  it('one place dominates → its point; a tie → null', () => {
-    expect(geocode('Israeli strikes hit Gaza as Israel weighs ceasefire', places)?.name).toMatch(/Israel|Jerusalem|Tel Aviv/)
-    expect(geocode('Tokyo stocks rally as Japan exports rise', places)).toMatchObject({ name: 'Tokyo', precision: 'city' })
-    expect(geocode('France and Germany sign defence pact', places)).toBeNull()
-    expect(geocode('Tanker traffic slows in the Strait of Hormuz', places)).toMatchObject({ precision: 'chokepoint' })
-    expect(geocode('Markets close higher', places)).toBeNull()
   })
 })

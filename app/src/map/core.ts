@@ -407,7 +407,7 @@ export function layerJson(features: Pin[]): string {
   return text
 }
 
-// ---------- gazetteer: story → place ----------
+// ---------- gazetteer (stories are placed by news/where.ts) ----------
 export interface Place {
   n: string
   a: string[]
@@ -422,47 +422,4 @@ export interface Place {
   /** countries: GDP in million US$ (Natural Earth, 2019) */
   gdp?: number
   portid?: string
-}
-export interface Geo {
-  lat: number
-  lon: number
-  name: string
-  precision: 'city' | 'country' | 'chokepoint'
-}
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const reCache = new Map<string, RegExp>()
-function mentions(text: string, p: Place): number {
-  let n = 0
-  for (const name of [p.n, ...p.a]) {
-    if (name.length < 3 && !/^[A-Z.]{2,4}$/.test(name)) continue
-    let re = reCache.get(name)
-    if (!re) reCache.set(name, (re = new RegExp(`(^|[^\\p{L}])${esc(name)}(?![\\p{L}])`, 'gu')))
-    n += (text.match(re) ?? []).length
-  }
-  return n
-}
-
-/** One place clearly dominates the text → its point; a tie or nothing → null (never a guess). */
-export function geocode(text: string, places: Place[]): Geo | null {
-  const byCountry = new Map<string, number>()
-  const cities: { p: Place; n: number }[] = []
-  const chokes: { p: Place; n: number }[] = []
-  for (const p of places) {
-    const n = mentions(text, p)
-    if (!n) continue
-    if (p.t === 'chokepoint') chokes.push({ p, n })
-    else {
-      if (p.t === 'city') cities.push({ p, n })
-      if (p.iso2) byCountry.set(p.iso2, (byCountry.get(p.iso2) ?? 0) + n)
-    }
-  }
-  chokes.sort((a, b) => b.n - a.n)
-  if (chokes.length && (chokes.length === 1 || chokes[0].n > chokes[1].n)) return { lat: chokes[0].p.lat, lon: chokes[0].p.lon, name: chokes[0].p.n, precision: 'chokepoint' }
-  const ranked = [...byCountry.entries()].sort((a, b) => b[1] - a[1])
-  if (!ranked.length || (ranked[1] && ranked[1][1] === ranked[0][1])) return null
-  const iso2 = ranked[0][0]
-  const city = cities.filter((c) => c.p.iso2 === iso2).sort((a, b) => b.n - a.n || (b.p.pop ?? 0) - (a.p.pop ?? 0))[0]
-  if (city) return { lat: city.p.lat, lon: city.p.lon, name: city.p.n, precision: 'city' }
-  const c = places.find((p) => p.t === 'country' && p.iso2 === iso2)
-  return c ? { lat: c.lat, lon: c.lon, name: c.n, precision: 'country' } : null
 }

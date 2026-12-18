@@ -29,7 +29,7 @@ export interface Holidays {
   US?: { closed?: Record<string, string>; early?: Record<string, string> }
 }
 
-const SESSIONS: Record<Market, { tz: string; open: string; close: string; graceMin: number; staleMin: number; locale: string }> = {
+export const SESSIONS: Record<Market, { tz: string; open: string; close: string; graceMin: number; staleMin: number; locale: string }> = {
   // ASX: 10:00 open, closing auction done ~16:10. Quotes are ~20 minutes delayed.
   ASX: { tz: 'Australia/Sydney', open: '10:00', close: '16:10', graceMin: 5, staleMin: 60, locale: 'en-AU' },
   // NYSE/Nasdaq: 09:30-16:00; the final print can land a few minutes after the bell.

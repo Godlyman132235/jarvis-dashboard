@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useStore } from '../lib/store'
 import {
-  ANSWERED_MS, CORE_SPEED, coreMood, coreTilt, nextCoreChange, useAmbient, useAttentive, usePageVisible, useReduceMotionLive,
+  ANSWERED_MS, CORE_SPEED, coreMood, coreTilt, nextCoreChange, useAmbient, useReduceMotionLive,
   type CoreMood,
 } from './motion'
 
@@ -14,9 +14,9 @@ import {
  *   thinking  spins up while Sahaj types or an ask was sent in the last 30 min;
  *   answered  a soft flash when Jarvis's answer arrives, then it winds back down to idle.
  * Battery: each ring is its own layer turned by a Web Animation (transform/opacity only, run by the
- * graphics chip, no per-frame script). Idle motion stops when the window is in the background or
- * unused for 90 s; thinking keeps going while the window is in front. Reduce motion: no movement at
- * all; the centre is just brighter while thinking.
+ * graphics chip, no per-frame script). It moves whenever the window is on screen, also while another
+ * window or screen is in use, and stops when hidden. Reduce motion: no movement at all; the centre
+ * is just brighter while thinking.
  */
 
 // ---- one shared signal: is Sahaj typing, and until when does "answered" last ----
@@ -165,12 +165,7 @@ const finePointer = () => typeof matchMedia !== 'undefined' && matchMedia('(hove
 export function Core({ size = 28, className = '' }: { size?: number; className?: string }) {
   const mood = useCoreMood()
   const reduce = useReduceMotionLive()
-  const ambient = useAmbient()
-  const visible = usePageVisible()
-  const attentive = useAttentive()
-  const inFront = visible && attentive
-  // idle motion only while Sahaj is using Jarvis; thinking/answered keep going while the window is in front
-  const run = !reduce && (ambient || (mood !== 'idle' && inFront))
+  const run = useAmbient() // whenever the window is on screen, also while another window or screen is in use
   const id = useId().replace(/:/g, '')
   const wrap = useRef<HTMLSpanElement>(null)
   const outer = useRef<HTMLSpanElement>(null)

@@ -244,55 +244,30 @@ export function useReduceMotionLive(): boolean {
   return useSyncExternalStore(subscribeReduce, () => !!rmq?.matches, () => false)
 }
 
-// ---- attention: is Sahaj looking at Jarvis right now? (battery: Mac Energy Impact) ----
-/** After this long with no mouse, key, scroll or touch, ambient motion stops until the next input. */
-export const IDLE_MS = 90_000
-/** Pure: the window is in front and was used in the last IDLE_MS. */
-export const isAttentive = (focused: boolean, lastInput: number, now: number): boolean => focused && now - lastInput < IDLE_MS
-
-const att = { focused: true, lastInput: Date.now(), on: true, timer: 0 }
-const attSubs = new Set<() => void>()
-function attCheck() {
-  window.clearTimeout(att.timer)
-  const now = Date.now()
-  const on = isAttentive(att.focused, att.lastInput, now)
-  if (on !== att.on) {
-    att.on = on
-    attSubs.forEach((l) => l())
-  }
-  if (on) att.timer = window.setTimeout(attCheck, att.lastInput + IDLE_MS - now + 50)
-}
-let attWired = false
-function wireAttention() {
-  if (attWired || typeof window === 'undefined') return
-  attWired = true
-  att.focused = typeof document.hasFocus === 'function' ? document.hasFocus() : true
-  const input = () => {
-    att.lastInput = Date.now()
-    if (!att.on) attCheck() // cheap: only does work when waking up from idle
-  }
-  for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, input, { passive: true, capture: true })
-  window.addEventListener('focus', () => ((att.focused = true), input()))
-  window.addEventListener('blur', () => ((att.focused = false), attCheck()))
-  attCheck()
-}
-const subscribeAtt = (l: () => void) => {
-  wireAttention()
-  attSubs.add(l)
-  return () => void attSubs.delete(l)
-}
-/** True while the window is in front and was used in the last 90 s. */
-export function useAttentive(): boolean {
-  return useSyncExternalStore(subscribeAtt, () => att.on, () => true)
-}
-
-/** True when ambient motion should run right now: motion allowed, the window visible, in front and in use.
- *  Everything ambient (haze, particles, scan lines, the idle core) stops otherwise, so a Jarvis window left
- *  open behind other apps costs next to nothing. */
+/** True when ambient motion (haze, particles, scan lines, the core) should run: motion allowed and the window
+ *  on screen. It keeps going while another window or screen is in use (Sahaj, 16 Dec 2026). */
 export function useAmbient(): boolean {
   const reduce = useReduceMotionLive()
-  const attentive = useAttentive()
-  return usePageVisible() && attentive && !reduce
+  return usePageVisible() && !reduce
+}
+
+// ---- the lights that follow the mouse (Backdrop's cursor light, Panel's card edge) ----
+
+/** Should this pointer event light anything? Only a mouse, and only while Jarvis is the window in use:
+ *  a window in the background is not always told when the mouse leaves it, so a light could get stuck. */
+export const pointerLights = (e: { pointerType: string }): boolean => e.pointerType === 'mouse' && document.hasFocus()
+
+/** Calls `gone` when the mouse leaves the window or Jarvis stops being the window in use. Returns the clean-up. */
+export function onPointerGone(gone: () => void): () => void {
+  const root = document.documentElement
+  root.addEventListener('pointerleave', gone)
+  window.addEventListener('blur', gone)
+  document.addEventListener('visibilitychange', gone)
+  return () => {
+    root.removeEventListener('pointerleave', gone)
+    window.removeEventListener('blur', gone)
+    document.removeEventListener('visibilitychange', gone)
+  }
 }
 
 /** True when the card glow should run: a fine pointer that can hover, wide screen, motion allowed. */

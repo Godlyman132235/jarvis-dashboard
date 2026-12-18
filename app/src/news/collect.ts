@@ -1,7 +1,8 @@
 // Fetch every outlet feed (plain code) and, if a free Alpha Vantage key is set, add its
 // bearish↔bullish scores. Used by the hourly job (jobs/news.ts) and the Mac dev server.
-import { buildStories, neutralPick, parseFeed, sameStory, sentimentLabel, tokens, unratedOutlet, type Article, type Outlet, type Story, type WatchName } from './core'
+import { buildStories, neutralPick, parseFeed, sameStory, sentimentLabel, tokens, unratedOutlet, type Article, type Outlet, type Read, type Story, type WatchName } from './core'
 import { isPaywalled } from './paywall'
+import { placeStory, type WherePlace } from './where'
 export { unratedOutlet }
 
 const UA = 'Mozilla/5.0 (compatible; jarvis-news/1.0; personal reader)'
@@ -158,7 +159,7 @@ export interface Collected {
   extraOutlets: Record<string, string>
 }
 
-export async function collect(o: { outlets: Outlet[]; watch: WatchName[]; held: string[]; previous?: Story[]; avKey?: string | null; now?: Date; fetch?: typeof fetch; extraOutlets?: Record<string, string>; avPauseMs?: number }): Promise<Collected & { av: (Omit<AvResult, 'articles'> & { kept: number }) | null; avScored: number }> {
+export async function collect(o: { outlets: Outlet[]; watch: WatchName[]; held: string[]; previous?: Story[]; avKey?: string | null; now?: Date; fetch?: typeof fetch; extraOutlets?: Record<string, string>; avPauseMs?: number; places?: WherePlace[]; reads?: ReadonlyMap<string, Pick<Read, 'where'>> }): Promise<Collected & { av: (Omit<AvResult, 'articles'> & { kept: number }) | null; avScored: number }> {
   const now = o.now ?? new Date()
   // free news only: paywalled outlets are not fetched, and paid-only pages are dropped (paywall.ts)
   const fetched = await fetchAll(o.outlets.filter((x) => !isPaywalled(x.url)), o.fetch)
@@ -188,11 +189,13 @@ export async function collect(o: { outlets: Outlet[]; watch: WatchName[]; held: 
   }
   const outlets = [...o.outlets, ...Object.entries(extraOutlets).map(([id, name]) => unratedOutlet(id, name))]
   const stories = buildStories({ articles, outlets, watch: o.watch, held: o.held, previous: o.previous, now }).slice(0, 220)
+  // where each story happened: before the descriptions and feed clues are dropped below
+  if (o.places) for (const s of stories) s.geo = placeStory(s.articles, o.places, o.reads)
   // keep the file small: one description per story, from the most central non-opinion outlet
   const omap = new Map(outlets.map((x) => [x.id, x]))
   for (const s of stories) {
     const keep = neutralPick(s.articles, omap, (a) => !!a.description)
-    s.articles = s.articles.map((a) => (a === keep ? a : { ...a, description: undefined }))
+    s.articles = s.articles.map(({ tags: _t, ...a }, i) => (s.articles[i] === keep ? a : { ...a, description: undefined }))
   }
   const scoredNow = stories.filter((x) => x.section === 'finance').reduce((n, x) => n + x.articles.filter((a) => a.sentimentBy === 'alphavantage').length, 0)
   return { stories, feeds, built: now.toISOString(), extraOutlets, av: avr ? { calls: avr.calls, notes: avr.notes, kept: kept.length } : null, avScored: scoredNow }

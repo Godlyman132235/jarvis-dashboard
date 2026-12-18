@@ -209,17 +209,37 @@ describe('TickerTape: stale, closed, delayed', () => {
     for (const label of ['NVDA', 'S&P 500', 'ASX 200', 'CBA']) expect(item(html, label)).toContain('closed')
   })
 
-  it('judges each market by its own hours: with the ASX open the US reads closed, and the other way round', () => {
+  it('judges each market by its own hours: with the ASX open the US main session is over, and the other way round', () => {
     give('NVDA')
     give('CBA.AX', { currency: 'AUD', delayed: false })
     at(ASX_OPEN)
     let html = render('NVDA', 'CBA.AX')
-    expect(item(html, 'NVDA')).toContain('closed')
+    expect(item(html, 'NVDA')).toContain('no after hours price') // 7pm in New York: shares still trade, none seen yet
     expect(item(html, 'CBA')).not.toContain('closed')
     at(US_OPEN)
     html = render('NVDA', 'CBA.AX')
     expect(item(html, 'NVDA')).not.toContain('closed')
     expect(item(html, 'CBA')).toContain('closed')
+  })
+
+  it('a US share trading overnight shows that price and its move from the official one; an index stays closed', () => {
+    at(BOTH_SHUT) // 3am in New York
+    const ext = { price: 103.2, change: 3.2, changePct: 3.2 }
+    give('NVDA', { ext, fetched: '2026-12-16T07:59:00Z' })
+    give('^GSPC')
+    const html = render('NVDA')
+    expect(item(html, 'NVDA')).toBe(`NVDA US$100.00 ${UP} +2.04% overnight 103.20 ${UP} +3.20%`)
+    expect(item(html, 'S&P 500')).toContain('closed')
+    expect(decode(html)).toContain('checked 3:59pm AWST')
+  })
+
+  it('the outside-hours price is not shown in the main session, on a Sunday, or on a stale quote', () => {
+    const ext = { price: 103.2, change: 3.2, changePct: 3.2 }
+    for (const [when, p] of [[US_OPEN, {}], [SUNDAY, {}], [BOTH_SHUT, { stale: true }]] as const) {
+      at(when)
+      give('NVDA', { ext, fetched: when, ...p })
+      expect(item(render('NVDA'), 'NVDA')).not.toContain('103.20')
+    }
   })
 
   it('an ASX quote reads "delayed" while the ASX is open', () => {

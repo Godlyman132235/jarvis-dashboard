@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { ANSWERED_MS, IDLE_MS, isAttentive, CORE_SPEED, breath, capDpr, coreEase, coreMood, coreTilt, lerp, makeParticles, motionLevel, nextCoreChange, particleCount, presetsFor, riseGroup, riseIn, scanTiming, smoothing, stepGlow, stepParticle, MORPH, morphId } from './motion'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ANSWERED_MS, CORE_SPEED, breath, capDpr, coreEase, coreMood, coreTilt, lerp, makeParticles, motionLevel, nextCoreChange, onPointerGone, particleCount, pointerLights, presetsFor, riseGroup, riseIn, scanTiming, smoothing, stepGlow, stepParticle, MORPH, morphId } from './motion'
 
 describe('card glow easing', () => {
   it('lerp moves a fraction of the way', () => {
@@ -186,13 +186,36 @@ describe('living core', () => {
   })
 })
 
-describe('attention (battery)', () => {
-  it('ambient motion runs only while the window is in front and was used in the last 90 s', () => {
-    const now = 1_000_000
-    expect(isAttentive(true, now - 1000, now)).toBe(true)
-    expect(isAttentive(true, now - IDLE_MS + 1, now)).toBe(true)
-    expect(isAttentive(true, now - IDLE_MS, now)).toBe(false)
-    expect(isAttentive(false, now, now)).toBe(false)
+describe('lights that follow the mouse', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('light only for a mouse, and only while Jarvis is the window in use', () => {
+    let focused = true
+    vi.stubGlobal('document', { hasFocus: () => focused })
+    expect(pointerLights({ pointerType: 'mouse' })).toBe(true)
+    expect(pointerLights({ pointerType: 'touch' })).toBe(false)
+    focused = false
+    expect(pointerLights({ pointerType: 'mouse' })).toBe(false)
+  })
+
+  it('go out when the mouse leaves, another window is used or the page is hidden, until cleaned up', () => {
+    const root = new EventTarget()
+    const win = new EventTarget()
+    const doc = Object.assign(new EventTarget(), { documentElement: root })
+    vi.stubGlobal('window', win)
+    vi.stubGlobal('document', doc)
+    const gone = vi.fn()
+    const stop = onPointerGone(gone)
+    const all = () => {
+      root.dispatchEvent(new Event('pointerleave'))
+      win.dispatchEvent(new Event('blur'))
+      doc.dispatchEvent(new Event('visibilitychange'))
+    }
+    all()
+    expect(gone).toHaveBeenCalledTimes(3)
+    stop()
+    all()
+    expect(gone).toHaveBeenCalledTimes(3)
   })
 })
 

@@ -1,10 +1,12 @@
 // Benchmark chart panel: my holdings vs Nasdaq 100, S&P 500 and ASX 200 (home and Portfolio page).
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { Market } from '../lib/alerts'
 import { arrow, RANGES, tone, type RangeId } from '../lib/market'
+import { boardParts } from './board'
 import { Chart } from './Chart'
 import { MINE, useBenchmark, useChartSymbols } from './data'
 import { asOfShort, readings, timeLabel } from './hover'
-import { lineMarket, session, type Session } from './session'
+import { extendedFor, lineMarket, perthWhen, session, type Session } from './session'
 import { Head, NoData } from './ui'
 import { useNews, usePickedTicker } from '../news/data'
 
@@ -18,6 +20,28 @@ export function RangeKeys({ value, onChange }: { value: RangeId; onChange: (r: R
         </button>
       ))}
     </div>
+  )
+}
+
+/**
+ * "Now 1:12pm · ASX updated 12:52pm (20 min ago) · US closed, last 5:00am". Its own component, so the clock does not
+ * redraw the chart. It stays put while the chart is hovered (the hovered time is on the chart's own time axis).
+ */
+export function BoardTimes({ rows, long = false, slack = 0 }: { rows: { market: Market; asOf: string | null }[]; long?: boolean; slack?: number }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const tick = () => setNow((was) => (Math.floor(Date.now() / 60_000) === Math.floor(was / 60_000) ? was : Date.now()))
+    const t = window.setInterval(tick, 1000)
+    return () => window.clearInterval(t)
+  }, [])
+  const at = Math.max(now, Date.now()) // new prices can arrive between two ticks
+  return (
+    <p className="m-0 flex flex-wrap gap-x-2.5 pb-1 text-[10.5px] text-faint" data-board title="Perth time. “Updated” is the time the exchange stamped on the newest price shown, so the gap to now is the real delay.">
+      <span className="text-mute">Now <span className="num text-ink">{perthWhen(new Date(at), at)}</span>{long ? ' AWST' : ''}</span>
+      {boardParts(rows, at, { long, slack }).map((p) => (
+        <span key={p.market} className={p.late ? 'text-warn' : ''}>{p.text}</span>
+      ))}
+    </p>
   )
 }
 
@@ -52,7 +76,6 @@ export function Performance({ range, setRange, height = 380, compact = false, on
     }
     return out
   }, [b.lines, minute])
-  const status = [...sessions.values()].map((x) => x.text).join('; ')
   const legend = [...b.lines].sort((a, z) => (a.id === MINE.id ? -1 : z.id === MINE.id ? 1 : 0))
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -62,9 +85,14 @@ export function Performance({ range, setRange, height = 380, compact = false, on
         </Head>
       )}
       <div className={compact ? 'pb-1.5' : 'px-3 pt-2'}>
-        <p className="m-0 pb-1 text-[10.5px] text-faint" aria-live="off">
-          {hoverT === null && compact ? `${status ? `${status} ` : ''}(Perth)` : hoverT === null ? `Latest price of each line, at its own time (Perth).${status ? ` ${status}.` : ''} Hover the chart for any moment.` : timeLabel(hoverT, b.intraday)}
-        </p>
+        <BoardTimes rows={b.board} long={!compact} slack={range === '1D' ? 0 : 15} />
+        {!compact && (
+          // the hovered time lies over the resting text, which keeps its place: nothing below moves
+          <p className="relative m-0 pb-1 text-[10.5px] text-faint" aria-live="off">
+            <span className={hoverT === null ? '' : 'invisible'}>Latest price of each line, at its own time (Perth). Hover the chart for any moment.</span>
+            {hoverT !== null && <span className="absolute inset-x-0 top-0 truncate">{timeLabel(hoverT, b.intraday)}</span>}
+          </p>
+        )}
         {[
           { key: 'bench', title: compact ? 'Benchmarks' : 'Benchmarks (market indexes)', rows: legend.filter((l) => l.id.startsWith('^')) },
           { key: 'mine', title: compact ? 'Yours' : 'Your holdings · Mine = all of them combined', rows: legend.filter((l) => !l.id.startsWith('^')) },
@@ -77,10 +105,13 @@ export function Performance({ range, setRange, height = 380, compact = false, on
               const off = hidden.has(l.id)
               return (
                 <button key={l.id} onClick={() => toggle(l.id)} aria-pressed={!off} className={`flex items-center gap-1 text-[11px] ${off ? 'opacity-40' : ''}`}
-                  title={`${off ? 'Show' : 'Hide'} line${r?.ok ? ` · ${r.price}, ${asOfShort(r.at, b.intraday)}` : ''}${l.id === MINE.id ? ' · all your holdings combined' : ''}`}>
+                  title={`${off ? 'Show' : 'Hide'} line${hoverT !== null && !r?.ok ? ` · [NO DATA: ${r?.reason ?? 'no prices'}]` : ''}${r?.ok ? ` · ${r.price}, ${asOfShort(r.at, b.intraday)}` : ''}${l.id === MINE.id ? ' · all your holdings combined' : ''}`}>
                   <span className="w-2 shrink-0 rounded-full" style={{ background: l.color, height: l.width === 3 ? 3 : 2 }} />
                   <span className={l.id === MINE.id || l.id === picked ? 'font-medium text-ink' : 'text-mute'}>{l.label}</span>
-                  {r?.ok ? <span className={`num ${tone(r.change)}`}>{arrow(r.change)}{r.pct}</span> : <NoData reason={r?.reason ?? 'no prices'} />}
+                  {/* a fixed slot: if it grew while hovering, the key would wrap, squash the chart and make it flicker */}
+                  {r?.ok ? <span className={`num w-[8ch] whitespace-nowrap ${tone(r.change)}`}>{arrow(r.change)}{r.pct}</span>
+                    : hoverT !== null && l.data.length ? <span className="num w-[8ch] whitespace-nowrap text-faint">no price</span>
+                    : <NoData reason={r?.reason ?? 'no prices'} />}
                 </button>
               )
             })}
@@ -88,22 +119,22 @@ export function Performance({ range, setRange, height = 380, compact = false, on
         ) : (
         <div key={g.key} className="pb-0.5">
         <p className="m-0 text-[9.5px] tracking-[0.08em] text-faint uppercase">{g.title}</p>
-        <div className="grid gap-x-4 gap-y-0.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
+        <div className="grid gap-x-4 gap-y-0.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))' }}>
           {g.rows.map((l) => {
             const r = read.get(l.id)
             return (
               <button key={l.id} onClick={() => toggle(l.id)} aria-pressed={!hidden.has(l.id)} title={hidden.has(l.id) ? 'Show line' : 'Hide line'}
-                className={`flex items-center gap-1.5 text-left text-[11.5px] ${hidden.has(l.id) ? 'opacity-40' : ''}`}>
+                className={`flex h-[18px] items-center gap-1.5 overflow-hidden text-left text-[11.5px] whitespace-nowrap ${hidden.has(l.id) ? 'opacity-40' : ''}`}>
                 <span className="w-3 shrink-0 rounded-full" style={{ background: l.color, height: l.width === 3 ? 3 : 2 }} />
                 <span className={`w-14 shrink-0 truncate ${l.id === MINE.id || l.id === picked ? 'font-medium text-ink' : 'text-mute'}`}>{l.label}</span>
                 {r?.ok ? (
                   <>
                     <span className="num text-ink">{r.price}</span>
                     <span className={`num ${tone(r.change)}`}>{arrow(r.change)} {r.pct}</span>
-                    {hoverT === null && <span className="num text-[10px] text-faint">{asOfShort(r.at, b.intraday)}{b.intraday && lineMarket(l.id) && sessions.get(lineMarket(l.id)!)?.open === false ? ' · closed' : ''}</span>}
+                    {hoverT === null && <span className="num text-[10px] text-faint">{asOfShort(r.at, b.intraday)}{b.intraday && lineMarket(l.id) && sessions.get(lineMarket(l.id)!)?.open === false ? (extendedFor(l.id, minute * 60_000) ? ' · at the close' : ' · closed') : ''}</span>}
                   </>
                 ) : (
-                  <span className="text-[10.5px] text-faint">[NO DATA: {r?.reason ?? 'no prices'}]</span>
+                  <span className="truncate text-[10.5px] text-faint" title={r?.reason ?? 'no prices'}>[NO DATA: {r?.reason ?? 'no prices'}]</span>
                 )}
               </button>
             )

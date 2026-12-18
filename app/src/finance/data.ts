@@ -4,7 +4,9 @@ import { todayPerth } from '../lib/dates'
 import { apiData, fetchApi, peekApi, useApi, useApiTick, useQuotes } from '../lib/live'
 import { currencyOf, INDEXES, lotResult, portfolioSeries, rangeSince, rebase, RANGES, totals, type Fx, type Lot, type Pt, type Quote, type RangeId } from '../lib/market'
 import { useStore } from '../lib/store'
+import type { Market } from '../lib/alerts'
 import type { Line } from './Chart'
+import { lineMarket } from './session'
 
 export const HOLDING_COLORS = ['#F2C14E', '#4FD1C5', '#F78FB3', '#9AE66E', '#6FA8FF', '#E8A87C', '#C3A6FF', '#7FDBDA']
 export const MINE = { id: 'mine', label: 'My holdings', color: '#E4F4F8' } // bright white-cyan: apart from every holding colour
@@ -99,7 +101,7 @@ export function useBenchmark(range: RangeId, symbols: string[], withMine: boolea
       for (const u of fxUrls) void fetchApi(u, 3600_000)
     }
     run()
-    if (y !== '1d') return
+    // longer ranges too: fetchApi only asks again once the answer is 15 min old, so "updated" never drifts for hours
     const t = window.setInterval(() => document.visibilityState === 'visible' && run(), 60_000)
     // back on screen (phone app reopened, Mac window shown): refresh now, not at the next minute tick
     const onShow = () => document.visibilityState === 'visible' && run()
@@ -163,7 +165,16 @@ export function useBenchmark(range: RangeId, symbols: string[], withMine: boolea
       else mineNote = 'waiting for prices or exchange rates'
     }
     const errs = urls.map((u) => peekApi(u)?.error ?? null).filter(Boolean) as string[]
-    return { lines, missing, mineNote, intraday, errors: errs, loading: urls.some((u) => !apiData(u)) }
+    // each market's newest price time, as the exchange stamped it (not when we asked), in the order of the lines
+    const board = new Map<Market, string | null>()
+    for (const l of lines) {
+      const m = lineMarket(l.id)
+      if (!m) continue
+      const at = bodies.get(l.id)?.quote.asOf ?? null
+      const had = board.get(m) ?? null
+      board.set(m, at && (!had || at > had) ? at : had)
+    }
+    return { lines, missing, mineNote, intraday, board: [...board].map(([market, asOf]) => ({ market, asOf })), errors: errs, loading: urls.some((u) => !apiData(u)) }
   }, [tick, all, urls, fxUrls, ccys, lots, symbols, withMine, y, range, firstBuy, intraday])
 }
 

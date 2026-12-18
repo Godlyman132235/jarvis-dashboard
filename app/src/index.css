@@ -179,6 +179,8 @@ body {
 }
 /* keyboard focus inside a card lights its edge too, so the signature is not mouse-only */
 .card:has(:focus-visible) { --glow-on: 1; }
+/* ...but not while another window is in use (data-away, set in Backdrop.tsx): that light sits where the mouse last was */
+:root[data-away] .card { --glow-on: 0; }
 .card::after {
   --mx: inherit;
   --my: inherit;

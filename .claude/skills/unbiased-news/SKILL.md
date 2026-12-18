@@ -34,6 +34,8 @@ tell fact from claim. Ground News-style, Apple News look.
   (`news/scores/{date}.json`, written only through `jobs/scores.mjs`): wording, who is quoted, what is left out,
   and which side its facts help. Cyan dot; tapping says where it sits, why, and whether Claude read the full page,
   the description or only the headline. `scores.mjs list` hides the outlet so its rating cannot leak in.
+- **Layout (both bars, `DotScale` in news/ui.tsx):** 21 evenly spaced places; dots at one place stand in one straight column,
+  never staggered or overlapping, and the bar grows to fit the tallest. Exact score stays in the label. Chips go under the bar.
 - **Not read yet:** a faded dot at the outlet's usual `lean`, labelled as such.
 - Outlet ratings still decide the Confirmed and Blind spot badges and which outlets a summary must compare.
 - The friend's Dashboard gets no scores (nothing Claude writes is shared), so its dots stay outlet ratings.

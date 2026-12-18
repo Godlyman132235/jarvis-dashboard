@@ -19,7 +19,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts'
 import { useEffect, useRef, useState } from 'react'
-import { percentRange, percentStep, percentTicks } from './axis'
+import { percentRange, percentScaleWidth, percentStep, percentTicks } from './axis'
 import { splitRuns } from './chartRuns'
 import { pointAt } from './hover'
 
@@ -191,6 +191,7 @@ export function Chart({
       if (mode !== 'percent' || zoom || !b?.priceRange) return b
       return { priceRange: percentRange(b.priceRange.minValue, b.priceRange.maxValue, step), margins: { above: 8, below: 8 } }
     }
+    c.priceScale('right').applyOptions({ minimumWidth: mode === 'percent' ? percentScaleWidth(lines) : 0 })
     const live = new Set(lines.map((l) => l.id))
     const drop = (s: ISeriesApi<'Line'>) => {
       c.removeSeries(s)

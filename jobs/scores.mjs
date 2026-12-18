@@ -58,7 +58,19 @@ const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x)
 const inRange = (x) => typeof x === 'number' && x >= -1 && x <= 1
 const why = (x) => typeof x === 'string' && x.trim().length > 0 && x.length <= WHY_MAX
 const isIso = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/.test(s) && !Number.isNaN(Date.parse(s))
-const FIELDS = ['basis', 'lean', 'leanWhy', 'sentiment', 'sentimentWhy']
+const FIELDS = ['basis', 'lean', 'leanWhy', 'sentiment', 'sentimentWhy', 'where']
+const COUNTRIES = new Set(JSON.parse(readFileSync(new URL('./where-places.json', import.meta.url), 'utf8')).places.filter((p) => p.t === 'country').map((p) => p.c))
+
+/** "Miami, Florida, US", "Florida, US", "US", or null for no single place. The app looks the place up in its own list. */
+export function whereProblem(w) {
+  if (w === null) return null
+  const form = '"where" must be "City, State, COUNTRY", "State, COUNTRY" or "COUNTRY" (2-letter code last, e.g. "Miami, Florida, US"), or null for no single place'
+  if (typeof w !== 'string' || w.length > 80 || /[<>{}\n]/.test(w)) return form
+  const bits = w.split(',').map((x) => x.trim())
+  if (bits.length > 3 || bits.some((x) => !x)) return form
+  const c = bits.at(-1)
+  return COUNTRIES.has(c) ? null : `${form}; "${c}" is not a country code${c === 'UK' ? ' (the United Kingdom is GB)' : ''}`
+}
 
 /** Problems with one read; `a` is the article it is about. */
 export function readProblems(r, a) {
@@ -69,6 +81,8 @@ export function readProblems(r, a) {
   else if (r.basis === 'text' && !a.description) out.push('"basis" is "text" but this article has only a headline: use "headline", or "page" if you opened it')
   if (!inRange(r.lean)) out.push('"lean" must be a number from -1 (far left) to 1 (far right)')
   if (!why(r.leanWhy)) out.push(`"leanWhy" must be one line, up to ${WHY_MAX} characters`)
+  const w = r.where === undefined ? '"where" is missing: say where it happened, or null for no single place' : whereProblem(r.where)
+  if (w) out.push(w)
   if (a.section === 'finance') {
     if (!inRange(r.sentiment)) out.push('finance article: "sentiment" must be a number from -1 (bearish) to 1 (bullish)')
     if (!why(r.sentimentWhy)) out.push(`finance article: "sentimentWhy" must be one line, up to ${WHY_MAX} characters`)
@@ -90,7 +104,7 @@ export function batchItems(batch, stories, now) {
     }
     const bad = readProblems(r, a)
     if (bad.length) problems.push(...bad.map((m) => `${k}: ${m}`))
-    else items[a.url] = { outlet: a.outlet, basis: r.basis, lean: r.lean, leanWhy: r.leanWhy.trim(), sentiment: r.sentiment ?? null, sentimentWhy: r.sentimentWhy?.trim() ?? null, scored: now }
+    else items[a.url] = { outlet: a.outlet, basis: r.basis, lean: r.lean, leanWhy: r.leanWhy.trim(), sentiment: r.sentiment ?? null, sentimentWhy: r.sentimentWhy?.trim() ?? null, where: r.where, scored: now }
   }
   return { items: problems.length ? {} : items, problems }
 }
@@ -109,6 +123,9 @@ export function lazyProblems(items, outlets) {
     const n = new Map()
     for (const x of all) n.set(x.leanWhy.toLowerCase(), (n.get(x.leanWhy.toLowerCase()) ?? 0) + 1)
     const [text, most] = [...n].sort((a, b) => b[1] - a[1])[0]
+    const asked = all.filter((x) => x.where !== undefined)
+    const nowhere = asked.filter((x) => x.where === null).length
+    if (asked.length >= 40 && nowhere / asked.length > 0.9) out.push(`"where" is null on ${nowhere} of ${asked.length} articles: most news happens somewhere, so name the place`)
     if (most / all.length > 0.25) out.push(`the same "leanWhy" is on ${most} of ${all.length} articles ("${text.slice(0, 60)}"): say what is in each article`)
   }
   return out
@@ -130,6 +147,7 @@ export function checkScores(day, outlets = new Map()) {
     if (typeof x.outlet !== 'string' || !x.outlet) bad('"outlet" is missing')
     if (!isIso(x.scored)) bad('"scored" must be an ISO date-time')
     if (!BASIS.includes(x.basis) || !inRange(x.lean) || !why(x.leanWhy)) bad('"basis", "lean" or "leanWhy" is missing or wrong')
+    if (x.where !== undefined && whereProblem(x.where)) bad(whereProblem(x.where))
     if (!(x.sentiment === null || inRange(x.sentiment)) || (x.sentiment === null) !== (x.sentimentWhy === null) || !(x.sentimentWhy === null || why(x.sentimentWhy))) bad('"sentiment" and "sentimentWhy" must both be filled in or both be null')
   }
   return out.length ? out : lazyProblems(day.items, outlets)

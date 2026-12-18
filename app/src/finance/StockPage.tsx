@@ -10,7 +10,7 @@ import { useHoldings, useStockChart } from './data'
 import { liquidityHistory, peHistory, periods, quarters, REVENUE, STATEMENT, statementTable, stats, type Company } from './fundamentals'
 import { buildLiquidityLines, buildPeLines } from './ratioLines'
 import { RatioReadout } from './RatioReadout'
-import { Box, DelayedPill, Head, LivePrice, Move, NoData, StalePill } from './ui'
+import { Box, DelayedPill, ExtPrice, Head, LivePrice, Move, NoData, StalePill } from './ui'
 import { BullBearBox, EarningsChip, Headlines, ResearchNumbers, SectorContext, type Dividends } from './analyst'
 import { benchmarkFor, bullBear, median, type Fact } from './bullbear'
 import { newsTone, storiesFor } from './headlines'
@@ -18,7 +18,7 @@ import { isUSListing } from './stockResearch'
 import { useResearch } from './useResearch'
 import { useNews } from '../news/data'
 import { INDUSTRIES } from '../lib/watchlist'
-import { lineMarket, session } from './session'
+import { extendedFor, extendedQuote, lineMarket, session } from './session'
 import { ShowAllButton, useShowAll } from './ShowAll'
 
 interface InsiderRow {
@@ -66,6 +66,7 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
   const [range, setRange] = useState<RangeId>('1Y')
   const { quote, error } = useQuote(symbol)
   const mkt = lineMarket(symbol) ? session(lineMarket(symbol)!) : null // open/closed + next open, Perth time
+  const ext = extendedFor(symbol) // US shares: overnight, pre-market or after hours
   const chart = useStockChart(symbol, range)
   const sixMonth = useApi<{ points: { t: number; c: number; v: number | null }[] }>(`/api/chart?s=${encodeURIComponent(symbol)}&range=6mo`, 15 * 60_000)
   const fiveYear = useApi<{ points: { t: number; c: number }[] }>(isUS(symbol) ? `/api/chart?s=${encodeURIComponent(symbol)}&range=5y` : null, 60 * 60_000)
@@ -197,7 +198,7 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
             <EarningsChip e={rn?.earnings} />
           </div>
         </div>
-        <div className="ml-auto flex items-baseline gap-3">
+        <div className="ml-auto flex flex-wrap items-baseline justify-end gap-x-3">
           {quote ? (
             <>
               <LivePrice q={quote} className="text-[26px] leading-none font-medium" />
@@ -206,11 +207,12 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
               <Move value={quote.changePct} className="text-[14px]" />
               {quote.delayed && <DelayedPill />}
               {quote.stale && <StalePill at={quote.asOf} />}
+              {extendedQuote(quote) ? <ExtPrice q={quote} className="text-[14px]" /> : ext && !quote.stale && <span className="text-[11.5px] text-faint">no {ext} price</span>}
             </>
           ) : error ? <NoData reason={error} /> : <span className="ghost h-6 w-40" />}
         </div>
       </div>
-      {quote && <p className="-mt-1 m-0 text-right text-[10.5px] text-faint">{quote.source}, last trade {asOfLabel(quote.asOf)}{mkt ? ` · ${mkt.open ? `${mkt.market} open` : mkt.text}` : ''}</p>}
+      {quote && <p className="-mt-1 m-0 text-right text-[10.5px] text-faint">{quote.source}, last trade {asOfLabel(quote.asOf)}{mkt ? ` · ${mkt.open ? `${mkt.market} open` : ext ? mkt.text.replace(/^.*? · opens/, `US ${ext} trading${extendedQuote(quote) ? `, checked ${asOfLabel(quote.fetched)}` : ''} · main session opens`) : mkt.text}` : ''}</p>}
 
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         {/* price chart */}

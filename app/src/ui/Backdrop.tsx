@@ -1,17 +1,29 @@
 import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react'
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
-import { capDpr, glowAllowed, makeParticles, particleCount, stepParticle, useAmbient, type Particle } from './motion'
+import { capDpr, glowAllowed, makeParticles, onPointerGone, particleCount, pointerLights, stepParticle, useAmbient, type Particle } from './motion'
 
 /**
  * The layers behind every card (DESIGN.md, Elevation & Depth), back to front:
  * haze (a slow cyan drift + one canvas of at most 60 particles, 0.2x scroll), dot grid (0.5x scroll),
  * cursor light (420px, mouse only). Fixed, pointer-events off, no blur anywhere (only cards blur).
  * Reduce motion: the haze and dots stay, still; no particles, no cursor light, no parallax.
- * A hidden window pauses the drift and the particles.
+ * The drift and the particles keep going while another window or screen is in use; only a hidden window pauses them.
+ * The cursor light goes out when the mouse leaves or another window is in use.
  */
 export function Backdrop({ scroller }: { scroller: RefObject<HTMLDivElement | null> }) {
   const reduce = !!useReducedMotion()
   const ambient = useAmbient()
+  // marks the page while another window is in use, so index.css can put out the keyboard-focus card edge
+  useEffect(() => {
+    const mark = () => document.documentElement.toggleAttribute('data-away', !document.hasFocus())
+    mark()
+    window.addEventListener('focus', mark)
+    window.addEventListener('blur', mark)
+    return () => {
+      window.removeEventListener('focus', mark)
+      window.removeEventListener('blur', mark)
+    }
+  }, [])
   const { scrollY } = useScroll({ container: scroller })
   // parallax: the haze moves at 0.2x the scroll (capped), the dots at 0.5x (wrapped to one 22px tile, so no edge shows)
   const hazeY = useTransform(scrollY, (v) => (reduce ? 0 : -Math.min(v * 0.2, 240)))
@@ -108,7 +120,7 @@ function CursorLight() {
   useEffect(() => {
     if (!fine) return
     const move = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return
+      if (!pointerLights(e)) return
       if (on.get() === 0) {
         sx.jump(e.clientX) // appear under the pointer, not slide in from the corner
         sy.jump(e.clientY)
@@ -117,14 +129,11 @@ function CursorLight() {
       y.set(e.clientY)
       on.set(1)
     }
-    const leave = () => on.set(0)
     window.addEventListener('pointermove', move, { passive: true })
-    document.documentElement.addEventListener('pointerleave', leave)
-    window.addEventListener('blur', leave)
+    const unwatch = onPointerGone(() => on.set(0))
     return () => {
       window.removeEventListener('pointermove', move)
-      document.documentElement.removeEventListener('pointerleave', leave)
-      window.removeEventListener('blur', leave)
+      unwatch()
     }
   }, [fine, x, y, on, sx, sy])
 

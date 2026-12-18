@@ -2,9 +2,11 @@
 // Plain code on the same hours + holiday list the alerts job uses (lib/alerts.ts marketState,
 // jobs/market-holidays.json), so a US price from 5:00am reads as "closed", not as a lag.
 import holidaysJson from '../../../jobs/market-holidays.json'
-import { marketState, type Holidays, type Market } from '../lib/alerts'
+import { localParts, marketState, SESSIONS, type Holidays, type Market } from '../lib/alerts'
+import type { Quote } from '../lib/market'
+import { hmToMin } from '../lib/schedule'
 
-const HOLIDAYS = holidaysJson as unknown as Holidays
+export const HOLIDAYS = holidaysJson as unknown as Holidays
 
 /** Which market a chart line or stock trades on; null for "My holdings" (a mix) and for other exchanges (no hours known). */
 export function lineMarket(id: string): Market | null {
@@ -48,4 +50,43 @@ export function session(m: Market, now: number | Date = Date.now(), holidays: Ho
   const next = nextOpen(m, now, holidays)
   const why = s.reason?.startsWith('holiday') ? ` (${s.reason})` : ''
   return { market: m, open: false, text: `${m} closed${why}${next ? ` · opens ${perthWhen(next, now)}` : ''}` }
+}
+
+// ---------- US trading outside the main session (23 hours a day, 5 days a week since 6 Dec 2026) ----------
+
+export type Extended = 'overnight' | 'pre-market' | 'after hours'
+
+/**
+ * Which US session outside 9:30am-4pm is running, or null (main session, the 8-9pm pause, weekend, holiday).
+ * New York time: overnight 9pm-4am, pre-market 4am-9:30am, after hours 4pm-8pm (5pm on early-close days).
+ * From 9pm it is already the next trading day, so the night before a holiday or a Saturday has no session.
+ */
+export function usExtended(now: number | Date = Date.now(), holidays: Holidays | null = HOLIDAYS): Extended | null {
+  const t = typeof now === 'number' ? now : now.getTime()
+  const { tz, open, close } = SESSIONS.US
+  const lp = localParts(tz, t)
+  const night = lp.min >= hmToMin('21:00')
+  const day = night ? localParts(tz, t + 4 * 3600_000) : lp // 4 hours on from 9pm-midnight is always the next day
+  if (day.weekday === 'Sat' || day.weekday === 'Sun' || holidays?.US?.closed?.[day.date]) return null
+  if (night || lp.min < hmToMin('04:00')) return 'overnight'
+  if (lp.min < hmToMin(open)) return 'pre-market'
+  if (marketState('US', t, holidays).open) return null
+  const early = holidays?.US?.early?.[lp.date]
+  return lp.min >= hmToMin(early ?? close) && lp.min < hmToMin(early ? '17:00' : '20:00') ? 'after hours' : null
+}
+
+/** The outside-hours session a symbol trades in right now: US shares only (the indexes are not calculated then). */
+export function extendedFor(symbol: string, now: number | Date = Date.now(), holidays: Holidays | null = HOLIDAYS): Extended | null {
+  return !symbol.startsWith('^') && lineMarket(symbol) === 'US' ? usExtended(now, holidays) : null
+}
+
+/** Prices refresh every minute; one looked up longer ago than this (Mac just woken, phone app reopened) waits for the next refresh. */
+const LIVE_MS = 15 * 60_000
+
+/** The outside-hours price to show now, or null. An old lookup, one from another session, or one kept after a failed fetch is not shown as live. */
+export function extendedQuote(q: Quote, now: number | Date = Date.now(), holidays: Holidays | null = HOLIDAYS): { kind: Extended; price: number; changePct: number } | null {
+  const kind = extendedFor(q.symbol, now, holidays)
+  const seen = Date.parse(q.fetched)
+  if (!kind || !q.ext || q.stale || !(Number(now) - seen <= LIVE_MS) || usExtended(seen, holidays) !== kind) return null
+  return { kind, price: q.ext.price, changePct: q.ext.changePct }
 }

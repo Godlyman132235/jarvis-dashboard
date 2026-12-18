@@ -8,7 +8,7 @@ import { INDUSTRIES, watchId, type Industry, type WatchItem } from '../lib/watch
 import { Trash } from '../ui/icons'
 import { toast } from '../ui/Toast'
 import { ShowAllButton, useShowAll } from './ShowAll'
-import { Box, DelayedPill, Head, LivePrice, Move, StalePill } from './ui'
+import { Box, DelayedPill, ExtLine, ExtPill, Head, LivePrice, Move, StalePill } from './ui'
 
 /** Only web links (a synced file could hold anything). */
 const webUrl = (u?: string | null) => (u && /^https?:\/\//i.test(u) ? u : null)
@@ -35,14 +35,15 @@ function ListedRow({ w, onOpen }: { w: WatchItem; onOpen: (s: string) => void })
         <button className="font-sans text-[12.5px] font-semibold text-ink hover:text-arc-hot" onClick={() => onOpen(w.ticker!.toUpperCase())}>{displayTicker(w.ticker!)}</button>
       </td>
       <td className="max-w-[220px] truncate px-2 text-left font-sans text-[12.5px] text-mute" title={w.note ?? undefined}>{w.name}</td>
-      <td className="px-2 text-right">{quote ? <LivePrice q={quote} /> : error ? <span className="text-faint" title={error}>—</span> : '…'}</td>
-      <td className="px-2 text-right"><Move value={quote?.changePct} /></td>
+      <td className="px-2 text-right">{quote ? <><LivePrice q={quote} /><ExtLine q={quote} show="price" /></> : error ? <span className="text-faint" title={error}>—</span> : '…'}</td>
+      <td className="px-2 text-right"><Move value={quote?.changePct} />{quote && <ExtLine q={quote} show="move" />}</td>
       <td className="hidden px-2 text-right md:table-cell">{quote && <Range52 low={quote.low52} high={quote.high52} last={quote.price} />}</td>
       <td className="px-2 text-left">
         <span className="flex gap-1">
           <span className={`rounded-[4px] px-1 text-[10px] leading-[15px] ${w.tier === 'major' ? 'border border-rule-2 text-mute' : 'border border-arc/40 text-arc-hot'}`}>{w.tier}</span>
           {quote?.delayed && <DelayedPill />}
           {quote?.stale && <StalePill at={quote.asOf} />}
+          {quote && <ExtPill q={quote} />}
         </span>
       </td>
       <td className="hidden max-w-[260px] truncate px-2 text-left font-sans text-[11px] text-faint lg:table-cell" title={w.source}>

@@ -149,8 +149,8 @@ export function rate(pin: Pin, ctx: RateCtx): Rating {
       break
     }
     case 'economic': {
-      const tickers = /^tickers (.+)$/.exec(p.detail ?? '')?.[1]
-      const c = [...ctx.countries.values()].find((x) => x.n === p.place)
+      const tickers = /(?:^|· )tickers (.+)$/.exec(p.detail ?? '')?.[1]
+      const c = p.iso2 ? ctx.countries.get(p.iso2) : [...ctx.countries.values()].find((x) => x.n === p.place)
       economy = tickers ? [1.5, `about ${tickers.split(' ').slice(0, 3).join(', ')} (your list)`] : c?.gdpRank ? [c.gdpRank <= 10 ? 1 : c.gdpRank <= 30 ? 0.5 : 0, `${c.n} is economy #${c.gdpRank}`] : [0, 'no ticker from your list']
       const outlets = p.value ?? 0
       other = [(outlets >= 10 ? 1.5 : outlets >= 5 ? 1 : outlets >= 2 ? 0.5 : 0) + (recent ? 0.5 : 0), `${outlets} outlets${recent ? ', last 24 h' : ''}`]

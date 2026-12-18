@@ -8,6 +8,7 @@ import { usePopupOpen } from '../ui/popup'
 import { leanLabel, sentimentLabel, type Outlet, type Story } from './core'
 import { useNews, useReads, useSummary } from './data'
 import { isPaywalled } from './paywall'
+import { placeLabel } from './where'
 import { ago, Badges, LeanBar, outletCount, raterLine, readLine, SentimentBar, TOPIC_LABEL } from './ui'
 import { flyTo } from '../map/data'
 import { IS_JARVIS } from '../edition'
@@ -67,7 +68,7 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
               flyTo(story.geo!.lon, story.geo!.lat, story.geo!.precision === 'country' ? 3.5 : 5)
               openStory(null)
               window.setTimeout(() => (location.hash = '#/map'), 50)
-            }}>Show on map · {story.geo.name}</button>
+            }} title={story.geo.why ? `Placed by: ${story.geo.why}` : undefined}>Show on map · {placeLabel(story.geo)}</button>
           )}
         </div>
       </header>
@@ -112,7 +113,7 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
           {IS_JARVIS
             ? 'Cyan dots are articles, placed by Claude’s read of what each one says: its wording, who it quotes, what it leaves out and which side its facts help. It is a judgement, not a measurement. Faded dots are articles not read yet, at their outlet’s usual position (Media Bias/Fact Check). The Confirmed and Blind spot badges still use the outlets’ ratings.'
             : 'Dots are outlets, placed by Media Bias/Fact Check ratings (hover for the rating and date).'}{' '}
-          Hollow dots: the rater lists the outlet as a questionable source, so it never counts toward “Confirmed”.
+          Dots stand at the nearest of 21 evenly spaced places, in one column when they share it; tap one for its exact score. Hollow dots: the rater lists the outlet as a questionable source, so it never counts toward “Confirmed”.
         </p>
       </section>
 

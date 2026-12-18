@@ -39,7 +39,9 @@ function buttons(html: string) {
     }
     // where the dot sits across the bar, in percent (left: 0% = far left, 100% = far right)
     const left = /left:\s*([\d.]+)%/.exec(get('style') ?? '')
-    return { label: get('aria-label'), title: get('title'), pressed: get('aria-pressed'), type: get('type'), cls: get('class') ?? '', left: left ? parseFloat(left[1]) : null }
+    // how high the dot stands in its column, in px (0 = on the line)
+    const bottom = /bottom:\s*([\d.]+)(px)?/.exec(get('style') ?? '')
+    return { label: get('aria-label'), title: get('title'), pressed: get('aria-pressed'), type: get('type'), cls: get('class') ?? '', left: left ? parseFloat(left[1]) : null, bottom: bottom ? parseFloat(bottom[1]) : null }
   })
 }
 /** Faded dot = an outlet's usual position (article not read yet). Cyan dot = Claude's read. */
@@ -350,7 +352,7 @@ describe('LeanBar: Claude’s read of each article', () => {
     expect(cyan(readDot) && !faded(readDot)).toBe(true)
     expect(readDot.left).toBeCloseTo(75, 5)
     expect(faded(waitDot) && !cyan(waitDot)).toBe(true)
-    expect(waitDot.left).toBeCloseTo(66.5, 5) // WSJ's usual +0.33
+    expect(waitDot.left).toBeCloseTo(65, 5) // WSJ's usual +0.33: the nearest of the 21 even places (13 of 20), 65%
     expect(readDot.label).not.toMatch(/usual position/)
   })
 
@@ -361,7 +363,7 @@ describe('LeanBar: Claude’s read of each article', () => {
     expect(d.filter(cyan)).toHaveLength(1)
     expect(d.filter(faded)).toHaveLength(1)
     expect(d.find(cyan)!.left).toBeCloseTo(25, 5)
-    expect(d.find(faded)!.left).toBeCloseTo(66.5, 5)
+    expect(d.find(faded)!.left).toBeCloseTo(65, 5) // WSJ's usual +0.33 on the nearest of the 21 places
   })
 
   it('two articles from one outlet, both not read, are still one dot at the outlet’s usual position', () => {
@@ -411,5 +413,49 @@ describe('LeanBar: Claude’s read of each article', () => {
       expect(t).toContain('Media Bias/Fact Check')
       expect(t).not.toMatch(/Cyan/)
     })
+  })
+})
+
+describe('dots line up', () => {
+  const frameHeight = (html: string) => parseFloat(/height:\s*([\d.]+)px/.exec(html)!.at(1)!)
+  const reads5 = () => {
+    for (let n = 1; n <= 5; n++) reads.map.set(url('reuters', n), read(0, { sentiment: 0 }))
+    return { articles: [1, 2, 3, 4, 5].map((n) => art('reuters', n)) }
+  }
+
+  it.each(['sm', 'lg'] as const)('LeanBar, %s: five articles all read at 0 stand in one straight column, evenly spaced', (size) => {
+    for (let n = 1; n <= 5; n++) reads.map.set(url('reuters', n), read(0))
+    const html = renderToStaticMarkup(<LeanBar size={size} story={{ articles: [1, 2, 3, 4, 5].map((n) => art('reuters', n)) }} outlets={OUTLETS} />)
+    const d = buttons(html)
+    expect(d).toHaveLength(5)
+    expect(new Set(d.map((x) => x.left))).toEqual(new Set([50]))
+    const bottoms = d.map((x) => x.bottom!).sort((a, b) => a - b)
+    expect(new Set(bottoms).size).toBe(5)
+    const gaps = bottoms.slice(1).map((b, i) => b - bottoms[i])
+    expect(new Set(gaps).size).toBe(1)
+    const step = size === 'lg' ? 10 : 8
+    expect(bottoms).toEqual([0, 1, 2, 3, 4].map((i) => i * step))
+    const tallest = Math.max(...bottoms)
+    expect(frameHeight(html)).toBeGreaterThanOrEqual(tallest + (size === 'lg' ? 9 : 7))
+  })
+
+  it.each(['sm', 'lg'] as const)('SentimentBar, %s: five articles all scored 0 stand in one straight column, inside the frame', (size) => {
+    const story = reads5()
+    const html = renderToStaticMarkup(<SentimentBar size={size} story={story} outlets={OUTLETS} />)
+    const d = buttons(html)
+    expect(d).toHaveLength(5)
+    expect(new Set(d.map((x) => x.left))).toEqual(new Set([50]))
+    const bottoms = d.map((x) => x.bottom!).sort((a, b) => a - b)
+    expect(new Set(bottoms).size).toBe(5)
+    expect(frameHeight(html)).toBeGreaterThanOrEqual(Math.max(...bottoms) + (size === 'lg' ? 9 : 7))
+  })
+
+  it('two reads at 0.2 and 0.22 share the same left (both round to one place)', () => {
+    reads.map.set(url('reuters', 1), read(0.2))
+    reads.map.set(url('wsj', 2), read(0.22))
+    const d = buttons(renderToStaticMarkup(<LeanBar story={{ articles: [art('reuters', 1), art('wsj', 2)] }} outlets={OUTLETS} />))
+    expect(d).toHaveLength(2)
+    expect(d[0].left).toBe(d[1].left)
+    expect(d[0].left).toBeCloseTo(60, 5)
   })
 })

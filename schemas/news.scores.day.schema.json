@@ -21,6 +21,7 @@
           "leanWhy": { "type": "string", "minLength": 1, "maxLength": 160 },
           "sentiment": { "type": ["number", "null"], "minimum": -1, "maximum": 1, "description": "finance stories only: -1 bearish, 1 bullish; null on other stories" },
           "sentimentWhy": { "type": ["string", "null"], "maxLength": 160 },
+          "where": { "type": ["string", "null"], "maxLength": 80, "description": "where the story happened: \"Miami, Florida, US\", \"Florida, US\" or \"US\" (ISO2 country last); null = no single place; missing in files from before 17 Dec 2026" },
           "scored": { "type": "string", "format": "date-time" }
         }
       }
