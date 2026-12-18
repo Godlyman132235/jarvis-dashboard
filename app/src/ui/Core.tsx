@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useStore } from '../lib/store'
 import {
-  ANSWERED_MS, CORE_SPEED, coreMood, coreTilt, nextCoreChange, useAmbient, useReduceMotionLive,
+  ANSWERED_MS, CORE_SPEED, coreMood, coreTilt, nextCoreChange, useAmbient, usePageVisible, useReduceMotionLive,
   type CoreMood,
 } from './motion'
 
@@ -165,7 +165,10 @@ const finePointer = () => typeof matchMedia !== 'undefined' && matchMedia('(hove
 export function Core({ size = 28, className = '' }: { size?: number; className?: string }) {
   const mood = useCoreMood()
   const reduce = useReduceMotionLive()
-  const run = useAmbient() // whenever the window is on screen, also while another window or screen is in use
+  const ambient = useAmbient() // whenever the window is on screen, also while another window or screen is in use
+  const visible = usePageVisible()
+  // two minutes untouched stills it like the rest, except while Jarvis is working on an ask or has just answered
+  const run = ambient || (visible && !reduce && mood !== 'idle')
   const id = useId().replace(/:/g, '')
   const wrap = useRef<HTMLSpanElement>(null)
   const outer = useRef<HTMLSpanElement>(null)

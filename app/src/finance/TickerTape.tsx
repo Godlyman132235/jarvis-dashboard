@@ -9,6 +9,7 @@ import { useQuote } from '../lib/live'
 import { asOfLabel } from '../lib/market'
 import { useStore } from '../lib/store'
 import { Pause, Play } from '../ui/icons'
+import { useIdle } from '../ui/idle'
 import { usePageVisible, useReduceMotionLive } from '../ui/motion'
 import { extendedFor, extendedQuote, lineMarket, session, type Session } from './session'
 import { LOOP_MS, loopRate, repeats, resumeAt, tapeItems, tapeStatus, type TapeItem } from './tape'
@@ -69,6 +70,7 @@ export function TickerTape({ onOpen, covered = false, slim = false, className = 
   const items = useMemo(() => tapeItems(lots), [lots])
   const still = useReduceMotionLive()
   const visible = usePageVisible()
+  const idle = useIdle() // two minutes untouched: the tape holds still too, and rolls on at the next movement
   const paused = useSyncExternalStore(subscribePause, () => pausedNow, () => false)
   const [held, setHeld] = useState(false) // under the pointer or a finger
   const [focused, setFocused] = useState(false) // reached with the keyboard
@@ -76,7 +78,7 @@ export function TickerTape({ onOpen, covered = false, slim = false, className = 
   const box = useRef<HTMLDivElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const anim = useRef<Animation | null>(null)
-  const running = visible && !covered && !paused && !held && !focused
+  const running = visible && !idle && !covered && !paused && !held && !focused
 
   // leaving for another window or screen: the pointer is gone too, even if its last move was over the tape
   useEffect(() => {

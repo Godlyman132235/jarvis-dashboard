@@ -1,5 +1,6 @@
 import { useReducedMotion, type TargetAndTransition, type Transition } from 'motion/react'
 import { useSyncExternalStore } from 'react'
+import { useIdle } from './idle'
 
 /**
  * Shared motion for the whole app (00-core B2: respect prefers-reduced-motion, lighter motion under 768px).
@@ -244,11 +245,13 @@ export function useReduceMotionLive(): boolean {
   return useSyncExternalStore(subscribeReduce, () => !!rmq?.matches, () => false)
 }
 
-/** True when ambient motion (haze, particles, scan lines, the core) should run: motion allowed and the window
- *  on screen. It keeps going while another window or screen is in use (Sahaj, 16 Dec 2026). */
+/** True when ambient motion (haze, particles, scan lines, the core) should run: motion allowed, the window
+ *  on screen, and someone touched Jarvis in the last two minutes (ui/idle.ts; Sahaj, 18 Dec 2026).
+ *  It keeps going while another window or screen is in use (Sahaj, 16 Dec 2026). */
 export function useAmbient(): boolean {
   const reduce = useReduceMotionLive()
-  return usePageVisible() && !reduce
+  const idle = useIdle()
+  return usePageVisible() && !reduce && !idle
 }
 
 // ---- the lights that follow the mouse (Backdrop's cursor light, Panel's card edge) ----
