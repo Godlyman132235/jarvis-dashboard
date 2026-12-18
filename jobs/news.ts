@@ -8,6 +8,7 @@ import type { WatchItem } from '../app/src/lib/watchlist'
 import { DataClient, noTokenHelp, readToken } from '../mcp/src/github'
 import { validate } from '../mcp/src/validate'
 import seed from './news-outlets.json'
+import { mergeOutlets, outletChanges } from '../app/src/news/outletMerge'
 import { todayPerth } from '../app/src/lib/dates'
 import type { WherePlace } from '../app/src/news/where'
 import { runMap } from './map'
@@ -68,13 +69,14 @@ export function avMeta(prev: Meta | null | undefined, av: { calls: number; notes
 
 export async function runNews(data: DataClient, o: { avKey?: string | null; now?: Date; fetch?: typeof fetch; log?: (s: string) => void; avPauseMs?: number } = {}) {
   const log = o.log ?? ((s: string) => console.error(s))
-  // 1. outlets: seed once, then add any new seed outlets; ratings edited in jarvis-data win
+  // 1. outlets: seed once, then add new seed outlets and refresh ones the seed has re-checked since
+  //    (a newer "checked" date in jobs/news-outlets.json); an outlet edited in jarvis-data later keeps its edit
   const have = (await data.readJson<Outlet[]>('news/outlets.json')).data ?? []
-  const missing = (seed as Outlet[]).filter((s) => !have.some((h) => h.id === s.id))
+  const { missing, refreshed } = outletChanges(have, seed as Outlet[])
   let outlets = have
-  if (missing.length) {
-    outlets = await data.update<Outlet[]>('news/outlets.json', [], (cur) => [...cur.filter((c) => c.id), ...missing.filter((m) => !cur.some((c) => c.id === m.id))], validate, `news: add ${missing.length} outlets`)
-    log(`outlets: added ${missing.length}`)
+  if (missing.length || refreshed.length) {
+    outlets = await data.update<Outlet[]>('news/outlets.json', [], (cur) => mergeOutlets(cur, seed as Outlet[]), validate, `news: outlets (${missing.length} added, ${refreshed.length} re-checked)`)
+    log(`outlets: added ${missing.length}, re-checked ${refreshed.length}`)
   }
   // 2. what Sahaj holds and watches (for "My stocks" and ranking)
   const lots = (await data.readJson<Lot[]>('holdings/lots.json')).data ?? []
