@@ -1,40 +1,81 @@
 # Jarvis dashboard
 Owner: Sahaj, not technical. Plain English, always recommend one option.
-Read ONLY: this file, docs/spec/00-core.md, docs/spec/phase-<current>.md.
+Read ONLY: this file, `~/Developer/00 Start here/NOW.md` (what's current; a session hook also shows it),
+docs/spec/00-core.md, and the phase file NOW.md names.
 Do not read the Obsidian vault for specs. Do not explore unrelated folders.
 Session: plan <=8 lines -> wait for "go" -> build one sub-step -> tests for changed code
--> commit -> one line in docs/BUILD_LOG.md -> click-by-click checks for Sahaj.
+-> commit -> one line in docs/BUILD_LOG.md -> update NOW.md -> click-by-click checks for Sahaj.
 Rules: research not advice; never invent numbers (source+time, [NO DATA: reason]);
 free only; fetching is plain code; quiet hours in 00-core B1.5; cards are data, no
 model-written code in the app; Jarvis never handles passwords and gets a one-tap OK
-before any payment or any message/email sent to someone.
+before any payment, any message/email sent to someone, and any delete (files, to-dos,
+habits, schedule blocks, reminders). Claude Code also asks Sahaj before deleting anything.
 Secrets: never in the repo. GitHub token per device (macOS Keychain); Discord webhook
 in GitHub Actions secrets; reminders timer secrets (webhook, read + write tokens, Discord
 bot for `done` replies) on Cloudflare via `npm run secrets` in worker-cron/.
-Folders: app/ (React PWA), api/ (Vercel price function; api/_lib = lock + proxy code),
-middleware.js (password lock), vercel.json (hosting), mcp/ (jarvis-mcp),
-jobs/ (GitHub Actions scripts), tauri/ (Mac app, menu bar), widgets/ (iPhone Scriptable
-widget), docs/spec/ (the spec), docs/mac-app.md + docs/widget-setup.md (Sahaj's guides).
-Data lives in the separate private repo jarvis-data (shapes in 00-core B3).
+Folders: see "File map" below. Data shapes: 00-core B3.
 Phase order: 0 set-up, 1 look+home+todo+habits, 2 Jarvis connection, 3 schedule,
 4 finance, 5 news, 6 map, 7 alerts, 8 Mac app+widget, 9 Roamies fork.
 When this file and a phase file disagree, the phase file wins for that phase's detail.
 
+## File map (go straight to the file; don't scan folders to find things)
+Sahaj opens `~/Developer/My AI projects.code-workspace` in Cursor. Its five sections:
+| Sidebar section | Real folder | What it is |
+|---|---|---|
+| START HERE | `~/Developer/00 Start here/` | Shortcuts (symlinks) to key .md files + `MAP.md`. Edit the real file, not a copy |
+| JARVIS DASHBOARD | `~/Developer/jarvis-dashboard/` | This repo: the app |
+| ROAMIES | `~/Developer/roamies-jarvis/` | Voice assistant, separate repo. Read its own CLAUDE.md first; notes in `docs/sahaj/` |
+| AI ASSISTANT notes | `<vault>` (path under "Vault notes") | Plans and ideas |
+| JARVIS DATA | `~/Developer/jarvis-data/` | Private data repo; the local copy can be behind GitHub |
+
+Always work in `~/Developer/jarvis-dashboard/` (the old second copies were removed 18 Dec).
+Never move or rename these folders: Roamies and the MCP settings use the exact paths.
+
+Inside this repo:
+| Looking for | Go to |
+|---|---|
+| App shell, styles | `app/src/App.tsx`, `index.css`, `main.tsx` |
+| A page | `app/src/` + `finance/`, `news/`, `map/`, `schedule/`, `todo/`, `habits/`, `settings/`, `status/` (status board, Glance), `ask/` (Ask Jarvis) |
+| Shared look and motion | `app/src/ui/` |
+| Data, sync, dates, reminders logic + tests | `app/src/lib/` (`store.ts`, `sync.ts`, `api.ts`) |
+| Jarvis vs friend's "Dashboard" | `app/src/edition.ts`, `editionCore.ts`; `docs/friend-edition.md`, `docs/friend-setup.md` |
+| Server functions, password lock, hosting | `api/` (`_lib/` = lock + proxy), `middleware.js`, `vercel.json` |
+| Scheduled jobs (prices, news, map, research) | `jobs/`, run by `.github/workflows/` |
+| Discord reminders timer | `worker-cron/` (has a stray `.git`: run git from the repo root) |
+| jarvis-mcp tools | `mcp/src/` |
+| Mac app / iPhone widget | `tauri/` / `widgets/jarvis.js` |
+| Data file formats / cross-folder tests | `schemas/` / `tests/` |
+| Spec / what's done | `docs/spec/` / `docs/BUILD_LOG.md` (last 15 lines) |
+| Product and design rules | `PRODUCT.md`, `DESIGN.md`, `docs/ui-upgrade-plan.md` |
+| What's current / old fix list | `~/Developer/00 Start here/NOW.md` / `docs/archive/` (history only) |
+| Sahaj's guides | `docs/mac-app.md`, `widget-setup.md`, `reminders-setup.md`, `deploy.md` |
+
+Skip (built or tool files): `node_modules/`, `dist/`, `target/`, `.jobs/`, `.agents/`,
+`.aider-desk/`, `.impeccable/`, `.playwright-mcp/`, `.wrangler/`.
+
+## Context upkeep (keeps every session pointed at the right files)
+- Add, move or rename a file a map lists (this file, MAP.md, Roamies CLAUDE.md)? Fix the map in the same commit.
+- End of session: update NOW.md (change lines, keep it under 40). History goes in the logs, ideas in Sahaj's wish list.
+- Stale note? Move it to `<vault>/Jarvis app/Archive/` + note its old folder in Archive's README. Never delete
+  without Sahaj's OK. `npm run context-check` lists drift (missing paths, unsaved work, old NOW.md, low disk).
+
 ## Vault notes (planning only; read one only when Sahaj asks or the spec points to it)
-Folder `~/Obsidian Vault/Personalised AI assistant project/`. docs/spec already holds
-everything needed to build, so don't open these by default (token budget).
+`<vault>` = `~/Obsidian Vault/Obsidian notes/2026-27 summer holidays/My personal AI assistant projects/`.
+In it: `NOW.md`, `Next 5 day.md` (Sahaj's own list), `Roamies/`, `Jarvis app/` (`Context/`,
+`Skills needed/`, `Archive/`). Notes 01-08 are in `Context/`, 11-12 in `Skills needed/`.
+`Archive/` (overview, Phase plans, old notes) is history: skip unless Sahaj asks; its README
+says where each note came from. docs/spec already
+holds everything needed to build, so don't open these by default (token budget).
 | Note | What it is | Use it for |
 |---|---|---|
 | CLAUDE.md | Map of the vault notes and planning rules | Planning sessions only |
 | 08 Build plan for Claude Code | Master plan; B7 = final decisions | Source of docs/spec; check if spec seems wrong |
-| Archive/ (06, 09, 10 Round questions) | Old question rounds, all folded into 08 B7/B8 | Don't read; only if Sahaj asks why a decision was made |
 | Context for my personal assistance app… | Sahaj's own wish list | Spotting new ideas (no [used] tag = new) |
 | 07 What's possible | What is/isn't possible free | Requests near those limits |
 | 01 Features and layout | Card format for Claude's work | Phase 2 cards (copy into repo then) |
 | 02 Architecture | Data repo, Actions, jarvis-mcp, Roamies hookup | Phases 2, 9 |
 | 03 Data sources | Free market/news sources, bias raters, Indian outlets | Phases 4, 5 (outlets.json) |
-| 00, 04, 05 | Old overview, image gen (paused), old phase list | Ignore unless asked |
-| 11 Add-ons / 12 Skills library / 13 Learn Claude Code | Tool setup, skill list, Sahaj's course | Tool questions only |
+| 11 Add-ons / 12 Skills library | Tool setup, skill list | Tool questions only |
 
 ## Tools (use without being asked)
 **Before starting any section, read `.claude/skills/SKILLS-INDEX.md`** (which skills,
@@ -71,6 +112,6 @@ when the task matches. Quick map:
 - Anything Sahaj must type or click goes in a numbered, click-by-click step with what he
   should see next; commands he runs start with `!`. He is never asked a technical question
   without a plain-English explanation and one recommendation.
-- Phase plans with the how: vault folder "Phase plans/" (named in the kickoff prompt only).
+- Old phase plans: `<vault>/Jarvis app/Archive/Phase plans/` (only if Sahaj names one).
 - Big tasks: plan mode first. Suggest /clear when switching to unrelated work.
 - Once app/ has a typecheck or lint script, run it after edits (only changed code).
