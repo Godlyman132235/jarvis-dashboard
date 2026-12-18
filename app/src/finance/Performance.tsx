@@ -30,9 +30,21 @@ export function RangeKeys({ value, onChange }: { value: RangeId; onChange: (r: R
 export function BoardTimes({ rows, long = false, slack = 0 }: { rows: { market: Market; asOf: string | null }[]; long?: boolean; slack?: number }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
+    // wake once a minute, just after the minute turns (was every second; the line only shows minutes)
+    let t = 0
     const tick = () => setNow((was) => (Math.floor(Date.now() / 60_000) === Math.floor(was / 60_000) ? was : Date.now()))
-    const t = window.setInterval(tick, 1000)
-    return () => window.clearInterval(t)
+    const arm = () => {
+      t = window.setTimeout(() => {
+        tick()
+        arm()
+      }, 60_000 - (Date.now() % 60_000) + 50)
+    }
+    arm()
+    document.addEventListener('visibilitychange', tick) // a window shown again catches up at once
+    return () => {
+      window.clearTimeout(t)
+      document.removeEventListener('visibilitychange', tick)
+    }
   }, [])
   const at = Math.max(now, Date.now()) // new prices can arrive between two ticks
   return (
