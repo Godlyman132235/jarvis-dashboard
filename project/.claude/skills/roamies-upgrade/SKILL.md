@@ -41,7 +41,7 @@ in plain words and give him a click-by-click test.
 - Research skills (company-research, finance-news-sentiment, unbiased-news, earnings-preview,
   thesis-tracker, catalyst-calendar) copied into `jarvis-brain/skills/`; house rules apply
   (ask summary or full report, both sides, no advice).
-- jarvis-mcp registered in `~/Roamies/Data/mcp.json` (jarvis-mcp skill).
+- jarvis-mcp registered in `~/AI-Assistant/Data/mcp.json` (jarvis-mcp skill).
 - CMC trade emails: first start each day + on request, propose lots for Sahaj to approve.
 
 ## Tests

@@ -2,7 +2,7 @@
 
 `jarvis-mcp` tools: `get_snapshot`, `list_todos`, `add_todo`, `update_todo`,
 `complete_todo`, `add_habit`, `tick_habit`, `list_requests`, `complete_request`,
-`add_card`. Register in Claude Code and `~/Roamies/Data/mcp.json`.
+`add_card`. Register in Claude Code and `~/AI-Assistant/Data/mcp.json`.
 
 **Ask Jarvis bar (B7, overrides the old thin bar):** a small floating rounded "bubble"
 search bar at the **bottom of the screen** (like the Claude iPhone widget), on both Mac
@@ -25,4 +25,4 @@ Snapshot script v1 (to-dos + habits) → `snapshot.md`.
   tools refresh `snapshot.md`.
 - Cards: `docs/spec/cards.md`, validator `mcp/src/cards.ts`.
 - Roamies picks up requests when told "Jarvis, check my requests" (skill
-  `~/Roamies/Skills/jarvis-requests`). Automatic pickup at start needs the Phase 9 fork.
+  `~/AI-Assistant/Skills/jarvis-requests`). Automatic pickup at start needs the Phase 9 fork.
