@@ -326,14 +326,24 @@ function readState(cfg) {
   try { return JSON.parse(readFileSync(stateFile(cfg), 'utf8')); } catch { return { problems: [] }; }
 }
 
+function ownerIsGone(lock) {
+  try { process.kill(Number(readFileSync(join(lock, 'pid'), 'utf8')) || process.pid, 0); return false; } catch (err) {
+    return err.code === 'ESRCH';
+  }
+}
+
 function takeLock(cfg) {
   mkdirSync(cfg.stateDir, { recursive: true });
   const lock = join(cfg.stateDir, 'lock');
   for (let i = 0; i < 2; i += 1) {
-    try { mkdirSync(lock); return () => rmSync(lock, { recursive: true, force: true }); } catch {
+    try {
+      mkdirSync(lock);
+      writeFileSync(join(lock, 'pid'), String(process.pid));
+      return () => rmSync(lock, { recursive: true, force: true });
+    } catch {
       let age = 0;
       try { age = Date.now() - statSync(lock).mtimeMs; } catch { continue; }
-      if (age < LOCK_STALE_MS) return null;
+      if (age < LOCK_STALE_MS && !ownerIsGone(lock)) return null;
       rmSync(lock, { recursive: true, force: true });
     }
   }
@@ -403,7 +413,19 @@ function hookInput() {
   try { return JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch { return {}; }
 }
 
-function main(argv) {
+// Runs the backup as its own process, so closing Claude straight after a reply does not cut it off.
+// Claude stops every process it started, children included, so a shell starts the worker in the
+// background and exits at once: the worker then belongs to macOS (`set -m` also gives it its own process group). Its pid comes back to wait on.
+function startWorker() {
+  const out = execFileSync('/bin/sh', ['-c', 'set -m; "$0" "$1" --worker >/dev/null 2>&1 </dev/null & echo $!',
+    process.execPath, fileURLToPath(import.meta.url)], { encoding: 'utf8' });
+  return Number(out);
+}
+
+const isRunning = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+async function main(argv) {
   const cfg = defaultConfig();
   const mode = argv[0];
   if (mode === '--start' || mode === '--hook') {
@@ -415,10 +437,14 @@ function main(argv) {
       if (note) console.log(note);
       return;
     }
-    const result = backupAll(cfg);
-    if (result && result.fresh.length) console.log(JSON.stringify({ systemMessage: problemNote(result.fresh) }));
+    const before = readState(cfg).problems;
+    const pid = startWorker();
+    while (isRunning(pid)) await pause(500);
+    const fresh = readState(cfg).problems.filter((p) => !before.includes(p));
+    if (fresh.length) console.log(JSON.stringify({ systemMessage: problemNote(fresh) }));
     return;
   }
+  if (mode === '--worker') { backupAll(cfg); return; }
   if (mode === '--now') {
     const result = backupAll(cfg);
     if (!result) { console.log('Another backup is already running.'); return; }
@@ -443,8 +469,8 @@ function isMain() {
 
 if (isMain()) {
   const hook = ['--hook', '--start'].includes(process.argv[2]);
-  try { main(process.argv.slice(2)); } catch (err) {
+  main(process.argv.slice(2)).catch((err) => {
     console.error(`github-backup: ${err.message}`);
     process.exitCode = hook ? 0 : 1;
-  }
+  });
 }
