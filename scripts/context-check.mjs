@@ -18,13 +18,14 @@ const MAX_START_WARNINGS = 12;
 // Each repo's own "what happened" log (checked against its newest commit).
 const BUILD_LOGS = {
   'jarvis-dashboard': 'docs/BUILD_LOG.md',
-  'roamies-jarvis': 'docs/sahaj/06-change-log.md',
+  'roamies-jarvis': 'docs/sahaj/plan/LOG.md',
 };
 
 // Built or tool folders that CLAUDE.md tells Claude to skip; they may not exist.
 const IGNORED_TOP = new Set([
   'node_modules', 'dist', 'target', 'build', '.jobs', '.agents', '.aider-desk', '.impeccable',
   '.playwright-mcp', '.wrangler', '.git', '.vercel', '.next',
+  'backup', // GitHub backup branch names, not folders
 ]);
 const FILE_EXT = /\.(md|ts|tsx|js|mjs|cjs|json|css|yml|yaml|txt|sh|html)$/i;
 

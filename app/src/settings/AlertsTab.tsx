@@ -240,7 +240,7 @@ function Status() {
           }}
         >
           <label className="grid gap-1.5">
-            <span className="text-[12px] text-mute">Reminders timer address (ends in /health; see docs/reminders-setup.md)</span>
+            <span className="text-[12px] text-mute">Reminders timer address (ends in /health; see docs/archive/reminders-setup.md)</span>
             <input className="field num text-[13px]" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="https://jarvis-reminders.your-name.workers.dev/health" inputMode="url" autoComplete="off" />
           </label>
           <div className="flex gap-2">

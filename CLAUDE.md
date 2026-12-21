@@ -38,18 +38,19 @@ Inside this repo:
 | A page | `app/src/` + `finance/`, `news/`, `map/`, `schedule/`, `todo/`, `habits/`, `settings/`, `status/` (status board, Glance), `ask/` (Ask Jarvis) |
 | Shared look and motion | `app/src/ui/` |
 | Data, sync, dates, reminders logic + tests | `app/src/lib/` (`store.ts`, `sync.ts`, `api.ts`) |
-| Jarvis vs friend's "Dashboard" | `app/src/edition.ts`, `editionCore.ts`; `docs/friend-edition.md`, `docs/friend-setup.md` |
+| Jarvis vs friend's "Dashboard" | `app/src/edition.ts`, `editionCore.ts`; `docs/friend-edition.md`, `docs/archive/friend-setup.md` |
 | Server functions, password lock, hosting | `api/` (`_lib/` = lock + proxy), `middleware.js`, `vercel.json` |
 | Scheduled jobs (prices, news, map, research, insider trades) | `jobs/`, run by `.github/workflows/` |
 | Discord reminders timer | `worker-cron/` (has a stray `.git`: run git from the repo root) |
 | jarvis-mcp tools | `mcp/src/` |
 | Mac app / iPhone widget | `tauri/` / `widgets/jarvis.js` |
 | Hooks: delete guard, NOW.md check, GitHub backup | `scripts/` |
+| Personal AI assistant plan (Roamies + Jarvis steps) | `~/Developer/roamies-jarvis/docs/sahaj/plan/LOG.md` first |
 | Data file formats / cross-folder tests | `schemas/` / `tests/` |
 | Spec / what's done | `docs/spec/` / `docs/BUILD_LOG.md` (last 15 lines) |
-| Product and design rules | `PRODUCT.md`, `DESIGN.md`, `docs/ui-upgrade-plan.md` |
+| Product and design rules | `PRODUCT.md`, `DESIGN.md`, `docs/archive/ui-upgrade-plan.md` |
 | What's current / old fix list | `~/Developer/00 Start here/NOW.md` / `docs/archive/` (history only) |
-| Sahaj's guides | `docs/mac-app.md`, `widget-setup.md`, `reminders-setup.md`, `deploy.md` |
+| Sahaj's guides | `docs/mac-app.md`, `widget-setup.md`, `archive/reminders-setup.md`, `deploy.md` |
 
 Skip (built or tool files): `node_modules/`, `dist/`, `target/`, `.jobs/`, `.agents/`,
 `.aider-desk/`, `.impeccable/`, `.playwright-mcp/`, `.wrangler/`.
