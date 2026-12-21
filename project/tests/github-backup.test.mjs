@@ -192,6 +192,14 @@ test('a second backup steps aside while one is running', (t) => {
   assert.equal(backupAll(cfg), null);
 });
 
+test('a lock left by a backup that was cut off is cleared', (t) => {
+  const { cfg } = setup(t);
+  const gone = Number(execFileSync(process.execPath, ['-p', 'process.pid'], { encoding: 'utf8' }));
+  mkdirSync(join(cfg.stateDir, 'lock'), { recursive: true });
+  writeFileSync(join(cfg.stateDir, 'lock', 'pid'), String(gone));
+  assert.deepEqual(backupAll(cfg).problems, []);
+});
+
 test('secret spotting', () => {
   assert.deepEqual(findSecrets(FAKE_KEY), ['GitHub token']);
   assert.deepEqual(findSecrets(FAKE_KEY, `old ${FAKE_KEY}`), []);
