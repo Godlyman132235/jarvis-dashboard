@@ -43,3 +43,11 @@ terms `{id, name, start, end}`. `reminders/queue.json` comes with step 7d.
 `every` (15, 30 or 60, or null) = ping again every N minutes until the task is done. Any other shape is
 refused (for example `{time, before}` together, `every: 10`). `habits.habits` `remindAt` may now be `null`
 (no reminder) and gains optional `remindEvery` (15, 30, 60 or null).
+
+**Insider trades (written by `jobs/insiders.ts`, all optional until the first run):** `market.insiders.companies`
+(`market/insiders/companies.json`: SEC Form 4 open-market buys and sales, whole US market, one row per person, stock,
+side and day) and `market.insiders.politicians` (`market/insiders/politicians.json`: US House members' reports, each
+trade an amount range `min`/`max`, never one dollar figure). Both are market-wide, never filtered by holdings, and shared
+with the friend's Dashboard. `market.insiders.state` (`market/insiders/state.json`: `built` + `seen`, filing day to the
+accession numbers already opened) is the job's own bookkeeping and is never shared. Money and share counts are `null` or
+above 0 (0 is refused); the TypeScript shapes are in `app/src/finance/insiders.ts`.

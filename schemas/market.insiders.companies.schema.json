@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "market.insiders.companies",
+  "title": "market/insiders/companies.json — company insiders' open-market buys and sales across the whole US market, from SEC Form 4 (written by jobs/insiders.ts; shared, never filtered by anyone's holdings)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["built", "source", "from", "unread", "note", "trades"],
+  "properties": {
+    "built": { "type": "string", "format": "date-time" },
+    "source": { "type": "string", "minLength": 1, "description": "where the reports come from, in plain words" },
+    "from": { "type": "string", "format": "date", "description": "first filing day covered" },
+    "unread": { "type": "integer", "minimum": 0, "description": "reports SEC listed that could not be read (tried again next run)" },
+    "note": { "type": ["string", "null"], "description": "last problem, in plain words" },
+    "trades": {
+      "type": "array",
+      "description": "newest filing first",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["acc", "cik", "ticker", "company", "who", "role", "group", "side", "date", "filed", "shares", "price", "value"],
+        "properties": {
+          "acc": { "type": "string", "pattern": "^\\d{10}-\\d{2}-\\d{6}$", "description": "SEC accession number, e.g. 0001696841-26-000022" },
+          "cik": { "type": "integer", "minimum": 1, "description": "the company's SEC number" },
+          "ticker": { "type": ["string", "null"], "pattern": "^[A-Z][A-Z0-9]{0,5}(-[A-Z0-9]{1,3})?$" },
+          "company": { "type": ["string", "null"] },
+          "who": { "type": "string", "minLength": 1, "description": "the insider's name as filed" },
+          "role": { "type": ["string", "null"], "description": "e.g. Chief Executive Officer, Director" },
+          "group": { "enum": ["ceo", "exec", "director", "owner", "other"] },
+          "side": { "enum": ["buy", "sell"] },
+          "date": { "type": "string", "format": "date", "description": "day of the trade" },
+          "filed": { "type": "string", "format": "date", "description": "day the report was filed" },
+          "shares": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+          "price": { "type": ["number", "null"], "exclusiveMinimum": 0, "description": "average price per share, US$" },
+          "value": { "type": ["number", "null"], "exclusiveMinimum": 0, "description": "US$, only when every line of the trade had shares and a price" }
+        }
+      }
+    }
+  }
+}

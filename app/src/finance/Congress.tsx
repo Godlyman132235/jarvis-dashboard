@@ -1,5 +1,5 @@
 // Politicians' trades: US House members' periodic transaction reports, from the House Clerk.
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { apiUrl } from '../lib/api'
 import { todayPerth } from '../lib/dates'
 import { asOfLabel } from '../lib/market'
@@ -119,6 +119,8 @@ function Trades({ f }: { f: Filing }) {
   )
 }
 
+const Bare = ({ children, label }: { children: ReactNode; label?: string }) => <div role="group" aria-label={label}>{children}</div>
+
 function useHouse(): (State & { stale?: boolean }) | null {
   const [s, setS] = useState<(State & { stale?: boolean }) | null>(() => {
     if (memo) return memo
@@ -149,7 +151,9 @@ function useHouse(): (State & { stale?: boolean }) | null {
   return s
 }
 
-export default function Congress(_: { onOpen: (s: string) => void }) {
+/** The House's own report list. `bare` = shown inside the Insider trades box (Politicians → Reports and PDFs). */
+export default function Congress({ bare = false }: { bare?: boolean }) {
+  const Frame = bare ? Bare : Box
   const s = useHouse()
   const [q, setQ] = useState('')
   const [n, setN] = useState(8)
@@ -168,8 +172,8 @@ export default function Congress(_: { onOpen: (s: string) => void }) {
   const active = useMemo(() => (s && 'filings' in s ? mostActive(s.filings, todayPerth()).slice(0, 8) : []), [s])
 
   return (
-    <Box label="Politicians’ trades">
-      <Head title="Politicians’ trades · US House" source={s && 'filings' in s ? `House Clerk financial disclosures · fetched ${asOfLabel(s.at)}${s.stale ? ' (stale)' : ''}` : 'House Clerk financial disclosures'}>
+    <Frame label="Politicians’ reports">
+      <Head title="Politicians’ reports · US House" source={s && 'filings' in s ? `House Clerk financial disclosures · fetched ${asOfLabel(s.at)}${s.stale ? ' (stale)' : ''}` : 'House Clerk financial disclosures'}>
         <input className="field num h-7! w-48! py-0! text-[12px]" placeholder="Find a member or state…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a member or state" />
       </Head>
       {!s ? (
@@ -238,9 +242,7 @@ export default function Congress(_: { onOpen: (s: string) => void }) {
       <div className="space-y-1 border-t border-rule px-3 py-2 text-[11px] text-faint">
         <p className="m-0">House members must report each trade over US$1,000 within 45 days. Amounts are only given as ranges (like $1,001–$15,000), so any “portfolio growth” can only be an estimate from those ranges.</p>
         <p className="m-0">Open “Show trades” to read a report’s ticker, buy/sell, date and amount range straight from its PDF; a line that can’t be read says so, and the PDF link is always the source.</p>
-        <p className="m-0">[NO DATA: Senate reports sit behind a terms page on efdsearch.senate.gov] · [NO DATA: Australian MPs don’t disclose trades; their register lists shareholdings only]</p>
-        <p className="m-0">Research only. Not financial advice.</p>
       </div>
-    </Box>
+    </Frame>
   )
 }

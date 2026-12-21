@@ -1,7 +1,11 @@
 // Read-only feed link for the friend's Dashboard (docs/friend-edition.md). It hands over a fixed list
 // of shared, non-personal files from Sahaj's jarvis-data, written by plain-code jobs:
 //   news/stories.json, news/outlets.json, news/meta.json, map/meta.json, map/layers/<id>.geojson
+//   market/insiders/companies.json, market/insiders/politicians.json
 // (cleaned by scrub() below)
+// The two insider files are market-wide (every US company's insiders, every House member's report) and are
+// never filtered by Sahaj's holdings or watchlist, so they say nothing about him; scrub() leaves them as written.
+// market/insiders/state.json (the job's own bookkeeping) is NOT shared.
 // and NOTHING else: never to-dos, habits, schedule, holdings, watchlist, asks, alerts, reminders,
 // the widget file, or Claude's summaries. Also never research/stocks.json: it has one entry for each
 // stock Sahaj holds or watches, and story `tickers` are tagged from those same lists (his app re-tags
@@ -11,7 +15,7 @@
 // browser and never appears in an answer. Sahaj's own project sets no FEEDS_TOKEN, so there it is off.
 // The password lock (middleware.js) runs before this, like every /api path.
 
-const EXACT = new Set(['news/stories.json', 'news/outlets.json', 'news/meta.json', 'map/meta.json'])
+const EXACT = new Set(['news/stories.json', 'news/outlets.json', 'news/meta.json', 'map/meta.json', 'market/insiders/companies.json', 'market/insiders/politicians.json'])
 const LAYER = /^map\/layers\/[a-z0-9-]{1,40}\.geojson$/
 const REPO = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/
 const DEFAULT_REPO = 'Godlyman132235/jarvis-data'

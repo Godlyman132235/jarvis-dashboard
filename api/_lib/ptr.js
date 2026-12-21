@@ -1,4 +1,4 @@
-// US House periodic transaction report (PTR) reader: GET /api/house/ptr?year=YYYY&doc=NNNNNNNN
+// US House periodic transaction report (PTR) reader: GET /api/house/ptr?year=YYYY&doc=NNNNNNNN (7 digits = a paper report)
 // Fetches ONE fixed-shape URL on the House Clerk's site, reads the text out of the PDF with
 // Mozilla's pdf.js (no worker thread, no eval, no fonts), and returns the trades (houseTrades.js).
 // Plain code, no model. Used by the Vercel function api/house/ptr.js and the Mac helper.
@@ -25,7 +25,7 @@ export function validatePtr(year, doc, now = new Date()) {
   if (!/^\d{4}$/.test(year ?? '')) return { error: 'bad year' }
   const y = Number(year)
   if (y < 2008 || y > now.getUTCFullYear() + 1) return { error: 'bad year' }
-  if (!/^\d{8,9}$/.test(doc ?? '')) return { error: 'bad doc id' }
+  if (!/^\d{7,9}$/.test(doc ?? '')) return { error: 'bad doc id' }
   return { year: y, doc }
 }
 

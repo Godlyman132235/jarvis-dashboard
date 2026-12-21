@@ -3,7 +3,7 @@ export const SYMBOL: RegExp
 export function handle(request: Request): Promise<Response>
 export function clearCache(): void
 export function normaliseChart(raw: unknown, symbol: string, now?: number): unknown
-export function parseForm4(xml: string): unknown[]
+export { parseForm4 } from './form4.js'
 export function slimFilings(sub: unknown, cik: string): unknown[]
 export function slimFacts(raw: unknown): unknown
 export const CONCEPTS: Record<string, string[]>

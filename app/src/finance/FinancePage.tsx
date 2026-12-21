@@ -1,5 +1,5 @@
 // The Portfolio full page: a calm Bloomberg-style terminal. Moving stock ticker, command bar ("/" to
-// jump to any ticker), benchmark chart, holdings, watchlist, Congress trades; a ticker opens its stock page.
+// jump to any ticker), benchmark chart, holdings, watchlist, insider trades; a ticker opens its stock page.
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import top20Seed from '../../../jobs/top20-seed.json'
 import { apiUrl } from '../lib/api'
@@ -16,7 +16,7 @@ import { Watchlist } from './Watchlist'
 import { usePopupOpen } from '../ui/popup'
 const StockPage = lazy(() => import('./StockPage'))
 const PrivatePage = lazy(() => import('./PrivatePage'))
-const Congress = lazy(() => import('./Congress'))
+const InsiderTrades = lazy(() => import('./InsiderTrades'))
 
 const TOP20: Hit[] = top20Seed.map((t) => ({ symbol: t.ticker, name: t.name }))
 const TICKER = /^[A-Z0-9.^=-]{1,12}$/
@@ -323,7 +323,7 @@ export default function FinancePage({ onSettings }: { onSettings: () => void }) 
           </div>
           <Watchlist onOpen={setStock} />
           <Suspense fallback={null}>
-            <Congress onOpen={setStock} />
+            <InsiderTrades onOpen={setStock} />
           </Suspense>
         </>
       )}

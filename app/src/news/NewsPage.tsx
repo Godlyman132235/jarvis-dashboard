@@ -2,7 +2,7 @@
 // Geopolitics, Economy & markets, My stocks. Finance news on the home screen follows the
 // portfolio chart: click a line and it filters to that ticker.
 import { motion } from 'motion/react'
-import { useId, useMemo, useState } from 'react'
+import { lazy, Suspense, useId, useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Outlet, Story } from './core'
 import { pickTicker, useNews, usePickedTicker } from './data'
@@ -13,6 +13,7 @@ import { IS_JARVIS } from '../edition'
 import { showPending, useFreshWaiting } from './hold'
 import { mixChina } from './china'
 
+const InsiderList = lazy(() => import('../finance/InsiderTrades').then((m) => ({ default: m.InsiderList })))
 
 export const SECTIONS = [
   { id: 'IN', label: 'India' },
@@ -172,7 +173,9 @@ export function WorldNewsPanel() {
 }
 
 /** Home: finance & economy news, filtered to holdings / watchlist / economy, and to the picked chart line. */
-export function FinanceNewsPanel() {
+export function FinanceNewsPanel({ onStock }: { onStock?: () => void }) {
+  const [view, setView] = useState<'news' | 'insiders'>('news')
+  const tabs = useId()
   const { stories, outlets } = useNews()
   const mine = useMine()
   const picked = usePickedTicker()
@@ -185,20 +188,37 @@ export function FinanceNewsPanel() {
   }, [stories, mine, picked])
   return (
     <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">
+      {onStock && (
+        <div className="flex items-center gap-1 pb-1" role="tablist" aria-label="News or insider trades">
+          {([['news', 'News'], ['insiders', 'Insider trades']] as const).map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={view === id} onClick={() => setView(id)}
+              className={`relative isolate shrink-0 rounded-full px-2 py-0.5 text-[12px] pointer-coarse:py-1.5 ${view === id ? 'text-ink' : 'text-mute hover:text-ink'}`}>
+              {view === id && <motion.span layoutId={`fin-view-${tabs}`} className="absolute inset-0 -z-10 rounded-full border border-arc/40 bg-arc/[0.1]" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {picked && (
         <div className="flex items-center gap-2 pb-1 text-[12px] text-mute">
-          Showing news about <span className="num rounded-full border border-arc/50 px-2 text-arc-hot">{picked.replace(/\.AX$/, '')}</span>
+          Showing {view === 'news' ? 'news about' : 'insider trades in'} <span className="num rounded-full border border-arc/50 px-2 text-arc-hot">{picked.replace(/\.AX$/, '')}</span>
           <button className="text-faint underline-offset-2 hover:text-ink hover:underline" onClick={() => pickTicker(null)}>Show all</button>
         </div>
       )}
-      <div data-news-list className="scroll-quiet min-h-0 flex-1 divide-y divide-rule/70 overflow-y-auto">
-        {list.map((s) => <StoryCard key={s.id} story={s} outlets={outlets} onOpen={openStory} compact />)}
-        {!list.length && <p className="empty m-0 py-4">{picked ? `No news about ${picked} in the last two days.` : 'No finance news in the last two days.'}</p>}
-      </div>
-      <div className="flex items-baseline justify-between gap-2 border-t border-rule/70 pt-1.5">
-        <Status offer />
-        <span className="text-[10.5px] text-faint">Research only. Not financial advice.</span>
-      </div>
+      {view === 'insiders' && onStock ? (
+        <Suspense fallback={<p className="empty m-0 py-4">Loading insider trades…</p>}><InsiderList picked={picked} onOpen={onStock} /></Suspense>
+      ) : (
+        <>
+          <div data-news-list className="scroll-quiet min-h-0 flex-1 divide-y divide-rule/70 overflow-y-auto">
+            {list.map((s) => <StoryCard key={s.id} story={s} outlets={outlets} onOpen={openStory} compact />)}
+            {!list.length && <p className="empty m-0 py-4">{picked ? `No news about ${picked} in the last two days.` : 'No finance news in the last two days.'}</p>}
+          </div>
+          <div className="flex items-baseline justify-between gap-2 border-t border-rule/70 pt-1.5">
+            <Status offer />
+            <span className="text-[10.5px] text-faint">Research only. Not financial advice.</span>
+          </div>
+        </>
+      )}
     </div>
   )
 }

@@ -20,20 +20,9 @@ import { useNews } from '../news/data'
 import { INDUSTRIES } from '../lib/watchlist'
 import { extendedFor, extendedQuote, lineMarket, session } from './session'
 import { ShowAllButton, useShowAll } from './ShowAll'
-
-interface InsiderRow {
-  owner: string | null
-  role: string | null
-  date: string | null
-  code: string | null
-  acquired: boolean
-  shares: number | null
-  price: number | null
-  after: number | null
-  filed: string
-  url: string
-}
-const CODE: Record<string, string> = { P: 'Buy (open market)', S: 'Sale (open market)', A: 'Award / grant', M: 'Option exercise', F: 'Tax withholding', G: 'Gift', D: 'Returned to company', C: 'Conversion', X: 'Option exercise' }
+import { filterRows, stockRows, type Group, type LiveRow } from './insiders'
+import { GroupTabs, InsiderGaps, InsiderTable } from './InsiderTrades'
+import { useInsiders } from './useInsiders'
 
 const isUS = (s: string) => !/\.[A-Z]{1,3}$/.test(s) && !s.startsWith('^') && !s.includes('=')
 const usd = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `US$${compact(v)}`)
@@ -71,7 +60,7 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
   const sixMonth = useApi<{ points: { t: number; c: number; v: number | null }[] }>(`/api/chart?s=${encodeURIComponent(symbol)}&range=6mo`, 15 * 60_000)
   const fiveYear = useApi<{ points: { t: number; c: number }[] }>(isUS(symbol) ? `/api/chart?s=${encodeURIComponent(symbol)}&range=5y` : null, 60 * 60_000)
   const co = useApi<Company>(isUS(symbol) ? `/api/sec/company?ticker=${encodeURIComponent(symbol)}` : null, 6 * 3600_000)
-  const ins = useApi<{ rows: InsiderRow[]; asOf: string }>(isUS(symbol) ? `/api/sec/insiders?ticker=${encodeURIComponent(symbol)}` : null, 6 * 3600_000)
+  const ins = useApi<{ rows: LiveRow[]; cik?: number; read?: number; unread?: number; asOf: string }>(isUS(symbol) ? `/api/sec/insiders?ticker=${encodeURIComponent(symbol)}` : null, 6 * 3600_000)
   const lots = useStore((s) => s.lots).filter((l) => l.ticker.toUpperCase() === symbol)
   const h = useHoldings()
   const myRows = h.rows.filter((r) => r.lot.ticker.toUpperCase() === symbol)
@@ -112,12 +101,18 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
     }).reverse()
   }, [facts])
   const insiders = ins.data?.rows ?? []
-  const insiderRows = useShowAll(insiders, 8, symbol)
+  // politicians + company insiders: the live SEC list, plus the shared lists the Portfolio page shows
+  const shared = useInsiders()
+  const [who, setWho] = useState<Group | 'all'>('all')
+  const cik = ins.data?.cik ?? (co.data ? Number(co.data.cik) : null)
+  const traders = useMemo(() => (isUS(symbol) ? stockRows({ ticker: symbol, cik, live: ins.data?.rows ?? [], company: shared.company.rows, politicians: shared.politicians.rows }) : []), [symbol, cik, ins.data, shared.company.rows, shared.politicians.rows])
+  const picked = useMemo(() => filterRows(traders, { group: who, side: 'all', q: '', only: null }), [traders, who])
+  const insiderRows = useShowAll(picked, 8, `${symbol}|${who}`)
   const filingRows = useShowAll((co.data?.filings ?? []).filter((f) => f.form !== '4').slice(0, 14), 8, symbol)
   const open = insiders.filter((r) => r.code === 'P' || r.code === 'S')
   const buys = open.filter((r) => r.code === 'P')
   const sells = open.filter((r) => r.code === 'S')
-  const value = (rs: InsiderRow[]) => rs.reduce((s, r) => s + (r.shares && r.price ? r.shares * r.price : 0), 0)
+  const value = (rs: LiveRow[]) => rs.reduce((s, r) => s + (r.shares && r.price ? r.shares * r.price : 0), 0)
   const secWhy = isUS(symbol) ? co.error ?? null : symbol.endsWith('.AX') ? 'not available free for ASX' : 'not an SEC filer'
   const sec = (fresh: ReactNode) => (facts ? fresh : co.loading ? <span className="ghost inline-block h-3 w-24" /> : <NoData reason={secWhy ?? 'no SEC data'} />)
   const asOfSec = co.data ? `SEC EDGAR · fetched ${asOfLabel(co.data.asOf)}` : undefined
@@ -364,32 +359,29 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
 
         {/* insiders */}
         <Box label="Insider trades">
-          <Head title="Insider trades · last 15 Form 4 filings" source={ins.data ? `SEC Form 4 · fetched ${asOfLabel(ins.data.asOf)}` : 'SEC Form 4'} />
-          {insiders.length ? (
+          <Head title="Insider trades · politicians and company insiders" source={`SEC Form 4 + US House Clerk${ins.data ? ` · fetched ${asOfLabel(ins.data.asOf)}` : ''}`} />
+          {traders.length ? (
             <>
-              <p className="m-0 border-b border-rule px-3 py-1.5 text-[11.5px] text-mute">
-                Open-market: <span className="text-up">{buys.length} buys{value(buys) ? ` (US$${compact(value(buys))})` : ''}</span> · <span className="text-down">{sells.length} sales{value(sells) ? ` (US$${compact(value(sells))})` : ''}</span>. Awards and tax withholding are not trades by choice.
-              </p>
-              <div className="scroll-quiet overflow-x-auto">
-                <table className="num w-full min-w-[520px] border-collapse text-[12px]">
-                  <thead className="bg-[#08111a]"><tr className="border-b border-rule text-[10.5px] text-faint">{['Date', 'Insider', 'Type', 'Shares', 'Price', 'Held after'].map((x, i) => <th key={x} scope="col" className={`px-2 py-1.5 font-medium ${i < 3 ? 'text-left' : 'text-right'} ${i === 0 ? 'pl-3' : ''}`}>{x}</th>)}</tr></thead>
-                  <tbody>
-                    {insiderRows.shown.map((r, i) => (
-                      <tr key={i} className="border-b border-rule/50 hover:bg-white/[0.03]">
-                        <td className="py-1 pl-3 text-left text-mute"><a href={r.url} target="_blank" rel="noreferrer" className="hover:text-ink">{r.date}</a></td>
-                        <td className="max-w-[160px] truncate px-2 text-left font-sans" title={r.role ?? undefined}>{r.owner}<span className="text-faint">{r.role ? ` · ${r.role}` : ''}</span></td>
-                        <td className={`px-2 text-left font-sans ${r.code === 'P' ? 'text-up' : r.code === 'S' ? 'text-down' : 'text-mute'}`}>{r.code === 'P' ? '▲ ' : r.code === 'S' ? '▼ ' : ''}{CODE[r.code ?? ''] ?? r.code}</td>
-                        <td className="px-2 text-right">{r.shares !== null ? full(r.shares) : '—'}</td>
-                        <td className="px-2 text-right">{r.price !== null ? num(r.price) : '—'}</td>
-                        <td className="pr-3 pl-2 text-right text-mute">{r.after !== null ? compact(r.after) : '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="space-y-1.5 border-b border-rule px-3 py-1.5 text-[11.5px] text-mute">
+                <GroupTabs rows={traders} value={who} onChange={setWho} />
+                {ins.data && (
+                  <p className="m-0">
+                    Company insiders, last {ins.data.read ?? 15} reports, open market: <span className="text-up">{buys.length} buys{value(buys) ? ` (US$${compact(value(buys))})` : ''}</span> · <span className="text-down">{sells.length} sales{value(sells) ? ` (US$${compact(value(sells))})` : ''}</span>. Awards and tax withholding are not trades by choice.
+                  </p>
+                )}
               </div>
+              {picked.length ? <InsiderTable rows={insiderRows.shown} held /> : <p className="m-0 px-3 py-3 text-[13px] text-faint">Nobody in this group has reported a trade here.</p>}
               <ShowAllButton list={insiderRows} />
             </>
-          ) : <div className="p-3">{isUS(symbol) ? (ins.loading ? <span className="ghost inline-block h-3 w-32" /> : <NoData reason={ins.error ?? 'no Form 4 filings'} />) : <NoData reason={secWhy ?? 'not an SEC filer'} />}</div>}
+          ) : <div className="p-3">{!isUS(symbol) ? <NoData reason={secWhy ?? 'not an SEC filer'} /> : ins.loading || shared.loading ? <span className="ghost inline-block h-3 w-32" /> : <NoData reason={ins.error ?? 'no insider or politician trades on file'} />}</div>}
+          {isUS(symbol) && (
+            <div className="space-y-1 border-t border-rule px-3 py-2 text-[11px] text-faint">
+              {traders.length > 0 && ins.error && <p className="m-0">[NO DATA: live SEC reports: {ins.error}]</p>}
+              {!!ins.data?.unread && <p className="m-0">[NO DATA: {ins.data.unread} of the last {ins.data.unread + (ins.data.read ?? 0)} SEC reports could not be read just now]</p>}
+              <InsiderGaps s={shared} group="politician" />
+              <p className="m-0">Politicians: US House members, last 12 months, as dollar ranges. No US Senate data.</p>
+            </div>
+          )}
           <p className="m-0 border-t border-rule px-3 py-2 text-[11px] text-faint">[NO DATA: top institutional holders (13F) need a scheduled filings job, not built yet]</p>
         </Box>
       </div>

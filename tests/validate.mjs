@@ -44,6 +44,9 @@ export const MAP = [
   { dir:  'map/layers',               schema: 'map.layer', optional: true },
   { file: 'map/meta.json',            schema: 'map.meta', optional: true },
   { file: 'research/stocks.json',     schema: 'research.stocks', optional: true }, // daily research job (Step 6)
+  { file: 'market/insiders/companies.json',   schema: 'market.insiders.companies', optional: true },   // insiders job: company insiders (SEC Form 4)
+  { file: 'market/insiders/politicians.json', schema: 'market.insiders.politicians', optional: true }, // insiders job: US House members' trades
+  { file: 'market/insiders/state.json',       schema: 'market.insiders.state', optional: true },       // insiders job: reports already opened
   { dir:  'requests',                 schema: 'requests.request' },
 ]
 
