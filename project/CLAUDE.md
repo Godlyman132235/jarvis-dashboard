@@ -40,7 +40,7 @@ Inside this repo:
 | Data, sync, dates, reminders logic + tests | `app/src/lib/` (`store.ts`, `sync.ts`, `api.ts`) |
 | Jarvis vs friend's "Dashboard" | `app/src/edition.ts`, `editionCore.ts`; `docs/friend-edition.md`, `docs/friend-setup.md` |
 | Server functions, password lock, hosting | `api/` (`_lib/` = lock + proxy), `middleware.js`, `vercel.json` |
-| Scheduled jobs (prices, news, map, research) | `jobs/`, run by `.github/workflows/` |
+| Scheduled jobs (prices, news, map, research, insider trades) | `jobs/`, run by `.github/workflows/` |
 | Discord reminders timer | `worker-cron/` (has a stray `.git`: run git from the repo root) |
 | jarvis-mcp tools | `mcp/src/` |
 | Mac app / iPhone widget | `tauri/` / `widgets/jarvis.js` |

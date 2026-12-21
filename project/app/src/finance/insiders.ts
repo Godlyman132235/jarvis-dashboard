@@ -218,6 +218,13 @@ export function politicianRows(file: Pick<PoliticianFile, 'reports'> | null): Ro
   )
 }
 
+/** "US$500,001 – US$1,000,000" → "$500K–$1M", for one-line rows (the full range is in the tooltip). */
+export const shortAmount = (amount: string): string =>
+  amount.replace(/US\$([\d,]+)/g, (_, n: string) => {
+    const v = Number(n.replace(/,/g, ''))
+    return v >= 1e6 ? `$${+(v / 1e6).toFixed(1)}M` : v >= 1000 ? `$${Math.round(v / 1000)}K` : `$${v}`
+  }).replace(' – ', '–')
+
 /** "…/000169684126000022/x.xml" → "0001696841-26-000022" */
 export function accOf(url: string): string | null {
   const m = /\/(\d{10})(\d{2})(\d{6})\//.exec(url)

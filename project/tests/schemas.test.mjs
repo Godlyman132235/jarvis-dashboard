@@ -362,7 +362,7 @@ const CASES = {
       { ...PR, doc: '200345678', trades: [
         { ...PT, type: 'partial_sell', owner: 'SP', min: 15001, max: 50000 },
         { ...PT, type: 'exchange', owner: 'JT', kind: 'OP', note: 'options' },
-        { ticker: null, cik: null, asset: null, kind: null, type: null, date: null, min: null, max: null, owner: null, note: 'unreadable line' },
+        { ticker: null, cik: null, asset: null, kind: null, type: null, date: null, min: null, max: null, owner: null, note: 'unreadable line', amended: false },
         { ...PT, type: 'sell', owner: 'DC', min: 50000001, max: null },
         { ...PT, min: 0, max: 0 },
       ] },

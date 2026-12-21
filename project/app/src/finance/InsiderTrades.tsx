@@ -2,7 +2,7 @@
 // places with the same rows (insiders.ts): the Portfolio page, the home card (compact) and each stock page.
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { asOfLabel, compact, full, num } from '../lib/market'
-import { filterRows, GROUPS, groupCounts, groupOne, type Filter, type Group, type Row } from './insiders'
+import { filterRows, GROUPS, groupCounts, groupOne, shortAmount, type Filter, type Group, type Row } from './insiders'
 import { Box, Head, NoData } from './ui'
 import { stockNext } from './data'
 import { useInsiders, useMyTickers } from './useInsiders'
@@ -35,7 +35,7 @@ export function GroupTabs({ rows, value, onChange }: { rows: Row[]; value: Tab; 
 
 /** The size of a trade in words: exact dollars, a politician's range, or why there is none. */
 function Size({ r, short = false }: { r: Row; short?: boolean }) {
-  if (r.amount) return <span title="Politicians report a range, not an exact amount">{short ? r.amount.replace(/US\$|,000\b/g, (x) => (x === 'US$' ? '$' : 'k')) : r.amount}</span>
+  if (r.amount) return <span title="Politicians report a range, not an exact amount">{short ? shortAmount(r.amount) : r.amount}</span>
   if (r.value !== null) return <span title={`US$${full(Math.round(r.value))}`}>US${compact(r.value)}</span>
   if (r.group === 'politician') return <NoData reason="amount unreadable" />
   return short ? <span className="text-faint">{r.shares !== null ? `${compact(r.shares)} shares` : '—'}</span> : <span className="text-faint" title="The report gives no price for this line">—</span>
@@ -65,7 +65,7 @@ export function InsiderTable({ rows, onOpen, held = false }: { rows: Row[]; onOp
               <td className="py-1 pl-3 text-left whitespace-nowrap"><a href={r.url} target="_blank" rel="noreferrer" className="text-mute underline-offset-2 hover:text-arc-hot hover:underline" title="Open the official report">{r.filed}</a></td>
               {onOpen && (
                 <td className="max-w-[200px] px-2 text-left">
-                  {r.ticker ? <button className="text-arc-hot hover:underline" onClick={() => onOpen(r.ticker!)} aria-label={`Open ${r.ticker}`}>{r.ticker}</button> : <NoData reason="no ticker in report" />}
+                  {r.ticker ? <button className="text-arc-hot hover:underline" onClick={() => onOpen(r.ticker!)} aria-label={`Open ${r.ticker}`}>{r.ticker}</button> : !r.company && <NoData reason="no stock name in report" />}
                   {r.company && <span className="block truncate font-sans text-[11px] text-faint" title={r.company}>{r.company}</span>}
                 </td>
               )}
@@ -103,7 +103,7 @@ export function InsiderGaps({ s, group = 'all' }: { s: ReturnType<typeof useInsi
     if (p.file?.note) out.push(`politicians: ${p.file.note}`)
     if (p.file?.unread) out.push(`${full(p.file.unread)} House reports could not be read in the last run`)
     const paper = p.file?.reports.filter((r) => r.scanned).length ?? 0
-    if (paper) out.push(`${full(paper)} House reports are scanned paper with no text to read; open them from Politicians → Reports`)
+    if (paper) out.push(`${full(paper)} House reports are scanned paper with no text to read; the PDFs are on the Portfolio page under Politicians → Reports and PDFs`)
   }
   const seen = [...new Set(out)]
   return seen.length ? <>{seen.map((t) => <p key={t} className="m-0">[NO DATA: {t}]</p>)}</> : null
@@ -183,7 +183,7 @@ export function InsiderList({ picked, onOpen }: { picked: string | null; onOpen:
             <span className={`w-10 shrink-0 text-[11.5px] ${TONE[r.side]}`}>{r.side === 'other' ? '■' : ARROW[r.side]}{r.side === 'buy' ? 'Buy' : r.side === 'sell' ? 'Sale' : ''}</span>
             {r.ticker
               ? <button className="num w-14 shrink-0 text-left text-arc-hot hover:underline" onClick={() => { stockNext(r.ticker!); onOpen() }} title={r.company ?? undefined}>{r.ticker}</button>
-              : <span className="num w-14 shrink-0 truncate text-faint" title={r.company ?? 'no ticker in report'}>no ticker</span>}
+              : <span className="w-14 shrink-0 truncate text-[11.5px] text-faint" title={`${r.company ?? 'Name unreadable'} (no ticker in the report)`}>{r.company ?? '—'}</span>}
             <span className="min-w-0 flex-1 truncate text-ink" title={`${r.who ?? ''}${r.role ? `, ${r.role}` : ''}`}>{r.who}<span className="text-faint"> · {r.group === 'politician' ? 'Politician' : r.role ?? groupOne(r.group)}</span></span>
             <span className="num shrink-0 text-right text-[11.5px] text-mute"><Size r={r} short /></span>
             <a className="num hidden shrink-0 text-[11px] text-faint hover:text-arc-hot sm:inline" href={r.url} target="_blank" rel="noreferrer" title="Open the official report">{r.filed.slice(5)}</a>

@@ -1,3 +1,4 @@
+import { shortAmount } from './insiders'
 import { describe, expect, it } from 'vitest'
 import {
   accOf, cleanTicker, companyRows, filterRows, groupCounts, groupLines, mergeCompany, politicianRows, secUrl, stockRows,
@@ -521,5 +522,13 @@ describe('corrected politicians’ lines', () => {
     const rows = politicianRows({ reports: [rep('20000002', '2026-12-01', [{ ...line, min: 15001, max: 50000, amended: true }]), rep('20000001', '2026-11-20', [line, { ...line, ticker: 'MSFT' }]), rep('20000003', '2026-11-20', [line], 'Hon. John Roe')] })
     expect(rows.map((r) => r.key)).toEqual(['20000002|0', '20000001|1', '20000003|0'])
     expect(rows[0].what).toBe('Buy (corrected)')
+  })
+})
+
+describe('shortAmount', () => {
+  it('keeps the range readable on one line', () => {
+    expect(shortAmount('US$1,001 – US$15,000')).toBe('$1K–$15K')
+    expect(shortAmount('US$500,001 – US$1,000,000')).toBe('$500K–$1M')
+    expect(shortAmount('Over US$50,000,000')).toBe('Over $50M')
   })
 })
