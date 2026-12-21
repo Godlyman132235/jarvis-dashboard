@@ -107,6 +107,15 @@ test('a key inside a commit keeps that branch and commit off GitHub', (t) => {
   assert.equal(onHub('show', 'backup/auto:project/a.md'), 'one');
 });
 
+test('a flagged file GitHub already has is not reported or left out', (t) => {
+  const { git, onHub, write, cfg, commit } = setup(t);
+  write('a.md', `made-up ${FAKE_KEY}\n`);
+  commit('made-up test key');
+  git('push', '-q', 'origin', 'work');
+  assert.deepEqual(backupAll(cfg).problems, []);
+  assert.equal(onHub('show', 'backup/auto:project/a.md'), `made-up ${FAKE_KEY}`);
+});
+
 test('rewritten commits never overwrite GitHub; both versions are kept', (t) => {
   const { git, onHub, write, cfg, commit } = setup(t);
   write('a.md', 'two\n');

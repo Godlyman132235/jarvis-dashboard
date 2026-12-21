@@ -198,11 +198,16 @@ function projectTree(dir, tmp, baseline, report) {
   for (const p of big) report.problems.push(`${p} is too big for GitHub, so it is not backed up`);
 
   let tree = run(dir, ['write-tree'], { env });
-  const diff = run(dir, ['diff-tree', '-r', '-z', '--no-renames', '--diff-filter=AMT', baseline, tree]).split('\0');
+  const changes = (from) => run(dir, ['diff-tree', '-r', '-z', '--no-renames', '--diff-filter=AMT', from, tree]).split('\0');
+  const diff = changes(baseline);
+  // Files identical to a commit GitHub already has are not news: skip them.
+  const unsent = refSha(dir, 'HEAD') && countNew(dir, 'HEAD', PUSHED) === 0
+    ? new Set(changes('HEAD').filter((_, i) => i % 2 === 1)) : null;
   let removed = false;
   for (let i = 0; i + 1 < diff.length; i += 2) {
     const [, mode, oldSha, newSha] = diff[i].split(' ');
     const path = diff[i + 1];
+    if (unsent && !unsent.has(path)) continue;
     if (mode === '160000') continue; // a nested repo: git stores only a pointer
     const old = /^0+$/.test(oldSha) ? '' : run(dir, ['cat-file', 'blob', oldSha]);
     const kinds = isSecretFile(path) ? ['private settings file'] : findSecrets(run(dir, ['cat-file', 'blob', newSha]), old);
