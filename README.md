@@ -1,11 +1,7 @@
-# jarvis-dashboard
+# Automatic backups
 
-Sahaj's personal dashboard app (iPhone PWA + Mac app) and the Jarvis voice-assistant
-integration. Private project.
+Made by `scripts/github-backup.mjs` in jarvis-dashboard. Each commit on this branch is one dated
+restore point: `project/` is the whole project at that moment (unfinished edits included) and
+`extras/` holds loose files that live outside the project.
 
-- Spec: `docs/spec/00-core.md` (rules, stack, data shapes) + `docs/spec/phase-N.md`
-- Build log: `docs/BUILD_LOG.md`
-- Data: separate private repo `jarvis-data`
-- Rules for AI sessions: `CLAUDE.md`
-
-Research only. Not financial advice.
+Never merge this branch. To go back, ask Claude: "put this project back to how it was on <day>".

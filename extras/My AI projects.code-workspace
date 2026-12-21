@@ -1,0 +1,23 @@
+{
+	"folders": [
+		{ "name": "START HERE", "path": "00 Start here" },
+		{ "name": "JARVIS DASHBOARD - app code", "path": "jarvis-dashboard" },
+		{ "name": "ROAMIES - assistant code", "path": "roamies-jarvis" },
+		{ "name": "AI ASSISTANT - Obsidian notes", "path": "../Obsidian Vault/Obsidian notes/2026-27 summer holidays/My personal AI assistant projects" },
+		{ "name": "JARVIS DATA", "path": "jarvis-data" }
+	],
+	"settings": {
+		"search.followSymlinks": false,
+		"files.exclude": {
+			"**/node_modules": true,
+			"**/.DS_Store": true,
+			"**/.wrangler": true,
+			"**/.playwright-mcp": true,
+			"**/.impeccable": true,
+			"**/.agents": true,
+			"**/.aider-desk": true,
+			"**/dist": true,
+			"**/target": true
+		}
+	}
+}
