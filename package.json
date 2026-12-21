@@ -15,6 +15,7 @@
     "map": "mcp/node_modules/.bin/esbuild jobs/map.ts --bundle --platform=node --format=esm --outfile=.jobs/map.mjs --log-level=warning && node .jobs/map.mjs",
     "prices": "mcp/node_modules/.bin/esbuild jobs/prices.ts --bundle --platform=node --format=esm --outfile=.jobs/prices.mjs --log-level=warning && node .jobs/prices.mjs",
     "research": "mcp/node_modules/.bin/esbuild jobs/research.ts --bundle --platform=node --format=esm --outfile=.jobs/research.mjs --log-level=warning && node .jobs/research.mjs",
+    "insiders": "mcp/node_modules/.bin/esbuild jobs/insiders.ts --bundle --platform=node --format=esm --outfile=.jobs/insiders.mjs --log-level=warning && node .jobs/insiders.mjs",
     "alerts": "mcp/node_modules/.bin/esbuild jobs/alerts.ts --bundle --platform=node --format=esm --outfile=.jobs/alerts.mjs --log-level=warning && node .jobs/alerts.mjs",
     "hooks:install": "mkdir -p ~/.claude/hooks && cp scripts/guard-delete.mjs scripts/context-check.mjs ~/.claude/hooks/ && echo 'Hooks installed (delete guard + context check).'"
   },

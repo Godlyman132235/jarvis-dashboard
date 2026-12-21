@@ -18,11 +18,14 @@ What the setting does (app/src/edition.ts, app/src/editionCore.ts):
 Rule for new work: a new feature is Jarvis-only unless `featuresOf()` turns it on for Dashboard.
 Hidden parts still ship in his code bundle (never shown); only visible text is renamed.
 
-Shared feeds (news, map layers): Dashboard reads them from its own site at
+Shared feeds (news, map layers, insider trades): Dashboard reads them from its own site at
 `/api/feeds?path=...` (api/_lib/feeds.js). That function holds FEEDS_TOKEN (fine-grained, Contents
 read-only, jarvis-data only) in the friend's Vercel project's environment variables and serves only
-news/stories.json (each story's `tickers` emptied), news/outlets.json, news/meta.json, map/meta.json
-and map/layers/<id>.geojson. Everything else is refused (tests/feeds.test.mjs tries every synced file).
+news/stories.json (each story's `tickers` emptied), news/outlets.json, news/meta.json, map/meta.json,
+map/layers/<id>.geojson, market/insiders/companies.json and market/insiders/politicians.json. The two
+insider files cover the whole US market (SEC Form 4 and House reports), are never filtered by Sahaj's
+holdings, and go out as written. market/insiders/state.json (the job's own list of reports already
+opened) is NOT shared. Everything else is refused (tests/feeds.test.mjs tries every synced file).
 Claude's summaries are never served or requested. One exception to know: a story's place on the map (`geo`) may have been picked by Claude's read; only the place is shared, looked up in our own list. research/stocks.json is NOT shared: it lists
 every stock Sahaj holds or watches (his stock pages say research is not part of the app), and the
 story ticker tags come from the same lists, so his app re-tags stories from his own holdings and

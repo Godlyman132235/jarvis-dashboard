@@ -284,7 +284,7 @@ export default function App() {
               </Panel>
               <LinkThread label="linked to the chart" />
               <Panel id="finance" title="Finance & economy news" onOpen={open} className="min-h-[300px] xl:min-h-0 xl:flex-1">
-                <Part label="Finance news"><FinanceNewsPanel /></Part>
+                <Part label="Finance news"><FinanceNewsPanel onStock={() => open('portfolio')} /></Part>
               </Panel>
             </div>
 

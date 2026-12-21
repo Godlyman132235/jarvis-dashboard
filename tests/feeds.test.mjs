@@ -21,7 +21,7 @@ function fakeGitHub(answer = () => new Response('{"ok":true}', { status: 200 }))
 beforeEach(() => clearFeedCache())
 
 test('serves each shared file from jarvis-data with the token, raw', async () => {
-  for (const path of ['news/outlets.json', 'news/meta.json', 'map/meta.json', 'map/layers/natural.geojson', 'map/layers/war-zones.geojson']) {
+  for (const path of ['news/outlets.json', 'news/meta.json', 'map/meta.json', 'map/layers/natural.geojson', 'map/layers/war-zones.geojson', 'market/insiders/companies.json', 'market/insiders/politicians.json']) {
     clearFeedCache()
     const gh = fakeGitHub()
     const res = await handleFeeds(req(path), env, gh.f)
@@ -47,6 +47,8 @@ test('refuses every personal file, without asking GitHub', async () => {
     'news/summaries/2026-12-13.json', 'jarvis/index.json', 'cards/c1.json', 'README.md',
     // built from Sahaj's holdings and watchlist
     'research/stocks.json',
+    // quotes and lots are his own; the insiders job's bookkeeping is not for sharing (only companies.json and politicians.json are)
+    'market/quotes.json', 'holdings/lots.json', 'market/insiders/state.json',
   ]
   for (const path of personal) {
     const gh = fakeGitHub()
@@ -111,6 +113,25 @@ test('map pins lose "tickers …" details and labels lose "Jarvis"; outlet text 
   assert.ok(!JSON.stringify(out).includes('NVDA'))
   const meta = scrub({ layers: { economic: { source: 'Jarvis news (Phase 5)' }, hotspots: { source: "Jarvis's score" } }, avNote: 'no articles matched Jarvis news' })
   assert.deepEqual(meta, { layers: { economic: { source: 'Dashboard news (Phase 5)' }, hotspots: { source: 'Dashboard score' } }, avNote: 'no articles matched Dashboard news' })
+})
+
+test('the insider files are market-wide: scrub() hands them over exactly as written', async () => {
+  const companies = { built: '2026-12-18T01:00:00Z', source: 'SEC EDGAR Form 4', from: '2026-12-01', unread: 0, note: null, trades: [
+    { acc: '0001696841-26-000022', cik: 1696841, ticker: 'ACME', company: 'Jarvis Holdings', who: 'Jarvis Smith', role: 'Director', group: 'director', side: 'buy', date: '2026-12-16', filed: '2026-12-18', shares: 1000, price: 12.5, value: 12500 },
+  ] }
+  const politicians = { built: '2026-12-18T01:00:00Z', source: 'US House Clerk periodic transaction reports', from: '2026-12-01', unread: 1, note: 'one report unreadable', reports: [
+    { doc: '20034567', year: 2026, filed: '2026-12-15', name: 'Hon. Jane Doe', district: 'CA12', scanned: false, trades: [
+      { ticker: 'NVDA', cik: 1045810, asset: 'NVIDIA Corporation', kind: 'ST', type: 'buy', date: '2026-12-10', min: 1001, max: 15000, owner: 'self', note: null },
+      { ticker: null, cik: null, asset: 'Private fund', kind: null, type: null, date: null, min: null, max: null, owner: null, note: 'tickers NVDA' },
+    ] },
+  ] }
+  assert.deepEqual(scrub(companies), companies)
+  assert.deepEqual(scrub(politicians), politicians)
+  for (const [path, data] of [['market/insiders/companies.json', companies], ['market/insiders/politicians.json', politicians]]) {
+    const res = await handleFeeds(req(path), env, fakeGitHub(() => new Response(JSON.stringify(data))).f)
+    assert.equal(res.status, 200, path)
+    assert.deepEqual(await res.json(), data, path)
+  }
 })
 
 test('is off without FEEDS_TOKEN (Sahaj’s own site)', async () => {

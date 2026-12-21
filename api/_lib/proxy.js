@@ -8,6 +8,9 @@
 // rejected, never patched; nothing is interpolated. Upstreams are fixed hosts only.
 
 import SEC_TICKERS, { SEC_TICKERS_DATE } from './sec-tickers.js'
+import { parseForm4, readForm4, secUserAgent } from './form4.js'
+
+export { parseForm4 }
 
 const YAHOO = 'https://query2.finance.yahoo.com/v8/finance/chart/'
 const YAHOO_SEARCH = 'https://query2.finance.yahoo.com/v1/finance/search?'
@@ -22,8 +25,9 @@ const MAP_LIVE = {
   mil: { url: 'https://api.adsb.lol/v2/mil', source: 'adsb.lol (ODbL)' },
 }
 const AC_FIELDS = ['hex', 'flight', 'r', 't', 'lat', 'lon', 'alt_baro', 'gs', 'track', 'seen', 'seen_pos']
-// SEC asks automated clients to identify themselves. Generic name on purpose (no personal details).
-const SEC_UA = 'jarvis-dashboard personal-research-tool'
+// SEC asks automated clients to identify themselves: a generic name, plus the contact address from the
+// SEC_CONTACT setting when the site has one (never in the code).
+const SEC_UA = secUserAgent()
 // Yahoo answers a plain 'Mozilla/5.0' but rate-limits (429) a full desktop-browser string.
 const BROWSER_UA = 'Mozilla/5.0'
 
@@ -358,49 +362,33 @@ async function company(ticker) {
   })
 }
 
-/** Form 4 XML -> non-derivative transactions. Regex, because the format is fixed and Workers have no DOM. */
-export function parseForm4(xml) {
-  const tag = (src, name) => {
-    const m = new RegExp(`<${name}>\\s*(?:<value>)?\\s*([^<]*?)\\s*(?:</value>)?\\s*</${name}>`, 'i').exec(src)
-    return m ? m[1].trim() : null
-  }
-  const owner = tag(xml, 'rptOwnerName')
-  const rel = []
-  if (tag(xml, 'isDirector') === '1' || tag(xml, 'isDirector') === 'true') rel.push('Director')
-  if (tag(xml, 'isOfficer') === '1' || tag(xml, 'isOfficer') === 'true') rel.push(tag(xml, 'officerTitle') || 'Officer')
-  if (tag(xml, 'isTenPercentOwner') === '1' || tag(xml, 'isTenPercentOwner') === 'true') rel.push('10% owner')
-  const out = []
-  for (const block of xml.match(/<nonDerivativeTransaction>[\s\S]*?<\/nonDerivativeTransaction>/gi) ?? []) {
-    const shares = Number(tag(block, 'transactionShares'))
-    const price = tag(block, 'transactionPricePerShare')
-    out.push({
-      owner,
-      role: rel.join(', ') || null,
-      date: tag(block, 'transactionDate'),
-      code: tag(block, 'transactionCode'), // P = open-market buy, S = sale, A = award, M = option exercise, F = tax
-      acquired: tag(block, 'transactionAcquiredDisposedCode') === 'A',
-      shares: Number.isFinite(shares) ? shares : null,
-      price: price && Number.isFinite(Number(price)) ? Number(price) : null,
-      after: Number(tag(block, 'sharesOwnedFollowingTransaction')) || null,
-    })
-  }
-  return out
-}
-
+/** The company's last 15 Form 4 filings, 5 at a time. Filings SEC would not hand over are counted, not hidden. */
 async function insiders(ticker) {
-  return cached(`sec:ins:${ticker}`, 6 * 3600, async () => {
+  const key = `sec:ins:${ticker}`
+  const out = await cached(key, 6 * 3600, async () => {
     const co = await company(ticker)
     const form4 = co.filings.filter((f) => f.form === '4').slice(0, 15)
-    const rows = []
-    for (const f of form4) {
-      try {
-        for (const t of parseForm4(await getText(f.xml))) rows.push({ ...t, filed: f.date, url: f.url })
-      } catch {
-        /* one unreadable filing is skipped, not guessed */
+    const got = new Array(form4.length).fill(null)
+    let next = 0
+    const worker = async () => {
+      while (next < form4.length) {
+        const i = next++
+        const f = form4[i]
+        try {
+          const r = readForm4(await getText(f.xml))
+          got[i] = r.rows.map((t) => ({ ...t, group: r.group, filed: f.date, url: f.url }))
+        } catch {
+          /* counted below, never guessed */
+        }
       }
     }
-    return { ticker: co.ticker, rows, asOf: new Date().toISOString(), source: 'SEC EDGAR Form 4' }
+    await Promise.all(Array.from({ length: 5 }, worker))
+    const unread = got.filter((g) => g === null).length
+    if (unread && unread === form4.length) throw new Upstream('SEC refused the insider reports just now; try again later')
+    return { ticker: co.ticker, cik: Number(co.cik), rows: got.flatMap((g) => g ?? []), read: form4.length - unread, unread, asOf: new Date().toISOString(), source: 'SEC EDGAR Form 4' }
   })
+  if (out.unread) memo.delete(key) // incomplete: ask again next time
+  return out
 }
 
 // ---------- router ----------
@@ -497,7 +485,8 @@ export async function handle(request) {
     if (path === '/sec/insiders') {
       const t = p('ticker')
       if (!/^[A-Za-z.-]{1,10}$/.test(t)) return json({ error: 'bad ticker' }, 400)
-      return json(await insiders(t), 200, 3600)
+      const r = await insiders(t)
+      return json(r, 200, r.unread ? 60 : 3600)
     }
     return json({ error: 'unknown route' }, 404)
   } catch (e) {

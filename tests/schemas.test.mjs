@@ -12,6 +12,13 @@ const PS_ITEM = { short: 'Shares fell, according to the exchange.', sources: [{ 
 // a minimal valid article score (the news.scores.day cases spread it and change one field)
 const SC = { outlet: 'abc-au', basis: 'page', lean: -0.2, leanWhy: 'Quotes only the union side of the dispute.', sentiment: null, sentimentWhy: null, scored: T }
 const AD = 'https://www.abc.net.au/a'
+// minimal valid insider samples (the market.insiders.* cases spread them and change one field)
+const CT = { acc: '0001696841-26-000022', cik: 1696841, ticker: 'ACME', company: 'Acme Corp', who: 'Smith Jane A', role: 'Chief Executive Officer', group: 'ceo', side: 'buy', date: '2026-12-16', filed: '2026-12-18', shares: 1000, price: 12.5, value: 12500 }
+const CF = { built: T, source: 'SEC EDGAR Form 4', from: '2026-12-01', unread: 0, note: null, trades: [CT] }
+const PT = { ticker: 'NVDA', cik: 1045810, asset: 'NVIDIA Corporation - Common Stock', kind: 'ST', type: 'buy', date: '2026-12-10', min: 1001, max: 15000, owner: 'self', note: null, amended: false }
+const PR = { doc: '20034567', year: 2026, filed: '2026-12-15', name: 'Hon. Jane Doe', district: 'CA12', scanned: false, trades: [PT] }
+const PF = { built: T, source: 'US House Clerk periodic transaction reports', from: '2026-12-01', unread: 0, note: null, reports: [PR] }
+const IS = { built: T, seen: { '2026-12-18': ['0001696841-26-000022'] } }
 const perSourceList = (n) => Array.from({ length: n }, (_, i) => ({ url: `https://news.example/${i}`, outlet: `Outlet ${i}`, sentiment: 0 }))
 
 // good = must validate; bad = must be rejected.
@@ -317,6 +324,89 @@ const CASES = {
       { built: T, avDate: '2026-12-10', avCalls: 1, note: null, names: { NVDA: { secret: 'x' } } },
     ],
   },
+  'market.insiders.companies': {
+    good: { ...CF, unread: 3, note: '3 reports could not be read; trying again next run', trades: [
+      CT,
+      { ...CT, acc: '0001045810-26-000101', cik: 1045810, ticker: 'BRK-B', company: null, who: 'Doe John', role: null, group: 'owner', side: 'sell', shares: null, price: null, value: null },
+      { ...CT, ticker: null, group: 'other', shares: 0.5, price: 0.01, value: 0.005 },
+    ] },
+    bad:  { ...CF, trades: [{ ...CT, value: 0 }] }, // 0 is refused (null = no figure)
+    more: [
+      { ...CF, trades: [{ ...CT, shares: 0 }] }, // 0 shares
+      { ...CF, trades: [{ ...CT, price: -1 }] }, // negative price
+      { ...CF, trades: [{ ...CT, group: 'politician' }] }, // politicians live in their own file
+      { ...CF, trades: [{ ...CT, group: 'insider' }] }, // unknown group
+      { ...CF, trades: [{ ...CT, side: 'other' }] }, // only buy or sell
+      { ...CF, trades: [{ ...CT, holdings: 5 }] }, // extra key on a trade
+      { ...CF, holdings: [] }, // extra top-level key
+      { ...CF, trades: [{ ...CT, acc: '000169684126000022' }] }, // accession without dashes
+      { ...CF, trades: [{ ...CT, acc: '0001696841-26-00002' }] }, // accession too short
+      { ...CF, trades: [{ ...CT, cik: 0 }] }, // cik starts at 1
+      { ...CF, trades: [{ ...CT, cik: null }] }, // cik is always known here
+      { ...CF, trades: [{ ...CT, ticker: 'acme' }] }, // lower case
+      { ...CF, trades: [{ ...CT, ticker: 'NYSE: ACME' }] }, // not a cleaned ticker
+      { ...CF, trades: [{ ...CT, who: '' }] }, // nobody
+      { ...CF, trades: [{ ...CT, date: '12/16/2026' }] }, // not a date
+      { ...CF, trades: [{ ...CT, filed: null }] }, // filed is always known
+      { ...CF, trades: [(({ value, ...rest }) => rest)(CT)] }, // value missing (null is needed)
+      { ...CF, unread: -1 }, // negative count
+      { ...CF, built: '2026-12-18' }, // not a date-time
+      { ...CF, trades: {} }, // not a list
+      (({ note, ...rest }) => rest)(CF), // note missing
+    ],
+  },
+  'market.insiders.politicians': {
+    good: { ...PF, unread: 1, note: 'one scanned report skipped', reports: [
+      PR,
+      { ...PR, doc: '10012345', year: 2025, name: 'Smith, John', district: 'TX07', scanned: true, trades: [] },
+      { ...PR, doc: '200345678', trades: [
+        { ...PT, type: 'partial_sell', owner: 'SP', min: 15001, max: 50000 },
+        { ...PT, type: 'exchange', owner: 'JT', kind: 'OP', note: 'options' },
+        { ticker: null, cik: null, asset: null, kind: null, type: null, date: null, min: null, max: null, owner: null, note: 'unreadable line', amended: false },
+        { ...PT, type: 'sell', owner: 'DC', min: 50000001, max: null },
+        { ...PT, min: 0, max: 0 },
+      ] },
+    ] },
+    bad:  { ...PF, reports: [{ ...PR, trades: [{ ...PT, type: 'gift' }] }] }, // unknown trade type
+    more: [
+      { ...PF, reports: [{ ...PR, trades: [{ ...PT, min: -1 }] }] }, // negative range
+      { ...PF, reports: [{ ...PR, trades: [{ ...PT, max: -5 }] }] },
+      { ...PF, reports: [{ ...PR, trades: [{ ...PT, min: '1001' }] }] }, // range as text
+      { ...PF, reports: [{ ...PR, trades: [{ ...PT, owner: 'XX' }] }] }, // unknown owner code
+      { ...PF, reports: [{ ...PR, trades: [{ ...PT, cik: 0 }] }] },
+      { ...PF, reports: [{ ...PR, trades: [{ ...PT, ticker: 'nvda' }] }] },
+      { ...PF, reports: [{ ...PR, trades: [{ ...PT, date: 'yesterday' }] }] },
+      { ...PF, reports: [{ ...PR, trades: [{ ...PT, holdings: 5 }] }] }, // extra key on a trade
+      { ...PF, reports: [{ ...PR, trades: [(({ note, ...rest }) => rest)(PT)] }] }, // note missing
+      { ...PF, reports: [{ ...PR, holdings: [] }] }, // extra key on a report
+      { ...PF, reports: [{ ...PR, doc: '123456' }] }, // doc too short
+      { ...PF, reports: [{ ...PR, doc: '2003456789' }] }, // doc too long
+      { ...PF, reports: [{ ...PR, doc: '2003456A' }] }, // doc not digits
+      { ...PF, reports: [{ ...PR, year: '2026' }] }, // year as text
+      { ...PF, reports: [{ ...PR, scanned: 'no' }] }, // not true/false
+      { ...PF, reports: [{ ...PR, name: '' }] }, // nobody
+      { ...PF, reports: [{ ...PR, filed: '15/12/2026' }] },
+      { ...PF, reports: [(({ trades, ...rest }) => rest)(PR)] }, // trades missing
+      { ...PF, holdings: [] }, // extra top-level key
+      { ...PF, unread: 1.5 }, // not whole
+      { ...PF, reports: {} }, // not a list
+    ],
+  },
+  'market.insiders.state': {
+    good: { built: T, seen: { '2026-12-18': ['0001696841-26-000022', '0001045810-26-000101'], '2026-12-19': [] } },
+    bad:  { built: T, seen: { '18 Dec': ['0001696841-26-000022'] } }, // the key must be a date
+    more: [
+      { ...IS, seen: { '2026-12-18': ['000169684126000022'] } }, // accession without dashes
+      { ...IS, seen: { '2026-12-18': [1696841] } }, // number, not text
+      { ...IS, seen: { '2026-12-18': ['0001696841-26-000022', '0001696841-26-000022'] } }, // listed twice
+      { ...IS, seen: { '2026-12-18': '0001696841-26-000022' } }, // text, not a list
+      { ...IS, seen: [] }, // list, not an object
+      { seen: IS.seen }, // built missing
+      { built: T }, // seen missing
+      { ...IS, built: 'today' }, // not a date-time
+      { ...IS, holdings: [] }, // extra key
+    ],
+  },
 
 }
 
@@ -370,7 +460,7 @@ test('empty objects and arrays are valid (the Phase 0 skeleton)', () => {
   for (const id of schemaIds()) {
     const validate = ajv.getSchema(id)
     const empty = Array.isArray(CASES[id].good) ? [] : {}
-    if (id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer' || id === 'reminders.queue' || id === 'research.stocks' || id === 'news.scores.day') continue // one-item files, meta written only by the news job, the queue (always has a header), the research file and the article scores (job-written, always have a header)
+    if (id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer' || id === 'reminders.queue' || id === 'research.stocks' || id === 'news.scores.day' || id.startsWith('market.insiders.')) continue // one-item files, meta written only by the news job, the queue (always has a header), the research file, the article scores and the insider files (job-written, always have a header)
     assert.ok(validate(empty), `${id} rejected the empty skeleton:\n${ajv.errorsText(validate.errors)}`)
   }
 })

@@ -133,13 +133,14 @@ test('amounts, assets and dates', () => {
 
 // ---------- the route: strict input, fixed URL ----------
 
-test('only a real year and an 8–9 digit document number get through', () => {
+test('only a real year and an 7–9 digit document number get through', () => {
   const now = new Date('2026-11-27T00:00:00Z')
   assert.deepEqual(validatePtr('2025', '20026590', now), { year: 2025, doc: '20026590' })
   assert.deepEqual(validatePtr('2027', '200265901', now), { year: 2027, doc: '200265901' }) // current year + 1 allowed
+  assert.deepEqual(validatePtr('2026', '9116437', now), { year: 2026, doc: '9116437' }) // paper reports have 7 digits
   for (const [y, d] of [
     ['2007', '20026590'], ['2028', '20026590'], ['25', '20026590'], ['2025/../2024', '20026590'], ['', '20026590'], [null, '20026590'],
-    ['2025', '2002659'], ['2025', '2002659012'], ['2025', '20026590x'], ['2025', '../../etc/passwd'], ['2025', '20026590/../1'], ['2025', '20026590.pdf'], ['2025', '2002 6590'], ['2025', ''], ['2025', null],
+    ['2025', '200265'], ['2025', '2002659012'], ['2025', '20026590x'], ['2025', '../../etc/passwd'], ['2025', '20026590/../1'], ['2025', '20026590.pdf'], ['2025', '2002 6590'], ['2025', ''], ['2025', null],
     ['2025', '１２３４５６７８'], // full-width digits
   ])
     assert.ok(validatePtr(y, d, now).error, `${y} ${d}`)
