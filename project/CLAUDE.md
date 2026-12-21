@@ -38,17 +38,19 @@ Inside this repo:
 | A page | `app/src/` + `finance/`, `news/`, `map/`, `schedule/`, `todo/`, `habits/`, `settings/`, `status/` (status board, Glance), `ask/` (Ask Jarvis) |
 | Shared look and motion | `app/src/ui/` |
 | Data, sync, dates, reminders logic + tests | `app/src/lib/` (`store.ts`, `sync.ts`, `api.ts`) |
-| Jarvis vs friend's "Dashboard" | `app/src/edition.ts`, `editionCore.ts`; `docs/friend-edition.md`, `docs/friend-setup.md` |
+| Jarvis vs friend's "Dashboard" | `app/src/edition.ts`, `editionCore.ts`; `docs/friend-edition.md`, `docs/archive/friend-setup.md` |
 | Server functions, password lock, hosting | `api/` (`_lib/` = lock + proxy), `middleware.js`, `vercel.json` |
 | Scheduled jobs (prices, news, map, research, insider trades) | `jobs/`, run by `.github/workflows/` |
 | Discord reminders timer | `worker-cron/` (has a stray `.git`: run git from the repo root) |
 | jarvis-mcp tools | `mcp/src/` |
 | Mac app / iPhone widget | `tauri/` / `widgets/jarvis.js` |
+| Hooks: delete guard, NOW.md check, GitHub backup | `scripts/` |
+| Personal AI assistant plan (Roamies + Jarvis steps) | `~/Developer/roamies-jarvis/docs/sahaj/plan/LOG.md` first |
 | Data file formats / cross-folder tests | `schemas/` / `tests/` |
 | Spec / what's done | `docs/spec/` / `docs/BUILD_LOG.md` (last 15 lines) |
-| Product and design rules | `PRODUCT.md`, `DESIGN.md`, `docs/ui-upgrade-plan.md` |
+| Product and design rules | `PRODUCT.md`, `DESIGN.md`, `docs/archive/ui-upgrade-plan.md` |
 | What's current / old fix list | `~/Developer/00 Start here/NOW.md` / `docs/archive/` (history only) |
-| Sahaj's guides | `docs/mac-app.md`, `widget-setup.md`, `reminders-setup.md`, `deploy.md` |
+| Sahaj's guides | `docs/mac-app.md`, `widget-setup.md`, `archive/reminders-setup.md`, `deploy.md` |
 
 Skip (built or tool files): `node_modules/`, `dist/`, `target/`, `.jobs/`, `.agents/`,
 `.aider-desk/`, `.impeccable/`, `.playwright-mcp/`, `.wrangler/`.
@@ -58,6 +60,19 @@ Skip (built or tool files): `node_modules/`, `dist/`, `target/`, `.jobs/`, `.age
 - End of session: update NOW.md (change lines, keep it under 40). History goes in the logs, ideas in Sahaj's wish list.
 - Stale note? Move it to `<vault>/Jarvis app/Archive/` + note its old folder in Archive's README. Never delete
   without Sahaj's OK. `npm run context-check` lists drift (missing paths, unsaved work, old NOW.md, low disk).
+
+## GitHub backup (automatic; both this repo and roamies-jarvis)
+- A hook runs `scripts/github-backup.mjs` after every reply and at session start (hooks are in
+  `~/.claude/settings.json`; after editing the script run `npm run hooks:install`). It pushes commits on working
+  branches, and saves unfinished edits as dated restore points on the `backup/auto` branch.
+- Still your job: commit each finished sub-step on a side branch with a clear message. Never push or merge to
+  `main` (Sahaj approves that), never force-push, never merge or delete a `backup/` branch.
+- "GitHub backup problem" in your context? Tell Sahaj in plain English and fix the cause. A made-up test key can
+  be marked `not-a-secret` on its line; a real one must be taken out.
+- Before saying work is backed up, run `npm run backup` and read the result.
+- "Put it back to <day>": `npm run backup:list -- <repo>` -> tell him which one and get his OK (check no other
+  session is mid-edit) -> `npm run backup:restore -- <repo> <id>` (backs up today's version, then puts the old
+  files on a new branch) -> test -> commit. Repos: `jarvis-dashboard`, `roamies-jarvis`.
 
 ## Vault notes (planning only; read one only when Sahaj asks or the spec points to it)
 `<vault>` = `~/Obsidian Vault/Obsidian notes/2026-27 summer holidays/My personal AI assistant projects/`.

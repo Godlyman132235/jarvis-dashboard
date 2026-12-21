@@ -36,7 +36,7 @@ The password page also uses the site name (api/_lib/lock.js siteName reads VITE_
 The home-screen icon (app/public/icon-home-*.png, from tauri/icon/icon-phone.svg) and the manifest are the
 only files served without the password (PUBLIC_FILES in lock.js): phones fetch them without the cookie.
 His site: https://dashboard-1389.vercel.app, Vercel project jarvis-dashboard-1389 (env: VITE_EDITION, SITE_PASSWORD, SESSION_KEY, FEEDS_TOKEN).
-His guide: docs/friend-setup.md.
+His guide: docs/archive/friend-setup.md.
 
 Currently, there is only one friend that has access to my Jarvis app, and most likely no other friends will get access, meaning there are only two versions of Jarvis. Both of them can be found on Vercel. They both have the same codebase, though they have separate databases through separate GitHub repositories connected to them, as we both have our own to-do list, schedule, and portfolio.
 

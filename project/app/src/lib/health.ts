@@ -149,7 +149,7 @@ export function healthOf(i: HealthInputs, now: Date = new Date()): Health {
 
   // reminders (Phase 7): the Cloudflare timer saves a heartbeat every 5 minutes
   let reminders: HealthItem
-  if (!i.reminders) reminders = off('Not set up yet: the reminders timer (see docs/reminders-setup.md)')
+  if (!i.reminders) reminders = off('Not set up yet: the reminders timer (see docs/archive/reminders-setup.md)')
   else if (!i.reminders.lastRun) {
     reminders = { status: 'bad', label: 'Reminders timer not answering', at: null, detail: i.reminders.problem ?? 'Its health page did not answer. Check the address in Settings → Alerts and that the Worker is deployed.' }
   } else {

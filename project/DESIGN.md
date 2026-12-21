@@ -109,7 +109,7 @@ components:
 # Design System: JARVIS
 
 > **Status (2 Dec 2026):** this is the *target* system from Sahaj's final decisions in
-> `docs/ui-upgrade-plan.md` (sections 1 and 3). The code in `app/src/index.css` still has
+> `docs/archive/ui-upgrade-plan.md` (sections 1 and 3). The code in `app/src/index.css` still has
 > the previous square HUD cards with corner brackets. Stages 2–8 of the plan move the app onto
 > this file. Where the code and this file disagree, this file is the goal. Colour names match
 > the `@theme` names in `index.css` (`ice` and `teal` are new) so nothing breaks.
