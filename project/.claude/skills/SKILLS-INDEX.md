@@ -1,6 +1,6 @@
 # Skills index: what to use for each part of the app
 
-Claude: read this when starting work on a section, pick the skills and tools listed
+Claude: read this when starting work on a section, pick the skills and tools listed##
 for it, and follow them. Skills in this folder load by themselves when a task matches.
 The MCPs listed here must be added once on Sahaj's Mac (setup at the bottom).
 House rules in CLAUDE.md always win, especially research-not-advice, never invent a
