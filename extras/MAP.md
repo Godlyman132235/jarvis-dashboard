@@ -13,6 +13,7 @@ Everything in the numbered folders here is a **shortcut** to the real file. Edit
 Supporting folders, also in `~/Developer`:
 - `jarvis-data`: the information the app saves (to-dos, habits, holdings).
 - `git-vault-sync-mobile`: the Obsidian phone sync add-on.
+- `claude-skills`: automatic backup of my Claude skills (private on GitHub). Edit the live skill, not this copy; its README says where.
 
 **Don't move or rename these folders.** Your apps find each other by these exact locations.
 
