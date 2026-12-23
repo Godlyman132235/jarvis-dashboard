@@ -111,7 +111,8 @@ These have to be true first. Steps 1–3 are done together with Claude.
 
 The app carries its own copy of Jarvis, so a website update does **not** reach it by itself.
 When Claude says "the app changed" (any change to Jarvis's screens or the Mac app), type
-`! npm run mac:install` again. Your data is kept.
+`! npm run mac:install` again. Your data is kept. It updates the app you have under the name it has (on your Mac:
+**Dashboard**), and a second copy is zipped into `~/Archive/Apps` so the Dock can't open an old one.
 
 ## If something is wrong
 
@@ -124,6 +125,7 @@ When Claude says "the app changed" (any change to Jarvis's screens or the Mac ap
 | Menu says **token rejected (401)** | The GitHub token expired. Make a new one (step 3: delete the old one first with `! security delete-generic-password -s jarvis-mcp -a github`). |
 | Menu says **widget.json not written yet** | Open the Jarvis app once with Sync connected and wait a minute; it writes the file. |
 | A part in Status says **not set up yet** | That part has not run yet (for example Discord alerts before Phase 7). Nothing is guessed. |
+| Something is on your phone but not on the Mac | The Mac app is older than the website: type `! npm run mac:install`. |
 | Two Jarvis icons in the Dock | Quit both and open Jarvis from Applications. |
 
 ## Remove Jarvis.app
