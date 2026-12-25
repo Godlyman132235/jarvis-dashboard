@@ -186,14 +186,14 @@ describe('few reads and writes', () => {
     const question = mac.ask(id, 'What moved?', { hold: true })!
     await mac.sync() // the 45 s round while the answer is still being written
     expect(puts(path)).toBe(0)
-    mac.finishAnswer(id, question, { text: 'Made-up answer', model: 'test-model', sources: [{ name: 'Example', at: '2026-12-25T01:00:00Z' }] })
+    mac.finishAnswer(id, question, { text: 'Made-up answer', full: 'Made-up long explanation', model: 'test-model', sources: [{ name: 'Example', at: '2026-12-25T01:00:00Z' }] })
     await mac.sync()
     expect(puts(path)).toBe(1)
     await mac.sync()
     await mac.sync()
     expect(puts(path)).toBe(1)
     expect(gets(path)).toBeLessThanOrEqual(2)
-    expect(stored(path).messages.at(-1)).toMatchObject({ role: 'assistant', model: 'test-model', sources: [{ name: 'Example' }] })
+    expect(stored(path).messages.at(-1)).toMatchObject({ role: 'assistant', text: 'Made-up answer', full: 'Made-up long explanation', model: 'test-model', sources: [{ name: 'Example' }] })
     expect(mac.chatOk(stored(path)) && mac.indexOk(stored('chats/projects.json'))).toBe(true)
   })
 })

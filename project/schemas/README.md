@@ -54,5 +54,5 @@ above 0 (0 is refused); the TypeScript shapes are in `app/src/finance/insiders.t
 
 **Chats (step J01, written by the app):** `chats.projects` (`chats/projects.json`: projects, and the name and place of every
 chat) and `chats.chat` (`chats/<folder>/<chat>.json`: one chat's messages; an answer must have its `model` and `sources`, and
-every source a time). The app checks the same rules in `app/src/chat/core.ts`; `tests/fixtures/chats.json` is tried on both, so
+every source a time; its `text` is the short answer, the optional `full` is what More shows). The app checks the same rules in `app/src/chat/core.ts`; `tests/fixtures/chats.json` is tried on both, so
 change all three together.

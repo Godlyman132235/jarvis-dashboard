@@ -31,7 +31,8 @@
             "properties": {
               "id": { "type": "string", "pattern": "^m[0-9a-z]{6,40}$" },
               "role": { "const": "assistant" },
-              "text": { "type": "string", "minLength": 1, "maxLength": 100000 },
+              "text": { "type": "string", "minLength": 1, "maxLength": 100000, "description": "the short answer, a few lines, always shown" },
+              "full": { "type": "string", "minLength": 1, "maxLength": 100000, "description": "the full explanation, shown after a tap on More" },
               "at": { "type": "string", "format": "date-time" },
               "model": { "type": "string", "minLength": 1, "maxLength": 80 },
               "sources": {

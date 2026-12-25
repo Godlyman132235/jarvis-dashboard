@@ -70,6 +70,8 @@ describe('lists and search', () => {
     const [hit] = searchChats(index, files, 'bank inflation')
     expect(hit.chat.id).toBe('cquick00')
     expect(hit.snippet).toContain('Reserve Bank')
+    const long: Message = { id: 'mb00000', role: 'assistant', text: 'Short', full: 'Because lithium stockpiles grew', at: at(2), model: 'test-model', sources: [] }
+    expect(searchChats(index, { cport000: { file: file([long]) } }, 'lithium short')[0]).toMatchObject({ chat: { id: 'cport000' }, snippet: expect.stringContaining('lithium') })
     expect(searchChats(index, files, 'nothing like this')).toEqual([])
     expect(searchChats(index, files, '  ')).toEqual([])
   })

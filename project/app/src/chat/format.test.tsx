@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import type { Message } from './core'
+import type { Answer, Message } from './core'
 import { Formatted, parse, safeUrl } from './format'
-import { MessageView } from './MessageView'
+import { AnswerView, MessageView } from './MessageView'
 
 const html = (text: string) => renderToStaticMarkup(<Formatted text={text} />)
 /** The tags in some HTML. */
@@ -75,6 +75,37 @@ describe('what it formats', () => {
     const start = performance.now()
     for (const s of ['*a '.repeat(30_000), '['.repeat(100_000), '`'.repeat(99_999), '# ' + ' '.repeat(99_000) + 'x', '- '.repeat(40_000), '|'.repeat(50_000) + '\n' + '|-'.repeat(20_000), '  - a\n- b\n   1. c\n'.repeat(4000), '> '.repeat(30_000), 'https://'.repeat(12_000)]) html(s)
     expect(performance.now() - start).toBeLessThan(5000)
+  })
+})
+
+describe('answers are short, with the full explanation behind More', () => {
+  const m = { ...answer('Short part.'), full: '## Why\nThe **long** part <script>alert(1)</script> <img src=x onerror=alert(1)> [x](javascript:alert(1))', sources: [{ name: 'Example prices', at: '2026-12-25T01:00:00Z' }] } as Answer
+  it('shows only the short part, its sources and More at first', () => {
+    const out = renderToStaticMarkup(<MessageView m={m} />)
+    expect(out).toContain('Short part.')
+    expect(out).toContain('Example prices')
+    expect(out).toMatch(/<button[^>]*aria-expanded="false"[^>]*>More<\/button>/)
+    expect(out).not.toContain('long')
+  })
+  it('a tap on the button asks for the other state, and the full part is safe text', () => {
+    let taps = 0
+    const view = (open: boolean) => AnswerView({ m, open, onToggle: () => void taps++ })
+    const button = (node: unknown): { props: { onClick: () => void } } | undefined => {
+      const n = node as { type?: unknown; props?: { children?: unknown; onClick: () => void } } | null
+      if (Array.isArray(node)) return node.map(button).find(Boolean)
+      if (!n?.props) return undefined
+      return n.type === 'button' ? { props: n.props } : button(n.props.children)
+    }
+    button(view(false))!.props.onClick()
+    expect(taps).toBe(1)
+    const out = renderToStaticMarkup(view(true))
+    expect(out).toMatch(/aria-expanded="true"[^>]*>Less<\/button>/)
+    expect(out).toContain('<strong')
+    expect(out).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+    for (const t of ['script', 'img', 'a']) expect(tags(out)).not.toContain(t)
+  })
+  it('no button when the short answer says it all', () => {
+    expect(renderToStaticMarkup(<MessageView m={answer('All of it.')} />)).not.toContain('<button')
   })
 })
 

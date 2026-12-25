@@ -230,10 +230,11 @@ export function ask(id: string, text: string, { hold = false } = {}): string | n
   return m.id
 }
 
-/** Save a finished answer, with the model that wrote it and where its figures came from. Never call this per word. */
-export function finishAnswer(id: string, questionId: string, a: Pick<Answer, 'text' | 'model' | 'sources'>): void {
+/** Save a finished answer: `text` is the short one (a few lines), `full` the explanation behind More. With the model that wrote it and where its figures came from. Never call this per word. */
+export function finishAnswer(id: string, questionId: string, a: Pick<Answer, 'text' | 'full' | 'model' | 'sources'>): void {
   held.delete(questionId)
-  append(id, { id: newId('m'), role: 'assistant', text: a.text.slice(0, MAX_ANSWER), at: nextAt(id), model: a.model, sources: a.sources })
+  const full = a.full?.trim() ? { full: a.full.slice(0, MAX_ANSWER) } : {}
+  append(id, { id: newId('m'), role: 'assistant', text: a.text.slice(0, MAX_ANSWER), ...full, at: nextAt(id), model: a.model, sources: a.sources })
   queueSync()
 }
 

@@ -63,7 +63,10 @@ export interface Question {
 export interface Answer {
   id: string
   role: 'assistant'
+  /** the short answer: a few lines, always shown */
   text: string
+  /** the full explanation, shown after a tap on More; left out when the short answer says it all */
+  full?: string
   at: string
   /** which model wrote it */
   model: string
@@ -125,7 +128,7 @@ const sourceOk = (s: unknown) => obj(s) && str(s.name, 1, 200) && time(s.at) && 
 const messageOk = (m: unknown) =>
   obj(m) && is(MESSAGE_ID, m.id) && time(m.at) &&
   (m.role === 'user' ? str(m.text, 1, MAX_QUESTION) && str(m.device, 1, 40)
-  : m.role === 'assistant' ? str(m.text, 1, MAX_ANSWER) && str(m.model, 1, 80) && list(m.sources, 100, sourceOk)
+  : m.role === 'assistant' ? str(m.text, 1, MAX_ANSWER) && (m.full === undefined || str(m.full, 1, MAX_ANSWER)) && str(m.model, 1, 80) && list(m.sources, 100, sourceOk)
   : false)
 
 export const indexOk = (x: unknown): x is ChatIndex =>
@@ -214,6 +217,9 @@ export interface Hit {
   snippet: string | null
 }
 
+/** All the words of a message, also the part behind More. */
+const wordsOf = (m: Message) => (m.role === 'assistant' && m.full ? `${m.text}\n${m.full}` : m.text)
+
 /** Every word must be in the name, or in one message of a chat that is on this device. */
 export function searchChats(ix: ChatIndex, files: Record<string, { file: ChatFile }>, query: string): Hit[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
@@ -228,11 +234,11 @@ export function searchChats(ix: ChatIndex, files: Record<string, { file: ChatFil
       hits.push({ chat, snippet: null })
       continue
     }
-    const m = files[chat.id]?.file.messages.find((x) => has(x.text))
-    if (!m) continue
-    const at = Math.max(0, m.text.toLowerCase().indexOf(words[0]) - 30)
-    const part = m.text.slice(at, at + 100).replace(/[\s|*#`>]+/g, ' ').trim()
-    hits.push({ chat, snippet: `${at ? '…' : ''}${part}${at + 100 < m.text.length ? '…' : ''}` })
+    const text = files[chat.id]?.file.messages.map(wordsOf).find(has)
+    if (!text) continue
+    const at = Math.max(0, text.toLowerCase().indexOf(words[0]) - 30)
+    const part = text.slice(at, at + 100).replace(/[\s|*#`>]+/g, ' ').trim()
+    hits.push({ chat, snippet: `${at ? '…' : ''}${part}${at + 100 < text.length ? '…' : ''}` })
   }
   return hits
 }
