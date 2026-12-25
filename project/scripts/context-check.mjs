@@ -25,7 +25,7 @@ const BUILD_LOGS = {
 const IGNORED_TOP = new Set([
   'node_modules', 'dist', 'target', 'build', '.jobs', '.agents', '.aider-desk', '.impeccable',
   '.playwright-mcp', '.wrangler', '.git', '.vercel', '.next',
-  'backup', // GitHub backup branch names, not folders
+  'backup', 'loop', // GitHub backup and loop branch names, not folders
 ]);
 const FILE_EXT = /\.(md|ts|tsx|js|mjs|cjs|json|css|yml|yaml|txt|sh|html)$/i;
 
