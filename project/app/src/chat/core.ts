@@ -126,7 +126,7 @@ const projectOk = (p: unknown) =>
 const metaOk = (c: unknown) =>
   obj(c) && is(CHAT_ID, c.id) && str(c.title, 1, MAX_TITLE) && is(FOLDER, c.project) && is(FOLDER, c.folder) &&
   typeof c.archived === 'boolean' && time(c.created) && time(c.updated) && time(c.last)
-const sourceOk = (s: unknown) => obj(s) && str(s.name, 1, 200) && time(s.at) && (s.url === undefined || str(s.url, 1, 2000))
+export const sourceOk = (s: unknown) => obj(s) && str(s.name, 1, 200) && time(s.at) && (s.url === undefined || str(s.url, 1, 2000))
 const messageOk = (m: unknown) =>
   obj(m) && is(MESSAGE_ID, m.id) && time(m.at) &&
   (m.role === 'user' ? str(m.text, 1, MAX_QUESTION) && str(m.device, 1, 40) && (m.asked === undefined || m.asked === true)

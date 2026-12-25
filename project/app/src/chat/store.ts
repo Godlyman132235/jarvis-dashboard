@@ -9,7 +9,7 @@ import { addRequest, CACHES, deviceName, setState } from '../lib/store'
 import { FEATURES } from '../edition'
 import {
   chatOk, indexOk, isArchived, MAX_ANSWER, MAX_NAME, MAX_QUESTION, MAX_TITLE, mergeChat, mergeIndex, projectOf, QUICK, stampAfter, STARTERS, titleFrom,
-  type Answer, type ChatFile, type ChatIndex, type ChatMeta, type Message, type Project,
+  type Answer, type ChatFile, type ChatIndex, type ChatMeta, type Message, type Project, type Source,
 } from './core'
 
 export interface LocalChat {
@@ -32,6 +32,19 @@ export interface Chats {
   quick: string | null
   /** chats a brain is answering right now */
   answering: string[]
+  /** what has arrived of those answers so far (never stored: only a finished answer is saved) */
+  live: Record<string, Live>
+  /** why the last question of a chat got no answer */
+  trouble: Record<string, string>
+  /** the AI Assistant on this Mac (mac.ts). 'none': this device has no door to it (the website, a phone) */
+  door: 'none' | 'ready' | 'closed' | 'version'
+}
+export interface Live {
+  /** the id the finished answer will be saved under */
+  id: string
+  text: string
+  full: string
+  sources: Source[]
 }
 
 export const ARCHIVED = ':archived'
@@ -60,7 +73,7 @@ const localOk = (x: unknown): x is LocalChat => {
 const chatKeys = () => Object.keys(localStorage).filter((k) => k.startsWith(CHAT_KEY))
 
 function load(): Chats {
-  const idle = { view: { place: QUICK, chat: null }, quick: null, answering: [] }
+  const idle = { view: { place: QUICK, chat: null }, quick: null, answering: [], live: {}, trouble: {}, door: 'none' as const }
   const seed: ChatIndex = { projects: STARTERS, chats: [] }
   const files: Record<string, LocalChat> = {}
   if (!canStore()) return { index: seed, files, ...idle }
@@ -243,10 +256,10 @@ export function ask(id: string, text: string, { hold = false, asked = false }: A
 }
 
 /** Save a finished answer: `text` is the short one (a few lines), `full` the explanation behind More. With the model that wrote it and where its figures came from. Never call this per word. */
-export function finishAnswer(id: string, questionId: string, a: Pick<Answer, 'text' | 'full' | 'model' | 'sources'>): void {
+export function finishAnswer(id: string, questionId: string, a: Pick<Answer, 'text' | 'full' | 'model' | 'sources'>, answerId = newId('m')): void {
   held.delete(questionId)
   const full = a.full?.trim() ? { full: a.full.slice(0, MAX_ANSWER) } : {}
-  append(id, { id: newId('m'), role: 'assistant', text: a.text.slice(0, MAX_ANSWER), ...full, at: nextAt(id), model: a.model, sources: a.sources })
+  append(id, { id: answerId, role: 'assistant', text: a.text.slice(0, MAX_ANSWER), ...full, at: nextAt(id), model: a.model, sources: a.sources })
   queueSync()
 }
 
@@ -257,10 +270,27 @@ export function releaseQuestion(questionId: string): void {
 
 // ---------- sending, and whoever answers ----------
 
-/** Answers the last question of a chat. Steps J04 (Mac) and J05 (phone) connect one; until then there is none. */
-export type Brain = (file: ChatFile) => Promise<Pick<Answer, 'text' | 'full' | 'model' | 'sources'>>
+export type AnswerBody = Pick<Answer, 'text' | 'full' | 'model' | 'sources'> & {
+  /** he stopped it: what had arrived is kept, and marked as cut short */
+  stopped?: boolean
+}
+export interface Turn {
+  /** the chat; its last message is the question */
+  file: ChatFile
+  /** the id the finished answer will be saved under */
+  answer: string
+  /** aborted when he taps Stop: finish at once with what there is */
+  signal: AbortSignal
+  /** what has arrived so far; call it as often as you like */
+  show: (soFar: Omit<Live, 'id'>) => void
+}
+/** Answers the last question of a chat. mac.ts connects the AI Assistant; step J05 connects one for the phone. An error's message is shown to him. */
+export type Brain = (turn: Turn) => Promise<AnswerBody>
 let brain: Brain | null = null
 export const connectBrain = (b: Brain | null): void => void (brain = b)
+export const setDoor = (door: Chats['door']): void => {
+  if (door !== chats.door) set({ door })
+}
 
 /** Text typed but not sent, per chat (or per place for a blank chat), so looking at another chat never loses it. */
 export const drafts = new Map<string, string>()
@@ -278,17 +308,53 @@ export function sendQuestion(id: string | null, place: string, text: string, { a
   return chat
 }
 
+const stops = new Map<string, AbortController>()
+/** The Stop button. */
+export const stopAnswer = (id: string): void => stops.get(id)?.abort()
+
+const without = <T,>(all: Record<string, T>, id: string): Record<string, T> => {
+  const { [id]: _gone, ...rest } = all
+  return rest
+}
+/** How often the words on screen are redrawn while they stream in, in ms. */
+const REDRAW = 80
+const STOPPED = '*You stopped this answer here, so it is not complete.*'
+
 async function answer(answerer: Brain, id: string, questionId: string) {
-  set({ answering: [...chats.answering, id] })
-  try {
-    const a = await answerer(chats.files[id].file)
-    if (!a.text.trim()) throw new Error('empty answer') // an empty message would spoil the chat's file
-    finishAnswer(id, questionId, a)
-  } catch {
-    releaseQuestion(questionId) // the page says no answer came
-  } finally {
-    set({ answering: chats.answering.filter((x) => x !== id) })
+  const answerId = newId('m')
+  const stop = new AbortController()
+  stops.set(id, stop)
+  let latest: Live = { id: answerId, text: '', full: '', sources: [] }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const draw = () => {
+    timer = undefined
+    set({ live: { ...chats.live, [id]: latest } })
   }
+  const show: Turn['show'] = (soFar) => {
+    latest = { id: answerId, ...soFar }
+    timer ??= setTimeout(draw, REDRAW)
+  }
+  set({ answering: [...chats.answering, id], live: { ...chats.live, [id]: latest }, trouble: without(chats.trouble, id) })
+  try {
+    const { stopped, ...a } = await answerer({ file: chats.files[id].file, answer: answerId, signal: stop.signal, show })
+    if (!a.text.trim()) throw new Error(stopped ? 'You stopped it before an answer came.' : '') // an empty message would spoil the chat's file
+    // the mark goes where the words broke off, and always fits
+    const cut = (t: string) => `${t.slice(0, MAX_ANSWER - STOPPED.length - 2)}\n\n${STOPPED}`
+    finishAnswer(id, questionId, !stopped ? a : a.full?.trim() ? { ...a, full: cut(a.full) } : { ...a, text: cut(a.text) }, answerId)
+  } catch (e) {
+    releaseQuestion(questionId) // the page says no answer came, and why
+    set({ trouble: { ...chats.trouble, [id]: e instanceof Error ? e.message : '' } })
+  } finally {
+    clearTimeout(timer)
+    stops.delete(id)
+    set({ answering: chats.answering.filter((x) => x !== id), live: without(chats.live, id) })
+  }
+}
+
+/** Ask the last question of a chat again, when no answer came. */
+export function retry(id: string): void {
+  const last = chats.files[id]?.file.messages.at(-1)
+  if (brain && last?.role === 'user' && !chats.answering.includes(id)) void answer(brain, id, last.id)
 }
 export const hasBrain = (): boolean => !!brain
 
