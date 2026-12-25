@@ -298,6 +298,14 @@ export function tickersIn(text: string, watch: WatchName[]): string[] {
 }
 
 // ---------- badges ----------
+/**
+ * The centre is a zone, not a single point: within 0.15 of the middle is neither left nor right (leanLabel says "Centre").
+ * Until 25 Dec 2026 anything over 0 counted as "the right", so BBC or The Hill alone could make a story "Confirmed by both sides".
+ */
+export const CENTRE = 0.15
+export const isLeft = (l: number): boolean => l <= -CENTRE
+export const isRight = (l: number): boolean => l >= CENTRE
+
 /** Badges exactly as defined in skill unbiased-news. Questionable and opinion pieces never count toward Confirmed. */
 export function badgesFor(articles: Article[], outlets: Map<string, Outlet>): { badges: Badge[]; blindSide: 'left' | 'right' | null } {
   const badges: Badge[] = []
@@ -307,13 +315,13 @@ export function badgesFor(articles: Article[], outlets: Map<string, Outlet>): { 
     return o && !o.questionable && !o.stateMedia && articles.some((a) => a.outlet === id && !a.opinion)
   })
   const leans = counted.map((id) => outlets.get(id)!.lean).filter((l): l is number => l !== null)
-  if (counted.length >= 3 && leans.some((l) => l < 0) && leans.some((l) => l > 0)) badges.push('Confirmed')
+  if (counted.length >= 3 && leans.some(isLeft) && leans.some(isRight)) badges.push('Confirmed')
   if (ids.length === 1) badges.push('Single-source')
   let blindSide: 'left' | 'right' | null = null
   const rated = ids.map((id) => outlets.get(id)?.lean).filter((l): l is number => l !== null && l !== undefined)
   if (rated.length >= 4) {
-    const left = rated.filter((l) => l < 0).length / rated.length
-    const right = rated.filter((l) => l > 0).length / rated.length
+    const left = rated.filter(isLeft).length / rated.length
+    const right = rated.filter(isRight).length / rated.length
     if (left >= 0.8) blindSide = 'left'
     else if (right >= 0.8) blindSide = 'right'
     if (blindSide) badges.push('Blind-spot')
@@ -438,12 +446,19 @@ export function leanDots(story: Pick<Story, 'articles'>, outlets: Map<string, Ou
 /** Claude's read of one article (news/scores/YYYY-MM-DD.json, written by jobs/scores.mjs): what the article says, not who published it. */
 export interface Read {
   outlet: string
-  /** what Claude read: the full page, the headline and description, or only the headline */
-  basis: 'page' | 'text' | 'headline'
+  /** what Claude read: the full page, the opening and ending of the article, the headline and description, or only the headline */
+  basis: 'page' | 'opening' | 'text' | 'headline'
+  /** what the article itself says, before the outlet is mixed in (placeOf) */
   lean: number
+  leanParts?: Record<string, number | null>
   leanWhy: string
+  /** false = nothing political in it (a flood, a match report); missing in reads from before 26 Dec 2026 */
+  political?: boolean
+  /** finance stories only: false = no news for any company or market */
+  market?: boolean | null
   /** finance stories only */
   sentiment: number | null
+  sentimentParts?: Record<string, number | null>
   sentimentWhy: string | null
   scored: string
   /** where it happened: "Miami, Florida, US", "US", or null for no single place; missing in files from before 17 Dec 2026 */
@@ -456,10 +471,35 @@ export interface LeanPoint {
   value: number
   outlet: Outlet
   read: Read | null
+  /** nothing political to place (a flood, a match report): drawn hollow in the middle, so a solid dot there means centre */
+  hollow: boolean
 }
 
 /**
- * The left/right bar: one dot per article Claude has read, where the ARTICLE sits. An outlet with an article
+ * How much the article's own score counts against its outlet's usual position (Sahaj, 25 Dec 2026). The more of it Claude
+ * read, the more the article decides: a headline says little about how a story is told, so there the outlet says more.
+ */
+export const ARTICLE_SHARE: Record<Read['basis'], number> = { page: 0.75, opening: 0.7, text: 0.55, headline: 0.35 }
+
+// reads from 18 to 25 Dec 2026 have no yes/no yet; their instructions kept "0 with every part 0" for exactly this
+const allZero = (score: number | null, parts: Record<string, number | null> | undefined) => score === 0 && !!parts && Object.values(parts).every((p) => !p)
+/** Nothing political in the article at all (not the same as an even-handed political report, which is centre). */
+export const sideless = (r: Read): boolean => (r.political === undefined ? allZero(r.lean, r.leanParts) : !r.political)
+/** No news for any company or market in the article (not the same as news that is neither good nor bad). */
+export const marketless = (r: Read): boolean => (r.market === undefined || r.market === null ? allZero(r.sentiment, r.sentimentParts) : !r.market)
+
+/** Where an article Claude read stands on the left/right bar: its own score mixed with its outlet's rating (if it has one). */
+export function placeOf(r: Read, o: Pick<Outlet, 'lean'> | undefined): number {
+  if (sideless(r)) return 0
+  if (o?.lean === null || o?.lean === undefined) return r.lean
+  const share = ARTICLE_SHARE[r.basis] ?? ARTICLE_SHARE.headline
+  const v = share * r.lean + (1 - share) * o.lean
+  // rounded away from the middle on both sides alike: Math.round alone would push every half to the right
+  return Math.sign(v) * (Math.floor(Math.abs(v) * 100 + 0.5 + 1e-9) / 100) || 0
+}
+
+/**
+ * The left/right bar: one dot per article Claude has read, where placeOf puts it. An outlet with an article
  * not read yet also gets one dot at its usual (rated) position; with no rating it goes to the "Not rated" chip.
  */
 export function leanPoints(story: Pick<Story, 'articles'>, outlets: Map<string, Outlet>, reads: ReadonlyMap<string, Read>): { points: LeanPoint[]; unrated: Outlet[] } {
@@ -468,27 +508,30 @@ export function leanPoints(story: Pick<Story, 'articles'>, outlets: Map<string, 
   for (const a of story.articles) {
     const o = outlets.get(a.outlet)
     const r = reads.get(a.url)
-    if (r && o) points.push({ key: a.url, value: r.lean, outlet: o, read: r })
+    if (r && o) points.push({ key: a.url, value: placeOf(r, o), outlet: o, read: r, hollow: sideless(r) })
     else waiting.push(a)
   }
   const { dots, unrated } = leanDots({ articles: waiting }, outlets)
-  return { points: [...points, ...dots.map((d) => ({ key: d.outlet.id, value: d.value, outlet: d.outlet, read: null }))], unrated }
+  return { points: [...points, ...dots.map((d) => ({ key: d.outlet.id, value: d.value, outlet: d.outlet, read: null, hollow: false }))], unrated }
 }
 
 /**
- * The bar is 21 evenly spaced places, −1 to +1 in steps of 0.1, so dots line up instead of drifting; a bar
- * with room for it (the laptop and Mac app) has 41, in steps of 0.05, so close scores stay apart (FINE_SLOTS).
+ * The bar is a row of evenly spaced places from −1 to +1, so dots line up instead of drifting: as many as fit whole dots
+ * side by side, from 21 (steps of 0.1) on a narrow phone to 81 (0.025) on a wide story page, so close scores stay apart.
  * A dot's exact score stays in its label; only where it is drawn is rounded (0.15 → 0.2, as leanLabel does).
  */
 export const SLOTS = 21
-export const FINE_SLOTS = 41
+export const MAX_SLOTS = 81
 export const slotOf = (v: number, slots = SLOTS): number => {
   const half = (slots - 1) / 2
   const n = Math.floor(Math.min(1, Math.abs(v)) * half + 0.5 + 1e-9)
   return half + (v < 0 ? -n : n)
 }
-/** 41 places when each still has room for a whole dot and a gap (`dot` + 3 px), else 21 (phones). */
-export const slotsFor = (width: number, dot: number): number => (width >= FINE_SLOTS * (dot + 3) ? FINE_SLOTS : SLOTS)
+/** How many places a bar this wide has: neighbours never overlap (`dot` + 1 px each), and always an odd number, so there is a middle. */
+export const slotsFor = (width: number, dot: number): number => {
+  const fit = Math.floor(width / (dot + 1)) + 1
+  return Math.max(SLOTS, Math.min(MAX_SLOTS, fit % 2 ? fit : fit - 1))
+}
 /** Where each dot is drawn: its place across the bar, and how high in that place's straight column (0 = on the line). */
 export function dotColumns(values: number[], slots = SLOTS): { slot: number; row: number }[] {
   const height = new Map<number, number>()
@@ -529,7 +572,7 @@ export function nextTap(dots: { key: string; value: number }[], cur: Tap | null,
 /** Plain word for where one article sits. Within 0.15 of the middle is Centre. */
 export function leanLabel(x: number): string {
   const a = Math.abs(x)
-  if (a < 0.15) return 'Centre'
+  if (a < CENTRE) return 'Centre'
   const side = x < 0 ? 'left' : 'right'
   return a < 0.5 ? `Lean ${side}` : a < 0.85 ? (x < 0 ? 'Left' : 'Right') : `Far ${side}`
 }

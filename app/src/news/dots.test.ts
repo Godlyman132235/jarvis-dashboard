@@ -1,6 +1,6 @@
 // The news bars' shared scale: which of the 21 even places a dot sits on, and how dots stack when they share one.
 import { describe, expect, it } from 'vitest'
-import { dotColumns, slotOf, SLOTS } from './core'
+import { dotColumns, MAX_SLOTS, slotOf, SLOTS, slotsFor } from './core'
 
 describe('slotOf: where a value sits on the 21 places', () => {
   it('the two ends and the middle', () => {
@@ -61,6 +61,21 @@ describe('dotColumns: dots that share a place stand in one column', () => {
     for (const { slot, row } of dotColumns(values)) cols.set(slot, [...(cols.get(slot) ?? []), row])
     for (const rows of cols.values()) {
       expect([...rows].sort((a, b) => a - b)).toEqual(rows.map((_, i) => i))
+    }
+  })
+})
+
+describe('slotsFor: as many places as the bar has room for', () => {
+  it('21 on a very narrow bar, more on a card, up to 81; always odd so there is a middle', () => {
+    expect(slotsFor(0, 7)).toBe(SLOTS)
+    expect(slotsFor(250, 7)).toBe(31)
+    expect(slotsFor(5000, 7)).toBe(MAX_SLOTS)
+    for (let w = 0; w < 1200; w += 7) expect(slotsFor(w, 9) % 2).toBe(1)
+  })
+  it('neighbouring dots never overlap once there are more than 21 places', () => {
+    for (let w = 180; w < 1200; w += 7) {
+      const n = slotsFor(w, 7)
+      if (n > SLOTS) expect(w / (n - 1)).toBeGreaterThanOrEqual(8)
     }
   })
 })
