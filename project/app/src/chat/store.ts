@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from 'react'
 import { newId } from '../lib/todo'
 import { CACHES, deviceName, setState } from '../lib/store'
+import { FEATURES } from '../edition'
 import {
   chatOk, indexOk, isArchived, MAX_ANSWER, MAX_NAME, MAX_QUESTION, MAX_TITLE, mergeChat, mergeIndex, projectOf, QUICK, stampAfter, STARTERS, titleFrom,
   type Answer, type ChatFile, type ChatIndex, type ChatMeta, type Message, type Project,
@@ -253,6 +254,9 @@ export function viewChat(id: string): void {
   const place = isArchived(chats.index, c) ? ARCHIVED : projectOf(chats.index, c.project) ? c.project : QUICK
   setView({ place, chat: id })
 }
+
+/** For Settings → Data → backup: the lists, and the chats that are on this device. */
+export const chatsBackup = () => (FEATURES.chat ? { chats: { ...chats.index, files: Object.values(chats.files).map((l) => l.file) } } : {})
 
 // ---------- from the data repo (lib/sync.ts) ----------
 

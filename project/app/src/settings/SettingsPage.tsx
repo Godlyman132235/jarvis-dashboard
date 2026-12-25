@@ -21,6 +21,7 @@ import { toast } from '../ui/Toast'
 import { HoldingsEditor } from '../finance/HoldingsEditor'
 import { StatusBoard } from '../status/StatusBoard'
 import { AlertsTab } from './AlertsTab'
+import { chatsBackup } from '../chat/store'
 
 export type Tab = 'todo' | 'schedule' | 'holdings' | 'alerts' | 'status' | 'look' | 'sync' | 'data'
 let nextTab: Tab | null = null
