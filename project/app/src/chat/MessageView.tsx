@@ -1,6 +1,8 @@
-import { useState } from 'react'
-import { whenPerth, type Answer, type Message } from './core'
+import { lazy, Suspense, useState } from 'react'
+import { isOnline, PORTFOLIO_SOURCE, whenPerth, type Answer, type Message } from './core'
 import { Formatted, SafeLink } from './format'
+
+const YourAmounts = lazy(() => import('./YourAmounts'))
 
 /** One question or answer. A question is shown exactly as typed; an answer goes through our own formatter. */
 export function MessageView({ m }: { m: Message }) {
@@ -22,6 +24,7 @@ export function AnswerView({ m, open, onToggle }: { m: Answer; open: boolean; on
     <li className="list-none">
       <h3 className="sr-only">Answer</h3>
       <div className="text-ink wrap-anywhere"><Formatted text={m.text} /></div>
+      {isOnline(m.model) && m.sources.some((s) => s.name === PORTFOLIO_SOURCE) && <Suspense><YourAmounts /></Suspense>}
       {m.sources.length > 0 && (
         <div className="mt-3 border-t border-rule pt-2">
           <h4 className="m-0 text-[12px] font-medium text-mute">Sources</h4>

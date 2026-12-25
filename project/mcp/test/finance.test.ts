@@ -1,6 +1,6 @@
 // Phase 4 Jarvis tools against a fake GitHub and a fake price service (no live calls).
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Lot } from '../../app/src/lib/market'
+import { lotResult, totals, type Lot, type Quote } from '../../app/src/lib/market'
 import type { WatchItem } from '../../app/src/lib/watchlist'
 import { DataClient } from '../src/github'
 import { Jarvis } from '../src/jarvis'
@@ -66,12 +66,33 @@ describe('finance tools', () => {
     await expect(j.finance.watchTicker({ ticker: 'AAPL', industry: 'gaming', tier: 'major', source: 'x y z' })).rejects.toThrow(/Industry must be one of/)
   })
 
-  it('snapshot gains a portfolio section with AUD totals', async () => {
+  it('snapshot gains a portfolio section in percent', async () => {
     gh.set('holdings/lots.json', [{ id: 'l1', ticker: 'AAPL', exchange: 'US', date: '2025-01-10', units: 10, price: 100, fees: 0, currency: 'USD', source: 'manual' }])
     const s = await j.snapshot()
     // cost 1,000 × 1.50 = A$1,500; value 10 × 150 × 1.52 = A$2,280; day 10 × 2 × 1.52 = A$30.40
-    expect(s).toMatch(/## Portfolio \(research only, not financial advice\)\nValue A\$2,280\.00 · today \+A\$30\.40/)
-    expect(s).toMatch(/since bought \+A\$780\.00 \(\+52\.00%\)/)
+    expect(s).toMatch(/## Portfolio \(research only, not financial advice\)\nToday \+1\.35% · since bought \+52\.00%, in AUD/)
+    expect(s).toContain('- AAPL: 150 USD, +1.35% today')
+  })
+
+  it('no line of the snapshot, returned or saved, holds a holding value, cost, dollar gain or share count', async () => {
+    const lot = (id: string, ticker: string, units: number, price: number, currency: string): Lot => ({ id, ticker, exchange: currency === 'AUD' ? 'ASX' : 'US', date: '2025-01-10', units, price, fees: 7.77, currency, source: 'manual' })
+    const lots = [lot('l1', 'AAPL', 7331, 123.45, 'USD'), lot('l2', 'BHP.AX', 9113, 41.19, 'AUD')]
+    gh.set('holdings/lots.json', lots)
+    const at = '2026-11-26T01:00:00.000Z'
+    gh.set('requests/r1abcdef.json', { id: 'r1abcdef', text: 'add a lot: 7331 AAPL at $123.45', created: at, device: 'iPhone', status: 'pending', doneAt: null, result: null })
+    gh.set('requests/r2abcdef.json', { id: 'r2abcdef', text: 'remind me to pay $50 for the excursion', created: at, device: 'iPhone', status: 'pending', doneAt: null, result: null })
+    await j.refreshSnapshot()
+    const saved = gh.files.get('snapshot.md')!
+    for (const s of [await j.snapshot(), saved]) {
+      expect(s).toContain('AAPL: 150 USD')
+      expect(s).toContain('add a lot: [amount left out] AAPL')
+      expect(s).toContain('pay $50 for the excursion') // not about shares: left alone
+      const rows = lots.map((l) => lotResult(l, QUOTES[l.ticker] as Quote, l.currency === 'AUD' ? 1 : 1.5, l.currency === 'AUD' ? 1 : 1.52))
+      const t = totals(rows)
+      const amounts = [7331, 9113, 123.45, 41.19, ...[t.costAud, t.valueAud, t.gainAud, t.dayAud, ...rows.flatMap((r) => [r.cost, r.value!, r.costAud!, r.valueAud!, r.dayAud!])].map((c) => c / 100)]
+      const bare = s.replace(/,/g, '')
+      for (const x of amounts) expect(bare).not.toContain(String(Math.abs(x) > 999 ? Math.floor(Math.abs(x)) : x))
+    }
   })
 })
 

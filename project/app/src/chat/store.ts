@@ -297,7 +297,10 @@ export class NoAnswer extends Error {
 /** Answers the last question of a chat. On the website that is phone.ts (App.tsx connects it); the Mac app has none until step J04. */
 export type Brain = (file: ChatFile, help: AnswerHelp) => Promise<Finished>
 let brain: Brain | null = null
-export const connectBrain = (b: Brain | null): void => void (brain = b)
+export function connectBrain(b: Brain | null): void {
+  brain = b
+  set({}) // the page says whether anyone answers
+}
 
 /** Text typed but not sent, per chat (or per place for a blank chat), so looking at another chat never loses it. */
 export const drafts = new Map<string, string>()
@@ -368,7 +371,8 @@ function takeMacAnswers() {
     queueSync()
   }
 }
-export const hasBrain = (): boolean => !!brain
+const hasBrain = (): boolean => !!brain
+export const useHasBrain = (): boolean => useChats(hasBrain)
 
 if (FEATURES.chat) onAppChange(takeMacAnswers)
 

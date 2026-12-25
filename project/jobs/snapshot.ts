@@ -1,5 +1,6 @@
 // Snapshot v1: one short page of Sahaj's day for Jarvis to read instead of every data file.
 // Plain code, no model. Every line comes from jarvis-data; sections for unbuilt phases are left out.
+import { hideAmounts } from '../api/_lib/chatPrivacy.js'
 import { DAY_SHORT, todayPerth, clockPerth, weekday } from '../app/src/lib/dates'
 import { isDone, scheduledOn, streak, type Habit, type HabitLog } from '../app/src/lib/habits'
 import { compareTodos, dueInfo, type Todo } from '../app/src/lib/todo'
@@ -13,12 +14,16 @@ export interface RequestLite {
 
 const MAX = 8
 
+/** His own words (a to-do, a request, a block): when they are about shares, amounts and counts stay out of the snapshot.
+ *  The full text is still in the app and in list_todos / list_requests. */
+const own = (text: string) => (/\b(?:shares?|units?|lots?|parcels?|holdings?|portfolio|stocks?)\b/i.test(text) || /\d\s*[x×]?\s*[A-Z]{2,5}(?:\.AX)?\b/.test(text) ? hideAmounts(text) : text)
+
 function line(t: Todo, today: string): string {
   const due = dueInfo(t, today).label
   const bits = [due, t.priority < 4 ? `P${t.priority}` : '', t.categories.map((c) => `#${c}`).join(' '), t.repeat ? `(${t.repeat})` : '']
     .filter(Boolean)
     .join(' · ')
-  return `- ${t.title}${bits ? ` — ${bits}` : ''} [${t.id}]`
+  return `- ${own(t.title)}${bits ? ` — ${bits}` : ''} [${t.id}]`
 }
 
 function block(title: string, list: Todo[], today: string): string[] {
@@ -47,10 +52,10 @@ export function buildSnapshot(
     const t = now.getTime()
     const cur = currentBlock(data.blocks, t)
     out.push('', '## Schedule today')
-    out.push(cur ? `Now: ${cur.title} until ${wall(cur.end).hm}${cur.source === 'routine' ? ' (routine)' : ''}.` : 'Now: free.')
+    out.push(cur ? `Now: ${own(cur.title)} until ${wall(cur.end).hm}${cur.source === 'routine' ? ' (routine)' : ''}.` : 'Now: free.')
     const day = blocksOn(data.blocks, today).filter((b) => !(b.source === 'routine' && b.category === 'Rest'))
     if (!day.length) out.push('Nothing planned apart from sleep.')
-    for (const b of day.slice(0, 10)) out.push(`- ${wall(b.start).hm}–${wall(b.end).hm} ${b.title} (${b.category}${b.source === 'routine' ? ', routine' : ''}) [${b.id}]`)
+    for (const b of day.slice(0, 10)) out.push(`- ${wall(b.start).hm}–${wall(b.end).hm} ${own(b.title)} (${b.category}${b.source === 'routine' ? ', routine' : ''}) [${b.id}]`)
   }
   out.push('', '## To-do')
   const lists = [...block('Overdue', overdue, today), ...block('Due today', dueToday, today), ...block('Important (P1, later)', important, today)]
@@ -74,7 +79,10 @@ export function buildSnapshot(
   if (!pending.length) out.push('None waiting.')
   else {
     out.push(`${pending.length} waiting (say "check my requests" to do them):`)
-    for (const r of pending.slice(0, 5)) out.push(`- ${r.text.length > 90 ? `${r.text.slice(0, 89)}…` : r.text} [${r.id}]`)
+    for (const r of pending.slice(0, 5)) {
+      const text = own(r.text)
+      out.push(`- ${text.length > 90 ? `${text.slice(0, 89)}…` : text} [${r.id}]`)
+    }
     if (pending.length > 5) out.push(`- …and ${pending.length - 5} more`)
   }
   return out.join('\n') + '\n'

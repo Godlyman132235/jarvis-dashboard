@@ -160,7 +160,8 @@ export class Finance {
     return portfolioFrom(t, fx.USD, asOf, false, lotsKey(lots)) ?? undefined
   }
 
-  /** Snapshot lines: value, today's move and since-bought, plus each holding's day move. */
+  /** Snapshot lines: today's move and since-bought in percent, plus each holding's price and day move. No holding value,
+   *  cost, dollar gain or share count: the snapshot may be read by an AI that is not his own Claude (his choice, 25 Dec 2026). */
   async portfolioLines(): Promise<string[]> {
     const lots = (await this.data.readJson<Lot[]>(LOTS)).data ?? []
     if (!lots.length) return []
@@ -175,7 +176,7 @@ export class Finance {
       for (const l of lots) rows.push(lotResult(l, q[l.ticker.toUpperCase()]?.error ? undefined : q[l.ticker.toUpperCase()], await fxBuy(l), fxNow[l.currency] ?? null))
       const t = totals(rows)
       const out = [
-        `Value ${money(t.valueAud, 'AUD')} · today ${money(t.dayAud, 'AUD', true)} (${pct(t.dayPct)}) · since bought ${money(t.gainAud, 'AUD', true)} (${pct(t.pctAud)}), AUD incl. currency moves`,
+        `Today ${t.dayPct === null ? '[NO DATA: no previous close]' : pct(t.dayPct)} · since bought ${t.pctAud === null ? '[NO DATA: no price or exchange rate]' : pct(t.pctAud)}, in AUD incl. currency moves (dollar amounts are only in the app)`,
         ...tickers.map((tk) => `- ${tk}: ${q[tk]?.error ? `[NO DATA: ${q[tk].error}]` : `${q[tk].price} ${q[tk].currency}, ${pct(q[tk].changePct)} today`}`),
       ]
       if (t.dayMissing.length) out.push(`[NO DATA: day change for ${t.dayMissing.join(', ')} (no previous close); today's figure leaves them out]`)

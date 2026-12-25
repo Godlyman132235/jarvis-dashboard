@@ -8,6 +8,8 @@ import { Habits } from './habits/Habits'
 import { clock12Perth, longDatePerth } from './lib/dates'
 import { useStore } from './lib/store'
 import { startSync, useSyncStatus } from './lib/sync'
+import { apiBase } from './lib/api'
+import { connectBrain } from './chat/store'
 import { startReminderSync } from './lib/remindersync'
 import { LinkThread } from './sections/Placeholders'
 const MapPage = lazy(() => import('./map/MapPage'))

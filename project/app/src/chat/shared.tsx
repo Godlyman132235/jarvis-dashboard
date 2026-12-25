@@ -1,9 +1,11 @@
-// What the Chats page and the bar's quick chat both use: fetching an opened chat, the line under an
-// unanswered question, and the "move to" list.
-import { useEffect, useState, type ReactNode } from 'react'
+// What the Chats page and the bar's quick chat both use: fetching an opened chat, what stands under the
+// last message, and the "move to" list.
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useStore } from '../lib/store'
 import { getToken, syncChat, useSyncStatus } from '../lib/sync'
-import { QUICK, QUICK_NAME, projectOf, type ChatIndex, type ChatMeta } from './core'
-import { hasBrain, isUnsaved, useChats } from './store'
+import { isOnline, QUICK, QUICK_NAME, projectOf, type ChatIndex, type ChatMeta } from './core'
+import { Formatted } from './format'
+import { isUnsaved, macRequestId, MAX_MAC, payForAnswer, sendToMac, useChats, useHasBrain } from './store'
 
 export type Load = 'ok' | 'loading' | 'offline' | 'sync-off' | 'missing' | { error: string }
 
@@ -45,35 +47,94 @@ export function LoadNote({ load }: { load: Load }) {
   return <p role="status" className={`empty m-0 max-w-[48ch] ${typeof load === 'object' ? 'text-warn!' : ''}`}>{text}</p>
 }
 
-/** Under a question that has no answer: being answered, no answer came, or nothing is connected to answer it. */
+/** Keeps the newest words in view: jumps down for a new message or chat, and follows a growing answer unless he scrolled up. */
+export function useStickToEnd(id: string | null, count: number) {
+  const ref = useRef<HTMLDivElement>(null)
+  const answering = useChats((c) => !!id && c.answering.includes(id))
+  const live = useChats((c) => (id ? c.live[id] : undefined))
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.scrollTop = ref.current.scrollHeight
+  }, [id, count, answering])
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el && live && el.scrollHeight - el.scrollTop - el.clientHeight < 120) el.scrollTop = el.scrollHeight
+  }, [live])
+  return ref
+}
+
+const usd = (x: number) => `US$${x < 0.01 ? x.toFixed(3) : x.toFixed(2)}`
+
+function MacButton({ id }: { id: string }) {
+  const tooLong = useChats((c) => (c.files[id]?.file.messages.findLast((m) => m.role === 'user')?.text.length ?? 0) > MAX_MAC)
+  if (tooLong) return <span className="text-[12px] text-faint">Too long to send to your Mac ({MAX_MAC.toLocaleString('en-AU')} characters at most).</span>
+  return <button type="button" className="btn text-[13px]" onClick={() => sendToMac(id)}>Send to my Mac</button>
+}
+
+/** Under the last message: the answer being written, why there is none and what can be done, or a way to ask the Mac. */
 export function ChatStatus({ id, className = '' }: { id: string; className?: string }) {
   const answering = useChats((c) => c.answering.includes(id))
+  const live = useChats((c) => c.live[id])
+  const stopped = useChats((c) => c.stopped[id])
   const waiting = useChats((c) => isUnsaved(c.files[id]))
-  const asked = useChats((c) => {
-    const last = c.files[id]?.file.messages.at(-1)
-    return last?.role === 'user' && !!last.asked
-  })
+  const last = useChats((c) => c.files[id]?.file.messages.at(-1))
+  const question = useChats((c) => c.files[id]?.file.messages.findLast((m) => m.role === 'user')?.id)
+  const onMac = useStore((s) => (question ? s.requests.find((r) => r.id === macRequestId(question)) : undefined))
+  const brain = useHasBrain()
   const sync = useSyncStatus()
-  if (answering) return <p role="status" className={`m-0 text-[13px] text-mute ${className}`}>Answering…</p>
+  if (answering)
+    return (
+      <div className={className}>
+        {live?.text && <div className="mb-2 text-ink wrap-anywhere"><Formatted text={live.text} /></div>}
+        <p role="status" className="m-0 text-[13px] text-mute">{live?.doing ?? 'Answering…'}</p>
+      </div>
+    )
+  if (!last) return null
+  const note = `m-0 border-l-2 pl-3 text-[13px] leading-snug text-mute ${className}`
+  if (onMac?.status === 'pending')
+    return (
+      <p role="status" className={`${note} border-arc`}>
+        <strong className="font-semibold text-ink">Sent to your Mac.</strong>{' '}
+        {sync.kind === 'off' ? 'Turn on sync in Settings → Sync so it gets there.'
+        : sync.kind === 'offline' ? 'It goes there when you’re back online.'
+        : 'The answer comes here once the Mac is on with the AI Assistant open.'}
+      </p>
+    )
+  if (last.role === 'assistant')
+    return brain && !onMac && isOnline(last.model) ? (
+      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${className}`}>
+        <MacButton id={id} />
+        <span className="text-[12px] text-faint">for a deeper answer</span>
+      </div>
+    ) : null
   const where =
     !waiting ? 'Your question is saved in this chat.'
     : sync.kind === 'off' ? 'Your question is saved on this device.'
     : sync.kind === 'offline' ? 'Your question is saved on this device and syncs when you’re back online.'
     : 'Your question is saved on this device and is syncing.'
+  if (brain)
+    return (
+      <div className={`${note} border-warn`}>
+        <p role="status" className="m-0">
+          <strong className="font-semibold text-ink">No answer came.</strong> {stopped?.message ?? 'Send it again to retry.'} {where}
+        </p>
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          {stopped?.offer && (
+            <button type="button" className="btn text-[13px]" onClick={() => payForAnswer(id)}>
+              Get one paid answer (at most {usd(stopped.offer.most)}, {stopped.offer.name})
+            </button>
+          )}
+          {!onMac && <MacButton id={id} />}
+        </div>
+      </div>
+    )
   const jarvis =
     sync.kind === 'off' ? 'It also went on your requests list: turn on sync in Settings → Sync so Jarvis can see it.'
     : sync.kind === 'offline' ? 'It also went on your requests list, and goes to Jarvis when you’re back online.'
     : 'It also went on your requests list: on the Mac, say “Jarvis, check my requests”.'
   return (
-    <p role="status" className={`m-0 border-l-2 border-warn pl-3 text-[13px] leading-snug text-mute ${className}`}>
-      {hasBrain() ? (
-        <><strong className="font-semibold text-ink">No answer came.</strong> {where} Send it again to retry.</>
-      ) : (
-        <>
-          <strong className="font-semibold text-ink">Not connected yet.</strong> No AI has read this. {where}{' '}
-          {asked ? jarvis : 'For a to-do or a reminder, use the Ask Jarvis bar on the home screen.'}
-        </>
-      )}
+    <p role="status" className={`${note} border-warn`}>
+      <strong className="font-semibold text-ink">Not connected yet.</strong> No AI has read this. {where}{' '}
+      {last.asked ? jarvis : 'For a to-do or a reminder, use the Ask Jarvis bar on the home screen.'}
     </p>
   )
 }
