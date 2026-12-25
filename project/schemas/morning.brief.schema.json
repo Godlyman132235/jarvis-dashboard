@@ -1,0 +1,272 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "morning.brief",
+  "title": "morning/brief.json: his day and the biggest stories for the morning Discord message, written by the news job (jobs/morning-write.ts). No share counts or dollar values",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "day",
+    "built",
+    "blocks",
+    "todos",
+    "moreTodos",
+    "newsAt",
+    "world",
+    "markets"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "day": {
+      "type": "string",
+      "format": "date"
+    },
+    "built": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "blocks": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "start",
+          "end",
+          "allDay"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 61
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "allDay": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "todos": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "when",
+          "time"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "title": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 81
+          },
+          "when": {
+            "enum": [
+              "overdue",
+              "today",
+              "important"
+            ]
+          },
+          "time": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          }
+        }
+      }
+    },
+    "moreTodos": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "newsAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "world": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "url",
+          "outlet",
+          "outlets",
+          "note",
+          "mine"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 141
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "outlet": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 41
+          },
+          "outlets": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "how",
+                  "tickers"
+                ],
+                "properties": {
+                  "how": {
+                    "enum": [
+                      "hold",
+                      "watch"
+                    ]
+                  },
+                  "tickers": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 13
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "markets": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "url",
+          "outlet",
+          "outlets",
+          "note",
+          "mine"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 141
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "outlet": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 41
+          },
+          "outlets": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "how",
+                  "tickers"
+                ],
+                "properties": {
+                  "how": {
+                    "enum": [
+                      "hold",
+                      "watch"
+                    ]
+                  },
+                  "tickers": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 13
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
