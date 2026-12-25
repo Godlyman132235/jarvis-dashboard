@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Answer, Message } from './core'
-import { Formatted, parse, safeUrl } from './format'
+import { cellWrap, Formatted, parse, safeUrl } from './format'
 import { AnswerView, MessageView } from './MessageView'
 
 const html = (text: string) => renderToStaticMarkup(<Formatted text={text} />)
@@ -63,6 +63,15 @@ describe('what it formats', () => {
   it('tables with sides, missing cells and a bar inside a cell', () => {
     const [t] = parse('| Name | Move |\n|:--|--:|\n| A \\| B | 1.2% |\n| C |\n\nafter')
     expect(t).toEqual({ kind: 'table', head: ['Name', 'Move'], align: ['left', 'right'], rows: [['A | B', '1.2%'], ['C', '']] })
+  })
+  it('never splits a number, date or ticker in a table, whichever side it is on', () => {
+    for (const s of ['1,234.56', '-1.1%', 'A$1,234.56', '**+2.4 %**', '$ 987.65', '-$5.20', '2026-12-25', '25 Dec 2026', 'BRK-B', '[EXMPL](https://example.com/a-long-address/of-a-page)', '(1,200)', '₹1.2 lakh'])
+      expect(cellWrap(s, 'left'), s).toBe('whitespace-nowrap')
+    expect(cellWrap('up 3 today', 'right')).toBe('whitespace-nowrap')
+    expect(cellWrap('Copper price rose', 'left')).toBe('')
+    expect(cellWrap('A long reason in words that needs a few lines to read', 'left')).toBe('min-w-[24ch]')
+    // the answer around the table may break inside a word; the table must not inherit that
+    expect(html('| a | b |\n|---|---|\n| EXMPL | 1,234.56 |')).toMatch(/<table class="[^"]*\bwrap-normal\b/)
   })
   it('code keeps its spaces, also while the answer is still arriving', () => {
     expect(parse('```py\n  a = 1\n\n  b\n```\nend')).toEqual([{ kind: 'code', text: '  a = 1\n\n  b' }, { kind: 'p', text: 'end' }])

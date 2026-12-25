@@ -247,6 +247,15 @@ function closing(all: string, from: number, mark: string): number {
   return -1
 }
 
+/** How a table cell may wrap. A price, date or ticker is never split (half a number can be misread); long text
+ *  gets a readable width. The table scrolls sideways when that doesn't fit. */
+export function cellWrap(raw: string, align: Align): string {
+  const text = raw.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*`]/g, '').trim()
+  const number = /^[(~≈<>]*[-+−]?\s?(?:[A-Z]{0,3}[$€£¥₹])?\s?[-+−]?\d/.test(text)
+  if (text.length <= 24 && (align === 'right' || number || !/\s/.test(text))) return 'whitespace-nowrap'
+  return text.length > 40 ? 'min-w-[24ch]' : ''
+}
+
 const HEAD = ['text-[19px]', 'text-[17px]', 'text-[15.5px]']
 
 function BlockView({ b }: { b: Block }) {
@@ -284,13 +293,14 @@ function BlockView({ b }: { b: Block }) {
       const side = { left: 'text-left', right: 'text-right', center: 'text-center' }
       return (
         <div tabIndex={0} role="group" aria-label="Table" className="scroll-quiet mb-3 overflow-x-auto last:mb-0">
-          <table className="border-collapse text-[13.5px] tabular-nums">
+          {/* wrap-normal: the answer around it may break inside a word, which would squeeze columns and split numbers */}
+          <table className="border-collapse text-[13.5px] tabular-nums wrap-normal [&_a]:wrap-normal [&_code]:wrap-normal">
             <thead>
               <tr>{b.head.map((c, i) => <th key={i} scope="col" className={`border-b border-rule-2 px-3 py-1.5 font-medium whitespace-nowrap text-mute first:pl-0 ${side[b.align[i]]}`}>{inline(c)}</th>)}</tr>
             </thead>
             <tbody>
               {b.rows.map((r, n) => (
-                <tr key={n}>{r.map((c, i) => <td key={i} className={`border-b border-rule px-3 py-1.5 align-top first:pl-0 ${side[b.align[i]]}`}>{inline(c)}</td>)}</tr>
+                <tr key={n}>{r.map((c, i) => <td key={i} className={`border-b border-rule px-3 py-1.5 align-top first:pl-0 ${side[b.align[i]]} ${cellWrap(c, b.align[i])}`}>{inline(c)}</td>)}</tr>
               ))}
             </tbody>
           </table>
