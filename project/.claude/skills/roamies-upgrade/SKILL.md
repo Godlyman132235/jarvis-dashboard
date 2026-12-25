@@ -6,7 +6,8 @@ description: Change Sahaj's Jarvis (a fork of Roamies) in Phase 9 - persistent m
 # Roamies upgrade (Jarvis)
 
 **Current plan (from 21 Dec 2026): `~/Developer/roamies-jarvis/docs/sahaj/plan/LOG.md`. Read it first. It wins over anything below
-that differs; its step tracker shows what is already built.**
+that differs; its step tracker shows what is already built, and `steps/` holds a card for each step still to do. The list below is the older
+Phase 9 plan: most of it is built, and there is no `jarvis-brain/` folder (memory, profile and skills live in `~/AI-Assistant/`).**
 
 Spec: `docs/spec/phase-9.md`. Start by reading Roamies `AGENTS.md`. Fork lives next to the
 app code (never in the vault). Keep changes in clearly marked files so upstream updates merge.

@@ -1,6 +1,6 @@
 # Map of my AI projects
 
-Everything in the numbered folders here is a **shortcut** to the real file. Editing a shortcut edits the real file. Deleting a shortcut does not delete the real file.
+Everything in the numbered folders here is a **shortcut** to the real file. The `Loop` folder is real: the loop writes its report and logs there. Editing a shortcut edits the real file. Deleting a shortcut does not delete the real file.
 
 ## The three parts
 
@@ -13,6 +13,7 @@ Everything in the numbered folders here is a **shortcut** to the real file. Edit
 Supporting folders, also in `~/Developer`:
 - `jarvis-data`: the information the app saves (to-dos, habits, holdings).
 - `git-vault-sync-mobile`: the Obsidian phone sync add-on.
+- `loop-copies`: the loop's own working copies. Leave them alone.
 - `claude-skills`: automatic backup of my Claude skills (private on GitHub). Edit the live skill, not this copy; its README says where.
 
 **Don't move or rename these folders.** Your apps find each other by these exact locations.
@@ -33,7 +34,8 @@ Supporting folders, also in `~/Developer`:
 | See which skills to use | [SKILLS-INDEX.md](<1 Jarvis dashboard/SKILLS-INDEX.md>) | `@.claude/skills/SKILLS-INDEX.md` |
 | Set up the Mac app, widget or reminders | [mac-app](<1 Jarvis dashboard/mac-app.md>), [widget](<1 Jarvis dashboard/widget-setup.md>), [reminders](<1 Jarvis dashboard/reminders-setup.md>) | `@docs/mac-app.md` and so on |
 | **Work on my personal AI assistant plan** (my note, the build plan, the finance plan, the log) | [Plan folder](<2 Roamies/Plan (start here)>), [LOG.md](<2 Roamies/Plan (start here)/LOG.md>) | Start Claude in `roamies-jarvis`, then `@docs/sahaj/plan/LOG.md` |
-| See my older goals for Roamies | [01-goals.md](<2 Roamies/01-goals.md>) | Start Claude in `roamies-jarvis`, then `@docs/sahaj/01-goals.md` |
+| Run or check the two-window loop | [Report](<Loop/Report.md>) | In a terminal: `loop status`, `loop answer` |
+| See my goals for the assistant | [01-goals.md](<2 Roamies/01-goals.md>) | Start Claude in `roamies-jarvis`, then `@docs/sahaj/01-goals.md` |
 | See the rules Claude follows for Roamies | [CLAUDE.md](<2 Roamies/CLAUDE.md>) | Start Claude in `roamies-jarvis`, then `@CLAUDE.md` |
 | Read my old phase plans (history) | [Phase plans](<3 AI assistant notes (Obsidian)/Phase plans (history)>) | |
 | Check my project files are in order | | `! npm run context-check` |

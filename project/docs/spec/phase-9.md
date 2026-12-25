@@ -1,5 +1,7 @@
 # Phase 9 — Jarvis upgrades (Roamies fork)
 
+> **Replaced (21 Dec 2026).** History only. The current plan and its step cards are in `~/Developer/roamies-jarvis/docs/sahaj/plan/` (start with `LOG.md`).
+
 Starts only after phase 8 works. Clone `github.com/KenKaiii/Roamies` into its own folder
 next to this one (e.g. `~/Developer/roamies`) — **never inside the vault**. Read Roamies
 `AGENTS.md` first; ask Sahaj before forking. Keep changes in clearly marked files so
