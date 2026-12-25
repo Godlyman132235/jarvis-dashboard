@@ -196,10 +196,11 @@ export function bunchedProblems(items, articles) {
   const none = world.filter(([, x]) => x.political === false).length
   if (world.length >= 40 && none / world.length > 0.65)
     out.push(`${none} of ${world.length} world articles have "political": false: government, elections, courts, war, protest, tax, migration and rights are political. Re-read the rest`)
-  const sided = world.filter(([, x]) => x.political !== false)
+  // a bare headline can honestly be 0, so only reads made from the text or description count: never push anyone to invent a tilt
+  const sided = world.filter(([, x]) => x.political !== false && x.basis !== 'headline')
   const zero = sided.filter(([, x]) => x.lean === 0).length
   if (sided.length >= 20 && zero / sided.length > 0.5)
-    out.push(`${zero} of ${sided.length} political "lean" scores are exactly 0: 0 is only for a political article that is truly even in every part. Re-read the rest and give each its own score, two decimals`)
+    out.push(`${zero} of ${sided.length} political "lean" scores made from the text are exactly 0: 0 is only for a political article that is truly even in every part. Re-read the rest and give each its own score, two decimals`)
   const fin = fresh.filter(([u, x]) => articles.get(u)?.section === 'finance' && typeof x.sentiment === 'number' && x.market !== false)
   const flat = fin.filter(([, x]) => x.sentiment === 0).length
   if (fin.length >= 10 && flat / fin.length > 0.5)

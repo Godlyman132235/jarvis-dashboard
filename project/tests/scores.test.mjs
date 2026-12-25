@@ -455,7 +455,7 @@ test('bunchedProblems: more than half of 20+ world leans exactly 0 is flagged (1
   const items = (zeros) => Object.fromEntries(urls.map((u, i) => [u, withParts(i < zeros ? 0 : 0.2 + i / 100)]))
   const p = bunchedProblems(items(11), artMap(urls))
   assert.equal(p.length, 1)
-  assert.match(p[0], /11 of 20 political "lean" scores are exactly 0/)
+  assert.match(p[0], /11 of 20 political "lean" scores made from the text are exactly 0/)
   assert.deepEqual(bunchedProblems(items(10), artMap(urls)), [])
 })
 
@@ -747,4 +747,11 @@ test('bunchedProblems: articles with nothing political do not count as lazy zero
   const items = (n) => Object.fromEntries(urls.map((u, i) => [u, withParts(i < n ? 0 : 0.2 + i / 100, { political: i >= n })]))
   assert.deepEqual(bunchedProblems(items(24), artMap(urls)), [])
   assert.match(bunchedProblems(items(30), artMap(urls)).join(), /30 of 40 world articles have "political": false/)
+})
+
+test('bunchedProblems: plain headlines scored 0 are honest, so they never trip the zero check', () => {
+  const urls = urlsOf('hl', 30)
+  const items = (basis) => Object.fromEntries(urls.map((u, i) => [u, withParts(i < 25 ? 0 : 0.2 + i / 100, { political: true, basis })]))
+  assert.deepEqual(bunchedProblems(items('headline'), artMap(urls)), [])
+  assert.match(bunchedProblems(items('opening'), artMap(urls)).join(), /25 of 30 political/)
 })
