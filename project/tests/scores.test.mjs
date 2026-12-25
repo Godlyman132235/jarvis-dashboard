@@ -91,7 +91,7 @@ test('articlesOf: an article shared by two stories is listed once, under the bes
   const m = articlesOf(st)
   assert.equal(m.size, 2)
   assert.deepEqual([...m.keys()], [shared, 'https://news-one.test/own']) // best story first
-  assert.deepEqual(m.get(shared), { outlet: 'o1', section: 'world', sid: 's1', story: 'Top story', headline: 'First headline', description: 'First text', body: null, open: true })
+  assert.deepEqual(m.get(shared), { outlet: 'o1', section: 'world', sid: 's1', story: 'Top story', headline: 'First headline', description: 'First text', body: null })
   assert.equal(m.get('https://news-one.test/own').section, 'finance')
   // and it is listed once for scoring too
   assert.equal(listUnscored(st, new Set()).filter((l) => l.k === keyOf(shared)).length, 1)
@@ -112,10 +112,10 @@ test('articlesOf: a missing or empty description is null; a story with no articl
 test('listUnscored: one line per article, with no outlet id or name anywhere', () => {
   const lines = listUnscored(stories(), new Set())
   assert.deepEqual(lines, [
-    { k: keyOf(U.flood1), section: 'world', story: 'Floods hit the north', headline: 'Rivers rise in the north', text: 'Rivers rose overnight and roads closed.', open: U.flood1 },
-    { k: keyOf(U.flood2), section: 'world', story: 'Floods hit the north', headline: 'Towns cut off by water', open: U.flood2 },
-    { k: keyOf(U.rates1), section: 'finance', story: 'Bank holds rates', headline: 'Bank leaves rates alone', text: 'The central bank kept its cash rate.', open: U.rates1 },
-    { k: keyOf(U.rates2), section: 'finance', story: 'Bank holds rates', headline: 'Rates on hold again' }, // paywalled: no open
+    { k: keyOf(U.flood1), section: 'world', story: 'Floods hit the north', headline: 'Rivers rise in the north', text: 'Rivers rose overnight and roads closed.' },
+    { k: keyOf(U.flood2), section: 'world', story: 'Floods hit the north', headline: 'Towns cut off by water' },
+    { k: keyOf(U.rates1), section: 'finance', story: 'Bank holds rates', headline: 'Bank leaves rates alone', text: 'The central bank kept its cash rate.' },
+    { k: keyOf(U.rates2), section: 'finance', story: 'Bank holds rates', headline: 'Rates on hold again' },
   ])
   for (const l of lines) {
     assert.ok(!('outlet' in l))
@@ -132,33 +132,8 @@ test('listUnscored: articles that already have a score are left out', () => {
   assert.deepEqual(listUnscored(stories(), new Set(Object.values(U))), [])
 })
 
-test('listUnscored: "open" (the address to read the page) only for the top 40 stories', () => {
-  const st = Array.from({ length: 45 }, (_, i) => ({ id: `s${i}`, section: 'world', title: `Story ${i}`, articles: [{ outlet: 'o', url: `https://news-one.test/n${i}`, headline: `Headline ${i}` }] }))
-  const lines = listUnscored(st, new Set())
-  assert.equal(lines.length, 45)
-  lines.forEach((l, i) => {
-    assert.equal('open' in l, i < 40, `story ${i} (rank ${i + 1})`)
-    if (i < 40) assert.equal(l.open, `https://news-one.test/n${i}`)
-  })
-  // an article of a low-ranked story that a top story also carries is still opened (it counts under the top story)
-  st[44].articles.push({ outlet: 'o', url: 'https://news-one.test/n0', headline: 'again' })
-  assert.equal(listUnscored(st, new Set()).length, 45)
-  assert.equal(listUnscored(st, new Set()).find((l) => l.k === keyOf('https://news-one.test/n0')).open, 'https://news-one.test/n0')
-})
-
-test('listUnscored: never "open" for paywalled sites or Google News links, even in the top story', () => {
-  const urls = [
-    'https://www.afr.com/markets/x',
-    'https://www.theaustralian.com.au/news/y',
-    'https://www.washingtonexaminer.com/premium/1/x/',
-    'https://news.google.com/rss/articles/CBMiabc123',
-    'http://news.google.com/articles/zzz',
-    'https://news-one.test/free-page',
-  ]
-  const st = [{ id: 's1', section: 'world', title: 'T', articles: urls.map((url) => ({ outlet: 'o', url, headline: 'h' })) }]
-  const lines = listUnscored(st, new Set())
-  assert.deepEqual(lines.map((l) => 'open' in l), [false, false, false, false, false, true])
-  assert.equal(lines[5].open, 'https://news-one.test/free-page')
+test('listUnscored: never an address, because it would give the outlet away', () => {
+  for (const l of listUnscored(stories(), new Set())) assert.ok(!JSON.stringify(l).includes('http'), JSON.stringify(l))
 })
 
 // ---------- readProblems ----------
@@ -291,7 +266,7 @@ test('readProblems: voices and missing may be null only on a headline-only read'
   for (const basis of ['page', 'text']) {
     const p = readProblems({ ...goodRead, basis, leanParts: nulls }, worldArt)
     assert.equal(p.length, 2, basis)
-    assert.match(p.join('\n'), /"leanParts\.voices" must be a number from -1 to 1 \(or null when it cannot be judged\)/)
+    assert.match(p.join('\n'), /"leanParts\.voices" must be a number from -1 to 1 \(null only when "basis" is "headline"/)
     assert.match(p.join('\n'), /"leanParts\.missing" must be/)
   }
 })
@@ -724,14 +699,13 @@ const BODY = 'The minister said the levy would “protect households”. The opp
 const withBody = { ...worldArt, body: BODY }
 const opened = { ...goodRead, basis: 'opening', quote: 'The opposition called it a tax grab' }
 
-test('list hands over the collected text instead of the address, and says how many have it', () => {
+test('list hands over the collected text, and says how many have it', () => {
   withRoot((root) => {
     writeFileSync(join(root, 'news', 'text.json'), JSON.stringify({ built: NOW_ISO, items: { [U.flood1]: { text: BODY } } }))
     const [head, ...rest] = run(['list'], root, NOW).text.split('\n')
     assert.equal(head, '4 article(s) to score, 1 with their text ("body")')
     const lines = rest.map((l) => JSON.parse(l))
     assert.equal(lines.find((l) => l.k === K.flood1).body, BODY)
-    assert.ok(!('open' in lines.find((l) => l.k === K.flood1)))
     assert.ok(lines.filter((l) => l.k !== K.flood1).every((l) => !('body' in l)))
     // and "add" checks against the same text
     const r = run(['add', writeBatch(root, { [K.flood1]: { ...goodRead, basis: 'text' } })], root, NOW)
