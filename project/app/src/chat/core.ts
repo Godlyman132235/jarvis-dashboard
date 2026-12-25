@@ -231,7 +231,7 @@ export function searchChats(ix: ChatIndex, files: Record<string, { file: ChatFil
     const m = files[chat.id]?.file.messages.find((x) => has(x.text))
     if (!m) continue
     const at = Math.max(0, m.text.toLowerCase().indexOf(words[0]) - 30)
-    const part = m.text.slice(at, at + 100).replace(/\s+/g, ' ').trim()
+    const part = m.text.slice(at, at + 100).replace(/[\s|*#`>]+/g, ' ').trim()
     hits.push({ chat, snippet: `${at ? '…' : ''}${part}${at + 100 < m.text.length ? '…' : ''}` })
   }
   return hits

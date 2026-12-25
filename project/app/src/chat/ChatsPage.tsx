@@ -24,7 +24,7 @@ const drafts = new Map<string, string>()
 export default function ChatsPage() {
   const { place, chat } = useChats((c) => c.view)
   return (
-    <div className="flex min-h-0 flex-1 pb-[var(--kb,0px)]">
+    <div className="flex min-h-0 min-w-0 flex-1 pb-[var(--kb,0px)]">
       <div className={`${chat ? 'hidden lg:flex' : 'flex'} min-h-0 min-w-0 flex-1 flex-col lg:flex-none lg:flex-row`}>
         <Places place={place} />
         <ChatList place={place} open={chat} />
@@ -177,7 +177,7 @@ function ChatList({ place, open }: { place: string; open: string | null }) {
               className={`block w-full rounded-md px-3 py-2 text-left transition-colors ${open === chat.id ? 'bg-dim-arc' : 'hover:bg-white/[0.05]'}`}
             >
               <span className="flex items-baseline gap-2">
-                <span className={`min-w-0 flex-1 truncate text-[14px] ${open === chat.id ? 'text-arc-hot' : 'text-ink'}`}>{chat.title}</span>
+                <span className={`line-clamp-2 min-w-0 flex-1 text-[14px] leading-snug ${open === chat.id ? 'text-arc-hot' : 'text-ink'}`}>{chat.title}</span>
                 <span className="num shrink-0 text-[11px] text-faint">{whenPerth(chat.last)}</span>
               </span>
               {snippet && <span className="mt-0.5 line-clamp-2 block text-[12.5px] leading-snug text-mute">{snippet}</span>}
@@ -246,17 +246,17 @@ function OpenChat({ place, id }: { place: string; id: string | null }) {
 
   return (
     <>
-      <ChatHeader key={meta?.id ?? place} meta={meta} index={index} place={place} archived={archived} />
+      <ChatHeader key={`head ${meta?.id ?? place}`} meta={meta} index={index} place={place} archived={archived} />
       <div ref={scroller} className="scroll-quiet min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 lg:px-8">
         {!meta ? (
           <Middle>
             <Core size={64} />
-            <p className="m-0 mt-5 text-[17px] font-medium text-ink">{place === QUICK ? 'Ask anything' : `Ask about ${placeName(index, place)}`}</p>
+            <p className="m-0 mt-5 text-[17px] font-medium text-ink">{place === QUICK ? 'Ask anything' : `New chat in ${placeName(index, place)}`}</p>
             <p className="empty m-0 mt-1.5 max-w-[44ch]">No AI is connected to this page yet, so nothing will answer. What you write is saved as a chat, ready for when one is.</p>
           </Middle>
         ) : messages ? (
           <>
-            <ol className="m-0 mx-auto max-w-[74ch] space-y-6 px-0 py-5 text-[15px] leading-relaxed">
+            <ol className="m-0 mx-auto max-w-[680px] space-y-6 px-0 py-5 text-[15px] leading-relaxed">
               {messages.map((m) => <MessageView key={m.id} m={m} />)}
             </ol>
             {last?.role === 'user' && !archived && <NotConnected id={meta.id} />}
@@ -271,7 +271,7 @@ function OpenChat({ place, id }: { place: string; id: string | null }) {
           <button className="btn" onClick={() => { restoreChat(meta!.id); viewChat(meta!.id) }}>Restore</button>
         </div>
       ) : (
-        <Composer key={meta?.id ?? `new ${place}`} place={place} id={meta?.id ?? null} />
+        <Composer key={`box ${meta?.id ?? place}`} place={place} id={meta?.id ?? null} />
       )}
     </>
   )
@@ -300,7 +300,7 @@ function NotConnected({ id }: { id: string }) {
     : sync.kind === 'offline' ? 'Your question is saved on this device and syncs when you’re back online.'
     : 'Your question is saved on this device and is syncing.'
   return (
-    <p role="status" className="m-0 mx-auto mb-5 max-w-[74ch] border-l-2 border-warn pl-3 text-[13px] leading-snug text-mute">
+    <p role="status" className="m-0 mx-auto mb-5 max-w-[680px] border-l-2 border-warn pl-3 text-[13px] leading-snug text-mute">
       <strong className="font-semibold text-ink">Not connected yet.</strong> No AI has read this. {where} For a to-do or a reminder, use the Ask Jarvis bar on the home screen.
     </p>
   )
@@ -416,7 +416,7 @@ function Composer({ place, id }: { place: string; id: string | null }) {
       }}
       className="shrink-0 border-t border-rule px-3 pt-3 pb-[max(10px,env(safe-area-inset-bottom))] lg:px-8"
     >
-      <div className="mx-auto max-w-[74ch]">
+      <div className="mx-auto max-w-[680px]">
         <div className="flex items-end gap-2">
           <textarea
             ref={box}
