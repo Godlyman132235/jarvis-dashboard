@@ -86,6 +86,11 @@ news/scores/{date}.json  {written,items:{articleUrl:{outlet,basis:"page|text|hea
 research/stocks.json  {built,avDate,avCalls,note,names:{TICKER:{overview?{fetched,source,sector,industry,eps,peTrailing,peForward,peg,beta,
                        dividendPerShare,dividendYield,targetPrice,ratings,…},earnings?{reportDate,estimate,…}|null}}}  daily, Alpha Vantage free
                        tier, US names only (Step 6, jobs/research.ts; schema schemas/research.stocks.schema.json)
+morning/latest.json   {v,day,written,gmail{status,important[{sender,topic,reply,link}],skipped},outlook{same},reconnect{status,items[{kind,className,title}]}}
+                      Saved by his own Claude's morning routine (jobs/morning-prompt.md). Sender and topic only, never what an email
+                      says, an amount or a code: jobs/morning-rules.mjs refuses the whole file otherwise (J051, 25 Dec 2026)
+morning/brief.json    {v,day,built,blocks[],todos[],moreTodos,newsAt,world[],markets[]}  his day and the biggest stories, news job, 05:00–13:00
+                      Perth. The Cloudflare timer joins both into ONE Discord message a Perth day at the first free time (07:45, Sat 13:00)
 map/layers/{layer}.geojson
 requests/*.json       queued asks from the app (school time / Claude unreachable)
 chats/projects.json   {projects:[{id,name,instructions,tickers[],documents[{name,path,added}],archived,created,updated}],

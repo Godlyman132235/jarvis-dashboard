@@ -17,6 +17,7 @@ import { runFriendBreaking } from './friend'
 import { redact } from '../app/src/lib/discord'
 import { writeWidget } from './widget-write'
 import { writeQueue } from './reminders-write'
+import { writeBrief } from './morning-write'
 import wherePlaces from './where-places.json'
 
 interface Meta {
@@ -140,6 +141,10 @@ export async function runNews(data: DataClient, o: { avKey?: string | null; now?
   await writeWidget(data, { now, stories: partial ? undefined : c.stories }).then((r) => log(`widget: ${r}`)).catch((e) => log(`widget: not written (${(e as Error).message})`))
   // 7. reminders/queue.json: replanned every run, so the timer's file is never more than ~2 h old (best effort)
   await writeQueue(data, { now }).then((r) => log(`reminders queue: ${r}`)).catch((e) => log(`reminders queue: not written (${(e as Error).message})`))
+  // 8. morning/brief.json: his day and the biggest stories for the one morning message (best effort; morning runs only)
+  await writeBrief(data, { now, stories: partial ? previous : c.stories, newsAt: meta.built, outlets, held, watch: watch.map((w) => w.ticker) })
+    .then((r) => log(`morning brief: ${r}`))
+    .catch((e) => log(`morning brief: not written (${(e as Error).message})`))
   return { ...c, partial }
 }
 
