@@ -17,7 +17,7 @@
 
 import { execFileSync } from 'node:child_process';
 import {
-  copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync,
+  copyFileSync, existsSync, lstatSync, utimesSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync,
   statSync, writeFileSync,
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -190,7 +190,13 @@ function listFiles(path) {
 function projectTree(dir, tmp, baseline, report) {
   const env = { GIT_INDEX_FILE: join(tmp, 'project-index') };
   const index = run(dir, ['rev-parse', '--path-format=absolute', '--git-path', 'index']);
-  if (existsSync(index)) copyFileSync(index, env.GIT_INDEX_FILE);
+  if (existsSync(index)) {
+    copyFileSync(index, env.GIT_INDEX_FILE);
+    // Keep its time. Git re-reads a file changed in the same second as the index; a copy that looks newer
+    // makes git trust the old size and time, and miss an edit of the same length.
+    const { atime, mtime } = statSync(index);
+    utimesSync(env.GIT_INDEX_FILE, atime, mtime);
+  }
   const big = run(dir, ['ls-files', '-z', '-m', '-o', '--exclude-standard']).split('\0').filter((p) => {
     try { return p && lstatSync(join(dir, p)).size > MAX_FILE_BYTES; } catch { return false; }
   });
