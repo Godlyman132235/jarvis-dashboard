@@ -145,6 +145,7 @@ async function readStdin(timeoutMs = 800) {
 }
 
 async function main() {
+  if (process.env.CLAUDE_LOOP) return; // the loop keeps its own log
   const cfg = defaultConfig();
   const hook = process.argv.includes('--hook');
   const input = hook ? await readStdin() : {};

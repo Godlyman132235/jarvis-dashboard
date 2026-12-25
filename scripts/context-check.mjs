@@ -246,8 +246,9 @@ function checkUnpushed(repo, git) {
 function checkWorktrees(repo, git, home) {
   const name = basename(repo);
   const list = parseWorktrees(git(repo, ['worktree', 'list', '--porcelain']) || '');
-  if (list.length <= 1) return [];
-  const extra = list.slice(1);
+  // The loop's copy and the app installer's build copy are meant to be there.
+  const extra = list.slice(1).filter((p) => !/\/loop-copies\/|\/Library\/Caches\/roamies-build$/.test(p));
+  if (!extra.length) return [];
   const shown = extra.slice(0, 3).map((p) => tilde(p, home)).join(', ');
   const more = extra.length > 3 ? ` and ${extra.length - 3} more` : '';
   return [`${name} has ${extra.length} extra working ${plural(extra.length, 'copy', 'copies')} open (git worktree): ${shown}${more}.`];
@@ -385,6 +386,7 @@ function runStop(cfg, input) {
 }
 
 async function main() {
+  if (process.env.CLAUDE_LOOP && !process.argv.includes('--report')) return; // loop runs get their context from the step card
   const mode = process.argv.includes('--start') ? 'start' : process.argv.includes('--stop') ? 'stop' : 'report';
   const cfg = defaultConfig();
 
