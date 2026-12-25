@@ -59,6 +59,8 @@ export interface Question {
   text: string
   at: string
   device: string
+  /** also filed on the requests list when it was sent (the Ask bar, while no brain is connected) */
+  asked?: true
 }
 export interface Answer {
   id: string
@@ -127,7 +129,7 @@ const metaOk = (c: unknown) =>
 const sourceOk = (s: unknown) => obj(s) && str(s.name, 1, 200) && time(s.at) && (s.url === undefined || str(s.url, 1, 2000))
 const messageOk = (m: unknown) =>
   obj(m) && is(MESSAGE_ID, m.id) && time(m.at) &&
-  (m.role === 'user' ? str(m.text, 1, MAX_QUESTION) && str(m.device, 1, 40)
+  (m.role === 'user' ? str(m.text, 1, MAX_QUESTION) && str(m.device, 1, 40) && (m.asked === undefined || m.asked === true)
   : m.role === 'assistant' ? str(m.text, 1, MAX_ANSWER) && (m.full === undefined || str(m.full, 1, MAX_ANSWER)) && str(m.model, 1, 80) && list(m.sources, 100, sourceOk)
   : false)
 
@@ -209,6 +211,8 @@ export function chatsIn(ix: ChatIndex, place: string): ChatMeta[] {
     .filter((c) => !isArchived(ix, c) && (c.project === place || (place === QUICK && !projectOf(ix, c.project))))
     .sort(newestFirst)
 }
+/** The chats written in last, for the bar's list. */
+export const recentChats = (ix: ChatIndex, n: number): ChatMeta[] => ix.chats.filter((c) => !isArchived(ix, c)).sort(newestFirst).slice(0, n)
 export const archivedChats = (ix: ChatIndex): ChatMeta[] => ix.chats.filter((c) => isArchived(ix, c)).sort(newestFirst)
 
 export interface Hit {

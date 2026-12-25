@@ -5,7 +5,7 @@
 // safely in the data repo may be dropped from this device to make room; unsaved ones never are.
 import { useSyncExternalStore } from 'react'
 import { newId } from '../lib/todo'
-import { CACHES, deviceName, setState } from '../lib/store'
+import { addRequest, CACHES, deviceName, setState } from '../lib/store'
 import { FEATURES } from '../edition'
 import {
   chatOk, indexOk, isArchived, MAX_ANSWER, MAX_NAME, MAX_QUESTION, MAX_TITLE, mergeChat, mergeIndex, projectOf, QUICK, stampAfter, STARTERS, titleFrom,
@@ -28,10 +28,15 @@ export interface Chats {
   index: ChatIndex
   files: Record<string, LocalChat>
   view: View
+  /** the panel above the Ask bar: null = closed, LIST = recent chats and requests, else the chat it shows */
+  quick: string | null
+  /** chats a brain is answering right now */
+  answering: string[]
 }
 
 export const ARCHIVED = ':archived'
 export const NEW = ':new'
+export const LIST = ':list'
 const INDEX_KEY = 'jarvis.chats.v1'
 const CHAT_KEY = 'jarvis.chat.'
 /** Characters of already-synced chats kept on this device. Browsers allow about 5 million for the whole app. */
@@ -55,14 +60,15 @@ const localOk = (x: unknown): x is LocalChat => {
 const chatKeys = () => Object.keys(localStorage).filter((k) => k.startsWith(CHAT_KEY))
 
 function load(): Chats {
+  const idle = { view: { place: QUICK, chat: null }, quick: null, answering: [] }
   const seed: ChatIndex = { projects: STARTERS, chats: [] }
   const files: Record<string, LocalChat> = {}
-  if (!canStore()) return { index: seed, files, view: { place: QUICK, chat: null } }
+  if (!canStore()) return { index: seed, files, ...idle }
   for (const k of chatKeys()) {
     const l = read(k, localOk)
     if (l) files[l.file.id] = l
   }
-  return { index: mergeIndex(seed, read(INDEX_KEY, indexOk)), files, view: { place: QUICK, chat: null } }
+  return { index: mergeIndex(seed, read(INDEX_KEY, indexOk)), files, ...idle }
 }
 
 let chats: Chats = load()
@@ -205,7 +211,7 @@ function append(id: string, m: Message) {
 }
 
 /** Start a chat with its first question. A blank chat is never saved. */
-export function startChat(place: string, text: string, opts?: { hold?: boolean }): string | null {
+export function startChat(place: string, text: string, opts?: AskOptions): string | null {
   if (!questionFits(text)) return null
   const at = now()
   const project = projectOf(chats.index, place) ? place : QUICK
@@ -217,13 +223,19 @@ export function startChat(place: string, text: string, opts?: { hold?: boolean }
 
 export const questionFits = (text: string): boolean => !!text.trim() && text.trim().length <= MAX_QUESTION
 
+/** `asked`: it also goes on the requests list, and the question keeps a note of that. */
+export interface AskOptions {
+  hold?: boolean
+  asked?: boolean
+}
+
 /**
  * Add a question. `hold` is for a connected brain: the question stays on this device until finishAnswer()
  * (or releaseQuestion() when no answer came), so a question and its answer are one save.
  */
-export function ask(id: string, text: string, { hold = false } = {}): string | null {
+export function ask(id: string, text: string, { hold = false, asked = false }: AskOptions = {}): string | null {
   if (!questionFits(text) || !metaOf(id)) return null
-  const m: Message = { id: newId('m'), role: 'user', text: text.trim(), at: nextAt(id), device: deviceName() }
+  const m: Message = { id: newId('m'), role: 'user', text: text.trim(), at: nextAt(id), device: deviceName(), ...(asked ? { asked: true as const } : {}) }
   if (hold) held.add(m.id)
   append(id, m)
   if (!hold) queueSync()
@@ -241,6 +253,71 @@ export function finishAnswer(id: string, questionId: string, a: Pick<Answer, 'te
 /** No answer came: save the question on its own. */
 export function releaseQuestion(questionId: string): void {
   if (held.delete(questionId)) queueSync()
+}
+
+// ---------- sending, and whoever answers ----------
+
+/** Answers the last question of a chat. Steps J04 (Mac) and J05 (phone) connect one; until then there is none. */
+export type Brain = (file: ChatFile) => Promise<Pick<Answer, 'text' | 'full' | 'model' | 'sources'>>
+let brain: Brain | null = null
+export const connectBrain = (b: Brain | null): void => void (brain = b)
+
+/** Text typed but not sent, per chat (or per place for a blank chat), so looking at another chat never loses it. */
+export const drafts = new Map<string, string>()
+
+/**
+ * Send from the bar or the page: into chat `id`, or a new one in `place`. The answer is saved to that chat by the
+ * store, whatever is on screen by then. null = nothing was saved (too long, or that chat is still being answered).
+ */
+export function sendQuestion(id: string | null, place: string, text: string, { asked = false } = {}): string | null {
+  if (id && chats.answering.includes(id)) return null
+  const answerer = brain
+  const opts = { hold: !!answerer, asked }
+  const chat = id ? (ask(id, text, opts) ? id : null) : startChat(place, text, opts)
+  if (chat && answerer) void answer(answerer, chat, chats.files[chat].file.messages.at(-1)!.id)
+  return chat
+}
+
+async function answer(answerer: Brain, id: string, questionId: string) {
+  set({ answering: [...chats.answering, id] })
+  try {
+    const a = await answerer(chats.files[id].file)
+    if (!a.text.trim()) throw new Error('empty answer') // an empty message would spoil the chat's file
+    finishAnswer(id, questionId, a)
+  } catch {
+    releaseQuestion(questionId) // the page says no answer came
+  } finally {
+    set({ answering: chats.answering.filter((x) => x !== id) })
+  }
+}
+export const hasBrain = (): boolean => !!brain
+
+// ---------- the quick chat above the bar ----------
+
+export const setQuick = (quick: string | null): void => set({ quick })
+
+/** Send from the bar: to the chat the panel shows, else a new quick chat. */
+export function quickSend(text: string): boolean {
+  const meta = chats.quick ? metaOf(chats.quick) : undefined
+  // until a brain is connected, what is typed in the bar is still an ask for Jarvis, as it always was
+  const asked = !brain
+  const chat = sendQuestion(meta && !isArchived(chats.index, meta) ? meta.id : null, QUICK, text, { asked })
+  if (!chat) return false
+  if (asked) addRequest(text)
+  set({ quick: chat })
+  return true
+}
+
+/** The "Open chats" button: the page opens on the chat the panel shows. True when the typed text went along. */
+export function openInTab(typed: string): boolean {
+  const id = chats.quick
+  set({ quick: null })
+  const meta = id ? metaOf(id) : undefined
+  if (!id || !meta) return false // no chat showing: the page opens where it was
+  viewChat(id)
+  if (!typed.trim() || isArchived(chats.index, meta)) return false // no box to take the text to
+  drafts.set(id, [drafts.get(id), typed].filter(Boolean).join(' '))
+  return true
 }
 
 // ---------- what the page shows ----------
