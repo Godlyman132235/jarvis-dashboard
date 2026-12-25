@@ -143,7 +143,7 @@ test('words stream through as they come; refused pages and wrong messages never 
   }
 })
 
-test('no assistant, a dead socket file, or one others can open: says so', needsFile, async () => {
+test('no assistant, or a socket file others can open: says so', needsFile, async () => {
   const file = socketPath()
   await withDoor({ socket: file }, async (send) => {
     const none = await send({ v: 1, type: 'hello' })
@@ -174,16 +174,18 @@ test('the window going away hangs up without stopping the answer; silence is fil
   }
 })
 
-test('a message the assistant is halfway through never gets an empty line inside it', needsFile, async () => {
-  const file = socketPath()
+test('a message the assistant is halfway through never gets an empty line inside it', async () => {
   const server = net.createServer((sock) => {
+    sock.resume()
     sock.write('{"v":1,')
     setTimeout(() => sock.end('"type":"hello"}\n'), 100)
   })
-  await new Promise((done) => server.listen(file, done))
-  chmodSync(file, 0o600)
-  await withDoor({ socket: file }, async (send) => assert.equal((await send({ v: 1, type: 'hello' })).text, '{"v":1,"type":"hello"}\n'), { quietMs: 10 })
-  server.close()
+  await new Promise((done) => server.listen(0, HOST, done))
+  const door = { socket: { host: HOST, port: server.address().port }, check: () => 'ok' }
+  await withDoor(door, async (send) => assert.equal((await send({ v: 1, type: 'hello' })).text, '{"v":1,"type":"hello"}\n'), { quietMs: 10 })
+  await new Promise((done) => server.close(done))
+  // nobody listens there any more, as when the assistant was killed and left its socket file behind
+  await withDoor(door, async (send) => assert.equal((await send({ v: 1, type: 'hello' })).lines[0].code, 'not-running'))
 })
 
 test('the version number is the same in the helper, the window and the protocol page', () => {
