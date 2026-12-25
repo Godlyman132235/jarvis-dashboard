@@ -211,7 +211,7 @@ function append(id: string, m: Message) {
 }
 
 /** Start a chat with its first question. A blank chat is never saved. */
-export function startChat(place: string, text: string, opts?: { hold?: boolean }): string | null {
+export function startChat(place: string, text: string, opts?: AskOptions): string | null {
   if (!questionFits(text)) return null
   const at = now()
   const project = projectOf(chats.index, place) ? place : QUICK
@@ -223,13 +223,19 @@ export function startChat(place: string, text: string, opts?: { hold?: boolean }
 
 export const questionFits = (text: string): boolean => !!text.trim() && text.trim().length <= MAX_QUESTION
 
+/** `asked`: it also goes on the requests list, and the question keeps a note of that. */
+export interface AskOptions {
+  hold?: boolean
+  asked?: boolean
+}
+
 /**
  * Add a question. `hold` is for a connected brain: the question stays on this device until finishAnswer()
  * (or releaseQuestion() when no answer came), so a question and its answer are one save.
  */
-export function ask(id: string, text: string, { hold = false } = {}): string | null {
+export function ask(id: string, text: string, { hold = false, asked = false }: AskOptions = {}): string | null {
   if (!questionFits(text) || !metaOf(id)) return null
-  const m: Message = { id: newId('m'), role: 'user', text: text.trim(), at: nextAt(id), device: deviceName() }
+  const m: Message = { id: newId('m'), role: 'user', text: text.trim(), at: nextAt(id), device: deviceName(), ...(asked ? { asked: true as const } : {}) }
   if (hold) held.add(m.id)
   append(id, m)
   if (!hold) queueSync()
@@ -256,8 +262,6 @@ export type Brain = (file: ChatFile) => Promise<Pick<Answer, 'text' | 'full' | '
 let brain: Brain | null = null
 export const connectBrain = (b: Brain | null): void => void (brain = b)
 
-/** Questions from the bar that also went on the requests list (ids of the messages). */
-export const askedToo = new Set<string>()
 /** Text typed but not sent, per chat (or per place for a blank chat), so looking at another chat never loses it. */
 export const drafts = new Map<string, string>()
 
@@ -265,10 +269,10 @@ export const drafts = new Map<string, string>()
  * Send from the bar or the page: into chat `id`, or a new one in `place`. The answer is saved to that chat by the
  * store, whatever is on screen by then. null = nothing was saved (too long, or that chat is still being answered).
  */
-export function sendQuestion(id: string | null, place: string, text: string): string | null {
+export function sendQuestion(id: string | null, place: string, text: string, { asked = false } = {}): string | null {
   if (id && chats.answering.includes(id)) return null
   const answerer = brain
-  const opts = { hold: !!answerer }
+  const opts = { hold: !!answerer, asked }
   const chat = id ? (ask(id, text, opts) ? id : null) : startChat(place, text, opts)
   if (chat && answerer) void answer(answerer, chat, chats.files[chat].file.messages.at(-1)!.id)
   return chat
@@ -295,10 +299,11 @@ export const setQuick = (quick: string | null): void => set({ quick })
 /** Send from the bar: to the chat the panel shows, else a new quick chat. */
 export function quickSend(text: string): boolean {
   const meta = chats.quick ? metaOf(chats.quick) : undefined
-  const chat = sendQuestion(meta && !isArchived(chats.index, meta) ? meta.id : null, QUICK, text)
-  if (!chat) return false
   // until a brain is connected, what is typed in the bar is still an ask for Jarvis, as it always was
-  if (!brain && addRequest(text)) askedToo.add(chats.files[chat].file.messages.at(-1)!.id)
+  const asked = !brain
+  const chat = sendQuestion(meta && !isArchived(chats.index, meta) ? meta.id : null, QUICK, text, { asked })
+  if (!chat) return false
+  if (asked) addRequest(text)
   set({ quick: chat })
   return true
 }

@@ -49,6 +49,7 @@ export function useSyncStatus(): SyncStatus {
       return () => statusListeners.delete(l)
     },
     () => status,
+    () => status, // tests render to plain HTML
   )
 }
 

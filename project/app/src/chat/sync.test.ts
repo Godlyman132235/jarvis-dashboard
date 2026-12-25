@@ -347,6 +347,32 @@ describe('the quick chat above the Ask bar', () => {
     expect(d.asks().requests).toHaveLength(2)
   })
 
+  it('still says it is on the requests list after a reload, and on another device', async () => {
+    /** The line under the unanswered question, as the app just started shows it. */
+    const line = async (id: string) => {
+      const { createElement } = await import('react')
+      const { renderToStaticMarkup } = await import('react-dom/server')
+      const { ChatStatus } = await import('./shared')
+      return renderToStaticMarkup(createElement(ChatStatus, { id }))
+    }
+    const d = await bar()
+    d.quickSend('add a to-do: buy milk')
+    const id = d.getChats().quick!
+    await bar(d.storage) // closed and opened again
+    expect(await line(id)).toContain('went on your requests list')
+    expect(await line(id)).not.toContain('use the Ask Jarvis bar')
+    const mac = await bar(d.storage)
+    await mac.sync()
+    const phone = await bar()
+    await phone.sync()
+    await phone.syncChat(id)
+    expect(await line(id)).toContain('went on your requests list')
+    // a question typed on the Chats page was never filed, and must not say it was
+    phone.sendQuestion(id, phone.QUICK, 'and bread')
+    expect(await line(id)).toContain('use the Ask Jarvis bar')
+    expect(phone.asks().requests.map((r) => r.text)).toEqual(['add a to-do: buy milk'])
+  })
+
   it('opens on the same chat in the tab, taking the half-typed reply along', async () => {
     const d = await bar()
     d.quickSend('Copper miners')

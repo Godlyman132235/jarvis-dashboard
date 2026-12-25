@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { getToken, syncChat, useSyncStatus } from '../lib/sync'
 import { QUICK, QUICK_NAME, projectOf, type ChatIndex, type ChatMeta } from './core'
-import { askedToo, hasBrain, isUnsaved, useChats } from './store'
+import { hasBrain, isUnsaved, useChats } from './store'
 
 export type Load = 'ok' | 'loading' | 'offline' | 'sync-off' | 'missing' | { error: string }
 
@@ -49,7 +49,10 @@ export function LoadNote({ load }: { load: Load }) {
 export function ChatStatus({ id, className = '' }: { id: string; className?: string }) {
   const answering = useChats((c) => c.answering.includes(id))
   const waiting = useChats((c) => isUnsaved(c.files[id]))
-  const asked = useChats((c) => askedToo.has(c.files[id]?.file.messages.at(-1)?.id ?? ''))
+  const asked = useChats((c) => {
+    const last = c.files[id]?.file.messages.at(-1)
+    return last?.role === 'user' && !!last.asked
+  })
   const sync = useSyncStatus()
   if (answering) return <p role="status" className={`m-0 text-[13px] text-mute ${className}`}>Answering…</p>
   const where =
@@ -58,9 +61,9 @@ export function ChatStatus({ id, className = '' }: { id: string; className?: str
     : sync.kind === 'offline' ? 'Your question is saved on this device and syncs when you’re back online.'
     : 'Your question is saved on this device and is syncing.'
   const jarvis =
-    sync.kind === 'off' ? 'It is on your requests list too: turn on sync in Settings → Sync so Jarvis can see it.'
-    : sync.kind === 'offline' ? 'It is also on your requests list, and goes to Jarvis when you’re back online.'
-    : 'It is also on your requests list: on the Mac, say “Jarvis, check my requests”.'
+    sync.kind === 'off' ? 'It also went on your requests list: turn on sync in Settings → Sync so Jarvis can see it.'
+    : sync.kind === 'offline' ? 'It also went on your requests list, and goes to Jarvis when you’re back online.'
+    : 'It also went on your requests list: on the Mac, say “Jarvis, check my requests”.'
   return (
     <p role="status" className={`m-0 border-l-2 border-warn pl-3 text-[13px] leading-snug text-mute ${className}`}>
       {hasBrain() ? (
