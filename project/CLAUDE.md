@@ -37,7 +37,6 @@ Inside this repo:
 | App shell, styles | `app/src/App.tsx`, `index.css`, `main.tsx` |
 | A page | `app/src/` + `finance/`, `news/`, `map/`, `schedule/`, `todo/`, `habits/`, `settings/`, `status/` (status board, Glance), `ask/` (Ask Jarvis bar, its quick chat) |
 | Chats page: file shapes and merging, this device's copy, our own text formatter | `app/src/chat/` (`core.ts`, `store.ts` = also sending, `connectBrain` and the quick chat's state, `format.tsx`, `shared.tsx`); panel above the bar `app/src/ask/QuickChat.tsx`; syncing in `lib/sync.ts` (`syncChats`) |
-| Chats answered by the AI Assistant on the Mac | Every message: `docs/chat-protocol.md`. Window: `app/src/chat/` (`mac.ts`, `wire.ts`, `protocol.ts`; OK buttons `proposals.ts`, `ProposalCard.tsx`). Helper: `tauri/proxy/chat.mjs`. Pretend assistant for tests: `tests/fixtures/pretend-assistant.mjs` |
 | Shared look and motion | `app/src/ui/` |
 | Data, sync, dates, reminders logic + tests | `app/src/lib/` (`store.ts`, `sync.ts`, `api.ts`) |
 | Jarvis vs friend's "Dashboard" | `app/src/edition.ts`, `editionCore.ts`; `docs/friend-edition.md`, `docs/archive/friend-setup.md` |

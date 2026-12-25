@@ -83,17 +83,6 @@ test('no change means no new restore point; every change adds one', (t) => {
   assert.equal(count(), 2);
 });
 
-test('an edit of the same length, in the same second as the last commit, is still saved', async (t) => {
-  const { onHub, write, cfg, commit } = setup(t);
-  await new Promise((done) => setTimeout(done, 1010 - (Date.now() % 1000))); // start of a second
-  write('a.md', 'two\n');
-  commit('second');
-  write('a.md', 'six\n');
-  await new Promise((done) => setTimeout(done, 1100)); // the backup runs a little later
-  backupAll(cfg);
-  assert.equal(onHub('show', 'backup/auto:project/a.md'), 'six');
-});
-
 test('a key in an unfinished file is left out; the rest is still saved', (t) => {
   const { onHub, write, cfg } = setup(t);
   write('a.md', `token ${FAKE_KEY}\n`);

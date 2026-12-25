@@ -74,6 +74,13 @@ export interface Answer {
   model: string
   sources: Source[]
 }
+/** The model line of every answer from the online AI (api/_lib/chatPrivacy.js VIA) ends like this. It was written without his
+ *  dollar amounts and share counts; any other answer may hold them. */
+export const ONLINE = 'via OpenRouter'
+export const isOnline = (model: string): boolean => model.endsWith(ONLINE)
+/** A source with this name makes the page show his own amounts under the answer (MessageView.tsx). They are never in the text. */
+export const PORTFOLIO_SOURCE = 'Your portfolio'
+
 /** Never edited after it is made, so two devices can always be joined message by message. */
 export type Message = Question | Answer
 
@@ -114,7 +121,7 @@ const FOLDER = /^[a-z0-9][a-z0-9-]{0,39}$/
 type Obj = Record<string, unknown>
 const obj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x)
 const str = (x: unknown, min: number, max: number) => typeof x === 'string' && x.length >= min && x.length <= max
-export const time = (x: unknown) => typeof x === 'string' && TIME.test(x) && !Number.isNaN(Date.parse(x))
+const time = (x: unknown) => typeof x === 'string' && TIME.test(x) && !Number.isNaN(Date.parse(x))
 const is = (re: RegExp, x: unknown) => typeof x === 'string' && re.test(x)
 const list = (x: unknown, max: number, ok: (v: unknown) => boolean) => Array.isArray(x) && x.length <= max && x.every(ok)
 

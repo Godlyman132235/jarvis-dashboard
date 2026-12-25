@@ -138,8 +138,7 @@ Applications to the Bin. The token stays in your Keychain for Jarvis in Claude.
 - Project: `tauri/` (Tauri 2). The window shows the bundled build of `app/` (`frontendDist`
   `../../app/dist`, served at `tauri://localhost`; `npm --prefix tauri run prepare-app` builds
   it). `/api/*` goes to the local price helper (`tauri/proxy/server.mjs`, bundled by esbuild
-  to `resources/jarvis-proxy.mjs`; it also passes chats to the AI Assistant, see
-  `docs/chat-protocol.md`; started by `src/helper.rs` with the Node found at build
+  to `resources/jarvis-proxy.mjs`, started by `src/helper.rs` with the Node found at build
   time (`JARVIS_NODE`) or Homebrew's; listens on 127.0.0.1:47321; only Origin
   `tauri://localhost` + that exact Host; exits when the app's stdin pipe closes). The app
   picks the address with `apiUrl()` in `app/src/lib/api.ts`. CSP lives in `tauri.conf.json`

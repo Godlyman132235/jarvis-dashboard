@@ -220,13 +220,12 @@ export interface NewTask {
 }
 
 /**
- * Create a task from the New task section (or from a chat's OK button, chat/proposals.ts).
- * Shortcuts typed in the title ("fri 5pm", "p1", "#School") fill any field left empty; `exact` keeps the title as it is.
+ * Create a task from the New task section (the only place tasks are created).
+ * Shortcuts typed in the title ("fri 5pm", "p1", "#School") fill any field left empty.
  */
-export function createTodo(input: NewTask, { exact = false } = {}): Todo | null {
+export function createTodo(input: NewTask): Todo | null {
   const today = todayPerth()
-  const q = parseQuickAdd(exact ? '' : input.title, today, state.settings.categories.map((c) => c.name))
-  if (exact) q.title = input.title.trim()
+  const q = parseQuickAdd(input.title, today, state.settings.categories.map((c) => c.name))
   if (!q.title) return null
   const repeat = input.repeat ?? q.repeat
   let due = input.due ?? q.due
@@ -447,10 +446,13 @@ export function deviceName(): string {
   return 'Browser'
 }
 
-export function addRequest(text: string): Req | null {
+/** `id`: a fixed id, so the same ask is filed once however often it is sent (chat/store.ts sendToMac). */
+export function addRequest(text: string, id = newId('r')): Req | null {
   const t = text.trim().slice(0, 2000)
   if (!t) return null
-  const r: Req = { id: newId('r'), text: t, created: now(), device: deviceName(), status: 'pending', doneAt: null, result: null, synced: false }
+  const old = state.requests.find((r) => r.id === id)
+  if (old) return old
+  const r: Req = { id, text: t, created: now(), device: deviceName(), status: 'pending', doneAt: null, result: null, synced: false }
   setState((s) => ({ requests: [...s.requests, r] }))
   return r
 }
