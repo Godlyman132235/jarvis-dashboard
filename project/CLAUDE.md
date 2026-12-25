@@ -43,6 +43,7 @@ Inside this repo:
 | Jarvis vs friend's "Dashboard" | `app/src/edition.ts`, `editionCore.ts`; `docs/friend-edition.md`, `docs/archive/friend-setup.md` |
 | Server functions, password lock, hosting | `api/` (`_lib/` = lock + proxy), `middleware.js`, `vercel.json` |
 | Scheduled jobs (prices, news, map, research, insider trades) | `jobs/`, run by `.github/workflows/` |
+| Morning reads (one Discord message a morning) | `jobs/morning-prompt.md` (his Claude's routine: emails, school site), `jobs/morning-rules.mjs` + `check-morning.mjs` (what may be saved), `jobs/morning-write.ts` (his day, news), `app/src/lib/morning.ts` (message, time), `worker-cron/src/morning.ts` (sends it); set-up `docs/morning-reads.md` |
 | Discord reminders timer | `worker-cron/` (has a stray `.git`: run git from the repo root) |
 | jarvis-mcp tools | `mcp/src/` |
 | Chats' reading tools (news, figures, research, trades, portfolio) | `mcp/src/reading.ts`; plain copy for Vercel `api/_lib/reading.js`, not used by a function yet (after changing it or app code it uses: `npm run bundle:reading --prefix mcp`) |

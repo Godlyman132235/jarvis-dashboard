@@ -59,6 +59,8 @@ Keep it separate from the two news routines: they open web pages, and this one m
 
 - The next morning at 7:45, one message appears in #morning-reads, and only one.
 - "Not read this morning": the routine did not run or did not save. Open it at claude.ai/code/routines and look at its last run.
+- "Not ready this morning" under Today or the news: the 6:50am news job ran late or not at all. Check that the news timer
+  key is in place (part 2 of `docs/news-routine.md`).
 - "Broke the privacy rules": Claude's file held something it should not, so none of it was shown. Tell Claude Code.
 - No message at all: check that **Pause all pings** is off in Settings → Alerts, then tell Claude Code.
 - To stop it: switch the routine off, and delete the webhook in Discord.

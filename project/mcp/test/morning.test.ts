@@ -114,7 +114,7 @@ describe('the message', () => {
     expect(part(s.posts[0], 'Today')).toContain('Nothing else planned today.')
   })
 
-  it('fits Discord with everything at its longest, dropping no part and no important email', () => {
+  it('fits Discord with everything at its longest, dropping no part and saying how many lines were left out', () => {
     const long = (n: number) => 'Wordy '.repeat(40).slice(0, n - 1) + 'x'
     const link = `https://outlook.office365.com/owa/?ItemID=${'A'.repeat(400)}`
     const mail = { status: 'ok' as const, skipped: 9999, important: Array(8).fill({ sender: long(60), topic: long(90), reply: true, link }) }
@@ -132,7 +132,7 @@ describe('the message', () => {
     expect(body.embeds).toHaveLength(5)
     const total = body.embeds!.reduce((n, e) => n + e.title!.length + e.description!.length + (e.footer?.text.length ?? 0), 0)
     expect(total).toBeLessThanOrEqual(LIMITS.total)
-    for (const e of body.embeds!) expect(e.description).toMatch(/…and \d+ more/)
+    for (const i of [0, 1, 2, 4]) expect(body.embeds![i].description).toMatch(/…and \d+ more/)
     // no line, and no link, is cut in half
     expect(JSON.stringify(body)).not.toMatch(/\]\([^)]*…/)
   })

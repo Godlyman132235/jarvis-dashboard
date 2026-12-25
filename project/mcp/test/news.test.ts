@@ -47,6 +47,8 @@ describe('news job', () => {
     expect(meta.sentiment).toBe('none')
     // every run also replans reminders/queue.json (so the timer's file is never ~2 h stale)
     expect(gh.json<{ v: number; items: unknown[] }>('reminders/queue.json')).toMatchObject({ v: 1, items: [] })
+    // a morning run (05:00 to 13:00 Perth) also makes the page for the morning message (J051)
+    expect(gh.json<{ day: string; markets: { mine: unknown }[] }>('morning/brief.json')).toMatchObject({ day: '2026-11-26', markets: [{ mine: { how: 'hold', tickers: ['NVDA'] } }] })
     // second run with most feeds down: the last good stories are kept, and meta says stale
     const before = gh.files.get('news/stories.json')
     const r = await runNews(data, { now: NOW, fetch: feeds, log: () => {} })
