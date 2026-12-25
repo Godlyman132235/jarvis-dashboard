@@ -274,3 +274,130 @@ describe('the friend’s Dashboard', () => {
     expect(nav.fromHash('#/chats')).toBe('chats')
   })
 })
+
+describe('the quick chat above the Ask bar', () => {
+  /** An app that has not synced anything, with the requests list beside the chats. */
+  async function bar(storage: Storage = {}) {
+    const d = await device(storage)
+    return { ...d, asks: (await import('../lib/store')).getState }
+  }
+  const answer = { text: 'Nothing big moved.', model: 'test-model', sources: [] }
+  /** A pretend brain that answers only when told to. */
+  function slowBrain() {
+    let done!: (a: typeof answer) => void
+    let fail!: (e: Error) => void
+    const brain = vi.fn(() => new Promise<typeof answer>((ok, no) => ([done, fail] = [ok, no])))
+    return { brain, done: (a = answer) => done(a), fail: () => fail(new Error('down')) }
+  }
+  const settled = () => new Promise((r) => setTimeout(r, 0))
+
+  it('open, reply, close, reopen: one chat, kept', async () => {
+    const d = await bar()
+    expect(d.quickSend('What moved today?')).toBe(true)
+    const id = d.getChats().quick!
+    expect(d.getChats().index.chats).toMatchObject([{ id, project: d.QUICK }])
+    expect(d.quickSend('And yesterday?')).toBe(true)
+    expect(d.getChats().quick).toBe(id)
+    d.setQuick(null) // Esc, X or a click outside
+    expect(d.texts(id)).toEqual(['What moved today?', 'And yesterday?'])
+    const again = await bar(d.storage) // even after the app is closed
+    expect(again.recentChats(again.getChats().index, 4).map((c) => c.id)).toEqual([id])
+    again.setQuick(id)
+    again.quickSend('One more')
+    expect(again.texts(id)).toEqual(['What moved today?', 'And yesterday?', 'One more'])
+    again.setQuick(null)
+    again.quickSend('Something else') // typing after closing starts a new one
+    expect(again.getChats().quick).not.toBe(id)
+    expect(again.getChats().index.chats).toHaveLength(2)
+  })
+
+  it('typing with the list open starts a new chat; an archived chat is not written into', async () => {
+    const d = await bar()
+    d.quickSend('First')
+    const first = d.getChats().quick!
+    d.setQuick(d.LIST)
+    d.quickSend('Second')
+    const second = d.getChats().quick!
+    expect(second).not.toBe(first)
+    d.updateChat(second, { archived: true })
+    d.quickSend('Third')
+    expect(d.texts(second)).toEqual(['Second'])
+    expect(d.recentChats(d.getChats().index, 4).map((c) => c.title).sort()).toEqual(['First', 'Third'])
+  })
+
+  it('moves into a project, and stays in the panel', async () => {
+    const d = await bar()
+    d.quickSend('Copper miners')
+    const id = d.getChats().quick!
+    d.updateChat(id, { project: 'stock-ideas' })
+    expect(d.getChats().quick).toBe(id)
+    d.quickSend('And lithium')
+    await d.sync()
+    expect(stored('chats/projects.json').chats[0].project).toBe('stock-ideas')
+    expect(stored(`chats/quick/${id}.json`).messages).toHaveLength(2)
+  })
+
+  it('until a brain is connected, what is typed is still an ask for Jarvis', async () => {
+    const d = await bar()
+    d.quickSend('add a to-do: buy milk')
+    d.quickSend('and bread')
+    expect(d.asks().requests.map((r) => [r.text, r.status])).toEqual([['add a to-do: buy milk', 'pending'], ['and bread', 'pending']])
+    d.connectBrain(slowBrain().brain)
+    d.quickSend('What moved?')
+    expect(d.asks().requests).toHaveLength(2)
+  })
+
+  it('opens on the same chat in the tab, taking the half-typed reply along', async () => {
+    const d = await bar()
+    d.quickSend('Copper miners')
+    const id = d.getChats().quick!
+    d.updateChat(id, { project: 'stock-ideas' })
+    expect(d.openInTab('which are ')).toBe(true)
+    expect(d.getChats().view).toEqual({ place: 'stock-ideas', chat: id })
+    expect(d.getChats().quick).toBeNull()
+    expect(d.drafts.get(id)).toBe('which are ')
+    expect(d.openInTab('left in the bar')).toBe(false) // no quick chat showing
+  })
+
+  it('nothing is lost when the tab opens mid-answer', async () => {
+    const d = await bar()
+    const slow = slowBrain()
+    d.connectBrain(slow.brain)
+    d.quickSend('What moved today?')
+    const id = d.getChats().quick!
+    await settled()
+    expect(d.getChats().answering).toEqual([id])
+    expect(d.quickSend('too soon')).toBe(false) // one answer at a time: the bar keeps the words
+    d.openInTab('')
+    await d.sync() // the tab fetches the chat while the answer is on its way
+    await d.syncChat(id)
+    expect(d.texts(id)).toEqual(['What moved today?'])
+    slow.done()
+    await settled()
+    expect(d.getChats().view.chat).toBe(id)
+    expect(d.getChats().answering).toEqual([])
+    expect(d.texts(id)).toEqual(['What moved today?', 'Nothing big moved.'])
+    await d.sync()
+    expect(stored(`chats/quick/${id}.json`).messages).toHaveLength(2)
+    expect(d.unsavedChats()).toEqual([])
+  })
+
+  it('no answer, or an empty one, keeps and saves the question', async () => {
+    const d = await bar()
+    const slow = slowBrain()
+    d.connectBrain(slow.brain)
+    d.quickSend('One')
+    const id = d.getChats().quick!
+    await settled()
+    slow.fail()
+    await settled()
+    d.quickSend('Two')
+    await settled()
+    slow.done({ ...answer, text: '  ' })
+    await settled()
+    expect(d.getChats().answering).toEqual([])
+    expect(d.texts(id)).toEqual(['One', 'Two'])
+    await d.sync()
+    expect(stored(`chats/quick/${id}.json`).messages).toHaveLength(2)
+  })
+})

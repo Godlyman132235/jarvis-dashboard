@@ -209,6 +209,8 @@ export function chatsIn(ix: ChatIndex, place: string): ChatMeta[] {
     .filter((c) => !isArchived(ix, c) && (c.project === place || (place === QUICK && !projectOf(ix, c.project))))
     .sort(newestFirst)
 }
+/** The chats written in last, for the bar's list. */
+export const recentChats = (ix: ChatIndex, n: number): ChatMeta[] => ix.chats.filter((c) => !isArchived(ix, c)).sort(newestFirst).slice(0, n)
 export const archivedChats = (ix: ChatIndex): ChatMeta[] => ix.chats.filter((c) => isArchived(ix, c)).sort(newestFirst)
 
 export interface Hit {

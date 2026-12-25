@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { getToken, syncChat, useSyncStatus } from '../lib/sync'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useSyncStatus } from '../lib/sync'
 import { Core, setCoreTyping } from '../ui/Core'
 import { Chevron, Pencil, Plus } from '../ui/icons'
 import { toast } from '../ui/Toast'
@@ -8,18 +8,17 @@ import {
   type ChatIndex, type ChatMeta,
 } from './core'
 import { MessageView } from './MessageView'
+import { ChatStatus, LoadNote, Middle, MoveSelect, useLoadChat } from './shared'
 import {
-  addProject, ARCHIVED, ask, getChats, isUnsaved, NEW, questionFits, restoreChat, setView, startChat, updateChat, updateProject, useChats, viewChat,
+  addProject, ARCHIVED, drafts, getChats, NEW, restoreChat, sendQuestion, setView, updateChat, updateProject, useChats, viewChat,
 } from './store'
 
 // The Chats page: projects, the chats in the chosen one, and the open chat. Three columns on a wide window;
 // on a phone the lists are one screen and the open chat the next.
 // No AI answers here yet (steps J04 and J05 connect one). Until then a question is saved and the page says so.
+// The bar's quick chat (QuickChat.tsx) shows the same chats; shared.tsx has what both use.
 
 const coarse = () => matchMedia('(pointer: coarse)').matches
-
-/** Text typed but not sent, per chat (or per place for a blank chat), so looking at another chat never loses it. */
-const drafts = new Map<string, string>()
 
 export default function ChatsPage() {
   const { place, chat } = useChats((c) => c.view)
@@ -203,42 +202,17 @@ function ChatList({ place, open }: { place: string; open: string | null }) {
 
 // ---------- the open chat ----------
 
-type Load = 'ok' | 'loading' | 'offline' | 'sync-off' | 'missing' | { error: string }
-
-/** Fetches the chat when it is opened (and once more when the connection comes back). What is on this device shows at once. */
-function useLoadChat(id: string | null): Load {
-  const here = useChats((c) => !!(id && c.files[id]))
-  const [state, setState] = useState<{ id: string | null; load: Load }>({ id: null, load: 'loading' })
-  useEffect(() => {
-    if (!id) return
-    let gone = false
-    const put = (load: Load) => !gone && setState({ id, load })
-    const run = () => {
-      if (!getToken()) return put('sync-off')
-      if (!navigator.onLine) return put('offline')
-      put('loading')
-      syncChat(id).then(put, (e: Error) => put(navigator.onLine ? { error: e.message } : 'offline'))
-    }
-    run()
-    window.addEventListener('online', run)
-    return () => {
-      gone = true
-      window.removeEventListener('online', run)
-    }
-  }, [id])
-  return here || !id ? 'ok' : state.id === id ? state.load : 'loading'
-}
-
 function OpenChat({ place, id }: { place: string; id: string | null }) {
   const index = useChats((c) => c.index)
   const meta = id ? index.chats.find((c) => c.id === id) : undefined
   const messages = useChats((c) => (id ? c.files[id]?.file.messages : undefined))
   const load = useLoadChat(meta ? meta.id : null)
+  const answering = useChats((c) => !!id && c.answering.includes(id))
   const scroller = useRef<HTMLDivElement>(null)
   const count = messages?.length ?? 0
   useLayoutEffect(() => {
     if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
-  }, [id, count])
+  }, [id, count, answering])
 
   if (!meta && place === ARCHIVED) return <Middle><p className="empty m-0">Pick an archived chat to read it.</p></Middle>
   const archived = !!meta && isArchived(index, meta)
@@ -259,7 +233,7 @@ function OpenChat({ place, id }: { place: string; id: string | null }) {
             <ol className="m-0 mx-auto max-w-[680px] space-y-6 px-0 py-5 text-[15px] leading-relaxed">
               {messages.map((m) => <MessageView key={m.id} m={m} />)}
             </ol>
-            {last?.role === 'user' && !archived && <NotConnected id={meta.id} />}
+            {last?.role === 'user' && !archived && <ChatStatus id={meta.id} className="mx-auto mb-5 max-w-[680px]" />}
           </>
         ) : (
           <Middle><LoadNote load={load} /></Middle>
@@ -274,35 +248,6 @@ function OpenChat({ place, id }: { place: string; id: string | null }) {
         <Composer key={`box ${meta?.id ?? place}`} place={place} id={meta?.id ?? null} />
       )}
     </>
-  )
-}
-
-const Middle = ({ children }: { children: ReactNode }) => (
-  <div className="flex h-full flex-col items-center justify-center px-6 py-8 text-center">{children}</div>
-)
-
-function LoadNote({ load }: { load: Load }) {
-  const text =
-    load === 'loading' ? 'Opening the chat…'
-    : load === 'offline' ? 'This chat hasn’t been opened on this device yet. It opens when you’re back online.'
-    : load === 'sync-off' ? 'This chat isn’t on this device. Turn on sync in Settings → Sync to open it.'
-    : typeof load === 'object' ? load.error
-    : 'The messages haven’t arrived yet. They are still on the device this chat was written on, and come over once it is online.'
-  return <p role="status" className={`empty m-0 max-w-[48ch] ${typeof load === 'object' ? 'text-warn!' : ''}`}>{text}</p>
-}
-
-function NotConnected({ id }: { id: string }) {
-  const waiting = useChats((c) => isUnsaved(c.files[id]))
-  const sync = useSyncStatus()
-  const where =
-    !waiting ? 'Your question is saved in this chat.'
-    : sync.kind === 'off' ? 'Your question is saved on this device.'
-    : sync.kind === 'offline' ? 'Your question is saved on this device and syncs when you’re back online.'
-    : 'Your question is saved on this device and is syncing.'
-  return (
-    <p role="status" className="m-0 mx-auto mb-5 max-w-[680px] border-l-2 border-warn pl-3 text-[13px] leading-snug text-mute">
-      <strong className="font-semibold text-ink">Not connected yet.</strong> No AI has read this. {where} For a to-do or a reminder, use the Ask Jarvis bar on the home screen.
-    </p>
   )
 }
 
@@ -338,17 +283,7 @@ function ChatHeader({ meta, index, place, archived }: { meta?: ChatMeta; index: 
             <div className="flex w-full items-center gap-1 pl-1 sm:w-auto sm:pl-0">
               <button className="btn btn-quiet px-2.5! text-[13px]" onClick={() => setRenaming(true)}>Rename</button>
               <button className="btn btn-quiet px-2.5! text-[13px]" onClick={archive}>Archive</button>
-              <select
-                aria-label="Move this chat to"
-                value=""
-                onChange={(e) => move(e.target.value)}
-                className="field ml-auto w-auto! max-w-[150px] cursor-pointer py-1.5! text-[13px] text-mute"
-              >
-                <option value="" disabled>Move to…</option>
-                {[{ id: QUICK, name: QUICK_NAME }, ...index.projects.filter((p) => !p.archived)]
-                  .filter((p) => p.id !== meta.project)
-                  .map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
+              <MoveSelect index={index} meta={meta} onMove={move} className="ml-auto max-w-[150px]" />
             </div>
           )}
         </>
@@ -367,6 +302,7 @@ function Composer({ place, id }: { place: string; id: string | null }) {
     else drafts.delete(key)
   }
   const typing = !!text.trim()
+  const busy = useChats((c) => !!id && c.answering.includes(id))
   useEffect(() => setCoreTyping(typing), [typing])
   useEffect(() => () => setCoreTyping(false), [])
   // the box grows with the text, up to 40% of the window
@@ -394,8 +330,7 @@ function Composer({ place, id }: { place: string; id: string | null }) {
 
   const over = text.trim().length - MAX_QUESTION
   const send = () => {
-    if (!questionFits(text)) return
-    const sent = id ? ask(id, text) && id : startChat(place, text)
+    const sent = sendQuestion(id, place, text)
     if (!sent) return // nothing was saved, so the text stays in the box
     change('')
     if (!id) viewChat(sent)
@@ -429,7 +364,7 @@ function Composer({ place, id }: { place: string; id: string | null }) {
             onKeyDown={onKeyDown}
             className="field scroll-quiet max-h-[40dvh] min-h-11 resize-none rounded-[10px]! px-3.5! py-2.5! text-[15px]"
           />
-          <button type="submit" disabled={!typing || over > 0} aria-label="Send" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-arc text-[#021016] transition-[opacity,background-color] hover:bg-arc-hot disabled:opacity-30">
+          <button type="submit" disabled={!typing || over > 0 || busy} aria-label="Send" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-arc text-[#021016] transition-[opacity,background-color] hover:bg-arc-hot disabled:opacity-30">
             <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" /></svg>
           </button>
         </div>
