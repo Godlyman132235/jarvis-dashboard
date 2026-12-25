@@ -534,11 +534,12 @@ function newPackages(dir) {
   return out;
 }
 
+const SHELL = existsSync('/bin/zsh') ? '/bin/zsh' : '/bin/sh'; // GitHub's test machine has no zsh
 function runChecks(w, card) {
   const failed = [];
   for (const c of [...w.checks, ...card.checks]) {
     say(`   test: ${c.run}${c.dir === '.' ? '' : ` (${c.dir})`}`);
-    const r = spawnSync('/bin/zsh', ['-c', c.run], {
+    const r = spawnSync(SHELL, ['-c', c.run], {
       cwd: join(w.copy, c.dir), encoding: 'utf8', timeout: 30 * MIN, maxBuffer: 64 * 1024 * 1024,
       env: { ...env, CI: '1', CLAUDE_LOOP: '1', ROAMIES_NO_INSTALL: '1' },
     });
