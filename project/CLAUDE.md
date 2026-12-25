@@ -44,6 +44,7 @@ Inside this repo:
 | Scheduled jobs (prices, news, map, research, insider trades) | `jobs/`, run by `.github/workflows/` |
 | Discord reminders timer | `worker-cron/` (has a stray `.git`: run git from the repo root) |
 | jarvis-mcp tools | `mcp/src/` |
+| Chats' reading tools (news, figures, research, trades, portfolio) | `mcp/src/reading.ts`; plain copy for Vercel `api/_lib/reading.js` (after changing it or app code it uses: `npm run bundle:reading --prefix mcp`) |
 | Mac app / iPhone widget | `tauri/` / `widgets/jarvis.js` |
 | Hooks: delete guard, NOW.md check, GitHub backup | `scripts/` |
 | The two-window loop (builds step cards by itself) | `docs/loop.md`, `scripts/loop/`; cards in `~/Developer/roamies-jarvis/docs/sahaj/plan/steps/` |

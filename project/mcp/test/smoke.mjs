@@ -19,6 +19,15 @@ assert.deepEqual(names.filter((n) => risky.test(n)), ['delete_block'], 'only del
 assert.deepEqual(tools.filter((t) => t.annotations?.destructiveHint).map((t) => t.name), ['delete_block'])
 console.error(`✓ ${tools.length} tools, read-only: ${ro.join(', ')}`)
 
+// the five chat reading tools answer through MCP; with no data to read they say NO DATA
+if (!process.env.LIVE) {
+  for (const [name, args] of [['get_news', {}], ['get_company_figures', { ticker: 'not a ticker' }], ['get_research', {}], ['get_trades', {}], ['get_portfolio', {}]]) {
+    const r = await client.callTool({ name, arguments: args })
+    assert.match(r.content[0].text, /\[NO DATA: /, name)
+  }
+  console.error('✓ five reading tools answer NO DATA')
+}
+
 // bad input comes back as a readable tool error
 const bad = await client.callTool({ name: 'add_todo', arguments: { title: '' } })
 assert.equal(bad.isError, true)
