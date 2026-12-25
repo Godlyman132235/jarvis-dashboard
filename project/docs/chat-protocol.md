@@ -27,7 +27,7 @@ A complete, tiny assistant that follows this page: `tests/fixtures/pretend-assis
 6. Empty lines mean nothing. The helper adds one after 15 s of silence.
 
 Ids: an answer is `m` + 6 to 40 of `0-9a-z`; a chat is `c` + the same; a proposal is `p1` to `p99`.
-Times are ISO with a zone (`2026-12-25T09:00:00+08:00` or `…Z`).
+Times are ISO with seconds and a zone (`2026-12-25T09:00:00+08:00` or `…Z`).
 
 ## From Jarvis
 | Message | Example | The assistant answers with |
@@ -68,19 +68,77 @@ Each has `n`: 1, 2, 3… with no gaps, counted per answer, the same when sent ag
 | **error**: no answer. Last line, no `n` | `{"v":1,"type":"error","code":"limit","text":"Claude's limit is used up until 3 pm."}` |
 
 - `words` are joined as they are, so send the spaces and new lines. Send small pieces, as they come. The formatting Jarvis
-  shows: bold, lists, tables, links, headings, code. Both parts together: 200,000 characters at most.
+  shows: bold, lists, tables, links, headings, code. Limits: see "Every field and its limit".
 - `source`: `url` may be left out, `at` may not. No time means no source: say `[NO DATA: reason]` in the words.
 - `error`: `text` (up to 300 characters) is shown to him, so plain English. Codes, lower case: `version`, `unknown-answer`,
   `wrong-message`, `busy`, `limit`, `failed`, or another of your own. The helper itself uses `not-running` and `not-private`.
 - After an `error` nothing of the answer is saved. He sees the reason and a "Try again" button.
 
+## Every field and its limit
+**One field outside its limit, and Jarvis refuses the line, sends `stop` and throws the whole answer away.** An AI writes many of
+these values, so the assistant's plain code must check each line before sending it: cut a text that is too long, and leave
+out a field it has nothing for.
+- `?` marks a field that may be left out. Left out means **not there at all**: never `null`, never `""`. Only `ticker` in `watchlist` may be `null`.
+- Characters are counted the way JavaScript's `.length` does.
+- In one answer: at most 200,000 characters of words, both parts together (past 100,000 in one part the rest is cut off), 100 sources and 20 proposals.
+
+| Field | Limit | Example |
+|---|---|---|
+| `model.name` | text, 1 to 80 | `"Claude Sonnet 5.6"` |
+| `words.text` | text, 1 to 100,000; an empty piece is refused | `"Copper "` |
+| `words.part?` | one of `"full"` | `"full"` |
+| `source.name` | text, 1 to 200 | `"ABC News"` |
+| `source.url?` | web address starting with http:// or https://, no spaces, up to 2,000 | `"https://example.com/a"` |
+| `source.at` | time with seconds and a zone | `"2026-12-25T01:00:00Z"` |
+| `error.code` | lower-case letters and dashes, up to 40 | `"limit"` |
+| `error.text` | text, 1 to 300 | `"Claude's limit is used up until 3 pm."` |
+| `proposal.id` | `p1` to `p99`, each once in an answer | `"p1"` |
+| `proposal.change` | one of the changes under Proposals | `{"kind":"delete","item":"todo","id":"tabc1234"}` |
+| `watchlist.ticker` | Yahoo style, up to 15 of capitals, digits and `. ^ = -`, not starting with a sign; `null` for a private company | `"BHP.AX"` |
+| `watchlist.name` | text, 1 to 120 | `"BHP Group"` |
+| `watchlist.industry` | one of `"defence"`, `"energy"`, `"banking-fintech"`, `"ai-tech"`, `"healthcare"`, `"entertainment"`, `"other"` | `"other"` |
+| `watchlist.tier` | one of `"major"`, `"emerging"` | `"major"` |
+| `watchlist.source` | text, 1 to 200 | `"SEC industry code: Aircraft"` |
+| `watchlist.sourceUrl?` | web address, as above | `"https://example.com/a"` |
+| `todo.title` | text, 1 to 200 | `"Read the results"` |
+| `todo.desc?` | text, 1 to 2,000 | `"Look at margins"` |
+| `todo.due?` | a real day | `"2026-12-26"` |
+| `todo.dueTime?` | 24-hour clock, Perth | `"17:00"` |
+| `todo.priority?` | one of `1`, `2`, `3`, `4` (a number, 1 is highest) | `2` |
+| `todo.categories?` | list, up to 10, each text of 1 to 40; names he doesn't have are ignored | `["School"]` |
+| `block.title` | text, 1 to 120 | `"Gym"` |
+| `block.category` | text, 1 to 40 | `"Gym"` |
+| `block.start` | time with a zone | `"2026-12-26T17:00:00+08:00"` |
+| `block.end` | time with a zone | `"2026-12-26T18:00:00+08:00"` |
+| `block.note?` | text, 1 to 2,000 | `"Legs"` |
+| `delete.item` | one of `"todo"`, `"block"`, `"watchlist"` | `"todo"` |
+| `delete.id` | text, 1 to 120 | `"tabc1234"` |
+| `card.kind` | one of `"analysis"`, `"chart"`, `"list"`, `"note"`, `"brief"` | `"note"` |
+| `card.panel` | one of `"todo"`, `"schedule"`, `"finance"`, `"news"`, `"map"` | `"finance"` |
+| `card.title` | text, 1 to 160 | `"Copper"` |
+| `card.body` | text, 1 to 20,000 | `"Watch copper."` |
+| `card.ticker?` | text, 1 to 12 | `"BHP.AX"` |
+| `card.sources?` | list, up to 30, each a `card source` | `[{"name":"RBA","url":"https://example.com","accessed":"2026-12-25"}]` |
+| `card.confidence?` | one of `"high"`, `"medium"`, `"low"` | `"medium"` |
+| `card.chart?` | one `card chart` | `{"type":"line","x":[2025,2026],"series":[{"name":"Sales","values":[1,2]}]}` |
+| `card source.name` | text, 1 to 200 | `"RBA"` |
+| `card source.url` | web address, as above | `"https://example.com"` |
+| `card source.accessed` | a real day | `"2026-12-25"` |
+| `card chart.type` | text, 1 to 20 | `"line"` |
+| `card chart.x` | list, up to 2,000, each a number or text of 1 to 60 | `[2025, 2026]` |
+| `card chart.series` | list, up to 20, each a `chart series` | `[{"name":"Sales","values":[1,2]}]` |
+| `chart series.name` | text, 1 to 80 | `"Sales"` |
+| `chart series.values` | list, up to 2,000, numbers only | `[1, 2.5]` |
+
+`app/src/chat/protocol.test.mjs` checks that this table and Jarvis's own checks say the same.
+
 ## Proposals
 The assistant **never changes Jarvis itself**. It proposes; Jarvis shows the change with an OK button; after the tap Jarvis's
 own code carries it out, once. The words on the button come from the values below, not from the assistant. At most 20 in an answer.
 
-| `change` | Fields (`?` may be left out) |
+| `change` | Fields (limits above; `?` may be left out) |
 |---|---|
-| `{"kind":"watchlist", …}` | `ticker` (Yahoo style, capitals, or `null` for a private company), `name`, `industry` (`defence`, `energy`, `banking-fintech`, `ai-tech`, `healthcare`, `entertainment`, `other`), `source` (who says it belongs there), `sourceUrl?` |
+| `{"kind":"watchlist", …}` | `ticker` (Yahoo style, capitals, or `null` for a private company), `name`, `industry` (`defence`, `energy`, `banking-fintech`, `ai-tech`, `healthcare`, `entertainment`, `other`), `tier` (`major`: one of the largest names in its industry; `emerging`: listed since 2019, or under US$10B. Look it up, don't guess: he sees it before OK), `source` (who says it belongs there), `sourceUrl?` |
 | `{"kind":"todo", …}` | `title`, `desc?`, `due?` (`2026-12-26`), `dueTime?` (`17:00`, Perth), `priority?` (1 to 4), `categories?` |
 | `{"kind":"block", …}` | `title`, `category` (one that exists on his schedule), `start`, `end` (with a zone, at most 24 h apart), `note?` |
 | `{"kind":"card","card":{…}}` | `kind` (`analysis`, `chart`, `list`, `note`, `brief`), `panel`, `title`, `body`, `ticker?`, `sources?`, `confidence?`, `chart?`: the rules in [spec/cards.md](spec/cards.md) |

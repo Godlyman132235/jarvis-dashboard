@@ -117,9 +117,9 @@ export function planOf(p: Pick<Proposal, 'answer' | 'id' | 'change' | 'at'>): Pl
     if (s.watch.some((w) => w.id === id)) return { cant: `${what} is already on your watchlist.` }
     return {
       title: `Add ${what} to your watchlist`,
-      details: [`Under ${INDUSTRIES.find((i) => i.id === c.industry)!.label}${c.ticker ? '' : ', as a private company'}`, `Source: ${c.source}${c.sourceUrl ? ` (${c.sourceUrl})` : ''}`],
+      details: [`Under ${INDUSTRIES.find((i) => i.id === c.industry)!.label}${c.ticker ? '' : ', as a private company'}`, c.tier === 'major' ? 'Marked as major: one of the largest names in its industry' : 'Marked as emerging: listed since 2019, or smaller than US$10B', `Source: ${c.source}${c.sourceUrl ? ` (${c.sourceUrl})` : ''}`],
       run: () =>
-        void upsertWatch({ id, ticker: c.ticker, name: c.name, industry: c.industry as Industry, listed: !!c.ticker, tier: 'emerging', note: null, source: c.source, sourceUrl: c.sourceUrl ?? null, ipo: null, researched: null }),
+        void upsertWatch({ id, ticker: c.ticker, name: c.name, industry: c.industry as Industry, listed: !!c.ticker, tier: c.tier, note: null, source: c.source, sourceUrl: c.sourceUrl ?? null, ipo: null, researched: null }),
     }
   }
   if (c.kind === 'todo') {

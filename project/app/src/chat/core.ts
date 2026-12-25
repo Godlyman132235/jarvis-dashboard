@@ -114,7 +114,7 @@ const FOLDER = /^[a-z0-9][a-z0-9-]{0,39}$/
 type Obj = Record<string, unknown>
 const obj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x)
 const str = (x: unknown, min: number, max: number) => typeof x === 'string' && x.length >= min && x.length <= max
-const time = (x: unknown) => typeof x === 'string' && TIME.test(x) && !Number.isNaN(Date.parse(x))
+export const time = (x: unknown) => typeof x === 'string' && TIME.test(x) && !Number.isNaN(Date.parse(x))
 const is = (re: RegExp, x: unknown) => typeof x === 'string' && re.test(x)
 const list = (x: unknown, max: number, ok: (v: unknown) => boolean) => Array.isArray(x) && x.length <= max && x.every(ok)
 
@@ -126,7 +126,7 @@ const projectOk = (p: unknown) =>
 const metaOk = (c: unknown) =>
   obj(c) && is(CHAT_ID, c.id) && str(c.title, 1, MAX_TITLE) && is(FOLDER, c.project) && is(FOLDER, c.folder) &&
   typeof c.archived === 'boolean' && time(c.created) && time(c.updated) && time(c.last)
-export const sourceOk = (s: unknown) => obj(s) && str(s.name, 1, 200) && time(s.at) && (s.url === undefined || str(s.url, 1, 2000))
+const sourceOk = (s: unknown) => obj(s) && str(s.name, 1, 200) && time(s.at) && (s.url === undefined || str(s.url, 1, 2000))
 const messageOk = (m: unknown) =>
   obj(m) && is(MESSAGE_ID, m.id) && time(m.at) &&
   (m.role === 'user' ? str(m.text, 1, MAX_QUESTION) && str(m.device, 1, 40) && (m.asked === undefined || m.asked === true)

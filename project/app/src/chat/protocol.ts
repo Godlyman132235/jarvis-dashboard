@@ -2,14 +2,14 @@
 // This file knows their shapes; wire.ts carries them and mac.ts holds the conversation.
 // The assistant reads web pages, so what it sends is checked here field by field: anything that isn't
 // exactly one of these messages is refused.
-import { MAX_ANSWER, sourceOk, type Source } from './core'
+import { MAX_ANSWER, time, type Source } from './core'
 
 /** Same number in tauri/proxy/chat.mjs (a test checks). */
 export const PROTOCOL = 1
 
 /** A change the assistant suggests. Nothing happens until OK is tapped; then our own code does it (proposals.ts). */
 export type Change =
-  | { kind: 'watchlist'; ticker: string | null; name: string; industry: string; source: string; sourceUrl?: string }
+  | { kind: 'watchlist'; ticker: string | null; name: string; industry: string; tier: 'major' | 'emerging'; source: string; sourceUrl?: string }
   | { kind: 'todo'; title: string; desc?: string; due?: string; dueTime?: string; priority?: 1 | 2 | 3 | 4; categories?: string[] }
   | { kind: 'block'; title: string; category: string; start: string; end: string; note?: string }
   | { kind: 'card'; card: CardDraft }
@@ -64,28 +64,21 @@ function shape(x: unknown, fields: Record<string, Check>): boolean {
 }
 const any: Check = () => true
 
-const card: Check = (x) =>
-  shape(x, {
-    kind: oneOf('analysis', 'chart', 'list', 'note', 'brief'),
-    panel: oneOf('todo', 'schedule', 'finance', 'news', 'map'),
-    title: str(1, 160),
-    body: str(1, 20_000),
-    'ticker?': str(1, 12),
-    'sources?': list(30, (s) => shape(s, { name: str(1, 200), url: web, accessed: day })),
-    'confidence?': oneOf('high', 'medium', 'low'),
-    'chart?': (c) =>
-      shape(c, {
-        type: str(1, 20),
-        x: list(2000, (p) => num(p) || str(1, 60)(p)),
-        series: list(20, (s) => shape(s, { name: str(1, 80), values: list(2000, num) })),
-      }),
-  })
+const n: Check = (x) => Number.isSafeInteger(x) && (x as number) > 0
+const inside = (name: string): Check => (x) => shape(x, FIELDS[name])
 
-const CHANGES: Record<Change['kind'], Record<string, Check>> = {
+/** Every field of every message, and what it may hold. The table in docs/chat-protocol.md lists the same (protocol.test.mjs checks). */
+export const FIELDS: Record<string, Record<string, Check>> = {
+  model: { name: str(1, 80) },
+  words: { text: str(1, MAX_ANSWER), 'part?': oneOf('full') },
+  source: { name: str(1, 200), 'url?': web, at: time },
+  error: { code: match(/^[a-z-]{1,40}$/), text: str(1, 300) },
+  proposal: { id: match(/^p[1-9][0-9]?$/), change: (x) => changeOk(x) },
   watchlist: {
     ticker: (x) => x === null || match(/^[A-Z0-9][A-Z0-9.^=-]{0,14}$/)(x),
     name: str(1, 120),
     industry: oneOf('defence', 'energy', 'banking-fintech', 'ai-tech', 'healthcare', 'entertainment', 'other'),
+    tier: oneOf('major', 'emerging'),
     source: str(1, 200),
     'sourceUrl?': web,
   },
@@ -98,23 +91,42 @@ const CHANGES: Record<Change['kind'], Record<string, Check>> = {
     'categories?': list(10, str(1, 40)),
   },
   block: { title: str(1, 120), category: str(1, 40), start: dateTime, end: dateTime, 'note?': str(1, 2000) },
-  card: { card },
   delete: { item: oneOf('todo', 'block', 'watchlist'), id: str(1, 120) },
+  card: {
+    kind: oneOf('analysis', 'chart', 'list', 'note', 'brief'),
+    panel: oneOf('todo', 'schedule', 'finance', 'news', 'map'),
+    title: str(1, 160),
+    body: str(1, 20_000),
+    'ticker?': str(1, 12),
+    'sources?': list(30, inside('card source')),
+    'confidence?': oneOf('high', 'medium', 'low'),
+    'chart?': inside('card chart'),
+  },
+  'card source': { name: str(1, 200), url: web, accessed: day },
+  'card chart': { type: str(1, 20), x: list(2000, (p) => num(p) || str(1, 60)(p)), series: list(20, inside('chart series')) },
+  'chart series': { name: str(1, 80), values: list(2000, num) },
+}
+
+const CHANGES: Record<Change['kind'], Record<string, Check>> = {
+  watchlist: FIELDS.watchlist,
+  todo: FIELDS.todo,
+  block: FIELDS.block,
+  card: { card: inside('card') },
+  delete: FIELDS.delete,
 }
 export const changeOk = (x: unknown): x is Change => {
   const kind = (x as Change | null)?.kind
   return typeof kind === 'string' && Object.hasOwn(CHANGES, kind) && shape(x, { kind: any, ...CHANGES[kind] })
 }
 
-const n: Check = (x) => Number.isSafeInteger(x) && (x as number) > 0
 const LINES: Record<FromAssistant['type'], Record<string, Check>> = {
   hello: {},
   noted: {},
-  error: { code: match(/^[a-z-]{1,40}$/), text: str(1, 300) },
-  model: { n, name: str(1, 80) },
-  words: { n, text: str(1, MAX_ANSWER), 'part?': oneOf('full') },
-  source: { n, name: str(1, 200), 'url?': web, at: any },
-  proposal: { n, id: match(/^p[0-9]{1,2}$/), change: changeOk },
+  error: FIELDS.error,
+  model: { n, ...FIELDS.model },
+  words: { n, ...FIELDS.words },
+  source: { n, ...FIELDS.source },
+  proposal: { n, ...FIELDS.proposal },
   done: { n },
 }
 
@@ -132,6 +144,5 @@ export function readLine(line: string): FromAssistant | 'version' | null {
   const type = m.type
   if (v !== PROTOCOL || typeof type !== 'string' || !Object.hasOwn(LINES, type)) return null
   if (!shape(m, { type: any, ...LINES[type as FromAssistant['type']] })) return null
-  if (type === 'source' && !sourceOk(m)) return null
   return m as unknown as FromAssistant
 }

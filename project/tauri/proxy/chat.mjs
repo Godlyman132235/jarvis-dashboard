@@ -63,7 +63,7 @@ const SHAPES = {
   start: { v, type, answer, chat: id('c'), project, messages },
   resume: { v, type, answer, after: (n) => Number.isSafeInteger(n) && n >= 0 },
   stop: { v, type, answer },
-  ok: { v, type, answer, proposal: (s) => typeof s === 'string' && /^p[0-9]{1,2}$/.test(s), result: (s) => ['done', 'no', 'failed'].includes(s) },
+  ok: { v, type, answer, proposal: (s) => typeof s === 'string' && /^p[1-9][0-9]?$/.test(s), result: (s) => ['done', 'no', 'failed'].includes(s) },
 }
 export const messageOk = (x) => obj(x) && Object.hasOwn(SHAPES, x.type) && shape(x, SHAPES[x.type])
 

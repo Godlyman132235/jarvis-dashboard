@@ -180,7 +180,8 @@ describe('an answer', () => {
       { type: 'words', text: 'x', extra: 1 },
       { type: 'proposal', id: 'p1', change: { kind: 'shell', run: 'ls' } },
       { type: 'proposal', id: 'p1', change: { kind: 'todo', title: 'x', due: '2026-02-30' } },
-      { type: 'proposal', id: 'p1', change: { kind: 'watchlist', ticker: null, name: 'x', industry: 'other', source: 'y', sourceUrl: 'javascript:alert(1)' } },
+      { type: 'proposal', id: 'p1', change: { kind: 'watchlist', ticker: null, name: 'x', industry: 'other', tier: 'major', source: 'y', sourceUrl: 'javascript:alert(1)' } },
+      { type: 'proposal', id: 'p1', change: { kind: 'watchlist', ticker: 'NVDA', name: 'NVIDIA', industry: 'ai-tech', source: 'no tier given' } },
       { type: 'source', name: 'No time' },
     ]
     let line
@@ -268,7 +269,7 @@ describe('a suggestion', () => {
     const id = a.getChats().files[a.chat()].file.messages[1].id
     return { a, keys: changes.map((_, i) => `${id}/p${i + 1}`) }
   }
-  const NVDA = { kind: 'watchlist', ticker: 'NVDA', name: 'NVIDIA', industry: 'ai-tech', source: 'You asked for it' }
+  const NVDA = { kind: 'watchlist', ticker: 'NVDA', name: 'NVIDIA', industry: 'ai-tech', tier: 'major', source: 'You asked for it' }
   const MILK = { kind: 'todo', title: 'buy milk tomorrow p1', due: '2026-12-26' }
   const GYM = { kind: 'block', title: 'Gym', category: 'gym', start: '2026-12-26T17:00:00+08:00', end: '2026-12-26T18:00:00+08:00' }
 
@@ -277,7 +278,7 @@ describe('a suggestion', () => {
     expect([a.data().watch, a.data().todos, a.data().blocks]).toEqual([[], [], []])
     for (const k of keys) await Promise.all([a.accept(k), a.accept(k), a.accept(k)])
     for (const k of keys) await a.accept(k)
-    expect(a.data().watch.map((w) => [w.id, w.ticker, w.listed])).toEqual([['w-nvda', 'NVDA', true]])
+    expect(a.data().watch.map((w) => [w.id, w.ticker, w.listed, w.tier])).toEqual([['w-nvda', 'NVDA', true, 'major']])
     // the name is kept exactly as shown before the tap: no shortcut in it is read
     expect(a.data().todos.map((t) => [t.title, t.due, t.priority])).toEqual([['buy milk tomorrow p1', '2026-12-26', 4]])
     expect(a.data().blocks.map((b) => [b.title, b.category, b.start, b.source])).toEqual([['Gym', 'Gym', '2026-12-26T17:00:00+08:00', 'jarvis']])
@@ -287,6 +288,15 @@ describe('a suggestion', () => {
     const again = await app()
     await again.accept(keys[1])
     expect(again.data().todos).toHaveLength(1)
+  })
+
+  it('says major or emerging before OK, as it will be saved', async () => {
+    const { a, keys } = await suggest(NVDA, { ...NVDA, ticker: 'NEWCO', name: 'New Co', tier: 'emerging' })
+    const shown = () => keys.map((k) => a.planOf(JSON.parse(storage['jarvis.proposals.v1'])[k]).details.join('; '))
+    expect(shown()[0]).toContain('Marked as major')
+    expect(shown()[1]).toContain('Marked as emerging')
+    for (const k of keys) await a.accept(k)
+    expect(a.data().watch.map((w) => w.tier)).toEqual(['major', 'emerging'])
   })
 
   it('No changes nothing, also when OK is tapped after it', async () => {
