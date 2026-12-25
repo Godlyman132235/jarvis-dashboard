@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "validate-data": "node tests/validate.mjs",
+    "plan-log": "node scripts/plan-log.mjs",
     "context-check": "node scripts/context-check.mjs --report",
     "backup": "node scripts/github-backup.mjs --now",
     "backup:list": "node scripts/github-backup.mjs --list",
@@ -20,7 +21,8 @@
     "research": "mcp/node_modules/.bin/esbuild jobs/research.ts --bundle --platform=node --format=esm --outfile=.jobs/research.mjs --log-level=warning && node .jobs/research.mjs",
     "insiders": "mcp/node_modules/.bin/esbuild jobs/insiders.ts --bundle --platform=node --format=esm --outfile=.jobs/insiders.mjs --log-level=warning && node .jobs/insiders.mjs",
     "alerts": "mcp/node_modules/.bin/esbuild jobs/alerts.ts --bundle --platform=node --format=esm --outfile=.jobs/alerts.mjs --log-level=warning && node .jobs/alerts.mjs",
-    "hooks:install": "mkdir -p ~/.claude/hooks && cp scripts/guard-delete.mjs scripts/context-check.mjs scripts/github-backup.mjs ~/.claude/hooks/ && echo 'Hooks installed (delete guard + context check + GitHub backup).'"
+    "loop:install": "mkdir -p ~/.claude/loop ~/.local/bin && cp scripts/loop/loop.mjs scripts/loop/checkin.md ~/.claude/loop/ && printf '#!/bin/sh\\nexec node \"$HOME/.claude/loop/loop.mjs\" \"$@\"\\n' > ~/.local/bin/loop && chmod +x ~/.local/bin/loop && echo 'Loop installed. Type: loop'",
+    "hooks:install": "mkdir -p ~/.claude/hooks && cp scripts/guard-delete.mjs scripts/context-check.mjs scripts/github-backup.mjs scripts/plan-log.mjs ~/.claude/hooks/ && echo 'Hooks installed (delete guard + context check + GitHub backup + Roamies plan log).'"
   },
   "devDependencies": {
     "ajv": "8.17.1",

@@ -51,6 +51,7 @@ import { DataClient, DataError } from './github'
 import { validate } from './validate'
 import { Finance, localApi, type Api } from './finance'
 import { MapTools } from './map'
+import type { ReadingSource } from './reading'
 import { writeWidget } from '../../jobs/widget-write'
 import { writeQueue } from '../../jobs/reminders-write'
 
@@ -142,6 +143,8 @@ export interface Request {
 export class Jarvis {
   readonly finance: Finance
   readonly map: MapTools
+  /** what the five reading tools read through (reading.ts) */
+  readonly reading: ReadingSource
   constructor(
     private data: DataClient,
     private now: () => Date = () => new Date(),
@@ -149,6 +152,7 @@ export class Jarvis {
   ) {
     this.finance = new Finance(data, api, now)
     this.map = new MapTools(data, now)
+    this.reading = { read: async (path) => (await data.readJson(path)).data, api, now }
   }
 
   private today() {

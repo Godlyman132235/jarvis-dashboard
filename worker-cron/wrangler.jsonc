@@ -1,4 +1,4 @@
-// Reminders timer (Phase 7d). Free plan: 10 ms CPU, 50 subrequests per run. Setup steps: docs/reminders-setup.md
+// Reminders timer (Phase 7d). Free plan: 10 ms CPU, 50 subrequests per run. Setup steps: docs/archive/reminders-setup.md
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "jarvis-reminders",

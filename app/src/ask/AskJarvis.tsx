@@ -1,5 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
+import { placeName, recentChats, whenPerth } from '../chat/core'
+import { LIST, openInTab, quickSend, setQuick, useChats } from '../chat/store'
+import { FEATURES } from '../edition'
 import { addRequest, markAnswersSeen, useStore, type Req } from '../lib/store'
 import { getToken, useSyncStatus } from '../lib/sync'
 import { Core, setCoreTyping } from '../ui/Core'
@@ -7,6 +10,7 @@ import { Close } from '../ui/icons'
 import { useReducedMotionSafe } from '../ui/motion'
 import { usePopupOpen } from '../ui/popup'
 import { toast } from '../ui/Toast'
+import { QuickChat } from './QuickChat'
 
 /**
  * iPhone: the keyboard shrinks only the visual viewport, so a fixed bottom bar ends up behind it.
@@ -66,15 +70,45 @@ function RequestRow({ r, fresh }: { r: Req; fresh: boolean }) {
   )
 }
 
-/** The Ask Jarvis bubble: always at the bottom of the screen, on the Mac and the phone. */
-export function AskJarvis() {
+/** The last few chats, to pick one up in the panel. */
+function RecentChats() {
+  const index = useChats((c) => c.index)
+  const chats = recentChats(index, 4)
+  if (!chats.length) return null
+  return (
+    <>
+      <h3 className="m-0 px-3 pt-1 pb-0.5 text-[12px] font-medium text-mute">Recent chats</h3>
+      <ul className="m-0 mb-2 p-0">
+        {chats.map((c) => (
+          <li key={c.id} className="list-none">
+            <button onClick={() => setQuick(c.id)} className="flex min-h-9 w-full items-baseline gap-2 rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-white/[0.05] pointer-coarse:min-h-11">
+              <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{c.title}</span>
+              <span className="max-w-[35%] shrink-0 truncate text-[11px] text-faint">{placeName(index, c.project)}</span>
+              <span className="num shrink-0 text-[11px] text-faint">{whenPerth(c.last)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/** The Ask Jarvis bubble: at the bottom of every screen, on the Mac and the phone, except the Chats page (`hidden`:
+ *  that page has its own box; the bar keeps its text and still measures the phone keyboard for it).
+ *  What you send shows in a quick chat above it (QuickChat.tsx). */
+export function AskJarvis({ hidden, onChats }: { hidden: boolean; onChats: () => void }) {
   useKeyboardLift()
   const m = useReducedMotionSafe()
   const requests = useStore((s) => s.requests)
   const seen = useStore((s) => s.seen)
   const sync = useSyncStatus()
   const [text, setText] = useState('')
-  const [open, setOpen] = useState(false)
+  // the panel: closed, the list of recent chats and requests, or one quick chat (chat/store.ts)
+  const quick = useChats((c) => c.quick)
+  const open = quick !== null
+  const list = quick === LIST
+  const chat = list ? null : quick
+  const busy = useChats((c) => !!chat && c.answering.includes(chat))
   const [focus, setFocus] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -88,12 +122,16 @@ export function AskJarvis() {
   const answers = requests.filter((r) => r.status === 'done' && !seen.includes(r.id)).length
   const recent = [...requests].reverse().slice(0, 30)
 
+  useEffect(() => {
+    if (hidden) setQuick(null)
+  }, [hidden])
+
   // "/" focuses the bubble from anywhere (not while typing elsewhere)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null
       const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
-      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) {
+      if (e.key === '/' && input.current && !typing && !e.metaKey && !e.ctrlKey) {
         e.preventDefault()
         input.current?.focus()
       }
@@ -103,17 +141,19 @@ export function AskJarvis() {
   }, [])
 
   usePopupOpen(open)
-  // close the list on outside click / Esc
+  useEffect(() => {
+    if (list) markAnswersSeen()
+  }, [list, requests.length])
+  // close the panel on outside click / Esc: the chat in it is already saved
   useEffect(() => {
     if (!open) return
-    markAnswersSeen()
     const onDown = (e: PointerEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false)
+      if (root.current && !root.current.contains(e.target as Node)) setQuick(null)
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
-        setOpen(false)
+        setQuick(null)
       }
     }
     window.addEventListener('pointerdown', onDown)
@@ -122,9 +162,19 @@ export function AskJarvis() {
       window.removeEventListener('pointerdown', onDown)
       window.removeEventListener('keydown', onKey, true)
     }
-  }, [open, requests.length])
+  }, [open])
+
+  const openChats = () => {
+    if (openInTab(text)) setText('')
+    onChats()
+  }
 
   const send = () => {
+    if (FEATURES.chat) {
+      // nothing saved (still answering), so the text stays in the bar
+      if (quickSend(text)) setText('')
+      return
+    }
     const r = addRequest(text)
     if (!r) return
     setText('')
@@ -133,6 +183,7 @@ export function AskJarvis() {
     else toast('Saved for Jarvis. On the Mac, say “Jarvis, check my requests”.')
   }
 
+  if (hidden) return null
   return (
     <div
       ref={root}
@@ -142,34 +193,48 @@ export function AskJarvis() {
         <AnimatePresence>
           {open && (
             <motion.section
-              id="ask-list"
-              aria-label="Your requests"
+              key="panel"
+              id="ask-panel"
+              aria-label={chat ? 'Quick chat' : 'Recent chats and requests'}
               {...m.popup}
-              className="sheet absolute inset-x-0 bottom-full mb-2 origin-bottom overflow-hidden rounded-2xl border bg-sheet/95 backdrop-blur-md max-md:bg-sheet max-md:backdrop-blur-none"
+              className="ask-panel sheet absolute inset-x-0 bottom-full mb-2 flex origin-bottom flex-col overflow-hidden rounded-2xl border bg-sheet/95 backdrop-blur-md max-md:bg-sheet max-md:backdrop-blur-none"
             >
-              <header className="flex items-center gap-2 border-b border-rule px-4 py-2.5">
-                <h2 className="m-0 text-[14px] font-medium">Your requests</h2>
-                <span className="text-[12px] text-faint">
-                  {waiting ? `${waiting} waiting` : 'none waiting'}
-                </span>
-                <button className="btn btn-quiet btn-icon -my-1.5 ml-auto -mr-2" aria-label="Close requests" onClick={() => setOpen(false)}>
-                  <Close className="h-3.5 w-3.5" />
-                </button>
-              </header>
-              <ul className="scroll-quiet m-0 max-h-[min(50dvh,420px)] space-y-1 overflow-y-auto overscroll-contain p-2">
-                {recent.map((r) => (
-                  <RequestRow key={r.id} r={r} fresh={r.status === 'done' && !seen.includes(r.id)} />
-                ))}
-                {!recent.length && (
-                  <li className="empty list-none px-3 py-4">
-                    Nothing asked yet. Type below, e.g. “add back up photos to AI”. Jarvis picks it up when you say “check my requests” on the Mac.
-                  </li>
-                )}
-              </ul>
-              {sync.kind === 'off' && (
-                <p className="m-0 border-t border-rule px-4 py-2.5 text-[12px] text-faint">
-                  Sync is off, so requests stay on this device. Turn it on in Settings → Sync.
-                </p>
+              {chat ? (
+                <QuickChat id={chat} onClose={() => setQuick(null)} onOpenTab={openChats} />
+              ) : (
+                <>
+                  <header className="flex items-center gap-2 border-b border-rule px-4 py-2.5">
+                    <h2 className="m-0 text-[14px] font-medium">Your requests</h2>
+                    <span className="text-[12px] text-faint">
+                      {waiting ? `${waiting} waiting` : 'none waiting'}
+                    </span>
+                    <button className="btn btn-quiet btn-icon -my-1.5 ml-auto -mr-2" aria-label="Close requests" onClick={() => setQuick(null)}>
+                      <Close className="h-3.5 w-3.5" />
+                    </button>
+                  </header>
+                  <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+                    <ul className="m-0 space-y-1 p-0">
+                      {recent.map((r) => (
+                        <RequestRow key={r.id} r={r} fresh={r.status === 'done' && !seen.includes(r.id)} />
+                      ))}
+                      {!recent.length && (
+                        <li className="empty list-none px-3 py-4">
+                          Nothing asked yet. Type below, e.g. “add back up photos to AI”. Jarvis picks it up when you say “check my requests” on the Mac.
+                        </li>
+                      )}
+                    </ul>
+                  </div>
+                  {FEATURES.chat && (
+                    <div className="scroll-quiet max-h-[45%] shrink-0 overflow-y-auto border-t border-rule px-2 pt-1.5">
+                      <RecentChats />
+                    </div>
+                  )}
+                  {sync.kind === 'off' && (
+                    <p className="m-0 border-t border-rule px-4 py-2.5 text-[12px] text-faint">
+                      Sync is off, so requests stay on this device. Turn it on in Settings → Sync.
+                    </p>
+                  )}
+                </>
               )}
             </motion.section>
           )}
@@ -197,7 +262,7 @@ export function AskJarvis() {
             autoComplete="off"
             enterKeyHint="send"
             maxLength={2000}
-            placeholder="Ask Jarvis…"
+            placeholder={chat ? 'Reply…' : 'Ask Jarvis…'}
             aria-keyshortcuts="/"
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -213,10 +278,10 @@ export function AskJarvis() {
           )}
           <button
             type="button"
-            onClick={() => setOpen((o) => !o)}
-            aria-expanded={open}
-            aria-controls="ask-list"
-            aria-label={`Your requests: ${waiting} waiting${answers ? `, ${answers} new answer${answers === 1 ? '' : 's'}` : ''}`}
+            onClick={() => setQuick(list ? null : LIST)}
+            aria-expanded={list}
+            aria-controls="ask-panel"
+            aria-label={`Recent chats and requests: ${waiting} waiting${answers ? `, ${answers} new answer${answers === 1 ? '' : 's'}` : ''}`}
             className="relative grid h-9 min-w-9 place-items-center rounded-full px-2 text-mute transition-colors hover:bg-white/[0.06] hover:text-ink pointer-coarse:h-11 pointer-coarse:min-w-11"
           >
             <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
@@ -233,8 +298,19 @@ export function AskJarvis() {
             )}
           </button>
           <button
+            type="button"
+            onClick={openChats}
+            aria-label="Open chats"
+            title="Open chats"
+            className="grid h-9 min-w-9 place-items-center rounded-full text-mute transition-colors hover:bg-white/[0.06] hover:text-ink pointer-coarse:h-11 pointer-coarse:min-w-11"
+          >
+            <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M2.5 3.5h11v7.5H7.5L4.5 13.5V11h-2z" />
+            </svg>
+          </button>
+          <button
             type="submit"
-            disabled={!text.trim()}
+            disabled={!text.trim() || busy}
             aria-label="Send to Jarvis"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-arc text-[#021016] transition-[opacity,background-color] hover:bg-arc-hot disabled:opacity-30 pointer-coarse:h-11 pointer-coarse:w-11"
           >

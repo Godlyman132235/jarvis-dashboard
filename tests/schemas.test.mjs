@@ -1,10 +1,15 @@
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 // Phase 0, check 5: a malformed data file must fail loudly.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildAjv, schemaIds, validateDataDir, MAP, DATA_DIR } from './validate.mjs'
 
 const T = '2026-11-23T01:00:00Z'
+// shared with the app's own checks (app/src/chat/core.test.ts)
+const CHATS = JSON.parse(readFileSync(new URL('./fixtures/chats.json', import.meta.url), 'utf8'))
+const chatCase = (id) => ({ good: CHATS[id].good[0], bad: CHATS[id].bad[0], more: CHATS[id].bad.slice(1) })
 // a minimal valid to-do; reminder cases spread it and change only `remind`
 const R = { id: 'r0', title: 'Laundry', priority: 4, categories: [], due: '2026-11-30', done: false, created: T, updated: T }
 // a minimal valid news summary (the perSource cases spread it and change only perSource), and n valid perSource entries
@@ -62,6 +67,8 @@ const CASES = {
     good: { id: 'rmabc123', text: 'Move gym to 6pm tomorrow', created: T, device: 'iPhone', status: 'pending', doneAt: null, result: null },
     bad:  { id: 'rmabc123', text: 'x', created: T, device: 'iPhone', status: 'maybe' },
   },
+  'chats.projects': chatCase('chats.projects'),
+  'chats.chat': chatCase('chats.chat'),
   'todos.settings': {
     good: { categories: [{ name: 'School', color: '#4C7DFF' }], labels: ['exam'], priorityNames: { 1: 'Urgent', 2: 'High', 3: 'Medium', 4: 'Low' }, filters: [{ id: 'f1', name: 'School this week', categories: ['School'], due: 'week' }], updated: T },
     bad:  { categories: [{ name: 'School', color: 'blue' }], labels: [], priorityNames: { 1: 'a', 2: 'b', 3: 'c', 4: 'd' }, filters: [], updated: T },
@@ -455,12 +462,24 @@ test('every extra malformed sample (the more lists) is refused on its own', () =
   assert.ok(n >= 15, `only ${n} extra samples checked`)
 })
 
+test('chats: every shared good sample validates, and a bad chat inside a project folder is found', () => {
+  const ajv = buildAjv()
+  for (const id of ['chats.projects', 'chats.chat']) for (const g of CHATS[id].good) assert.ok(ajv.getSchema(id)(g), `${id}: ${ajv.errorsText(ajv.getSchema(id).errors)}`)
+  const dir = mkdtempSync(join(tmpdir(), 'jarvis-chats-'))
+  mkdirSync(join(dir, 'chats/portfolio'), { recursive: true })
+  writeFileSync(join(dir, 'chats/projects.json'), JSON.stringify(CHATS['chats.projects'].good[0]))
+  writeFileSync(join(dir, 'chats/portfolio/cgood123.json'), JSON.stringify(CHATS['chats.chat'].good[0]))
+  writeFileSync(join(dir, 'chats/portfolio/cbad1234.json'), JSON.stringify(CHATS['chats.chat'].bad[0]))
+  const found = validateDataDir(dir).filter((r) => r.file.startsWith('chats/'))
+  assert.deepEqual(found.map((r) => [r.file, r.ok]).sort(), [['chats/portfolio/cbad1234.json', false], ['chats/portfolio/cgood123.json', true], ['chats/projects.json', true]])
+})
+
 test('empty objects and arrays are valid (the Phase 0 skeleton)', () => {
   const ajv = buildAjv()
   for (const id of schemaIds()) {
     const validate = ajv.getSchema(id)
     const empty = Array.isArray(CASES[id].good) ? [] : {}
-    if (id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer' || id === 'reminders.queue' || id === 'research.stocks' || id === 'news.scores.day' || id.startsWith('market.insiders.')) continue // one-item files, meta written only by the news job, the queue (always has a header), the research file, the article scores and the insider files (job-written, always have a header)
+    if (id.startsWith('chats.') || id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer' || id === 'reminders.queue' || id === 'research.stocks' || id === 'news.scores.day' || id.startsWith('market.insiders.')) continue // the chats files (the app writes them whole), one-item files, meta written only by the news job, the queue (always has a header), the research file, the article scores and the insider files (job-written, always have a header)
     assert.ok(validate(empty), `${id} rejected the empty skeleton:\n${ajv.errorsText(validate.errors)}`)
   }
 })

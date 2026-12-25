@@ -36,7 +36,7 @@ named Jarvis lives inside it. It's research, never advice.
   - Map over World news;
   - the Today strip.
   Section titles open full pages.
-- The full spec is `docs/spec/`. The UI upgrade blueprint is `docs/ui-upgrade-plan.md`.
+- The full spec is `docs/spec/`. The UI upgrade blueprint is `docs/archive/ui-upgrade-plan.md`.
 - Free only. No new package without asking Sahaj first.
 - Never invent a number. Every figure has a source and a time. A missing value shows as
   `[NO DATA: reason]`. A failed fetch keeps the last value and marks it "stale".
@@ -50,14 +50,14 @@ named Jarvis lives inside it. It's research, never advice.
 - The name is **JARVIS**, inspired by Iron Man: a sci-fi heads-up display that should feel
   alive, sleek and modern.
 - Sahaj decided the visual direction on 2 Dec 2026 and it is final. It's recorded in DESIGN.md
-  and in `docs/ui-upgrade-plan.md` section 1.
+  and in `docs/archive/ui-upgrade-plan.md` section 1.
 - Plain English everywhere.
 
 ## Evidence on Hand
 - Real data comes from `jarvis-data`: to-dos (imported from Todoist), habits, schedule blocks,
   holdings and the watchlist, news stories and summaries, and map layers.
 - Sahaj's reference images and recordings are on his Desktop (listed in
-  `docs/ui-upgrade-plan.md` section 2). They're copyrighted, so they never go in the repo.
+  `docs/archive/ui-upgrade-plan.md` section 2). They're copyrighted, so they never go in the repo.
 - There are no testimonials, customers or metrics. It's a private tool, so none should be
   invented.
 

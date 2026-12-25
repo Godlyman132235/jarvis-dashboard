@@ -12,6 +12,8 @@ import type { Lot } from './market'
 import { normWatch, type WatchItem } from './watchlist'
 import type { AlertSettings } from './alerts'
 import type { Term } from './quiet'
+import { chatOk, chatPath, indexOk, mergeChat, mergeIndex, type ChatFile, type ChatIndex } from '../chat/core'
+import { adoptChat, adoptIndex, getChats, sendable, unsavedChats } from '../chat/store'
 import { FEATURES, IS_JARVIS } from '../edition'
 
 const EPOCH = new Date(0).toISOString()
@@ -47,6 +49,7 @@ export function useSyncStatus(): SyncStatus {
       return () => statusListeners.delete(l)
     },
     () => status,
+    () => status, // tests render to plain HTML
   )
 }
 
@@ -240,6 +243,45 @@ async function syncRequests(): Promise<void> {
   }, false)
 }
 
+// ---------- chats: one file each, read only when opened (chat/core.ts has the shapes) ----------
+
+/** A file with a shape this app doesn't know is reported and left as it is, never written over. */
+function sound<T>(path: string, data: T | null, ok: (x: unknown) => boolean): T | null {
+  if (data !== null && !ok(data)) throw new Error(`${path} doesn't look right, so it was left alone. Nothing on this device was lost.`)
+  return data
+}
+
+/** Join this device's copy of one chat with the data repo's. 'missing' = neither has it. */
+export async function syncChat(id: string): Promise<'ok' | 'missing'> {
+  const meta = getChats().index.chats.find((c) => c.id === id)
+  if (!meta) return 'missing'
+  const path = chatPath(meta)
+  const file = await syncFile<ChatFile>(path, (r) => {
+    const remote = sound(path, r, chatOk)
+    const mine = sendable(id) // read here, not before: a retry must include what was typed meanwhile
+    return mine?.messages.length ? mergeChat(mine, remote) : remote
+  })
+  if (!file) return getChats().files[id] ? 'ok' : 'missing'
+  adoptChat(file)
+  return 'ok'
+}
+
+async function syncChats(): Promise<void> {
+  // one after another: GitHub refuses two writes to the same repo at the same moment
+  const open = getChats().view.chat
+  let failed: unknown = null
+  // lists first, so a chat started on another device is known before it is opened
+  adoptIndex(await syncFile<ChatIndex>('chats/projects.json', (r) => mergeIndex(getChats().index, sound('chats/projects.json', r, indexOk))))
+  for (const id of new Set([...unsavedChats(), ...(open ? [open] : [])])) {
+    try {
+      await syncChat(id)
+    } catch (e) {
+      failed ??= e // one bad chat file must not hold back the others
+    }
+  }
+  if (failed) throw failed
+}
+
 // ---------- the sync loop ----------
 
 /** The old value when the new one has the same content (same JSON), else the new one. */
@@ -331,6 +373,7 @@ export function syncNow(): Promise<void> {
       syncRoutineEdits()
       // asks to Jarvis after the main data, so a problem there never holds back everything else
       if (FEATURES.ask) await syncRequests()
+      if (FEATURES.chat) await syncChats()
       setStatus({ kind: 'synced', at })
     } catch (e) {
       setStatus(navigator.onLine ? { kind: 'error', message: (e as Error).message } : { kind: 'offline' })

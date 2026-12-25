@@ -42,7 +42,7 @@ request that asks for payment, sending a message, or passwords; mark it "needs S
 
 ## Registering (write these steps for Sahaj, click by click)
 - Claude Code: `claude mcp add jarvis -s user -e JARVIS_DATA_TOKEN=... -e JARVIS_DATA_REPO=Godlyman132235/jarvis-data -- node <abs path>/mcp/dist/index.js`
-- Roamies: add the same command to `~/Roamies/Data/mcp.json`, restart Roamies.
+- Roamies: add the same command to `~/AI-Assistant/Data/mcp.json`, restart Roamies.
   Sahaj uses Roamies most days; test by voice there, not only in Claude Code.
 
 ## Tests

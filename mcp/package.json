@@ -8,7 +8,8 @@
     "jarvis-mcp-server": "dist/index.js"
   },
   "scripts": {
-    "build": "tsc --noEmit && esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/index.js --banner:js=\"#!/usr/bin/env node\"",
+    "bundle:reading": "esbuild src/reading.ts --bundle --platform=neutral --format=esm --target=es2022 --charset=utf8 --outfile=../api/_lib/reading.js --log-level=warning \"--banner:js=// Built from mcp/src/reading.ts by: npm run bundle:reading --prefix mcp. Do not edit.\"",
+    "build": "tsc --noEmit && npm run bundle:reading && esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/index.js --banner:js=\"#!/usr/bin/env node\"",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "smoke": "node test/smoke.mjs"

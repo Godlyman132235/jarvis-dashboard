@@ -9,7 +9,7 @@
     "prepare-app": "npm --prefix ../app run build && npm run proxy",
     "dev": "npm run prepare-app && PATH=$HOME/.cargo/bin:$PATH JARVIS_NODE=\"$(command -v node)\" tauri dev",
     "build": "npm run prepare-app && PATH=$HOME/.cargo/bin:$PATH JARVIS_NODE=\"$(command -v node)\" tauri build --bundles app",
-    "install-app": "npm run build && rm -rf /Applications/Jarvis.app && cp -R src-tauri/target/release/bundle/macos/Jarvis.app /Applications/ && open /Applications/Jarvis.app"
+    "install-app": "npm run build && node install-app.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.12.6"

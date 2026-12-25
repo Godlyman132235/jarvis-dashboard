@@ -11,7 +11,7 @@ number, and free only.
 | Section | Skills (this folder) | MCPs | Free data |
 |---|---|---|---|
 | **Whole app look** | frontend-design, trading-terminal-ui | playwright (screenshots), context7 (library docs) | n/a |
-| **World news** (India, Australia, USA first, then world) | unbiased-news | (none needed; fetchers are plain code) | Outlet RSS feeds, GDELT DOC API, Guardian Open Platform (free key) |
+| **World news** (India, Australia, USA, China, then world) | unbiased-news | (none needed; fetchers are plain code) | Outlet RSS feeds, GDELT DOC API, Guardian Open Platform (free key) |
 | **Far-left ↔ far-right bar** | unbiased-news | n/a | Ratings from MBFC (main), AllSides / Ad Fontes (by hand), rater named |
 | **Claim checks and "Confirmed" badge** (Phase 5) | source-verification, fact-check-workflow (MIT, from jamditis/claude-skills-journalism, installed 26 Nov 2026) | n/a | Primary sources, filings, court records |
 | **Finance news** + **bearish ↔ bullish bar** | finance-news-sentiment, unbiased-news (grouping, badges) | alphavantage | Alpha Vantage NEWS_SENTIMENT (free key), outlet RSS |
@@ -80,7 +80,7 @@ security-guidance, typescript-lsp, commit-commands, skill-creator (Anthropic's o
 ## For Jarvis (Roamies) later, Phase 9
 Copy the research skills (company-research, finance-news-sentiment, unbiased-news,
 earnings-preview, thesis-tracker, catalyst-calendar) into `jarvis-brain/skills/`, and add
-the same three finance MCPs plus jarvis-mcp to `~/Roamies/Data/mcp.json`.
+the same three finance MCPs plus jarvis-mcp to `~/AI-Assistant/Data/mcp.json`.
 
 ## UI review
 `web-design-guidelines` (Vercel, installed 24 Nov 2026): checklist for forms, focus, hover, touch and copy. Use with frontend-design; our sentence-case copy rule wins over its Title Case rule.

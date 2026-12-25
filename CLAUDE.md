@@ -6,7 +6,7 @@ Do not read the Obsidian vault for specs. Do not explore unrelated folders.
 Session: plan <=8 lines -> wait for "go" -> build one sub-step -> tests for changed code
 -> commit -> one line in docs/BUILD_LOG.md -> update NOW.md -> click-by-click checks for Sahaj.
 Rules: research not advice; never invent numbers (source+time, [NO DATA: reason]);
-free only; fetching is plain code; quiet hours in 00-core B1.5; cards are data, no
+free only (one agreed exception: $10 once on OpenRouter); fetching is plain code; quiet hours in 00-core B1.5; cards are data, no
 model-written code in the app; Jarvis never handles passwords and gets a one-tap OK
 before any payment, any message/email sent to someone, and any delete (files, to-dos,
 habits, schedule blocks, reminders). Claude Code also asks Sahaj before deleting anything.
@@ -28,28 +28,32 @@ Sahaj opens `~/Developer/My AI projects.code-workspace` in Cursor. Its five sect
 | AI ASSISTANT notes | `<vault>` (path under "Vault notes") | Plans and ideas |
 | JARVIS DATA | `~/Developer/jarvis-data/` | Private data repo; the local copy can be behind GitHub |
 
-Always work in `~/Developer/jarvis-dashboard/` (the old second copies were removed 18 Dec).
+Always work in `~/Developer/jarvis-dashboard/`. `~/Developer/loop-copies/` belongs to the loop: don't edit there.
 Never move or rename these folders: Roamies and the MCP settings use the exact paths.
 
 Inside this repo:
 | Looking for | Go to |
 |---|---|
 | App shell, styles | `app/src/App.tsx`, `index.css`, `main.tsx` |
-| A page | `app/src/` + `finance/`, `news/`, `map/`, `schedule/`, `todo/`, `habits/`, `settings/`, `status/` (status board, Glance), `ask/` (Ask Jarvis) |
+| A page | `app/src/` + `finance/`, `news/`, `map/`, `schedule/`, `todo/`, `habits/`, `settings/`, `status/` (status board, Glance), `ask/` (Ask Jarvis bar, its quick chat) |
+| Chats page: file shapes and merging, this device's copy, our own text formatter | `app/src/chat/` (`core.ts`, `store.ts` = also sending, `connectBrain` and the quick chat's state, `format.tsx`, `shared.tsx`); panel above the bar `app/src/ask/QuickChat.tsx`; syncing in `lib/sync.ts` (`syncChats`) |
 | Shared look and motion | `app/src/ui/` |
 | Data, sync, dates, reminders logic + tests | `app/src/lib/` (`store.ts`, `sync.ts`, `api.ts`) |
-| Jarvis vs friend's "Dashboard" | `app/src/edition.ts`, `editionCore.ts`; `docs/friend-edition.md`, `docs/friend-setup.md` |
+| Jarvis vs friend's "Dashboard" | `app/src/edition.ts`, `editionCore.ts`; `docs/friend-edition.md`, `docs/archive/friend-setup.md` |
 | Server functions, password lock, hosting | `api/` (`_lib/` = lock + proxy), `middleware.js`, `vercel.json` |
 | Scheduled jobs (prices, news, map, research, insider trades) | `jobs/`, run by `.github/workflows/` |
 | Discord reminders timer | `worker-cron/` (has a stray `.git`: run git from the repo root) |
 | jarvis-mcp tools | `mcp/src/` |
+| Chats' reading tools (news, figures, research, trades, portfolio) | `mcp/src/reading.ts`; plain copy for Vercel `api/_lib/reading.js` (after changing it or app code it uses: `npm run bundle:reading --prefix mcp`) |
 | Mac app / iPhone widget | `tauri/` / `widgets/jarvis.js` |
 | Hooks: delete guard, NOW.md check, GitHub backup | `scripts/` |
+| The two-window loop (builds step cards by itself) | `docs/loop.md`, `scripts/loop/`; cards in `~/Developer/roamies-jarvis/docs/sahaj/plan/steps/` |
+| Personal AI assistant plan (Roamies + Jarvis steps) | `~/Developer/roamies-jarvis/docs/sahaj/plan/LOG.md` first |
 | Data file formats / cross-folder tests | `schemas/` / `tests/` |
 | Spec / what's done | `docs/spec/` / `docs/BUILD_LOG.md` (last 15 lines) |
-| Product and design rules | `PRODUCT.md`, `DESIGN.md`, `docs/ui-upgrade-plan.md` |
+| Product and design rules | `PRODUCT.md`, `DESIGN.md`, `docs/archive/ui-upgrade-plan.md` |
 | What's current / old fix list | `~/Developer/00 Start here/NOW.md` / `docs/archive/` (history only) |
-| Sahaj's guides | `docs/mac-app.md`, `widget-setup.md`, `reminders-setup.md`, `deploy.md` |
+| Sahaj's guides | `docs/mac-app.md`, `widget-setup.md`, `archive/reminders-setup.md`, `deploy.md` |
 
 Skip (built or tool files): `node_modules/`, `dist/`, `target/`, `.jobs/`, `.agents/`,
 `.aider-desk/`, `.impeccable/`, `.playwright-mcp/`, `.wrangler/`.
@@ -73,9 +77,15 @@ Skip (built or tool files): `node_modules/`, `dist/`, `target/`, `.jobs/`, `.age
   session is mid-edit) -> `npm run backup:restore -- <repo> <id>` (backs up today's version, then puts the old
   files on a new branch) -> test -> commit. Repos: `jarvis-dashboard`, `roamies-jarvis`.
 
+## Loop runs (Sahaj's OK, 25 Dec 2026)
+- `CLAUDE_LOOP=1` is set only by his loop program. In such a run its own instructions replace "wait for go", one step per session, committing,
+  NOW.md, BUILD_LOG.md, /start-phase and /finish-step. Every other rule still holds. Never set it yourself.
+- Its work waits on `loop/jarvis`. Merge it only on his yes; "loop check-in" or answering its questions: follow `~/.claude/loop/checkin.md`.
+- After editing `scripts/loop/` run `npm run loop:install`.
+
 ## Vault notes (planning only; read one only when Sahaj asks or the spec points to it)
 `<vault>` = `~/Obsidian Vault/Obsidian notes/2026-27 summer holidays/My personal AI assistant projects/`.
-In it: `NOW.md`, `Next 5 day.md` (Sahaj's own list), `Roamies/`, `Jarvis app/` (`Context/`,
+In it: `NOW.md`, `Before school.md` (Sahaj's own list), `Roamies/`, `Jarvis app/` (`Context/`,
 `Skills needed/`, `Archive/`). Notes 01-08 are in `Context/`, 11-12 in `Skills needed/`.
 `Archive/` (overview, Phase plans, old notes) is history: skip unless Sahaj asks; its README
 says where each note came from. docs/spec already

@@ -1,0 +1,59 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "chats.projects",
+  "title": "chats/projects.json (projects, and the name and place of every chat, so lists need no chat file)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["projects", "chats"],
+  "properties": {
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "instructions", "tickers", "documents", "archived", "created", "updated"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$", "not": { "const": "quick" } },
+          "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "instructions": { "type": "string", "maxLength": 8000 },
+          "tickers": { "type": "array", "maxItems": 100, "items": { "type": "string", "minLength": 1, "maxLength": 20 } },
+          "documents": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "path", "added"],
+              "properties": {
+                "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+                "path": { "type": "string", "minLength": 1, "maxLength": 300 },
+                "added": { "type": "string", "format": "date-time" }
+              }
+            }
+          },
+          "archived": { "type": "boolean" },
+          "created": { "type": "string", "format": "date-time" },
+          "updated": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "chats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "project", "folder", "archived", "created", "updated", "last"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^c[0-9a-z]{6,40}$" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "project": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+          "folder": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+          "archived": { "type": "boolean" },
+          "created": { "type": "string", "format": "date-time" },
+          "updated": { "type": "string", "format": "date-time" },
+          "last": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  }
+}

@@ -18,13 +18,14 @@ const MAX_START_WARNINGS = 12;
 // Each repo's own "what happened" log (checked against its newest commit).
 const BUILD_LOGS = {
   'jarvis-dashboard': 'docs/BUILD_LOG.md',
-  'roamies-jarvis': 'docs/sahaj/06-change-log.md',
+  'roamies-jarvis': 'docs/sahaj/plan/LOG.md',
 };
 
 // Built or tool folders that CLAUDE.md tells Claude to skip; they may not exist.
 const IGNORED_TOP = new Set([
   'node_modules', 'dist', 'target', 'build', '.jobs', '.agents', '.aider-desk', '.impeccable',
   '.playwright-mcp', '.wrangler', '.git', '.vercel', '.next',
+  'backup', 'loop', // GitHub backup and loop branch names, not folders
 ]);
 const FILE_EXT = /\.(md|ts|tsx|js|mjs|cjs|json|css|yml|yaml|txt|sh|html)$/i;
 
@@ -245,8 +246,9 @@ function checkUnpushed(repo, git) {
 function checkWorktrees(repo, git, home) {
   const name = basename(repo);
   const list = parseWorktrees(git(repo, ['worktree', 'list', '--porcelain']) || '');
-  if (list.length <= 1) return [];
-  const extra = list.slice(1);
+  // The loop's copy and the app installer's build copy are meant to be there.
+  const extra = list.slice(1).filter((p) => !/\/loop-copies\/|\/Library\/Caches\/roamies-build$/.test(p));
+  if (!extra.length) return [];
   const shown = extra.slice(0, 3).map((p) => tilde(p, home)).join(', ');
   const more = extra.length > 3 ? ` and ${extra.length - 3} more` : '';
   return [`${name} has ${extra.length} extra working ${plural(extra.length, 'copy', 'copies')} open (git worktree): ${shown}${more}.`];
@@ -384,6 +386,7 @@ function runStop(cfg, input) {
 }
 
 async function main() {
+  if (process.env.CLAUDE_LOOP && !process.argv.includes('--report')) return; // loop runs get their context from the step card
   const mode = process.argv.includes('--start') ? 'start' : process.argv.includes('--stop') ? 'stop' : 'report';
   const cfg = defaultConfig();
 

@@ -2,7 +2,7 @@
 
 `jarvis-mcp` tools: `get_snapshot`, `list_todos`, `add_todo`, `update_todo`,
 `complete_todo`, `add_habit`, `tick_habit`, `list_requests`, `complete_request`,
-`add_card`. Register in Claude Code and `~/Roamies/Data/mcp.json`.
+`add_card`. Register in Claude Code and `~/AI-Assistant/Data/mcp.json`.
 
 **Ask Jarvis bar (B7, overrides the old thin bar):** a small floating rounded "bubble"
 search bar at the **bottom of the screen** (like the Claude iPhone widget), on both Mac
@@ -16,6 +16,9 @@ Snapshot script v1 (to-dos + habits) → `snapshot.md`.
 - [ ] a request typed in the app gets done when Jarvis next starts
 
 **Built 25 Nov 2026 (decisions from the vault Phase 2 Plan, section 6):**
+- 25 Dec 2026 (J02): what you send from the bar also shows in a quick chat above it (`app/src/ask/QuickChat.tsx`,
+  saved as an ordinary chat). Until a brain is connected (`connectBrain` in `chat/store.ts`) it still files a request
+  as below; once one is, the brain answers in the chat and no request is filed.
 - `requests/<id>.json` = `{id, text, created, device, status: pending|done, doneAt, result}`, one file
   per ask (schema `schemas/requests.request.schema.json`). The app always files a request; it never
   calls Claude.
@@ -25,4 +28,4 @@ Snapshot script v1 (to-dos + habits) → `snapshot.md`.
   tools refresh `snapshot.md`.
 - Cards: `docs/spec/cards.md`, validator `mcp/src/cards.ts`.
 - Roamies picks up requests when told "Jarvis, check my requests" (skill
-  `~/Roamies/Skills/jarvis-requests`). Automatic pickup at start needs the Phase 9 fork.
+  `~/AI-Assistant/Skills/jarvis-requests`). Automatic pickup at start needs the Phase 9 fork.
