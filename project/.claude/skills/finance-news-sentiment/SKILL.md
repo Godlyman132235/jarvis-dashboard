@@ -42,10 +42,14 @@ front and tone shown on a scale, not mixed into the words. Research only, not ad
   scores only the stories it summarises (~18), while the news job adds stories hourly, so on
   14 Dec only 5 of 76 finance cards had dots. Every article Claude has not scored gets a grey
   dot from `app/src/news/wordScore.ts`: plain code counting clear market words in its own
-  headline (x2) and description (x1), negation flips, score = (U-D)/(U+D+2), 0 when no market
-  words. Tap text lists the words counted. Computed in the app, so it needs no job, key or
+  headline (x2) and description (x1), negation flips, each hit sized by the move (a percentage in the
+  same clause, or x0.6 for a mild word like "rises"), score = (U-D)/(U+D+2). No market words = a **hollow**
+  dot, "not read yet" (until 25 Dec 2026 these showed as solid Neutral: 47 of 53 word-check dots, the main cause of the pile-up). Tap text lists the words counted. Computed in the app, so it needs no job, key or
   network and cannot go stale. Never remove it without a replacement that covers every
   article; ui.test.tsx asserts every finance story with an article gets at least one dot.
+- **`market: false`** (since 25 Dec 2026): no news for any company or market (a celebrity story in the finance column); hollow dot.
+  The scoring scale is anchored to the size of the news in jobs/summaries-prompt.md, and "tone" and "outlook" follow each
+  article's own telling, so two outlets on one event can differ. Copying between outlets is real but small (2 of 30 pairs).
 - Each outlet covering the story is a dot (same pattern as the news source bar). Show
   the label and who scored it on hover/tap. No green/red team colours for outlets;
   bar end labels only.

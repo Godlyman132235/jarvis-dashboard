@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isPaywalled } from './check-summaries.mjs'
 
-export const BASIS = ['page', 'text', 'headline']
+export const BASIS = ['page', 'opening', 'text', 'headline']
 /**
  * The parts of each read, judged one by one before the overall score (Sahaj, 18 Dec 2026: scores bunched on the
  * same few values; 65% of world articles were exactly 0). The overall score is still Claude's own call, but it
@@ -21,6 +21,9 @@ export const LEAN_PARTS = ['words', 'voices', 'missing', 'helps']
 export const SENTIMENT_PARTS = ['facts', 'numbers', 'tone', 'outlook']
 const MAY_BE_NULL = { voices: (r) => r.basis === 'headline', missing: (r) => r.basis === 'headline', numbers: () => true }
 export const WHY_MAX = 160
+/** A quote that proves the collected article text was read: copied from it, this long. */
+export const QUOTE_MIN = 20
+export const QUOTE_MAX = 160
 /** Days of score files that count as "already scored" (stories cover 48 h). */
 const LOOK_BACK = 4
 /** Give the address of articles in this many top stories, so the routine can open the page. */
@@ -41,24 +44,27 @@ export function keyOf(url) {
   return `a${((a & 0x1fffff) * 2 ** 32 + b).toString(36)}`
 }
 
-/** Every article once, best story first: url -> {outlet, section, story, headline, description, open}. */
-export function articlesOf(stories) {
+/**
+ * Every article once, best story first: url -> {outlet, section, story, headline, description, body, open}.
+ * `texts` is news/text.json's items: the opening and ending of articles the news job could collect.
+ */
+export function articlesOf(stories, texts = {}) {
   const out = new Map()
   stories.forEach((s, rank) => {
     for (const a of s.articles ?? []) {
       if (out.has(a.url)) continue
-      out.set(a.url, { outlet: a.outlet, section: s.section, sid: s.id, story: s.title, headline: a.headline, description: a.description || null, open: rank < OPEN_STORIES && canOpen(a.url) })
+      out.set(a.url, { outlet: a.outlet, section: s.section, sid: s.id, story: s.title, headline: a.headline, description: a.description || null, body: (Object.hasOwn(texts, a.url) && texts[a.url]?.text) || null, open: rank < OPEN_STORIES && canOpen(a.url) })
     }
   })
   return out
 }
 
 /** One line per article still to score. No outlet name: the article is judged, not who published it. */
-export function listUnscored(stories, done) {
+export function listUnscored(stories, done, texts = {}) {
   const lines = []
-  for (const [url, a] of articlesOf(stories)) {
+  for (const [url, a] of articlesOf(stories, texts)) {
     if (done.has(url)) continue
-    lines.push({ k: keyOf(url), section: a.section, story: a.story, headline: a.headline, ...(a.description ? { text: a.description } : {}), ...(a.open ? { open: url } : {}) })
+    lines.push({ k: keyOf(url), section: a.section, story: a.story, headline: a.headline, ...(a.description ? { text: a.description } : {}), ...(a.body ? { body: a.body } : a.open ? { open: url } : {}) })
   }
   return lines
 }
@@ -67,7 +73,7 @@ const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x)
 const inRange = (x) => typeof x === 'number' && x >= -1 && x <= 1
 const why = (x) => typeof x === 'string' && x.trim().length > 0 && x.length <= WHY_MAX
 const isIso = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/.test(s) && !Number.isNaN(Date.parse(s))
-const FIELDS = ['basis', 'lean', 'leanParts', 'leanWhy', 'sentiment', 'sentimentParts', 'sentimentWhy', 'where']
+const FIELDS = ['basis', 'quote', 'political', 'market', 'lean', 'leanParts', 'leanWhy', 'sentiment', 'sentimentParts', 'sentimentWhy', 'where']
 
 /** Problems with one set of parts; `score` must sit between its lowest and highest part. */
 export function partsProblems(parts, names, score, label, r) {
@@ -98,6 +104,23 @@ export function whereProblem(w) {
   return COUNTRIES.has(c) ? null : `${form}; "${c}" is not a country code${c === 'UK' ? ' (the United Kingdom is GB)' : ''}`
 }
 
+const flat = (s) => s.normalize('NFKC').replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010-\u2015]/g, '-').replace(/\s+/g, ' ').trim().toLowerCase()
+
+/** The article's text was handed over, so the read must be made from it and show a line copied from it. */
+export function quoteProblem(r, a) {
+  if (!a.body) return r.basis === 'opening' ? '"basis" is "opening" but this article came without a "body": use "text" or "headline"' : null
+  if (r.basis !== 'opening' && r.basis !== 'page') return 'this article came with its text ("body"): read it, score it from that, and use "basis": "opening"'
+  if (typeof r.quote !== 'string' || r.quote.trim().length < QUOTE_MIN || r.quote.length > QUOTE_MAX) return `"quote" is missing: copy the ${QUOTE_MIN} to ${QUOTE_MAX} characters of "body" that decided the score most`
+  return flat(a.body).includes(flat(r.quote)) ? null : '"quote" is not in the article\'s "body": copy it word for word, do not write it from memory'
+}
+
+/** false must mean false: an article with no side (or no market news) has 0 everywhere, and the other way round is a real score. */
+export function flagProblem(flag, score, parts, name, label) {
+  if (typeof flag !== 'boolean') return `"${name}" must be true or false`
+  if (!flag && (score !== 0 || (isObj(parts) && Object.values(parts).some((p) => p)))) return `"${name}" is false, so "${label}" and all its parts must be 0`
+  return null
+}
+
 /** Problems with one read; `a` is the article it is about. */
 export function readProblems(r, a) {
   if (!isObj(r)) return ['must be an object with named fields']
@@ -105,23 +128,29 @@ export function readProblems(r, a) {
   for (const k of Object.keys(r)) if (!FIELDS.includes(k)) out.push(`unexpected field "${k}"`)
   if (!BASIS.includes(r.basis)) out.push(`"basis" must be one of ${BASIS.join(', ')}`)
   else if (r.basis === 'text' && !a.description) out.push('"basis" is "text" but this article has only a headline: use "headline", or "page" if you opened it')
+  const q = quoteProblem(r, a)
+  if (q) out.push(q)
+  const p = flagProblem(r.political, r.lean, r.leanParts, 'political', 'lean')
+  if (p) out.push(p)
   if (!inRange(r.lean)) out.push('"lean" must be a number from -1 (far left) to 1 (far right)')
   out.push(...partsProblems(r.leanParts, LEAN_PARTS, r.lean, 'lean', r))
   if (!why(r.leanWhy)) out.push(`"leanWhy" must be one line, up to ${WHY_MAX} characters`)
   const w = r.where === undefined ? '"where" is missing: say where it happened, or null for no single place' : whereProblem(r.where)
   if (w) out.push(w)
   if (a.section === 'finance') {
+    const m = flagProblem(r.market, r.sentiment, r.sentimentParts, 'market', 'sentiment')
+    if (m) out.push(m)
     if (!inRange(r.sentiment)) out.push('finance article: "sentiment" must be a number from -1 (bearish) to 1 (bullish)')
     out.push(...partsProblems(r.sentimentParts, SENTIMENT_PARTS, r.sentiment, 'sentiment', r))
     if (!why(r.sentimentWhy)) out.push(`finance article: "sentimentWhy" must be one line, up to ${WHY_MAX} characters`)
-  } else if (r.sentiment != null || r.sentimentWhy != null || r.sentimentParts != null) out.push('"sentiment", "sentimentParts" and "sentimentWhy" are only for finance articles')
+  } else if (r.sentiment != null || r.sentimentWhy != null || r.sentimentParts != null || r.market != null) out.push('"market", "sentiment", "sentimentParts" and "sentimentWhy" are only for finance articles')
   return out
 }
 
 /** Turn a batch ({key: read}) into file items. Nothing is returned when anything is wrong. */
-export function batchItems(batch, stories, now) {
+export function batchItems(batch, stories, now, texts = {}) {
   if (!isObj(batch)) return { items: {}, problems: ['the batch must be one JSON object: {"<k>": {"basis": …}, …}'] }
-  const byKey = new Map([...articlesOf(stories)].map(([url, a]) => [keyOf(url), { url, ...a }]))
+  const byKey = new Map([...articlesOf(stories, texts)].map(([url, a]) => [keyOf(url), { url, ...a }]))
   const items = {}
   const problems = []
   for (const [k, r] of Object.entries(batch)) {
@@ -132,7 +161,7 @@ export function batchItems(batch, stories, now) {
     }
     const bad = readProblems(r, a)
     if (bad.length) problems.push(...bad.map((m) => `${k}: ${m}`))
-    else items[a.url] = { outlet: a.outlet, basis: r.basis, lean: r.lean, leanParts: r.leanParts, leanWhy: r.leanWhy.trim(), sentiment: r.sentiment ?? null, ...(r.sentimentParts ? { sentimentParts: r.sentimentParts } : {}), sentimentWhy: r.sentimentWhy?.trim() ?? null, where: r.where, scored: now }
+    else items[a.url] = { outlet: a.outlet, basis: r.basis, political: r.political, ...(a.section === 'finance' ? { market: r.market } : {}), lean: r.lean, leanParts: r.leanParts, leanWhy: r.leanWhy.trim(), sentiment: r.sentiment ?? null, ...(r.sentimentParts ? { sentimentParts: r.sentimentParts } : {}), sentimentWhy: r.sentimentWhy?.trim() ?? null, where: r.where, scored: now }
   }
   return { items: problems.length ? {} : items, problems }
 }
@@ -168,17 +197,22 @@ export function bunchedProblems(items, articles) {
   const out = []
   const fresh = Object.entries(items).filter(([, x]) => isObj(x?.leanParts))
   const world = fresh.filter(([u]) => articles.get(u)?.section !== 'finance')
-  const zero = world.filter(([, x]) => x.lean === 0).length
-  if (world.length >= 20 && zero / world.length > 0.5)
-    out.push(`${zero} of ${world.length} world "lean" scores are exactly 0: 0 is only for an article with no political side at all (every part 0). Re-read the rest and give each its own score, two decimals`)
-  const fin = fresh.filter(([u, x]) => articles.get(u)?.section === 'finance' && typeof x.sentiment === 'number')
+  // articles with nothing political are 0 by definition; only a run that calls most of the news "not political" is suspicious
+  const none = world.filter(([, x]) => x.political === false).length
+  if (world.length >= 40 && none / world.length > 0.65)
+    out.push(`${none} of ${world.length} world articles have "political": false: government, elections, courts, war, protest, tax, migration and rights are political. Re-read the rest`)
+  const sided = world.filter(([, x]) => x.political !== false)
+  const zero = sided.filter(([, x]) => x.lean === 0).length
+  if (sided.length >= 20 && zero / sided.length > 0.5)
+    out.push(`${zero} of ${sided.length} political "lean" scores are exactly 0: 0 is only for a political article that is truly even in every part. Re-read the rest and give each its own score, two decimals`)
+  const fin = fresh.filter(([u, x]) => articles.get(u)?.section === 'finance' && typeof x.sentiment === 'number' && x.market !== false)
   const flat = fin.filter(([, x]) => x.sentiment === 0).length
   if (fin.length >= 10 && flat / fin.length > 0.5)
     out.push(`${flat} of ${fin.length} finance "sentiment" scores are exactly 0: 0 is only for news that is neither good nor bad for the company or market. Re-read the rest`)
   const byStory = new Map()
   for (const [u, x] of fresh) {
     const a = articles.get(u)
-    if (!a?.sid) continue
+    if (!a?.sid || x.political === false && a.section !== 'finance' || x.market === false) continue
     const v = a.section === 'finance' ? x.sentiment : x.lean
     if (typeof v !== 'number') continue
     const g = byStory.get(a.sid) ?? byStory.set(a.sid, { title: a.story, v: [] }).get(a.sid)
@@ -207,6 +241,8 @@ export function checkScores(day, outlets = new Map(), articles = new Map()) {
     if (typeof x.outlet !== 'string' || !x.outlet) bad('"outlet" is missing')
     if (!isIso(x.scored)) bad('"scored" must be an ISO date-time')
     if (!BASIS.includes(x.basis) || !inRange(x.lean) || !why(x.leanWhy)) bad('"basis", "lean" or "leanWhy" is missing or wrong')
+    if (x.political !== undefined && flagProblem(x.political, x.lean, x.leanParts, 'political', 'lean')) bad(flagProblem(x.political, x.lean, x.leanParts, 'political', 'lean'))
+    if (x.market != null && flagProblem(x.market, x.sentiment, x.sentimentParts, 'market', 'sentiment')) bad(flagProblem(x.market, x.sentiment, x.sentimentParts, 'market', 'sentiment'))
     if (x.where !== undefined && whereProblem(x.where)) bad(whereProblem(x.where))
     if (x.leanParts !== undefined) for (const m of partsProblems(x.leanParts, LEAN_PARTS, x.lean, 'lean', x)) bad(m)
     if (x.sentimentParts !== undefined) for (const m of partsProblems(x.sentimentParts, SENTIMENT_PARTS, x.sentiment, 'sentiment', x)) bad(m)
@@ -228,12 +264,14 @@ export function run(args, root = process.cwd(), now = new Date()) {
   const path = join(dir, today)
   const stories = readJson(join(root, 'news', 'stories.json'))
   const outlets = new Map(readJson(join(root, 'news', 'outlets.json')).map((o) => [o.id, o]))
+  const textPath = join(root, 'news', 'text.json')
+  const texts = existsSync(textPath) ? readJson(textPath).items ?? {} : {}
   const scored = () => new Set([...new Set([...days, ...(existsSync(path) ? [today] : [])])].sort().slice(-LOOK_BACK).flatMap((f) => Object.keys(readJson(join(dir, f)).items ?? {})))
   const fail = (problems) => ({ code: 1, text: `${problems.length} problem(s):\n${problems.slice(0, 40).join('\n')}${problems.length > 40 ? `\n… +${problems.length - 40} more` : ''}` })
 
   if (cmd === 'list') {
-    const lines = listUnscored(stories, scored())
-    return { code: 0, text: [`${lines.length} article(s) to score`, ...lines.map((l) => JSON.stringify(l))].join('\n') }
+    const lines = listUnscored(stories, scored(), texts)
+    return { code: 0, text: [`${lines.length} article(s) to score${lines.some((l) => l.body) ? `, ${lines.filter((l) => l.body).length} with their text ("body")` : ''}`, ...lines.map((l) => JSON.stringify(l))].join('\n') }
   }
   if (cmd === 'add' && file) {
     let batch
@@ -242,7 +280,7 @@ export function run(args, root = process.cwd(), now = new Date()) {
     } catch (e) {
       return fail([`${file} is not valid JSON: ${e.message}`])
     }
-    const { items, problems } = batchItems(batch, stories, now.toISOString())
+    const { items, problems } = batchItems(batch, stories, now.toISOString(), texts)
     if (problems.length) return fail([...problems, 'Nothing was added. Fix the batch and run add again.'])
     const day = { written: now.toISOString(), items: { ...(existsSync(path) ? readJson(path).items : {}), ...items } }
     mkdirSync(dir, { recursive: true })

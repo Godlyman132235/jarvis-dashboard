@@ -49,6 +49,13 @@ describe('badges', () => {
     expect(badgesFor([art('left', 'x'), art('centre', 'x'), art('right', 'x')], M).badges).toContain('Confirmed')
     expect(badgesFor([art('left', 'x'), art('lc', 'x'), art('centre', 'x')], M).badges).not.toContain('Confirmed')
   })
+  it('near the centre is neither side: a slightly-right outlet cannot confirm a story for the right, nor a slightly-left one for the left', () => {
+    const near = new Map([...M, ['bbc', o('bbc', 0.14)], ['cbc', o('cbc', -0.14)]])
+    expect(badgesFor([art('left', 'x'), art('lc', 'x'), art('bbc', 'x')], near).badges).not.toContain('Confirmed')
+    expect(badgesFor([art('right', 'x'), art('rc', 'x'), art('cbc', 'x')], near).badges).not.toContain('Confirmed')
+    // and it does not hide a blind spot either way: centre outlets count toward neither 80%
+    expect(badgesFor([art('left', 'x'), art('lc', 'x'), art('bbc', 'x'), art('cbc', 'x')], near).blindSide).toBeNull()
+  })
   it('questionable sources and opinion pieces never count toward Confirmed', () => {
     expect(badgesFor([art('left', 'x'), art('centre', 'x'), art('quest', 'x')], M).badges).not.toContain('Confirmed')
     expect(badgesFor([art('left', 'x'), art('centre', 'x'), art('right', 'x', undefined, { opinion: true })], M).badges).not.toContain('Confirmed')
