@@ -81,8 +81,10 @@ news/outlets.json     [{name,url,feed,country,lean:-1.0..1.0|null,rater,raterLab
 news/stories.json     [{id,title,section,topic,articles[{outlet,url,time,headline,sentiment?,sentimentLabel?,sentimentBy?}],badges[],tickers[],geo?}]
                       finance articles: sentiment -1..1 bearish→bullish, sentimentBy alphavantage|claude (B8)
 news/summaries/{date}.json  {written,items:{storyId:{short,long,framing,sentiment,sentimentReason,sources[],written}}}
-news/scores/{date}.json  {written,items:{articleUrl:{outlet,basis:"page|text|headline",lean:-1..1,leanWhy,sentiment:-1..1|null,sentimentWhy,scored}}}
+news/scores/{date}.json  {written,items:{articleUrl:{outlet,basis:"page|opening|text|headline",political,market?,lean:-1..1,leanWhy,sentiment:-1..1|null,sentimentWhy,scored}}}
                       Claude's read of each ARTICLE, written only through jobs/scores.mjs; kept 7 days (16 Dec 2026)
+news/text.json       {built,items:{articleUrl:{text}}}  opening + ending of up to 100 top free articles for that scoring run,
+                      written by the news job at about 06:50 and 13:20 Perth, replaced each time (25 Dec 2026)
 research/stocks.json  {built,avDate,avCalls,note,names:{TICKER:{overview?{fetched,source,sector,industry,eps,peTrailing,peForward,peg,beta,
                        dividendPerShare,dividendYield,targetPrice,ratings,…},earnings?{reportDate,estimate,…}|null}}}  daily, Alpha Vantage free
                        tier, US names only (Step 6, jobs/research.ts; schema schemas/research.stocks.schema.json)

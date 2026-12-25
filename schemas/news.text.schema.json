@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "news.text",
+  "title": "news/text.json: the opening and ending of the top stories' free articles, collected by the news job just before each of Claude's two news runs (jobs/article-text.ts) and replaced each time",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["built", "items"],
+  "properties": {
+    "built": { "type": "string", "format": "date-time" },
+    "items": {
+      "type": "object",
+      "maxProperties": 100,
+      "propertyNames": { "pattern": "^https://" },
+      "additionalProperties": { "type": "object", "additionalProperties": false, "required": ["text"], "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 2300 } } }
+    }
+  }
+}

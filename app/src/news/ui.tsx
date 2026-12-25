@@ -144,7 +144,7 @@ export const LeanBar = memo(function LeanBar({ story, outlets, size = 'sm' }: { 
   // left to right; in one column the articles Claude read stand at the bottom, then the faded ones
   const sorted = [...points].sort((a, b) => slotOf(a.value) - slotOf(b.value) || Number(!a.read) - Number(!b.read) || a.value - b.value)
   const nRead = points.filter((p) => p.read).length
-  const raters = [...new Set(sorted.filter((p) => !p.read).map((d) => d.outlet.rater))].join(', ')
+  const raters = [...new Set(sorted.filter((p) => !p.read).flatMap((d) => d.outlet.rater.replace(/, averaged$/, '').split(' and ')))].join(' and ')
   const shown = sorted.find((p) => p.key === tapped)
   const caption = !IS_JARVIS
     ? `Rated by ${raters || 'no rater'} · tap a dot for its rating`

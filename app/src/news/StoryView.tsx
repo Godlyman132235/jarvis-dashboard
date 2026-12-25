@@ -39,7 +39,7 @@ function useOpen() {
 const REGION: Record<string, string> = { IN: 'India', AU: 'Australia', US: 'USA', WORLD: 'World' }
 /** Feeds are outside data: only web links become clickable. */
 const webUrl = (u: string) => (/^https?:\/\//i.test(u) ? u : undefined)
-const leanText = (o: Outlet | undefined) => (!o ? 'not rated' : o.lean === null ? 'not rated' : o.raterLabel)
+const leanText = (o: Outlet | undefined) => (!o ? 'not rated' : o.lean === null ? 'not rated' : leanLabel(o.lean))
 
 function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }) {
   const sum = useSummary(story.id)
@@ -115,9 +115,9 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
         )}
         <p className="m-0 text-[11px] text-faint">
           {IS_JARVIS
-            ? 'Cyan dots are articles. Each stands at a mix of Claude’s read of what it says (its wording, who it quotes, what it leaves out and which side its facts help, against a fixed list of traditional left and right positions) and its outlet’s usual position; the more of the article Claude read, the more the article counts. It is a judgement, not a measurement. An empty dot in the middle has no political side. Faded dots are articles not read yet, at their outlet’s usual position (Media Bias/Fact Check, averaged with Ad Fontes Media where it rates them too). The Confirmed and Blind spot badges use the outlets’ ratings only, and outlets near the centre count as neither side.'
+            ? 'Cyan dots are articles: a mix of Claude’s read of what each one says, on a fixed traditional left and right scale, and its outlet’s usual position. The more of the article Claude read, the more it counts. It is a judgement, not a measurement. An empty dot in the middle has no political side. Faded dots are not read yet and stand at their outlet’s usual position (Media Bias/Fact Check, averaged with Ad Fontes Media where it rates them too). Confirmed and Blind spot use the outlets’ ratings; near-centre outlets count as neither side.'
             : 'Dots are outlets, placed by Media Bias/Fact Check ratings, averaged with Ad Fontes Media where it rates them too (hover for the rating and date).'}{' '}
-          Dots stand at the nearest evenly spaced place (more places on a wider bar), in one column when they share it; tap one for its exact score. Empty faded dots away from the middle: the rater lists the outlet as a questionable source, or it is state media, so it never counts toward “Confirmed”.
+          Tap a dot for its exact score. Empty faded dots away from the middle are questionable sources or state media, which never count toward “Confirmed”.
         </p>
       </section>
 
@@ -131,7 +131,7 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
               <li key={a.url} className="list-none py-2.5">
                 <div className="flex flex-wrap items-baseline gap-x-2 text-[11px] text-faint">
                   <span className="font-medium text-mute" title={o ? raterLine(o) : undefined}>{o?.name ?? a.outlet}</span>
-                  {r && o ? <span title={readLine(o, r)}>{sideless(r) ? 'No political side' : leanLabel(placeOf(r, o))} · Claude’s read</span> : <span>{leanText(o)}{o?.lean !== null && o ? ` · ${o.rater}${IS_JARVIS ? ', article not read yet' : ''}` : ''}</span>}
+                  {r && o ? <span title={readLine(o, r)}>{sideless(r) ? 'No political side' : leanLabel(placeOf(r, o))} · Claude’s read</span> : <span>{leanText(o)}{o?.lean !== null && o ? ` · the outlet’s rating${IS_JARVIS ? ', article not read yet' : ''}` : ''}</span>}
                   {o?.questionable && <span className="text-arc-hot">questionable source (MBFC)</span>}
                   {o?.stateMedia && <span className="text-arc-hot">{o.stateMedia}</span>}
                   {a.opinion && <span className="rounded-full border border-rule-2 px-1.5">Opinion</span>}
