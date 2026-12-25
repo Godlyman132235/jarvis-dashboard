@@ -199,7 +199,8 @@ export function subscribe(l: () => void): () => void {
 }
 
 export function useStore<T>(select: (s: State) => T): T {
-  return useSyncExternalStore(subscribe, () => select(state))
+  const get = () => select(state)
+  return useSyncExternalStore(subscribe, get, get) // the last one: tests render to plain HTML
 }
 
 const now = () => new Date().toISOString()

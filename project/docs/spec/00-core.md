@@ -95,9 +95,11 @@ chats/{folder}/{chat}.json  {id,created,messages:[{id,role:"user",text,at,device
                       Answers are short by default (Sahaj, 25 Dec 2026): text = a few lines, always shown with the sources;
                       full = the whole explanation, behind a More button, the same in the bar and on the page (chat/MessageView.tsx)
                       asked: true = also filed in requests/ when sent (the Ask bar, no AI connected yet)
+                      "Send to my Mac" files requests/r{question id}.json; its result comes back as message mr{question id} (J05)
+                      model ending in "via OpenRouter" = written online, without his dollar amounts or share counts (J05)
                       A message is never edited, so two devices join message by message. Saved once per finished answer.
                       Moving a chat changes `project` only: the file stays in `folder`. Nothing is deleted, only archived
-snapshot.md           <=1 page context for Jarvis (built by script)
+snapshot.md           <=1 page context for Jarvis (built by script). Percentages and prices only: no holding value, cost, dollar gain or share count
 widget.json           {v,written,portfolio{aud,usd,pctToday,asOf,stale},blocks[],now,next,todos[],headline{},health{}}  (Phase 8: see phase-8.md)
 cards/*.md            Claude work (card format from vault note 01)
 ```

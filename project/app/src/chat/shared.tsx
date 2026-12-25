@@ -62,7 +62,12 @@ export function useStickToEnd(id: string | null, count: number) {
   return ref
 }
 
-const usd = (x: number) => `US$${x < 0.01 ? x.toFixed(3) : x.toFixed(2)}`
+/** Rounded up, because it is shown as the most it can cost. */
+function usd(x: number): string {
+  const places = x < 0.01 ? 3 : 2
+  const step = 10 ** places
+  return `US$${(Math.ceil(x * step - 1e-9) / step).toFixed(places)}`
+}
 
 function MacButton({ id }: { id: string }) {
   const tooLong = useChats((c) => (c.files[id]?.file.messages.findLast((m) => m.role === 'user')?.text.length ?? 0) > MAX_MAC)
@@ -120,11 +125,14 @@ export function ChatStatus({ id, className = '' }: { id: string; className?: str
         <div className="mt-2.5 flex flex-wrap gap-2">
           {stopped?.offer && (
             <button type="button" className="btn text-[13px]" onClick={() => payForAnswer(id)}>
-              Get one paid answer (at most {usd(stopped.offer.most)}, {stopped.offer.name})
+              Get one paid answer ({usd(stopped.offer.most)})
             </button>
           )}
           {!onMac && <MacButton id={id} />}
         </div>
+        {stopped?.offer && (
+          <p className="m-0 mt-2 text-[12px] text-faint">Paid means {stopped.offer.name}, for this one question, at most {usd(stopped.offer.most)} of your OpenRouter credit.</p>
+        )}
       </div>
     )
   const jarvis =
