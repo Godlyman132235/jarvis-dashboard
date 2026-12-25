@@ -8,7 +8,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { isPaywalled } from './check-summaries.mjs'
 
 export const BASIS = ['page', 'opening', 'text', 'headline']
 /**
@@ -26,11 +25,7 @@ export const QUOTE_MIN = 20
 export const QUOTE_MAX = 160
 /** Days of score files that count as "already scored" (stories cover 48 h). */
 const LOOK_BACK = 4
-/** Give the address of articles in this many top stories, so the routine can open the page. */
-export const OPEN_STORIES = 40
 
-/** Can the routine open this page? Google News links are redirects that only work in a browser. */
-const canOpen = (url) => !isPaywalled(url) && !/^https?:\/\/news\.google\.com\//.test(url)
 
 /** Short stable key for an article address (FNV-1a, 53 bits). */
 export function keyOf(url) {
@@ -45,26 +40,26 @@ export function keyOf(url) {
 }
 
 /**
- * Every article once, best story first: url -> {outlet, section, story, headline, description, body, open}.
+ * Every article once, best story first: url -> {outlet, section, story, headline, description, body}.
  * `texts` is news/text.json's items: the opening and ending of articles the news job could collect.
  */
 export function articlesOf(stories, texts = {}) {
   const out = new Map()
-  stories.forEach((s, rank) => {
+  for (const s of stories) {
     for (const a of s.articles ?? []) {
       if (out.has(a.url)) continue
-      out.set(a.url, { outlet: a.outlet, section: s.section, sid: s.id, story: s.title, headline: a.headline, description: a.description || null, body: (Object.hasOwn(texts, a.url) && texts[a.url]?.text) || null, open: rank < OPEN_STORIES && canOpen(a.url) })
+      out.set(a.url, { outlet: a.outlet, section: s.section, sid: s.id, story: s.title, headline: a.headline, description: a.description || null, body: (Object.hasOwn(texts, a.url) && texts[a.url]?.text) || null })
     }
-  })
+  }
   return out
 }
 
-/** One line per article still to score. No outlet name: the article is judged, not who published it. */
+/** One line per article still to score. No outlet name and no address (it would give the outlet away): the article is judged, not who published it. */
 export function listUnscored(stories, done, texts = {}) {
   const lines = []
   for (const [url, a] of articlesOf(stories, texts)) {
     if (done.has(url)) continue
-    lines.push({ k: keyOf(url), section: a.section, story: a.story, headline: a.headline, ...(a.description ? { text: a.description } : {}), ...(a.body ? { body: a.body } : a.open ? { open: url } : {}) })
+    lines.push({ k: keyOf(url), section: a.section, story: a.story, headline: a.headline, ...(a.description ? { text: a.description } : {}), ...(a.body ? { body: a.body } : {}) })
   }
   return lines
 }
@@ -84,7 +79,7 @@ export function partsProblems(parts, names, score, label, r) {
   for (const n of names) {
     const v = parts[n]
     if (v === null && MAY_BE_NULL[n]?.(r)) continue
-    if (!inRange(v)) out.push(`"${label}Parts.${n}" must be a number from -1 to 1${MAY_BE_NULL[n] ? ' (or null when it cannot be judged)' : ''}`)
+    if (!inRange(v)) out.push(`"${label}Parts.${n}" must be a number from -1 to 1${MAY_BE_NULL[n] ? (n === 'numbers' ? ' (or null when there are no figures)' : ' (null only when "basis" is "headline"; 0 when it favours neither side)') : ''}`)
     else nums.push(v)
   }
   if (!out.length && inRange(score) && nums.length && (score < Math.min(...nums) - 0.005 || score > Math.max(...nums) + 0.005))
@@ -201,10 +196,11 @@ export function bunchedProblems(items, articles) {
   const none = world.filter(([, x]) => x.political === false).length
   if (world.length >= 40 && none / world.length > 0.65)
     out.push(`${none} of ${world.length} world articles have "political": false: government, elections, courts, war, protest, tax, migration and rights are political. Re-read the rest`)
-  const sided = world.filter(([, x]) => x.political !== false)
+  // a bare headline can honestly be 0, so only reads made from the text or description count: never push anyone to invent a tilt
+  const sided = world.filter(([, x]) => x.political !== false && x.basis !== 'headline')
   const zero = sided.filter(([, x]) => x.lean === 0).length
   if (sided.length >= 20 && zero / sided.length > 0.5)
-    out.push(`${zero} of ${sided.length} political "lean" scores are exactly 0: 0 is only for a political article that is truly even in every part. Re-read the rest and give each its own score, two decimals`)
+    out.push(`${zero} of ${sided.length} political "lean" scores made from the text are exactly 0: 0 is only for a political article that is truly even in every part. Re-read the rest and give each its own score, two decimals`)
   const fin = fresh.filter(([u, x]) => articles.get(u)?.section === 'finance' && typeof x.sentiment === 'number' && x.market !== false)
   const flat = fin.filter(([, x]) => x.sentiment === 0).length
   if (fin.length >= 10 && flat / fin.length > 0.5)
