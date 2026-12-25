@@ -43,7 +43,7 @@ test('refuses every personal file, without asking GitHub', async () => {
   assert.ok(synced.length >= 14, `found ${synced.length} synced files`)
   const personal = [
     ...synced,
-    'requests/r1abc.json', 'alerts/state.json', 'alerts/settings.json', 'widget.json', 'reminders/plan.json',
+    'requests/r1abc.json', 'chats/projects.json', 'chats/portfolio/cmabc123.json', 'alerts/state.json', 'alerts/settings.json', 'widget.json', 'reminders/plan.json',
     'news/summaries/2026-12-13.json', 'jarvis/index.json', 'cards/c1.json', 'README.md',
     // built from Sahaj's holdings and watchlist
     'research/stocks.json',

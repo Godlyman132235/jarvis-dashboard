@@ -28,7 +28,7 @@ describe('editionOf', () => {
   it('turns every personal part off for the dashboard and on for Jarvis; Discord pings are on for both', () => {
     expect(Object.values(featuresOf('jarvis')).every(Boolean)).toBe(true)
     // the friend sets up his own Discord (Settings → Alerts), so only Discord is on for him (18 Dec 2026)
-    expect(featuresOf('dashboard')).toEqual({ ask: false, discord: true, widget: false, status: false, routine: false })
+    expect(featuresOf('dashboard')).toEqual({ ask: false, chat: false, discord: true, widget: false, status: false, routine: false })
   })
 })
 
