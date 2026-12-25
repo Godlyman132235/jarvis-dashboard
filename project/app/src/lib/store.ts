@@ -170,7 +170,7 @@ export function setState(fn: (s: State) => Partial<State>, data = true): void {
 }
 
 /** Caches that may be dropped to make room for your own data (they refill from the network). */
-const CACHES = ['jarvis.api.v1', 'jarvis.quotes.v1', 'jarvis.news.v1', 'jarvis.summaries.v1', 'jarvis.scores.v1', 'jarvis.house.v1']
+export const CACHES = ['jarvis.api.v1', 'jarvis.quotes.v1', 'jarvis.news.v1', 'jarvis.summaries.v1', 'jarvis.scores.v1', 'jarvis.house.v1']
 let warned = false
 function saveState() {
   if (typeof localStorage === 'undefined') return
@@ -437,7 +437,7 @@ export function skipImport(): void {
 
 // ---------- Ask Jarvis requests ----------
 
-function deviceName(): string {
+export function deviceName(): string {
   const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent
   if (/iPhone/.test(ua)) return 'iPhone'
   if (/iPad/.test(ua)) return 'iPad'

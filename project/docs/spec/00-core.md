@@ -88,6 +88,15 @@ research/stocks.json  {built,avDate,avCalls,note,names:{TICKER:{overview?{fetche
                        tier, US names only (Step 6, jobs/research.ts; schema schemas/research.stocks.schema.json)
 map/layers/{layer}.geojson
 requests/*.json       queued asks from the app (school time / Claude unreachable)
+chats/projects.json   {projects:[{id,name,instructions,tickers[],documents[{name,path,added}],archived,created,updated}],
+                       chats:[{id,title,project|"quick",folder,archived,created,updated(rename/move/archive),last(message)}]}
+                      Lists come from here, so a chat file is read only when opened. Jarvis only (J01, 25 Dec 2026)
+chats/{folder}/{chat}.json  {id,created,messages:[{id,role:"user",text,at,device,asked?}|{id,role:"assistant",text,full?,at,model,sources[{name,url?,at}]}]}
+                      Answers are short by default (Sahaj, 25 Dec 2026): text = a few lines, always shown with the sources;
+                      full = the whole explanation, behind a More button, the same in the bar and on the page (chat/MessageView.tsx)
+                      asked: true = also filed in requests/ when sent (the Ask bar, no AI connected yet)
+                      A message is never edited, so two devices join message by message. Saved once per finished answer.
+                      Moving a chat changes `project` only: the file stays in `folder`. Nothing is deleted, only archived
 snapshot.md           <=1 page context for Jarvis (built by script)
 widget.json           {v,written,portfolio{aud,usd,pctToday,asOf,stale},blocks[],now,next,todos[],headline{},health{}}  (Phase 8: see phase-8.md)
 cards/*.md            Claude work (card format from vault note 01)

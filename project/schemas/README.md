@@ -51,3 +51,8 @@ trade an amount range `min`/`max`, never one dollar figure). Both are market-wid
 with the friend's Dashboard. `market.insiders.state` (`market/insiders/state.json`: `built` + `seen`, filing day to the
 accession numbers already opened) is the job's own bookkeeping and is never shared. Money and share counts are `null` or
 above 0 (0 is refused); the TypeScript shapes are in `app/src/finance/insiders.ts`.
+
+**Chats (step J01, written by the app):** `chats.projects` (`chats/projects.json`: projects, and the name and place of every
+chat) and `chats.chat` (`chats/<folder>/<chat>.json`: one chat's messages; an answer must have its `model` and `sources`, and
+every source a time; its `text` is the short answer, the optional `full` is what More shows). The app checks the same rules in `app/src/chat/core.ts`; `tests/fixtures/chats.json` is tried on both, so
+change all three together.

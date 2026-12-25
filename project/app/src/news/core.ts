@@ -547,3 +547,35 @@ export function sentimentLabel(x: number): string {
 export function unratedOutlet(id: string, name: string): Outlet {
   return { id, name, url: '', feed: '', via: 'rss', country: '', region: 'INTL', desk: 'finance', lean: null, rater: 'none', raterLabel: 'Not rated (reached us through Alpha Vantage)', raterUrl: null, raterUpdated: null, factual: null, questionable: false, checked: '' }
 }
+
+// ---------- Claude's summaries (news/summaries/YYYY-MM-DD.json) ----------
+export interface Summary {
+  short: string
+  long?: string | null
+  framing?: { left?: string | null; right?: string | null } | null
+  sentiment?: number | null
+  sentimentReason?: string | null
+  /** Claude's read of each article (finance stories with no Alpha Vantage score): one dot per source */
+  perSource?: { url: string; outlet: string; sentiment: number }[] | null
+  sources: { outlet: string; url: string }[]
+  written: string
+}
+
+/**
+ * Story ids change when the news job regroups (or when the summary task read an older stories
+ * file), which used to orphan Claude's summaries and scores. A story with no summary of its own
+ * takes the summary that shares the most source links with its articles (at least one).
+ */
+export function attachByUrl(sums: Record<string, Summary>, stories: Pick<Story, 'id' | 'articles'>[]): Record<string, Summary> {
+  const byUrl = new Map<string, string[]>()
+  for (const [id, v] of Object.entries(sums)) for (const src of v.sources ?? []) byUrl.set(src.url, [...(byUrl.get(src.url) ?? []), id])
+  const out = { ...sums }
+  for (const st of stories) {
+    if (out[st.id]) continue
+    const votes = new Map<string, number>()
+    for (const a of st.articles) for (const id of byUrl.get(a.url) ?? []) votes.set(id, (votes.get(id) ?? 0) + 1)
+    const best = [...votes.entries()].sort((a, b) => b[1] - a[1] || (sums[b[0]].written ?? '').localeCompare(sums[a[0]].written ?? ''))[0]
+    if (best) out[st.id] = sums[best[0]]
+  }
+  return out
+}
