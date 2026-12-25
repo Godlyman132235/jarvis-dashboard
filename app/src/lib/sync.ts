@@ -184,6 +184,15 @@ export async function writeWhole<T>(path: string, next: (current: T | null) => T
   }
 }
 
+/** Save a new text file (a card). A file that is already there is left as it is. */
+export async function createText(path: string, text: string): Promise<void> {
+  if (!getToken()) throw new Error('Sync is off, so there is nowhere to save it. Turn it on in Settings → Sync.')
+  const res = await gh(path, { method: 'PUT', body: JSON.stringify({ message: `app: add ${path}`, content: b64encode(text) }) })
+  if (res.ok) return
+  if ((res.status === 409 || res.status === 422) && (await readText(path)) !== null) return
+  throw new Error(`Couldn't save ${path} (GitHub ${res.status}).`)
+}
+
 /** Read, merge, write back if changed. Retries once on a write race. */
 async function syncFile<T>(path: string, merge: (remote: T | null) => T): Promise<T>
 async function syncFile<T>(path: string, merge: (remote: T | null) => T | null): Promise<T | null>
