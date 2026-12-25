@@ -4,24 +4,12 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { readFile } from '../lib/sync'
 import { addDays, todayPerth } from '../lib/dates'
-import { tickersIn, unratedOutlet, type Outlet, type Read, type Story, type WatchName } from './core'
+import { attachByUrl, tickersIn, unratedOutlet, type Outlet, type Read, type Story, type Summary, type WatchName } from './core'
 import { freeStories } from './paywall'
 import { IS_JARVIS } from '../edition'
 import { feedMissing, feedsReady, readFeed } from '../lib/feeds'
 import { getState } from '../lib/store'
 import { countFresh, offerNews } from './hold'
-
-export interface Summary {
-  short: string
-  long?: string | null
-  framing?: { left?: string | null; right?: string | null } | null
-  sentiment?: number | null
-  sentimentReason?: string | null
-  /** Claude's read of each article (finance stories with no Alpha Vantage score): one dot per source */
-  perSource?: { url: string; outlet: string; sentiment: number }[] | null
-  sources: { outlet: string; url: string }[]
-  written: string
-}
 
 /**
  * Dashboard: the shared stories arrive with no ticker tags (those came from Sahaj's holdings and
@@ -34,6 +22,10 @@ export function ownTickers(stories: Story[], st = getState()): Story[] {
   const watch = [...names.values()]
   return stories.map((s) => ({ ...s, tickers: watch.length ? tickersIn(s.articles.map((a) => a.headline).join(' · '), watch) : [] }))
 }
+
+// kept in core.ts so the chat reading tools (mcp/src/reading.ts) use the same ones
+export { attachByUrl }
+export type { Summary }
 
 export interface Meta {
   built: string
@@ -103,25 +95,6 @@ function persist() {
 }
 
 /** News is stale when the job has not finished a run for 3 hours (a dead job, not just a failed fetch). */
-/**
- * Story ids change when the news job regroups (or when the summary task read an older stories
- * file), which used to orphan Claude's summaries and scores. A story with no summary of its own
- * takes the summary that shares the most source links with its articles (at least one).
- */
-export function attachByUrl(sums: Record<string, Summary>, stories: Pick<Story, 'id' | 'articles'>[]): Record<string, Summary> {
-  const byUrl = new Map<string, string[]>()
-  for (const [id, v] of Object.entries(sums)) for (const src of v.sources ?? []) byUrl.set(src.url, [...(byUrl.get(src.url) ?? []), id])
-  const out = { ...sums }
-  for (const st of stories) {
-    if (out[st.id]) continue
-    const votes = new Map<string, number>()
-    for (const a of st.articles) for (const id of byUrl.get(a.url) ?? []) votes.set(id, (votes.get(id) ?? 0) + 1)
-    const best = [...votes.entries()].sort((a, b) => b[1] - a[1] || (sums[b[0]].written ?? '').localeCompare(sums[a[0]].written ?? ''))[0]
-    if (best) out[st.id] = sums[best[0]]
-  }
-  return out
-}
-
 /** Why a finance card has no dots, in plain words (shown on hover/tap of "No score yet"). */
 export function noScoreWhy(meta: Pick<Meta, 'sentiment' | 'avNote' | 'avAt' | 'avScored'> | null, at: (iso: string) => string): string {
   if (!meta) return 'No score yet: the news job has not reported in.'
