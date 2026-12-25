@@ -11,6 +11,8 @@ export const appNameOf = (e: Edition): string => (e === 'jarvis' ? 'Jarvis' : 'D
 export interface Features {
   /** the Ask bar, asks synced to requests/, "Ask Jarvis for …" buttons */
   ask: boolean
+  /** the Chats page and its button in the Ask bar, chats synced to chats/ */
+  chat: boolean
   /** Discord pings: Settings → Alerts and reminder fields. The friend sets up his own Discord and Sahaj's timers
    *  send his pings (docs/friend-pings.md); his reminder fields show once he ticks "set up" (lib/pings.ts) */
   discord: boolean
@@ -24,6 +26,6 @@ export interface Features {
 
 export function featuresOf(e: Edition): Features {
   const mine = e === 'jarvis'
-  return { ask: mine, discord: true, widget: mine, status: mine, routine: mine }
+  return { ask: mine, chat: mine, discord: true, widget: mine, status: mine, routine: mine }
 }
 

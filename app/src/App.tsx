@@ -22,6 +22,7 @@ const FinanceNewsPanel = lazy(() => import('./news/NewsPage').then((m) => ({ def
 const WorldNewsPanel = lazy(() => import('./news/NewsPage').then((m) => ({ default: m.WorldNewsPanel })))
 const StoryHost = lazy(() => import('./news/StoryView').then((m) => ({ default: m.StoryHost })))
 const SettingsPage = lazy(() => import('./settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const ChatsPage = lazy(() => import('./chat/ChatsPage'))
 const TodoPage = lazy(() => import('./todo/TodoPage').then((m) => ({ default: m.TodoPage })))
 import { ErrorBoundary } from './ui/ErrorBoundary'
 import { appEscAction, popupOpen } from './ui/popup'
@@ -48,6 +49,7 @@ const TITLES: Record<PageId, string> = {
   schedule: 'Schedule',
   settings: 'Settings',
   glance: 'Glance',
+  chats: 'Chats',
 }
 
 const firstVisit = typeof sessionStorage !== 'undefined' && !sessionStorage.getItem('jarvis.seen')
@@ -163,7 +165,8 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
           dragElastic={{ left: 0, right: 0.5 }}
           onDragEnd={onDragEnd}
           data-page-scroll
-          className="scroll-quiet min-h-0 flex-1 overflow-y-auto px-5 pt-6 pb-[var(--ask-space)] lg:px-8"
+          // the chats page scrolls inside its own columns and has its own box instead of the Ask bar
+          className={id === 'chats' ? 'flex min-h-0 flex-1' : 'scroll-quiet min-h-0 flex-1 overflow-y-auto px-5 pt-6 pb-[var(--ask-space)] lg:px-8'}
           {...m.page}
         >
           {id === 'todo' && <Part label="To-do" tall><TodoPage initialTask={initialTask} onNewTask={onNewTask} /></Part>}
@@ -173,6 +176,7 @@ function FullPage({ id, onClose, initialTask, onNewTask, onGo }: { id: PageId; o
           {id === 'map' && <Part label="World map" tall><MapPage /></Part>}
           {id === 'world' && <Part label="News" tall><NewsPage initial="IN" /></Part>}
           {id === 'schedule' && <Part label="Your schedule" tall><SchedulePage /></Part>}
+          {id === 'chats' && <Part label="Your chats" tall><ChatsPage /></Part>}
         </motion.div>
       </motion.section>
     </motion.div>
@@ -317,7 +321,7 @@ export default function App() {
             {page && <FullPage key={page} id={page} onClose={() => go(null)} onNewTask={newTask} onGo={go} initialTask={page === 'todo' ? task : null} />}
           </AnimatePresence>
         </LayoutGroup>
-        {FEATURES.ask ? <AskJarvis /> : <div aria-hidden className="edge-strip" />}
+        {FEATURES.ask ? <AskJarvis hidden={page === 'chats'} onChats={() => open('chats')} /> : <div aria-hidden className="edge-strip" />}
         <ErrorBoundary label="Story" compact><Suspense fallback={null}><StoryHost /></Suspense></ErrorBoundary>
         {/* keeps widget.json fresh for the phone widget and the Mac menu bar (only when connected) */}
         {FEATURES.widget && <ErrorBoundary label="Widget" compact><Suspense fallback={null}><WidgetWriter /></Suspense></ErrorBoundary>}

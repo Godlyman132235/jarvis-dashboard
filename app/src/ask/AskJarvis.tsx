@@ -66,8 +66,9 @@ function RequestRow({ r, fresh }: { r: Req; fresh: boolean }) {
   )
 }
 
-/** The Ask Jarvis bubble: always at the bottom of the screen, on the Mac and the phone. */
-export function AskJarvis() {
+/** The Ask Jarvis bubble: at the bottom of every screen, on the Mac and the phone, except the Chats page (`hidden`:
+ *  that page has its own box; the bar keeps its text and still measures the phone keyboard for it). */
+export function AskJarvis({ hidden, onChats }: { hidden: boolean; onChats: () => void }) {
   useKeyboardLift()
   const m = useReducedMotionSafe()
   const requests = useStore((s) => s.requests)
@@ -88,12 +89,16 @@ export function AskJarvis() {
   const answers = requests.filter((r) => r.status === 'done' && !seen.includes(r.id)).length
   const recent = [...requests].reverse().slice(0, 30)
 
+  useEffect(() => {
+    if (hidden) setOpen(false)
+  }, [hidden])
+
   // "/" focuses the bubble from anywhere (not while typing elsewhere)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null
       const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
-      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) {
+      if (e.key === '/' && input.current && !typing && !e.metaKey && !e.ctrlKey) {
         e.preventDefault()
         input.current?.focus()
       }
@@ -133,6 +138,7 @@ export function AskJarvis() {
     else toast('Saved for Jarvis. On the Mac, say “Jarvis, check my requests”.')
   }
 
+  if (hidden) return null
   return (
     <div
       ref={root}
@@ -231,6 +237,17 @@ export function AskJarvis() {
                 {answers || waiting}
               </span>
             )}
+          </button>
+          <button
+            type="button"
+            onClick={onChats}
+            aria-label="Open chats"
+            title="Open chats"
+            className="grid h-9 min-w-9 place-items-center rounded-full text-mute transition-colors hover:bg-white/[0.06] hover:text-ink pointer-coarse:h-11 pointer-coarse:min-w-11"
+          >
+            <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M2.5 3.5h11v7.5H7.5L4.5 13.5V11h-2z" />
+            </svg>
           </button>
           <button
             type="submit"

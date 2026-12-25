@@ -11,7 +11,8 @@ export const SCHEMA_DIR = join(here, '..', 'schemas')
 export const DATA_DIR =
   process.env.JARVIS_DATA ?? join(here, '..', '..', 'jarvis-data')
 
-// One entry per file in 00-core.md B3. `dir` entries cover every .json in a folder.
+// One entry per file in 00-core.md B3. `dir` entries cover every .json in a folder
+// (`nested`: in each folder inside it).
 export const MAP = [
   { file: 'todos/items.json',         schema: 'todos.items' },
   { file: 'todos/settings.json',      schema: 'todos.settings', optional: true }, // app creates it on first sync
@@ -48,6 +49,8 @@ export const MAP = [
   { file: 'market/insiders/politicians.json', schema: 'market.insiders.politicians', optional: true }, // insiders job: US House members' trades
   { file: 'market/insiders/state.json',       schema: 'market.insiders.state', optional: true },       // insiders job: reports already opened
   { dir:  'requests',                 schema: 'requests.request' },
+  { file: 'chats/projects.json',      schema: 'chats.projects', optional: true },  // app creates it on first sync
+  { dir:  'chats', nested: true,      schema: 'chats.chat', optional: true },      // chats/<folder>/<chat>.json
 ]
 
 export function buildAjv() {
@@ -102,8 +105,13 @@ export function validateDataDir(dataDir = DATA_DIR) {
         if (!entry.optional) results.push({ file: entry.dir, schema: entry.schema, ok: false, errors: 'missing folder' })
         continue
       }
-      for (const n of readdirSync(abs).filter((n) => n.endsWith('.json') || n.endsWith('.geojson'))) {
-        check(join(entry.dir, n), entry.schema)
+      const dirs = entry.nested
+        ? readdirSync(abs, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => join(entry.dir, d.name))
+        : [entry.dir]
+      for (const dir of dirs) {
+        for (const n of readdirSync(join(dataDir, dir)).filter((n) => n.endsWith('.json') || n.endsWith('.geojson'))) {
+          check(join(dir, n), entry.schema)
+        }
       }
     }
   }
