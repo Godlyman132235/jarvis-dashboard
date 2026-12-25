@@ -199,7 +199,8 @@ export function subscribe(l: () => void): () => void {
 }
 
 export function useStore<T>(select: (s: State) => T): T {
-  return useSyncExternalStore(subscribe, () => select(state))
+  const get = () => select(state)
+  return useSyncExternalStore(subscribe, get, get) // the last one: tests render to plain HTML
 }
 
 const now = () => new Date().toISOString()
@@ -446,10 +447,13 @@ export function deviceName(): string {
   return 'Browser'
 }
 
-export function addRequest(text: string): Req | null {
+/** `id`: a fixed id, so the same ask is filed once however often it is sent (chat/store.ts sendToMac). */
+export function addRequest(text: string, id = newId('r')): Req | null {
   const t = text.trim().slice(0, 2000)
   if (!t) return null
-  const r: Req = { id: newId('r'), text: t, created: now(), device: deviceName(), status: 'pending', doneAt: null, result: null, synced: false }
+  const old = state.requests.find((r) => r.id === id)
+  if (old) return old
+  const r: Req = { id, text: t, created: now(), device: deviceName(), status: 'pending', doneAt: null, result: null, synced: false }
   setState((s) => ({ requests: [...s.requests, r] }))
   return r
 }

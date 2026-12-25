@@ -37,6 +37,7 @@ Inside this repo:
 | App shell, styles | `app/src/App.tsx`, `index.css`, `main.tsx` |
 | A page | `app/src/` + `finance/`, `news/`, `map/`, `schedule/`, `todo/`, `habits/`, `settings/`, `status/` (status board, Glance), `ask/` (Ask Jarvis bar, its quick chat) |
 | Chats page: file shapes and merging, this device's copy, our own text formatter | `app/src/chat/` (`core.ts`, `store.ts` = also sending, `connectBrain` and the quick chat's state, `format.tsx`, `shared.tsx`); panel above the bar `app/src/ask/QuickChat.tsx`; syncing in `lib/sync.ts` (`syncChats`) |
+| Chat answers when the Mac is off | `app/src/chat/phone.ts` (runs the reading tools on the phone) → `api/chat.js`, `api/_lib/chat.js` (OpenRouter: free models, the one paid answer); what may be sent to an AI: `api/_lib/chatPrivacy.js` |
 | Shared look and motion | `app/src/ui/` |
 | Data, sync, dates, reminders logic + tests | `app/src/lib/` (`store.ts`, `sync.ts`, `api.ts`) |
 | Jarvis vs friend's "Dashboard" | `app/src/edition.ts`, `editionCore.ts`; `docs/friend-edition.md`, `docs/archive/friend-setup.md` |
@@ -44,7 +45,7 @@ Inside this repo:
 | Scheduled jobs (prices, news, map, research, insider trades) | `jobs/`, run by `.github/workflows/` |
 | Discord reminders timer | `worker-cron/` (has a stray `.git`: run git from the repo root) |
 | jarvis-mcp tools | `mcp/src/` |
-| Chats' reading tools (news, figures, research, trades, portfolio) | `mcp/src/reading.ts`; plain copy for Vercel `api/_lib/reading.js` (after changing it or app code it uses: `npm run bundle:reading --prefix mcp`) |
+| Chats' reading tools (news, figures, research, trades, portfolio) | `mcp/src/reading.ts`; plain copy for Vercel `api/_lib/reading.js`, not used by a function yet (after changing it or app code it uses: `npm run bundle:reading --prefix mcp`) |
 | Mac app / iPhone widget | `tauri/` / `widgets/jarvis.js` |
 | Hooks: delete guard, NOW.md check, GitHub backup | `scripts/` |
 | The two-window loop (builds step cards by itself) | `docs/loop.md`, `scripts/loop/`; cards in `~/Developer/roamies-jarvis/docs/sahaj/plan/steps/` |

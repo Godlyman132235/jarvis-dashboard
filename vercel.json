@@ -6,11 +6,13 @@
   "outputDirectory": "app/dist",
   "functions": {
     "api/price.js": { "maxDuration": 30 },
-    "api/house/ptr.js": { "maxDuration": 30 }
+    "api/house/ptr.js": { "maxDuration": 30 },
+    "api/chat.js": { "maxDuration": 300, "supportsCancellation": true }
   },
   "rewrites": [
     { "source": "/api/house/ptr", "destination": "/api/house/ptr" },
     { "source": "/api/feeds", "destination": "/api/feeds" },
+    { "source": "/api/chat", "destination": "/api/chat" },
     { "source": "/api/:path*", "destination": "/api/price?route=:path*" },
     { "source": "/:path*", "destination": "/index.html" }
   ],

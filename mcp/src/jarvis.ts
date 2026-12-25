@@ -735,8 +735,8 @@ ${uniq.join('\n')}`
   // ---------- snapshot ----------
 
   async snapshot(): Promise<string> {
-    const [todos, habits, log, requests, blocks, portfolio, news, world] = await Promise.all([this.todos(), this.habits(), this.log(), this.requests(), this.blocksAround(this.today(), 2), this.finance.portfolioLines(), this.newsLines(), this.map.snapshotLines()])
-    return buildSnapshot({ todos, habits, log, requests: requests as RequestLite[], blocks, portfolio, news, world }, this.now())
+    const [todos, habits, log, requests, blocks, portfolio, news, world, companies] = await Promise.all([this.todos(), this.habits(), this.log(), this.requests(), this.blocksAround(this.today(), 2), this.finance.portfolioLines(), this.newsLines(), this.map.snapshotLines(), this.finance.companies()])
+    return buildSnapshot({ todos, habits, log, requests: requests as RequestLite[], blocks, portfolio, news, world, companies }, this.now())
   }
 
   /** Top 5 world and top 3 finance stories, with how many outlets and their badges. */

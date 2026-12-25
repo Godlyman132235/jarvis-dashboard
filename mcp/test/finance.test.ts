@@ -1,7 +1,10 @@
 // Phase 4 Jarvis tools against a fake GitHub and a fake price service (no live calls).
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Lot } from '../../app/src/lib/market'
+import { lotResult, totals, type Lot, type Quote } from '../../app/src/lib/market'
 import type { WatchItem } from '../../app/src/lib/watchlist'
+import type { Block } from '../../app/src/lib/schedule'
+import type { Todo } from '../../app/src/lib/todo'
+import { buildSnapshot } from '../../jobs/snapshot'
 import { DataClient } from '../src/github'
 import { Jarvis } from '../src/jarvis'
 import type { Api } from '../src/finance'
@@ -66,12 +69,64 @@ describe('finance tools', () => {
     await expect(j.finance.watchTicker({ ticker: 'AAPL', industry: 'gaming', tier: 'major', source: 'x y z' })).rejects.toThrow(/Industry must be one of/)
   })
 
-  it('snapshot gains a portfolio section with AUD totals', async () => {
+  it('snapshot gains a portfolio section in percent', async () => {
     gh.set('holdings/lots.json', [{ id: 'l1', ticker: 'AAPL', exchange: 'US', date: '2025-01-10', units: 10, price: 100, fees: 0, currency: 'USD', source: 'manual' }])
     const s = await j.snapshot()
     // cost 1,000 × 1.50 = A$1,500; value 10 × 150 × 1.52 = A$2,280; day 10 × 2 × 1.52 = A$30.40
-    expect(s).toMatch(/## Portfolio \(research only, not financial advice\)\nValue A\$2,280\.00 · today \+A\$30\.40/)
-    expect(s).toMatch(/since bought \+A\$780\.00 \(\+52\.00%\)/)
+    expect(s).toMatch(/## Portfolio \(research only, not financial advice\)\nToday \+1\.35% · since bought \+52\.00%, in AUD/)
+    expect(s).toContain('- AAPL: 150 USD, +1.35% today')
+  })
+
+  it('no line of the snapshot, returned or saved, holds a holding value, cost, dollar gain or share count', async () => {
+    const lot = (id: string, ticker: string, units: number, price: number, currency: string): Lot => ({ id, ticker, exchange: currency === 'AUD' ? 'ASX' : 'US', date: '2025-01-10', units, price, fees: 7.77, currency, source: 'manual' })
+    const lots = [lot('l1', 'AAPL', 7331, 123.45, 'USD'), lot('l2', 'BHP.AX', 9113, 41.19, 'AUD')]
+    gh.set('holdings/lots.json', lots)
+    const at = '2026-11-26T01:00:00.000Z'
+    gh.set('requests/r1abcdef.json', { id: 'r1abcdef', text: 'add a lot: 7331 AAPL at $123.45', created: at, device: 'iPhone', status: 'pending', doneAt: null, result: null })
+    gh.set('requests/r2abcdef.json', { id: 'r2abcdef', text: 'remind me to pay $50 for the excursion', created: at, device: 'iPhone', status: 'pending', doneAt: null, result: null })
+    const more = ['I bought $5000 of AAPL yesterday', 'bought AAPL, 7331 at 123.45', 'sell 7331 aapl']
+    more.forEach((text, i) => gh.set('requests/r' + (i + 3) + 'abcdef.json', { id: 'r' + (i + 3) + 'abcdef', text, created: at, device: 'iPhone', status: 'pending', doneAt: null, result: null }))
+    await j.refreshSnapshot()
+    const saved = gh.files.get('snapshot.md')!
+    for (const s of [await j.snapshot(), saved]) {
+      expect(s).toContain('AAPL: 150 USD')
+      expect(s).toContain('add a lot: [amount left out] AAPL')
+      expect(s).toContain('pay $50 for the excursion') // not about shares: left alone
+      const rows = lots.map((l) => lotResult(l, QUOTES[l.ticker] as Quote, l.currency === 'AUD' ? 1 : 1.5, l.currency === 'AUD' ? 1 : 1.52))
+      const t = totals(rows)
+      const amounts = [5000, 7331, 9113, 123.45, 41.19, ...[t.costAud, t.valueAud, t.gainAud, t.dayAud, ...rows.flatMap((r) => [r.cost, r.value!, r.costAud!, r.valueAud!, r.dayAud!])].map((c) => c / 100)]
+      const bare = s.replace(/,/g, '')
+      for (const x of amounts) expect(bare).not.toContain(String(Math.abs(x) > 999 ? Math.floor(Math.abs(x)) : x))
+    }
+  })
+})
+
+describe('his own words in the snapshot', () => {
+  // AAPL is held (its name comes from the quote), Zip Co is only watched, Tesla is neither
+  const companies = [{ ticker: 'AAPL', name: 'Apple Inc.' }, { ticker: 'ZIP.AX', name: 'Zip Co' }, { ticker: 'V', name: 'Visa Inc.' }, { ticker: 'CBA.AX', name: 'Commonwealth Bank of Australia' }, { ticker: 'COST', name: 'Costco' }, { ticker: 'LYV', name: 'Live Nation' }]
+  const at = '2026-11-26T01:00:00.000Z'
+  const todo = (title: string) => ({ id: 't1', title, done: false, priority: 1, categories: [], due: '2026-11-26', repeat: null, created: at, updated: at }) as unknown as Todo
+  const blockOf = (title: string) => ({ id: 'b1', title, start: '2026-11-26T11:00:00+08:00', end: '2026-11-26T13:00:00+08:00', category: 'Other', source: 'manual', updated: at }) as unknown as Block
+  const snap = (text: string, where: 'request' | 'todo' | 'block') =>
+    buildSnapshot({
+      todos: where === 'todo' ? [todo(text)] : [], habits: [], log: {}, blocks: where === 'block' ? [blockOf(text)] : [],
+      requests: where === 'request' ? [{ id: 'r1abcdef', text, status: 'pending' }] : [], companies,
+    }, NOW)
+
+  it.each([
+    'I bought $5000 of AAPL yesterday', 'bought AAPL, 7331 at 123.45', 'sell 7331 aapl', 'log my buy: 7331 Apple at $123.45', 'add a lot: 7331 AAPL at $123.45',
+    'invest $5000 on Friday', 'sold 7331', '7331 aapl', 'aapl 7331', 'Apple is up $5000 for me', 'check zip: 7331', '7331 v', 'commonwealth bank, 7331', '7331 TSLA', 'TSLA: 7331',
+    '7331 tsla @ 300', '7331 at 123.45', 'own twelve aapl', 'twelve Apple', 'COST is up $5000', '7331 cost', 'cost, 7331', 'twelve NVDA', 'forty-two CBA and 7331', 'live nation 7331',
+  ])('%s: the amounts stay out of requests, to-dos and blocks', (text) => {
+    for (const where of ['request', 'todo', 'block'] as const) {
+      const s = snap(text, where)
+      expect(s, where).toContain('[amount left out]')
+      expect(s, where).not.toMatch(/7331|5000|123\.45|\b300\b|twelve|forty/)
+    }
+  })
+
+  it.each(['pay $50 for the excursion', 'renew passport $412', 'read 20 pages', 'WACE 2027 plan', 'dinner for 6 at 7:30pm', '30 pushups', 'excursion cost $50', 'watch live at 7:30pm, 2 hours'])('%s: left as he wrote it', (text) => {
+    for (const where of ['request', 'todo', 'block'] as const) expect(snap(text, where), where).toContain(text)
   })
 })
 
