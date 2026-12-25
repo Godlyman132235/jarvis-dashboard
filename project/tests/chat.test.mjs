@@ -245,11 +245,13 @@ test('amounts he typed, and those in answers from the Mac, are taken out before 
     messages: [
       { role: 'user', text: 'I own 7331 AAPL shares, bought at $123.45' },
       { role: 'assistant', text: 'They are worth A$912,345.67, up +12.5% since 2025.' },
+      { role: 'user', text: 'I own twelve AAPL and fifty Tesla, a dozen NVDA, forty-two CBA, and I hold nineteen of BHP' },
+      { role: 'assistant', text: 'You hold seventeen NAB.' },
       { role: 'user', text: 'and if I put in five thousand dollars more, or 8k?' },
     ],
     steps: [{ calls: [{ id: 'a', name: 'get_portfolio', args: '{}' }], results: ['- AAPL: 200 USD, weight 61.2%, value A$912,345, 7331 shares'] }],
   }, { fetchImpl })
-  for (const secret of ['7331', '123.45', '912', '345', 'five thousand', '8k']) assert.ok(!raw[0].includes(secret), secret)
+  for (const secret of ['7331', '123.45', '912', '345', 'five thousand', '8k', 'twelve', 'fifty', 'dozen', 'forty', 'nineteen', 'seventeen']) assert.ok(!raw[0].includes(secret), secret)
   for (const fine of ['+12.5%', '200 USD', '61.2%', 'AAPL']) assert.ok(raw[0].includes(fine), fine)
 })
 
@@ -259,6 +261,17 @@ test('hideAmounts: amounts and counts go, percentages, dates and names stay', ()
     assert.ok(out.includes(HIDDEN) && !/\d|\p{Nd}|hundred|Fifty/u.test(out), `${t} → ${out}`)
   }
   for (const t of ['+5.2% and 5 percent', 'S&P 500 and ASX 200 in 2025', 'Q3 results, 10-K', '52-week high, 3 months', 'P/E of 30', '9:30am on 25 Dec', '1. first\n2. second', 'Q3 2025 results']) assert.equal(hideAmounts(t), t)
+  // counts written as words, beside a ticker or a name in any case, or after own / hold / bought / sold
+  const spelled = /\b(?:one|two|three|five|seven|twelve|twenty|forty|fifty|dozen|couple|hundreds?|thousand)\b|\d/i
+  for (const [t, name] of [
+    ['I own twelve AAPL and fifty Tesla', 'Tesla'], ['I own a dozen NVDA', 'NVDA'], ['I hold twelve of BHP', 'BHP'], ['I own forty-two CBA', 'CBA'], ['fortytwo cba', 'cba'],
+    ['a couple of dozen Tesla', 'Tesla'], ['2 dozen aapl', 'aapl'], ['Twelve apple', 'apple'], ['I’ve only one CBA', 'CBA'], ['I have a couple of BHP', 'BHP'], ['one nvda is all I own', 'nvda'],
+    ['seven three three one AAPL', 'AAPL'], ['hundreds of BHP', 'BHP'], ['twelve point five shares', 'shares'], ['sold my last twenty nvda', 'nvda'], ['the last 20 nvda I sold', 'nvda'], ['bought the first 20 nvda', 'nvda'], ['three AAPL', 'AAPL'],
+  ]) {
+    const out = hideAmounts(t)
+    assert.ok(out.includes(HIDDEN) && out.includes(name) && !spelled.test(out), t + ' → ' + out)
+  }
+  for (const t of ['over the next twelve months', 'top five banks', 'the big four banks', 'which one should I buy?', 'one of the best', 'twelve percent', 'a three-year low', 'I sold half of my AAPL', 'I bought in Q3 2025']) assert.equal(hideAmounts(t), t)
   assert.equal(hideAmounts(hideAmounts('I own 7331')), hideAmounts('I own 7331'))
   assert.equal(cleanTool('get_company_figures', 'Market cap: US$3.4T'), 'Market cap: US$3.4T') // public figures stay
 })

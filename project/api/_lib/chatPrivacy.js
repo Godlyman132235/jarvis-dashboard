@@ -10,10 +10,18 @@ export const HIDDEN = '[amount left out]'
 
 const SCALE = '(?:k|m|mil|mill|bn|b|tn|t|thousand|million|billion|trillion|grand|hundred|lakhs?|crores?)'
 const NUMBER = new RegExp(`((?:\\b(?:A|US|AU|NZ|C|S|HK))?[$€£₹¥]\\s?)?(\\d(?:[\\d,.]*\\d)?(?:[ \\u00a0\\u202f']\\d{3}(?!\\d))*)(\\s?${SCALE}(?![a-z]))?`, 'gi')
-const WORD = '(?:half|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|grand)'
-const CHAIN = `\\b${WORD}(?:(?:\\s+|-|\\s+and\\s+)${WORD})*`
-/** "five thousand dollars", "seven shares", and any count that reaches a hundred */
-const SPELLED = new RegExp(`${CHAIN}\\s+(?:dollars?|bucks|quid|euros?|pounds?|rupees|shares?|units?|stocks|parcels?)\\b|\\b(?:${WORD}(?:\\s+|-))*(?:hundred|thousand|million|billion|grand)\\b(?:(?:\\s+|-|\\s+and\\s+)${WORD}\\b)*`, 'gi')
+// Numbers written as words. SOFT ones ("one", "a couple") are everyday words too, so on their own they count only beside a holding.
+const SOFT = '(?:one|single|couple|pair|half|zero|oh)'
+const HARD = '(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|fou?rty|fifty|sixty|seventy|eighty|ninety|dozens?|tens|hundreds?|thousands?|millions?|billions?|grand)'
+const WORD = `(?:${HARD}|${SOFT})`
+const DASH = '[-\\u2010-\\u2015]'
+const SPELLED = new RegExp(`\\b${WORD}(?:(?:\\s*${DASH}\\s*|\\s+(?:(?:and|point|of)\\s+)?(?:an?\\s+)?|)${WORD})*\\b`, 'gi')
+const ALL_SOFT = new RegExp(`^${SOFT}(?:\\s+${SOFT})*$`, 'i')
+/** "I own", "bought", "I've got": anything counted in the same sentence is taken as his. */
+const HELD = /\b(?:own|owns|owned|owning|have|had|having|hold|holds|holding|held|got|bought|buy|buying|sold|sell|selling|purchased?|acquired?|added|add|invest\w*|position)\b|['’]ve\b/i
+const HELD_CLOSE = /(?:\b(?:own|owned|owning|have|had|hold|holding|held|got|bought|buy|buying|sold|sell|selling|purchased?|acquired?|added|add)|['’]ve)(?:\s+(?:an?|only|just|about|around|roughly|exactly|maybe|another|like|over|under|nearly|almost|got|my|the|up|to))*\s*$/i
+const POINTER = /\b(?:which|this|that|the|no|any|every|each)\s$/i // "which one should I buy?"
+const GROUP = /\b(?:big|magnificent|group of)\s$/i
 const PERCENT = /^\s?(?:%|percent|per cent|percentage|pct\b|bps\b|basis points?)/i
 const MONTHS = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
 const DAY_OF = new RegExp(`^\\s${MONTHS}\\b`, 'i')
@@ -22,34 +30,52 @@ const INDEX = /(?:s&p|asx|nasdaq|ftse|nikkei|dow|russell|cac|nifty|sensex|csi|st
 const RANKED = /\b(?:top|best|worst|first|last|next|biggest|largest|part|step|stage|option|number)\s$/i
 const RATIO = /\b(?:p\/?e|peg|beta|ratio|yield|margin|rsi|multiple)\b(?:\s+(?:of|is|at|was|above|below|over|under|around|about))*\s$/i
 const MONTH = new RegExp(`\\b${MONTHS}\\.?\\s$`, 'i')
-const COUNTED = /^\s*(?:x\b|×|\*|of\b|shares?\b|units?\b|stocks?\b|parcels?\b|lots?\b|[A-Z]{2,5}(?:\.AX)?\b)/
+const COUNTED = /^\s*(?:dollars?\b|bucks\b|x\b|×|\*|of\b|shares?\b|units?\b|stocks?\b|parcels?\b|lots?\b|[A-Z]{2,5}(?:\.AX)?\b)/
 const YEAR_BEFORE = new RegExp(`\\b(?:in|since|during|by|until|before|after|year|fy|early|late|mid|q[1-4]|${MONTHS})[\\s-]?$`, 'i')
 const PAID_IN = /\b(?:put|pay|paid|throw|threw|chip|add|send|sent|invest|got|transfer|deposit)\w*\b[^.\n]{0,30}\bin\s$/i
 const YEAR_AFTER = /^\s(?:results?|outlook|election|earnings|budget|forecasts?|reports?|season)\b/i
 
-/** Take out every number that could be an amount of money or a count of shares. */
+/** Does the sentence around this spot talk about owning, buying or selling? */
+const held = (before, after) => HELD.test(before.split(/[.!?;]\s|\n/).at(-1)) || HELD.test(after.split(/[.!?;]\s|\n/)[0])
+
+/** Take out every number, in digits or in words, that could be an amount of money or a count of shares. Unsure = out. */
 export function hideAmounts(text) {
   return String(text ?? '')
     .normalize('NFKC')
     .replace(/(?![0-9])\p{Nd}[\p{Nd},.]*/gu, HIDDEN) // digits of other scripts
-    .replace(SPELLED, HIDDEN)
+    .replace(SPELLED, (all, at, whole) => {
+      const before = whole.slice(0, at)
+      const after = whole.slice(at + all.length)
+      if (PERCENT.test(after) || TIME.test(after)) return all
+      if (/^half$/i.test(all) && !/^\s*(?:shares?|units?)\b/i.test(after)) return all // "sold half of it" is a proportion
+      if (ALL_SOFT.test(all)) {
+        const beside = HELD_CLOSE.test(before) || (COUNTED.test(after) && !/^\s*of\b/.test(after))
+        return beside || (held(before, after) && !POINTER.test(before)) ? HIDDEN : all
+      }
+      if ((RANKED.test(before) || GROUP.test(before)) && !COUNTED.test(after) && !held(before, after)) return all
+      return HIDDEN
+    })
     .replace(NUMBER, (all, symbol, digits, scale, at, whole) => {
       if (symbol || scale) return PERCENT.test(whole.slice(at + all.length)) && !symbol ? all : HIDDEN
       const before = whole.slice(0, at)
       const after = whole.slice(at + all.length)
       const n = Number(digits)
+      const his = held(before, after)
       if (PERCENT.test(after)) return all
-      if (/[A-Z]$/.test(before) && !/[A-Za-z]{3}$/.test(before) && digits.length <= 3) return all // Q3, H200
+      if (/\bQ$/.test(before) && n >= 1 && n <= 4) return all
+      if (/[A-Z]$/.test(before) && !/[A-Za-z]{3}$/.test(before) && digits.length <= 3 && !his) return all // H200
       if (COUNTED.test(after)) return HIDDEN
       if (/^-[KQF]\b/.test(after)) return all // 10-K
       if (TIME.test(after) && digits.length <= 3) return all
       if (DAY_OF.test(after) && n <= 31) return all
       if (/\d:$/.test(before) && digits.length === 2) return all // 9:30
-      if (INDEX.test(before) && n >= 20 && n <= 3000) return all
-      if (RATIO.test(before) && n <= 200) return all
       if (MONTH.test(before) && n <= 31) return all
-      if (RANKED.test(before) && n <= 20) return all
       if (/(?:^|\n)\s*$/.test(before) && /^[.)]\s/.test(after) && n <= 50) return all // a numbered list
+      if (!his) {
+        if (INDEX.test(before) && n >= 20 && n <= 3000) return all
+        if (RATIO.test(before) && n <= 200) return all
+        if (RANKED.test(before) && n <= 20) return all
+      }
       // a year; 2000 itself is more often an amount
       if (/^(?:19\d\d|20[0-3]\d)$/.test(digits) && n !== 2000 && !PAID_IN.test(before) && (YEAR_BEFORE.test(before) || YEAR_AFTER.test(after))) return all
       return HIDDEN

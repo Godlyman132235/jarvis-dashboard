@@ -5,6 +5,7 @@ import { handle } from '../../api/_lib/proxy.js'
 import { todayPerth } from '../../app/src/lib/dates'
 import { asOfLabel, compact, currencyOf, exchangeOf, lotResult, money, pct, totals, type Lot, type Quote } from '../../app/src/lib/market'
 import { stats, type Company } from '../../app/src/finance/fundamentals'
+import { RESEARCH } from '../../app/src/finance/research'
 import { INDUSTRIES, watchId, type WatchItem } from '../../app/src/lib/watchlist'
 import { newId } from '../../app/src/lib/todo'
 import { DataClient, DataError } from './github'
@@ -158,6 +159,18 @@ export class Finance {
     if (t.excluded.length) return undefined
     const asOf = tickers.map((tk) => q[tk].asOf).sort()[0]
     return portfolioFrom(t, fx.USD, asOf, false, lotsKey(lots)) ?? undefined
+  }
+
+  /** Every company he holds or watches: the snapshot looks for them in his own words. A holding's name comes from its
+   *  quote, else from the app's starter list; without either its ticker still counts. */
+  async companies(): Promise<{ ticker: string | null; name: string | null }[]> {
+    const [lots, watch] = await Promise.all([this.data.readJson<Lot[]>(LOTS), this.data.readJson<WatchItem[]>(WATCH)])
+    const held = [...new Set((lots.data ?? []).map((l) => l.ticker.toUpperCase()))]
+    const quotes = held.length ? await this.quotes(held).catch(() => null) : null
+    return [
+      ...held.map((ticker) => ({ ticker, name: quotes?.[ticker]?.name ?? RESEARCH.find((r) => r.ticker === ticker)?.name ?? null })),
+      ...(watch.data ?? []).map((w) => ({ ticker: w.ticker, name: w.name })),
+    ]
   }
 
   /** Snapshot lines: today's move and since-bought in percent, plus each holding's price and day move. No holding value,
