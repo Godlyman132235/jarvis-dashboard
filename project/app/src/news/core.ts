@@ -473,6 +473,8 @@ export interface LeanPoint {
   read: Read | null
   /** nothing political to place (a flood, a match report): drawn hollow in the middle, so a solid dot there means centre */
   hollow: boolean
+  /** Claude read it but could not tell a lean: drawn grey at the outlet's usual position (`unclear`) */
+  grey: boolean
 }
 
 /**
@@ -488,10 +490,20 @@ export const sideless = (r: Read): boolean => (r.political === undefined ? allZe
 /** No news for any company or market in the article (not the same as news that is neither good nor bad). */
 export const marketless = (r: Read): boolean => (r.market === undefined || r.market === null ? allZero(r.sentiment, r.sentimentParts) : !r.market)
 
+/** Under this an article "gives no clear lean" (the top of the "both sides fairly" band in jobs/summaries-prompt.md). */
+export const CLEAR_LEAN = 0.1
+/**
+ * Claude read a political headline or description and found no clear lean in it: too little to go on, so the dot stands
+ * where its outlet usually does and is grey (Sahaj, 26 Dec 2026). An article whose own text was read and is even-handed
+ * is a finding, not a gap: that stays cyan, near the centre.
+ */
+export const unclear = (r: Read): boolean => !sideless(r) && (r.basis === 'headline' || r.basis === 'text') && Math.abs(r.lean) < CLEAR_LEAN
+
 /** Where an article Claude read stands on the left/right bar: its own score mixed with its outlet's rating (if it has one). */
 export function placeOf(r: Read, o: Pick<Outlet, 'lean'> | undefined): number {
   if (sideless(r)) return 0
   if (o?.lean === null || o?.lean === undefined) return r.lean
+  if (unclear(r)) return o.lean
   const share = ARTICLE_SHARE[r.basis] ?? ARTICLE_SHARE.headline
   const v = share * r.lean + (1 - share) * o.lean
   // rounded away from the middle on both sides alike: Math.round alone would push every half to the right
@@ -508,11 +520,11 @@ export function leanPoints(story: Pick<Story, 'articles'>, outlets: Map<string, 
   for (const a of story.articles) {
     const o = outlets.get(a.outlet)
     const r = reads.get(a.url)
-    if (r && o) points.push({ key: a.url, value: placeOf(r, o), outlet: o, read: r, hollow: sideless(r) })
+    if (r && o) points.push({ key: a.url, value: placeOf(r, o), outlet: o, read: r, hollow: sideless(r), grey: unclear(r) })
     else waiting.push(a)
   }
   const { dots, unrated } = leanDots({ articles: waiting }, outlets)
-  return { points: [...points, ...dots.map((d) => ({ key: d.outlet.id, value: d.value, outlet: d.outlet, read: null, hollow: false }))], unrated }
+  return { points: [...points, ...dots.map((d) => ({ key: d.outlet.id, value: d.value, outlet: d.outlet, read: null, hollow: false, grey: false }))], unrated }
 }
 
 /**

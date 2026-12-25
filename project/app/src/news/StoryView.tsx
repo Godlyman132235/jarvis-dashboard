@@ -5,7 +5,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { Close } from '../ui/icons'
 import { useReducedMotionSafe } from '../ui/motion'
 import { usePopupOpen } from '../ui/popup'
-import { leanLabel, placeOf, sentimentLabel, sideless, type Outlet, type Story } from './core'
+import { leanLabel, placeOf, sentimentLabel, sideless, unclear, type Outlet, type Story } from './core'
 import { useNews, useReads, useSummary } from './data'
 import { isPaywalled } from './paywall'
 import { placeLabel } from './where'
@@ -85,7 +85,7 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
         ) : (
           <>
             {desc && <p className="m-0 text-[15px] leading-[1.65] text-ink/90">{desc}</p>}
-            <p className="m-0 text-[12px] text-faint">{desc ? 'This is the first outlet’s own description. ' : ''}{IS_JARVIS ? 'A neutral summary arrives after the next run (7:00am or 1:30pm).' : 'Open the outlets below to read the full story.'}</p>
+            <p className="m-0 text-[12px] text-faint">{desc ? 'This is the first outlet’s own description. ' : ''}{IS_JARVIS ? 'A neutral summary arrives after the next run (about 7am, 1:30pm, 5:15pm or 9:15pm).' : 'Open the outlets below to read the full story.'}</p>
           </>
         )}
         {sum?.written && <p className="m-0 text-[11px] text-faint">Summary written {ago(sum.written)} from the outlets listed below. Claims stay attributed (“according to”, “said”).</p>}
@@ -115,9 +115,9 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
         )}
         <p className="m-0 text-[11px] text-faint">
           {IS_JARVIS
-            ? 'Cyan dots are articles: a mix of Claude’s read of what each one says, on a fixed traditional left and right scale, and its outlet’s usual position. The more of the article Claude read, the more it counts. It is a judgement, not a measurement. An empty dot in the middle has no political side. Faded dots are not read yet and stand at their outlet’s usual position (Media Bias/Fact Check, averaged with Ad Fontes Media where it rates them too). Confirmed and Blind spot use the outlets’ ratings; near-centre outlets count as neither side.'
+            ? 'Cyan dots are articles: a mix of Claude’s read of what each one says, on a fixed traditional left and right scale, and its outlet’s usual position. The more of the article Claude read, the more it counts. It is a judgement, not a measurement. A grey dot is an article Claude read but found no clear lean in, so it stands where its outlet usually does (Media Bias/Fact Check, averaged with Ad Fontes Media where it rates them too). An empty dot in the middle has no political side. Articles not read yet are counted under the bar. Confirmed and Blind spot use the outlets’ ratings; near-centre outlets count as neither side.'
             : 'Dots are outlets, placed by Media Bias/Fact Check ratings, averaged with Ad Fontes Media where it rates them too (hover for the rating and date).'}{' '}
-          Tap a dot for its exact score. Empty faded dots away from the middle are questionable sources or state media, which never count toward “Confirmed”.
+          Tap a dot for its exact score. Questionable sources and state media never count toward “Confirmed”.
         </p>
       </section>
 
@@ -131,7 +131,7 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
               <li key={a.url} className="list-none py-2.5">
                 <div className="flex flex-wrap items-baseline gap-x-2 text-[11px] text-faint">
                   <span className="font-medium text-mute" title={o ? raterLine(o) : undefined}>{o?.name ?? a.outlet}</span>
-                  {r && o ? <span title={readLine(o, r)}>{sideless(r) ? 'No political side' : leanLabel(placeOf(r, o))} · Claude’s read</span> : <span>{leanText(o)}{o?.lean !== null && o ? ` · the outlet’s rating${IS_JARVIS ? ', article not read yet' : ''}` : ''}</span>}
+                  {r && o ? <span title={readLine(o, r)}>{sideless(r) ? 'No political side' : unclear(r) ? `No clear lean${o.lean === null ? '' : `, outlet usually ${leanLabel(o.lean)}`}` : leanLabel(placeOf(r, o))} · Claude’s read</span> : <span>{leanText(o)}{o?.lean !== null && o ? ` · the outlet’s rating${IS_JARVIS ? ', article not read yet' : ''}` : ''}</span>}
                   {o?.questionable && <span className="text-arc-hot">questionable source (MBFC)</span>}
                   {o?.stateMedia && <span className="text-arc-hot">{o.stateMedia}</span>}
                   {a.opinion && <span className="rounded-full border border-rule-2 px-1.5">Opinion</span>}
