@@ -268,7 +268,7 @@ export function useNews(): NewsState {
   )
 }
 
-// ---------- summaries and scores (written by the news routine, 7:00am and 1:30pm Perth) ----------
+// ---------- summaries and scores (written by the news routine, about 7am, 1:30pm, 5:15pm and 9:15pm Perth) ----------
 const sListeners = new Set<() => void>()
 let sVersion = 0
 

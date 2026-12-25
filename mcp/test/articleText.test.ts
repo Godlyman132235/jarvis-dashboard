@@ -9,10 +9,13 @@ const page = (n = 12, extra = '') => `<html><body><nav><p>${para(99)}</p></nav><
 const html = (body: string, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/html' } })
 
 describe('which articles are opened', () => {
-  it('only in the Perth hours of the two runs before the routine', () => {
+  it('only in the Perth hours of the four runs before the routine', () => {
     expect(textDue(new Date('2026-12-24T22:50:00Z'))).toBe(true) // 06:50
     expect(textDue(new Date('2026-12-25T05:20:00Z'))).toBe(true) // 13:20
+    expect(textDue(new Date('2026-12-25T09:00:00Z'))).toBe(true) // 17:00
+    expect(textDue(new Date('2026-12-25T13:00:00Z'))).toBe(true) // 21:00
     expect(textDue(new Date('2026-12-25T07:00:00Z'))).toBe(false) // 15:00
+    expect(textDue(new Date('2026-12-25T11:00:00Z'))).toBe(false) // 19:00
   })
   it('skips Google News links, paid sites, plain http and what is already scored; best story first', () => {
     const s = [story('https://a.test/1', 'https://news.google.com/rss/articles/x', 'https://www.nytimes.com/x', 'http://a.test/2'), story('https://b.test/1', 'https://b.test/2')]

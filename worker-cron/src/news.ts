@@ -1,6 +1,7 @@
 // Starts the news job on time. GitHub's own schedule ran it once or twice a day instead of nine times
 // (Dec 2026), so this 5-minute timer asks GitHub to start it. The job itself still runs on GitHub (free).
-// Two slots land just before Claude's news routine (7:07am and 1:37pm Perth), so it reads fresh stories.
+// Four slots land just before Claude's news routines (7:07am, 1:37pm, 5:15pm and 9:15pm Perth), so they read fresh stories:
+// 06:50, 13:20, 17:00 and 21:00. Those runs also collect the articles' text (jobs/article-text.ts).
 // Needs the secret JARVIS_ACTIONS_TOKEN (Actions: read and write, jarvis-dashboard only). Without it, nothing happens.
 import { redact } from '../../app/src/lib/discord'
 import type { KvLike } from './run'

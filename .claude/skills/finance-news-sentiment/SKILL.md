@@ -34,8 +34,8 @@ front and tone shown on a scale, not mixed into the words. Research only, not ad
 - **Alpha Vantage's news feed became premium-only** (live answer, 11 Dec 2026: "This is a
   premium endpoint"), so on the free key it gives nothing; the news job then waits a week
   before asking again. Its scores are used only if a key ever has access.
-- **Claude's read (the working source):** since 16 Dec 2026 the routine (about 07:07 and 13:37
-  Perth) scores EVERY new finance article in `news/scores/{date}.json` with a one-line reason
+- **Claude's read (the working source):** since 16 Dec 2026 the routine (about 07:07, 13:37 and,
+  since 26 Dec, 17:15 and 21:15 Perth) scores EVERY new finance article in `news/scores/{date}.json` with a one-line reason
   (`jobs/scores.mjs`; older files used `perSource` inside the summary), plus an overall `sentiment` with a one-line reason. Matched to articles by
   URL, so scores survive story regrouping. Labelled "Claude's read". Never mix the two silently.
 - **Word check (always-on backstop, added 14 Dec 2026):** Claude's read runs once a day and
