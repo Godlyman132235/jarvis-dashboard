@@ -99,7 +99,8 @@ export interface Plan {
   run: () => void | Promise<void>
 }
 
-const dayOf = (d: string) => (d === todayPerth() ? 'today' : `${DAY_SHORT[weekday(d)]} ${shortDate(d)}`)
+/** "today", "Fri 26 Dec"; another year is named. */
+const dayOf = (d: string) => (d === todayPerth() ? 'today' : `${DAY_SHORT[weekday(d)]} ${shortDate(d)}${d.slice(0, 4) === todayPerth().slice(0, 4) ? '' : ` ${d.slice(0, 4)}`}`)
 const span = (b: Pick<Block, 'start' | 'end'>) => {
   const [a, z] = [wall(b.start), wall(b.end)]
   return a.date === z.date ? `${dayOf(a.date)}, ${timeRange(a.hm, z.hm)}` : `${dayOf(a.date)}, ${prettyTime(a.hm)} to ${dayOf(z.date)}, ${prettyTime(z.hm)}`
@@ -202,7 +203,9 @@ const sureSince = new Map<string, number>()
 
 /** OK. Does it once; a delete only asks again, and is done by the second tap. */
 export async function accept(key: string): Promise<void> {
-  const p = get(key) // from storage: another window may have done it already
+  all = { ...all, ...read() } // another window may have done it already
+  listeners.forEach((l) => l())
+  const p = all[key]
   if (!p || (p.state !== 'waiting' && p.state !== 'sure')) return
   if (p.change.kind === 'delete') {
     if (p.state === 'waiting') {

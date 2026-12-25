@@ -80,8 +80,8 @@ async function readBody(req) {
   return Buffer.concat(parts).toString('utf8')
 }
 
-/** Answer one POST /chat. `cors` are the headers that let the Jarvis window (and no other page) read the answer. */
-export async function passChat(req, res, { cors, socket = chatSocket(), quietMs = QUIET_MS }) {
+/** Answer one POST /chat. `cors` are the headers that let the Jarvis window (and no other page) read the answer. The rest is for tests. */
+export async function passChat(req, res, { cors, socket = chatSocket(), check = socketState, quietMs = QUIET_MS }) {
   const no = (status, code, text) => {
     if (res.headersSent || res.destroyed) return res.destroy()
     res.writeHead(status, { 'Content-Type': 'application/x-ndjson', 'X-Content-Type-Options': 'nosniff', Connection: 'close', ...cors })
@@ -99,7 +99,7 @@ export async function passChat(req, res, { cors, socket = chatSocket(), quietMs 
   if (obj(message) && Number.isInteger(message.v) && message.v !== VERSION) return no(409, 'version', 'The Jarvis window and its helper are different versions.')
   if (!messageOk(message)) return no(400, 'wrong-message', 'That is not a message this door knows.')
 
-  const state = socketState(socket)
+  const state = check(socket)
   if (state === 'missing') return no(503, 'not-running', 'The AI Assistant is not running.')
   if (state !== 'ok') return no(503, 'not-private', 'The assistant’s socket file can be opened by others, so Jarvis will not use it.')
 
