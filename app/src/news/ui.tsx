@@ -1,7 +1,7 @@
 // News building blocks: the far-left ↔ far-right bar, the bearish ↔ bullish bar, badges, cards.
 // Neutral colours on purpose (no red/blue team colours); every dot names its outlet and rater.
 import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { dotColumns, leanLabel, leanPoints, marketless, nearDots, nextTap, placeOf, sentimentLabel, sideless, slotOf, slotsFor, type Tap, type LeanPoint, type Outlet, type Read, type Story } from './core'
+import { dotColumns, leanLabel, leanPoints, marketless, nearDots, nextTap, placeOf, sentimentLabel, sideless, slotOf, slotsFor, unclear, type Tap, type LeanPoint, type Outlet, type Read, type Story } from './core'
 import { asOfLabel } from '../lib/market'
 import { noScoreWhy, useClaudeByUrl, useNewsMeta, useReads, useSummary } from './data'
 import { IS_JARVIS } from '../edition'
@@ -126,49 +126,56 @@ function useDotTaps(dots: { key: string; value: number }[]) {
 /** What a tapped dot says: where it stands, the article's own score and its outlet's, why, and what Claude read. */
 export function readLine(o: Outlet, r: Read): string {
   const at = placeOf(r, o)
-  const where = sideless(r) ? 'No political side' : `${leanLabel(at)} (${signed(at)})${o.lean === null ? '' : ` · article ${signed(r.lean)}, outlet usually ${signed(o.lean)}`}`
+  const where = sideless(r)
+    ? 'No political side'
+    : unclear(r) && o.lean !== null
+      ? `No clear lean in the article, so it stands where its outlet usually does: ${leanLabel(at)} (${signed(at)})`
+      : `${leanLabel(at)} (${signed(at)})${o.lean === null ? '' : ` · article ${signed(r.lean)}, outlet usually ${signed(o.lean)}`}`
   return `${o.name}: ${where} · ${r.leanWhy.replace(/[.\s]+$/, '')} · Claude’s read of ${BASIS_TEXT[r.basis]}${o.questionable ? ' · outlet listed as a questionable source' : ''}${o.stateMedia ? ` · ${o.stateMedia}` : ''}`
 }
 
 /**
  * Far left ↔ far right: where each ARTICLE stands, by Claude's read of it mixed with its outlet's rating (cyan; hollow
- * when it has no political side). An article not read yet
- * shows as a faded dot at its outlet's usual position, and says so. Unrated outlets go in a chip.
+ * when it has no political side; grey, at its outlet's usual position, when Claude read it and found no clear lean).
+ * An article not read yet has no dot: the "Not read yet" chip counts it (Sahaj, 26 Dec 2026).
  * The friend's Dashboard has no reads (nothing Claude writes is shared): its dots stay the outlets' ratings.
  */
 export const LeanBar = memo(function LeanBar({ story, outlets, size = 'sm' }: { story: Pick<Story, 'articles'>; outlets: Map<string, Outlet>; size?: 'sm' | 'lg' }) {
   const reads = useReads()
-  const { points, unrated } = leanPoints(story, outlets, reads)
+  const all = leanPoints(story, outlets, reads)
+  const points = IS_JARVIS ? all.points.filter((p) => p.read) : all.points
+  const unrated = IS_JARVIS ? [] : all.unrated
+  const waiting = IS_JARVIS ? story.articles.filter((a) => !reads.has(a.url) && outlets.has(a.outlet)) : []
   const { tapped, onTap, more } = useDotTaps(points.map((p) => ({ key: p.key, value: slotOf(p.value) / 10 - 1 })))
-  const text = (p: LeanPoint) => (p.read ? readLine(p.outlet, p.read) : `${raterLine(p.outlet)}${IS_JARVIS ? ' · article not read yet, so this is the outlet’s usual position' : ''}`)
-  // left to right; in one column the articles Claude read stand at the bottom, then the faded ones
-  const sorted = [...points].sort((a, b) => slotOf(a.value) - slotOf(b.value) || Number(!a.read) - Number(!b.read) || a.value - b.value)
-  const nRead = points.filter((p) => p.read).length
+  const text = (p: LeanPoint) => (p.read ? readLine(p.outlet, p.read) : raterLine(p.outlet))
+  // left to right; in one column the articles with a clear lean stand at the bottom, then the grey ones
+  const sorted = [...points].sort((a, b) => slotOf(a.value) - slotOf(b.value) || Number(a.grey) - Number(b.grey) || a.value - b.value)
   const raters = [...new Set(sorted.filter((p) => !p.read).flatMap((d) => d.outlet.rater.replace(/, averaged$/, '').split(' and ')))].join(' and ')
   const shown = sorted.find((p) => p.key === tapped)
   const caption = !IS_JARVIS
     ? `Rated by ${raters || 'no rater'} · tap a dot for its rating`
-    : nRead && nRead === points.length
-      ? `Claude’s read of each article, mixed with its outlet’s usual position${points.some((p) => p.hollow) ? ' · hollow = no political side' : ''} · tap a dot for why`
-      : nRead
-        ? 'Cyan = Claude’s read of the article, faded = outlet’s usual position, not read yet · tap a dot'
-        : points.length
-          ? `Not read yet: faded dots are each outlet’s usual position (${raters}) · tap a dot`
-          : 'Not read yet, and no rating for this outlet'
+    : points.length
+      ? `Cyan = Claude’s read of the article, mixed with its outlet’s usual position${points.some((p) => p.grey) ? ' · grey = read, no clear lean, so at its outlet’s usual position' : ''}${points.some((p) => p.hollow) ? ' · hollow = no political side' : ''} · tap a dot for why`
+      : waiting.length
+        ? 'Not read yet: Claude reads the news at about 7am, 1:30pm, 5:15pm and 9:15pm'
+        : 'No outlet here can be placed'
   return (
     <div className="flex flex-col gap-1">
       <DotScale
         ends={['Far left', 'Far right']}
-        label={`Left or right: ${sorted.map(text).join('; ')}${unrated.length ? `; not rated: ${unrated.map((u) => u.name).join(', ')}` : ''}`}
+        label={`Left or right: ${sorted.map(text).join('; ')}${unrated.length ? `; not rated: ${unrated.map((u) => u.name).join(', ')}` : ''}${waiting.length ? `; not read yet: ${waiting.length}` : ''}`}
         dots={sorted.map((d) => ({
           key: d.key, value: d.value, text: text(d),
-          look: `${d.hollow ? HOLLOW : d.read ? 'border-night bg-arc-hot' : d.outlet.questionable || d.outlet.stateMedia ? 'border-mute bg-transparent' : 'border-night bg-[#c9cad4]'} ${!d.read && IS_JARVIS && tapped !== d.key ? 'opacity-45' : ''}`,
+          look: d.hollow ? HOLLOW : d.read && !d.grey ? 'border-night bg-arc-hot' : !d.read && (d.outlet.questionable || d.outlet.stateMedia) ? HOLLOW : 'border-night bg-[#c9cad4]',
         }))}
         tapped={tapped}
         onTap={onTap}
         lg={size === 'lg'}
       />
-      <BarNote chip={unrated.length ? `Not rated ${unrated.length}` : null} chipTitle={unrated.map((u) => `${u.name}: ${u.raterLabel}`).join('\n')}>{shown ? more + text(shown) : caption}</BarNote>
+      <BarNote
+        chip={waiting.length ? `Not read yet ${waiting.length}` : unrated.length ? `Not rated ${unrated.length}` : null}
+        chipTitle={waiting.length ? waiting.map((a) => `${outlets.get(a.outlet)?.name}: ${a.headline}`).join('\n') : unrated.map((u) => `${u.name}: ${u.raterLabel}`).join('\n')}
+      >{shown ? more + text(shown) : caption}</BarNote>
     </div>
   )
 })
@@ -177,7 +184,7 @@ export const LeanBar = memo(function LeanBar({ story, outlets, size = 'sm' }: { 
  * Bearish ↔ bullish: one dot per article, each saying who scored it. Alpha Vantage's scores when it
  * has them; otherwise Claude's read of the article (cyan) and, for every article Claude has not
  * scored, the plain-code word check (grey), so a story is never left without dots between
- * Claude's reads (7:00am and 1:30pm). Mixed scorers are said in the chip and caption, never silently.
+ * Claude's reads (about 7am, 1:30pm, 5:15pm and 9:15pm). Mixed scorers are said in the chip and caption, never silently.
  */
 export const SentimentBar = memo(function SentimentBar({ story, outlets, claude, size = 'sm' }: { story: Pick<Story, 'articles'>; outlets: Map<string, Outlet>; claude?: { score: number; reason?: string | null } | null; size?: 'sm' | 'lg' }) {
   const meta = useNewsMeta()

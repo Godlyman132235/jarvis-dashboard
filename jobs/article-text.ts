@@ -1,6 +1,6 @@
 // Collects the opening and ending of the top stories' articles, so Claude's news routine scores what an article says and
 // not only its headline (25 Dec 2026: 1 of 4,959 reads had seen the article; the routine is told to open pages but doesn't).
-// Plain code, no model. Runs inside the news job, only in the two runs just before the routine (7:07am and 1:37pm Perth).
+// Plain code, no model. Runs inside the news job, only in the four runs just before the routine (7:07am, 1:37pm, 5:15pm and 9:15pm Perth).
 // Free pages only: paywalled sites and Google News links (which don't lead to the article) are skipped, a site that says no
 // is not asked again that run, and nothing is ever guessed. Writes news/text.json in the private data repo, replaced each time.
 import { isPaywalled } from '../app/src/news/paywall'
@@ -24,7 +24,7 @@ export interface TextFile {
 }
 
 /** True in the Perth hours whose news run lands just before Claude's routine. */
-export const textDue = (now: Date): boolean => [6, 13].includes((now.getUTCHours() + 8) % 24)
+export const textDue = (now: Date): boolean => [6, 13, 17, 21].includes((now.getUTCHours() + 8) % 24)
 
 /** The articles to open: best stories first, not scored yet, free, with an address of their own. */
 export function toOpen(stories: Pick<Story, 'articles'>[], scored: ReadonlySet<string>, max = MAX_ASKED): string[] {

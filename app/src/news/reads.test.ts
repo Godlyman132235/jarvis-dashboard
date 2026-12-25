@@ -1,7 +1,7 @@
 // Claude's read of each article: the word for a lean, where a read puts a dot, and which read wins when the
 // last days' scores files overlap. Plain code only: no network, no browser storage.
 import { describe, expect, it } from 'vitest'
-import { nextTap, nearDots, leanLabel, leanPoints, marketless, placeOf, sideless, type Article, type Outlet, type Read } from './core'
+import { nextTap, nearDots, leanLabel, leanPoints, marketless, placeOf, sideless, unclear, type Article, type Outlet, type Read } from './core'
 import { readsFor } from './data'
 
 const o = (id: string, name: string, lean: number | null): Outlet => ({
@@ -91,10 +91,18 @@ describe('leanPoints: where each article’s dot goes', () => {
 describe('placeOf: the article mixed with its outlet', () => {
   const right = OUTLETS.get('right')!
   it('the more Claude read, the more the article counts', () => {
+    const at = (basis: Read['basis']) => placeOf(read(-0.4, { basis }), right)
+    expect([at('page'), at('opening'), at('text'), at('headline')]).toEqual([-0.15, -0.1, 0.05, 0.25])
+  })
+  it('no clear lean in a headline or description: the outlet’s usual position; an even article that was read stays near the centre', () => {
     expect(placeOf(read(0, { basis: 'page' }), right)).toBe(0.15)
     expect(placeOf(read(0, { basis: 'opening' }), right)).toBe(0.18)
-    expect(placeOf(read(0, { basis: 'text' }), right)).toBe(0.27)
-    expect(placeOf(read(0, { basis: 'headline' }), right)).toBe(0.39)
+    for (const basis of ['text', 'headline'] as const) {
+      for (const l of [0, 0.09, -0.09]) expect(placeOf(read(l, { basis }), right)).toBe(0.6)
+      expect(unclear(read(0.1, { basis }))).toBe(false)
+    }
+    expect(unclear(read(0, { basis: 'opening' }))).toBe(false)
+    expect(unclear(read(0, { basis: 'headline', political: false }))).toBe(false)
   })
   it('two outlets with the same words apart: left and right mirror each other exactly', () => {
     for (const basis of ['page', 'opening', 'text', 'headline'] as const)
