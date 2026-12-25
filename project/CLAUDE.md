@@ -35,8 +35,8 @@ Inside this repo:
 | Looking for | Go to |
 |---|---|
 | App shell, styles | `app/src/App.tsx`, `index.css`, `main.tsx` |
-| A page | `app/src/` + `finance/`, `news/`, `map/`, `schedule/`, `todo/`, `habits/`, `settings/`, `status/` (status board, Glance), `ask/` (Ask Jarvis bar) |
-| Chats page: file shapes and merging, this device's copy, our own text formatter | `app/src/chat/` (`core.ts`, `store.ts`, `format.tsx`); syncing in `lib/sync.ts` (`syncChats`) |
+| A page | `app/src/` + `finance/`, `news/`, `map/`, `schedule/`, `todo/`, `habits/`, `settings/`, `status/` (status board, Glance), `ask/` (Ask Jarvis bar, its quick chat) |
+| Chats page: file shapes and merging, this device's copy, our own text formatter | `app/src/chat/` (`core.ts`, `store.ts` = also sending, `connectBrain` and the quick chat's state, `format.tsx`, `shared.tsx`); panel above the bar `app/src/ask/QuickChat.tsx`; syncing in `lib/sync.ts` (`syncChats`) |
 | Shared look and motion | `app/src/ui/` |
 | Data, sync, dates, reminders logic + tests | `app/src/lib/` (`store.ts`, `sync.ts`, `api.ts`) |
 | Jarvis vs friend's "Dashboard" | `app/src/edition.ts`, `editionCore.ts`; `docs/friend-edition.md`, `docs/archive/friend-setup.md` |

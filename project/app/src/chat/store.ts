@@ -307,9 +307,10 @@ export function quickSend(text: string): boolean {
 export function openInTab(typed: string): boolean {
   const id = chats.quick
   set({ quick: null })
-  if (!id || !metaOf(id)) return false
+  const meta = id ? metaOf(id) : undefined
+  if (!id || !meta) return false // no chat showing: the page opens where it was
   viewChat(id)
-  if (!typed.trim()) return false
+  if (!typed.trim() || isArchived(chats.index, meta)) return false // no box to take the text to
   drafts.set(id, [drafts.get(id), typed].filter(Boolean).join(' '))
   return true
 }

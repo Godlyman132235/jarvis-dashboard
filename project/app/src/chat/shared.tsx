@@ -58,7 +58,7 @@ export function ChatStatus({ id, className = '' }: { id: string; className?: str
     : sync.kind === 'offline' ? 'Your question is saved on this device and syncs when you’re back online.'
     : 'Your question is saved on this device and is syncing.'
   const jarvis =
-    sync.kind === 'off' ? 'It is also on your requests list on this device. Turn on sync in Settings → Sync so Jarvis can see it.'
+    sync.kind === 'off' ? 'It is on your requests list too: turn on sync in Settings → Sync so Jarvis can see it.'
     : sync.kind === 'offline' ? 'It is also on your requests list, and goes to Jarvis when you’re back online.'
     : 'It is also on your requests list: on the Mac, say “Jarvis, check my requests”.'
   return (
