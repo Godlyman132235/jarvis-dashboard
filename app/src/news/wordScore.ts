@@ -26,6 +26,9 @@
 //  - Weights: headline hit = 2, description hit = 1. U = weighted bullish, D = weighted bearish.
 //    score = (U - D) / (U + D + 2), rounded to 2 decimals, 0 when nothing matched. One headline
 //    word is therefore +-0.5, and the score can never reach +-1.
+//  - Size (25 Dec 2026: every single-word headline sat on exactly 0, +-0.33 or +-0.5): each hit is multiplied by how big
+//    the move is. A percentage in the same clause decides ("falls 0.4%" x0.4, "falls 12%" x1.4); without one, a mild word
+//    ("rises", "slips", "edges higher") counts x0.6 and the rest x1. The words found are still what is shown.
 //
 // Borderline choices (kept OUT because the direction depends on the story):
 //  - high, low, cut(s), rate(s), tariff(s), volatile, volatility, shift, change, profit on its own,
@@ -71,6 +74,8 @@ export const BULLISH: readonly string[] = [
   'rebound', 'rebounds', 'rebounded',
   'climb', 'climbs', 'climbed',
   'gain', 'gains', 'gained',
+  'advance', 'advances', 'advanced', 'grows', 'grew',
+  'ticks up', 'edges up', 'edges higher', 'inches up', 'ends higher', 'closes higher', 'opens higher',
   'rises', 'rose', // bare 'rise' left out: mostly a noun ("the rise of AI")
   // economy news where the usual direction flips (phrases beat the single words)
   'inflation falls', 'inflation fell', 'inflation eases', 'inflation eased', 'inflation cools', 'inflation cooled',
@@ -108,6 +113,9 @@ export const BEARISH: readonly string[] = [
   'sink', 'sinks', 'sank',
   'slump', 'slumps', 'slumped', 'slumping',
   'slide', 'slides', 'slid',
+  'slip', 'slips', 'slipped', 'dip', 'dips', 'dipped',
+  'shares fall', 'stocks fall', 'markets fall', 'edges down', 'edges lower', 'inches down', 'ends lower', 'closes lower', 'opens lower',
+  'weigh on', 'weighs on', 'lags', 'lagged', 'outage', 'outages',
   'falls', 'fell', // bare 'fall' left out: mostly a noun ("The Fall Guy", "fall season")
   'unemployment rises', 'unemployment rose', 'unemployment jumps', 'unemployment jumped',
   'inflation rises', 'inflation rose', 'inflation jumps', 'inflation surges', 'inflation surged',
@@ -143,6 +151,22 @@ export const BEARISH: readonly string[] = [
   'defaulted', 'defaults on', 'debt default',
 ]
 
+/** Ordinary moves: they count less than a surge or a plunge unless a percentage says how big the move was. */
+const MILD = new Set([
+  'gain', 'gains', 'gained', 'rises', 'rose', 'climb', 'climbs', 'climbed', 'advance', 'advances', 'advanced', 'grows', 'grew',
+  'ticks up', 'edges up', 'edges higher', 'inches up', 'ends higher', 'closes higher', 'opens higher',
+  'falls', 'fell', 'shares fall', 'stocks fall', 'markets fall', 'drop', 'drops', 'dropped', 'slip', 'slips', 'slipped', 'dip', 'dips', 'dipped',
+  'edges down', 'edges lower', 'inches down', 'ends lower', 'closes lower', 'opens lower', 'weigh on', 'weighs on', 'lags', 'lagged', 'outage', 'outages',
+])
+
+/** How big the move is, from the first percentage in its clause ("12%", "0.4 per cent"), else null. */
+export function moveSize(clause: string): number | null {
+  const m = /(\d+(?:\.\d+)?)\s?(?:%|per ?cent\b)/i.exec(clause)
+  if (!m) return null
+  const pct = Number(m[1])
+  return pct < 1 ? 0.4 : pct < 3 ? 0.7 : pct < 7 ? 1 : pct < 15 ? 1.4 : 1.8
+}
+
 // ---------- text to words ----------
 
 /** Lower-case, straight quotes, hyphens as spaces. */
@@ -153,12 +177,12 @@ function normalise(text: string): string {
     .replace(/[‐‑‒−-]/g, ' ')
 }
 
-/** Words per clause. A clause ends at , ; : . ! ? ( ) | newline or an en/em dash. */
+/** The clauses of a text. A clause ends at , ; : . ! ? ( ) | newline or an en/em dash, but not inside a number (0.4, 1,200). */
+const splitClauses = (text: string): string[] => normalise(text).split(/(?:(?<!\d)[.,]|[.,](?!\d)|[;:!?()|\n\r–—…])+/)
+const wordsIn = (part: string): string[] => part.match(/\p{L}+(?:'\p{L}+)*/gu) ?? []
+/** Words per clause. */
 function clausesOf(text: string): string[][] {
-  return normalise(text)
-    .split(/[,;:.!?()|\n\r–—…]+/)
-    .map((part) => part.match(/\p{L}+(?:'\p{L}+)*/gu) ?? [])
-    .filter((words) => words.length > 0)
+  return splitClauses(text).map(wordsIn).filter((words) => words.length > 0)
 }
 
 interface Entry {
@@ -195,12 +219,16 @@ function isNegator(words: string[], i: number): boolean {
 interface Hit {
   label: string
   side: Side
+  /** how big the move is: 1 = an ordinary clear word */
+  size: number
 }
 
 /** Every listed word or phrase in one piece of text, phrases first, negation applied. */
 function hitsIn(text: string): Hit[] {
   const hits: Hit[] = []
-  for (const words of clausesOf(text)) {
+  for (const part of splitClauses(text)) {
+    const words = wordsIn(part)
+    const moved = moveSize(part)
     let i = 0
     while (i < words.length) {
       const entry = INDEX.get(words[i])?.find((e) => e.words.every((w, k) => words[i + k] === w))
@@ -215,10 +243,11 @@ function hitsIn(text: string): Hit[] {
           break
         }
       }
+      const size = moved ?? (MILD.has(entry.label) ? 0.6 : 1)
       hits.push(
         negated
-          ? { label: `not ${entry.label}`, side: entry.side === 'up' ? 'down' : 'up' }
-          : { label: entry.label, side: entry.side },
+          ? { label: `not ${entry.label}`, side: entry.side === 'up' ? 'down' : 'up', size }
+          : { label: entry.label, side: entry.side, size },
       )
       i += entry.words.length
     }
@@ -238,10 +267,10 @@ export function wordScore(headline: string, description?: string | null): WordSc
   const tally = (hits: Hit[], weight: number) => {
     for (const hit of hits) {
       if (hit.side === 'up') {
-        u += weight
+        u += weight * hit.size
         if (!up.includes(hit.label)) up.push(hit.label)
       } else {
-        d += weight
+        d += weight * hit.size
         if (!down.includes(hit.label)) down.push(hit.label)
       }
     }

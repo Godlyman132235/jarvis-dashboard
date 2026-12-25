@@ -1,7 +1,7 @@
 // Claude's read of each article: the word for a lean, where a read puts a dot, and which read wins when the
 // last days' scores files overlap. Plain code only: no network, no browser storage.
 import { describe, expect, it } from 'vitest'
-import { nextTap, nearDots, leanLabel, leanPoints, type Article, type Outlet, type Read } from './core'
+import { nextTap, nearDots, leanLabel, leanPoints, marketless, placeOf, sideless, type Article, type Outlet, type Read } from './core'
 import { readsFor } from './data'
 
 const o = (id: string, name: string, lean: number | null): Outlet => ({
@@ -38,11 +38,11 @@ describe('leanLabel: the word for one article', () => {
 })
 
 describe('leanPoints: where each article’s dot goes', () => {
-  it('a read article sits at its own read, whatever its outlet is rated', () => {
+  it('a read article stands between its own read and its outlet’s rating: three quarters the article for a full page', () => {
     const reads = new Map([[U('right', 1), read(-0.2)]])
     const { points, unrated } = leanPoints({ articles: [art('right', 1)] }, OUTLETS, reads)
     expect(points).toHaveLength(1)
-    expect(points[0]).toMatchObject({ key: U('right', 1), value: -0.2, read: reads.get(U('right', 1)) })
+    expect(points[0]).toMatchObject({ key: U('right', 1), value: 0, read: reads.get(U('right', 1)), hollow: false }) // 0.75 × −0.2 + 0.25 × 0.6
     expect(points[0].outlet.id).toBe('right')
     expect(unrated).toEqual([])
   })
@@ -67,12 +67,12 @@ describe('leanPoints: where each article’s dot goes', () => {
 
   it('one outlet, one article read and one not: two dots (the read one first, then the outlet’s usual position)', () => {
     const { points } = leanPoints({ articles: [art('left', 1), art('left', 2)] }, OUTLETS, new Map([[U('left', 2), read(0.3)]]))
-    expect(points.map((p) => [p.key, p.value, p.read !== null])).toEqual([[U('left', 2), 0.3, true], ['left', -0.6, false]])
+    expect(points.map((p) => [p.key, p.value, p.read !== null])).toEqual([[U('left', 2), 0.08, true], ['left', -0.6, false]])
   })
 
   it('one outlet, two articles read: two dots; two not read: one dot', () => {
     const both = leanPoints({ articles: [art('left', 1), art('left', 2)] }, OUTLETS, new Map([[U('left', 1), read(-0.1)], [U('left', 2), read(0.1)]]))
-    expect(both.points.map((p) => p.value)).toEqual([-0.1, 0.1])
+    expect(both.points.map((p) => p.value)).toEqual([-0.23, -0.08])
     expect(leanPoints({ articles: [art('left', 1), art('left', 2)] }, OUTLETS, new Map()).points).toHaveLength(1)
   })
 
@@ -85,6 +85,52 @@ describe('leanPoints: where each article’s dot goes', () => {
     const { points, unrated } = leanPoints({ articles: [art('stranger', 1)] }, OUTLETS, new Map([[U('stranger', 1), read(0.4)]]))
     expect(points).toEqual([])
     expect(unrated).toEqual([])
+  })
+})
+
+describe('placeOf: the article mixed with its outlet', () => {
+  const right = OUTLETS.get('right')!
+  it('the more Claude read, the more the article counts', () => {
+    expect(placeOf(read(0, { basis: 'page' }), right)).toBe(0.15)
+    expect(placeOf(read(0, { basis: 'opening' }), right)).toBe(0.18)
+    expect(placeOf(read(0, { basis: 'text' }), right)).toBe(0.27)
+    expect(placeOf(read(0, { basis: 'headline' }), right)).toBe(0.39)
+  })
+  it('two outlets with the same words apart: left and right mirror each other exactly', () => {
+    for (const basis of ['page', 'opening', 'text', 'headline'] as const)
+      for (const l of [0.05, 0.3, 0.77]) expect(placeOf(read(-l, { basis }), OUTLETS.get('left'))).toBeCloseTo(-placeOf(read(l, { basis }), right), 10)
+  })
+  it('an unrated or unknown outlet: the article alone decides', () => {
+    expect(placeOf(read(0.4, { basis: 'headline' }), OUTLETS.get('blog'))).toBe(0.4)
+    expect(placeOf(read(0.4), undefined)).toBe(0.4)
+  })
+  it('never leaves the scale', () => {
+    for (const l of [-1, 1]) expect(Math.abs(placeOf(read(l), { lean: l }))).toBe(1)
+  })
+})
+
+describe('nothing to place is not the same as centre', () => {
+  const zero = { words: 0, voices: null, missing: null, helps: 0 }
+  it('a flood report stands hollow in the middle, whoever published it', () => {
+    const r = read(0, { political: false, leanParts: zero })
+    expect(sideless(r)).toBe(true)
+    const { points } = leanPoints({ articles: [art('right', 1)] }, OUTLETS, new Map([[U('right', 1), r]]))
+    expect(points[0]).toMatchObject({ value: 0, hollow: true })
+  })
+  it('an even-handed political report is a solid dot', () => {
+    expect(sideless(read(0, { political: true, leanParts: zero }))).toBe(false)
+  })
+  it('older reads: 0 with every part 0 meant "no side"; without parts it is not known, so solid', () => {
+    expect(sideless(read(0, { leanParts: zero }))).toBe(true)
+    expect(sideless(read(0, { leanParts: { ...zero, helps: 0.02 } }))).toBe(false)
+    expect(sideless(read(0))).toBe(false)
+  })
+  it('the same for market news', () => {
+    const flat = { facts: 0, numbers: null, tone: 0, outlook: 0 }
+    expect(marketless(read(0, { sentiment: 0, market: false, sentimentParts: flat }))).toBe(true)
+    expect(marketless(read(0, { sentiment: 0, market: true, sentimentParts: flat }))).toBe(false)
+    expect(marketless(read(0, { sentiment: 0, sentimentParts: flat }))).toBe(true)
+    expect(marketless(read(0, { sentiment: 0 }))).toBe(false)
   })
 })
 

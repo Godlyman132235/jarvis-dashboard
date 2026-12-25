@@ -98,10 +98,10 @@ describe('SentimentBar: Claude’s read of the story', () => {
     expect(dots[0].type).toBe('button')
     expect(dots[0].label).toBe("Claude's read: Bullish (0.40) · Earnings beat, guidance raised")
     expect(dots[0].title).toBe(dots[0].label)
-    expect(dots[1].label).toBe('Reuters Wire: Neutral (0.00) · word check (no clear market words)')
+    expect(dots[1].label).toBe('Reuters Wire: Not read yet, and the word check found no clear market words')
   })
   it('says the scorers are mixed, in the chip and the caption', () => {
-    expect(text(html)).toContain('Cyan = Claude’s read, grey = word check · tap a dot for its source')
+    expect(text(html)).toContain('Cyan = Claude’s read, grey = word check, hollow = nothing to score · tap a dot for its source')
     expect(html).toMatch(/<span[^>]*title="Scored by Claude \+ word check"[^>]*>Claude \+ word check<\/span>/)
     expect(html).not.toContain('No score yet')
   })
@@ -290,11 +290,11 @@ describe('LeanBar: Claude’s read of each article', () => {
   outlets.set('fox', o('fox', 'Fox Desk', 0.6)) // a right-rated outlet
   outlets.set('unrated', o('unrated', 'Unrated Blog', null, { raterLabel: 'Not rated' }))
 
-  it('puts a read article’s dot where the article sits, not where its outlet usually sits', () => {
+  it('moves a read article’s dot from its outlet’s usual position toward what the article says', () => {
     reads.map.set(url('fox', 1), read(0)) // an article from a right-rated outlet that Claude found centre
     const d = buttons(renderToStaticMarkup(<LeanBar story={{ articles: [art('fox', 1)] }} outlets={outlets} />))
     expect(d).toHaveLength(1)
-    expect(d[0].left).toBeCloseTo(50, 5)
+    expect(d[0].left).toBeCloseTo(60, 5) // full page: 0.75 × 0 + 0.25 × 0.6 = 0.15, the 0.2 place
     expect(cyan(d[0])).toBe(true)
     expect(faded(d[0])).toBe(false)
     // the same outlet with the article not read yet: its usual position (+0.6 is 80% across), faded
@@ -307,7 +307,9 @@ describe('LeanBar: Claude’s read of each article', () => {
     reads.map.set(url('reuters', 1), read(-0.5))
     reads.map.set(url('reuters', 2), read(0.5))
     const d = buttons(renderToStaticMarkup(<LeanBar story={{ articles: [art('reuters', 1), art('reuters', 2)] }} outlets={outlets} />))
-    expect(d.map((x) => x.left)).toEqual([25, 75])
+    expect(d[0].left).toBeLessThan(50)
+    expect(d[1].left).toBeGreaterThan(50)
+    expect(50 - d[0].left!).toBeCloseTo(d[1].left! - 50, 5)
   })
 
   it('the dot’s label holds the outlet, the word, a signed number with a true minus, the reason and what was read', () => {
@@ -317,12 +319,12 @@ describe('LeanBar: Claude’s read of each article', () => {
     const d = buttons(renderToStaticMarkup(<LeanBar story={{ articles: [art('bloomberg', 1), art('wsj', 2), art('reuters', 3)] }} outlets={outlets} />))
     const by = (name: string) => d.find((x) => x.label?.startsWith(`${name}:`))!.label!
     expect(by('Bloomberg Desk')).toContain('Lean left')
-    expect(by('Bloomberg Desk')).toContain('(−0.30)') // U+2212, not a hyphen
+    expect(by('Bloomberg Desk')).toContain('article −0.30, outlet usually −0.33') // U+2212, not a hyphen
     expect(by('Bloomberg Desk')).not.toContain('-0.30')
     expect(by('Bloomberg Desk')).toContain('Frames the cut as a giveaway to banks')
     expect(by('Bloomberg Desk')).toMatch(/full article/)
-    expect(by('WSJ Markets')).toContain('Far right')
-    expect(by('WSJ Markets')).toContain('(+0.90)')
+    expect(by('WSJ Markets')).toContain('Right (+0.64)') // headline and description: 0.55 × 0.9 + 0.45 × 0.33
+    expect(by('WSJ Markets')).toContain('article +0.90, outlet usually +0.33')
     expect(by('WSJ Markets')).toContain('Calls the policy a betrayal')
     expect(by('WSJ Markets')).toMatch(/headline and description/)
     expect(by('Reuters Wire')).toContain('Centre')
@@ -350,7 +352,7 @@ describe('LeanBar: Claude’s read of each article', () => {
     const readDot = d.find((x) => x.label?.startsWith('Reuters Wire'))!
     const waitDot = d.find((x) => x.label?.startsWith('WSJ Markets'))!
     expect(cyan(readDot) && !faded(readDot)).toBe(true)
-    expect(readDot.left).toBeCloseTo(75, 5)
+    expect(readDot.left).toBeCloseTo(70, 5) // 0.75 × 0.5 = 0.38
     expect(faded(waitDot) && !cyan(waitDot)).toBe(true)
     expect(waitDot.left).toBeCloseTo(65, 5) // WSJ's usual +0.33: the nearest of the 21 even places (13 of 20), 65%
     expect(readDot.label).not.toMatch(/usual position/)
@@ -362,7 +364,7 @@ describe('LeanBar: Claude’s read of each article', () => {
     expect(d).toHaveLength(2)
     expect(d.filter(cyan)).toHaveLength(1)
     expect(d.filter(faded)).toHaveLength(1)
-    expect(d.find(cyan)!.left).toBeCloseTo(25, 5)
+    expect(d.find(cyan)!.left).toBeCloseTo(35, 5) // 0.75 × −0.5 + 0.25 × 0.33 = −0.29
     expect(d.find(faded)!.left).toBeCloseTo(65, 5) // WSJ's usual +0.33 on the nearest of the 21 places
   })
 
@@ -386,6 +388,16 @@ describe('LeanBar: Claude’s read of each article', () => {
     const html = renderToStaticMarkup(<LeanBar story={{ articles: [art('unrated', 4), art('unrated', 5)] }} outlets={outlets} />)
     expect(buttons(html)).toHaveLength(1)
     expect(text(html)).toContain('Not rated 1')
+  })
+
+  it('an article with no political side is an empty dot in the middle, and the caption says what that means', () => {
+    reads.map.set(url('fox', 1), read(0, { political: false, leanWhy: 'Flood report' }))
+    const html = renderToStaticMarkup(<LeanBar story={{ articles: [art('fox', 1)] }} outlets={outlets} />)
+    const d = buttons(html)
+    expect(d[0].left).toBeCloseTo(50, 5)
+    expect(cyan(d[0])).toBe(false)
+    expect(d[0].label).toMatch(/^Fox Desk: No political side · Flood report/)
+    expect(text(html)).toContain('hollow = no political side')
   })
 
   describe('the caption', () => {
@@ -452,8 +464,8 @@ describe('dots line up', () => {
 
   it('two reads at 0.2 and 0.22 share the same left (both round to one place)', () => {
     reads.map.set(url('reuters', 1), read(0.2))
-    reads.map.set(url('wsj', 2), read(0.22))
-    const d = buttons(renderToStaticMarkup(<LeanBar story={{ articles: [art('reuters', 1), art('wsj', 2)] }} outlets={OUTLETS} />))
+    reads.map.set(url('reuters', 2), read(0.22))
+    const d = buttons(renderToStaticMarkup(<LeanBar story={{ articles: [art('reuters', 1), art('reuters', 2)] }} outlets={OUTLETS} />))
     expect(d).toHaveLength(2)
     expect(d[0].left).toBe(d[1].left)
     expect(d[0].left).toBeCloseTo(60, 5)

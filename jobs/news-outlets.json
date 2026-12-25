@@ -29,14 +29,14 @@
   "country": "AU",
   "region": "AU",
   "desk": "general",
-  "lean": -0.36,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center (−3.6 of ±10)",
+  "lean": -0.38,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Left-Center (−3.6 of ±10), Ad Fontes −8.53 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/the-guardian/",
   "raterUpdated": "2025-09-26",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-12-18",
+  "checked": "2026-12-25",
   "extraFeeds": [
    "https://www.theguardian.com/world/china/rss"
   ]
@@ -158,14 +158,14 @@
   "country": "AU",
   "region": "AU",
   "desk": "general",
-  "lean": -0.09,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Least Biased (−0.9 of ±10)",
+  "lean": -0.15,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Least Biased (−0.9 of ±10), Ad Fontes −4.59 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/the-conversation/",
   "raterUpdated": "2026-07-02",
   "factual": "Very High",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "the-australian",
@@ -212,14 +212,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.28,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center (−2.8 of ±10)",
+  "lean": -0.24,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Left-Center (−2.8 of ±10), Ad Fontes −4.38 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/npr/",
   "raterUpdated": "2024-12-06",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "nyt",
@@ -230,14 +230,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.41,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center (−4.1 of ±10)",
+  "lean": -0.39,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Left-Center (−4.1 of ±10), Ad Fontes −7.81 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/new-york-times/",
   "raterUpdated": "2024-12-02",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "wapo",
@@ -248,14 +248,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.36,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center (−3.6 of ±10)",
+  "lean": -0.34,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Left-Center (−3.6 of ±10), Ad Fontes −6.95 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/washington-post/",
   "raterUpdated": "2024-12-06",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "cnn",
@@ -266,14 +266,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.36,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center (−3.6 of ±10)",
+  "lean": -0.33,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Left-Center (−3.6 of ±10), Ad Fontes −6.25 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/cnn/",
   "raterUpdated": "2026-07-11",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "fox",
@@ -284,14 +284,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": 0.78,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right (+7.8 of ±10)",
+  "lean": 0.66,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Right (+7.8 of ±10), Ad Fontes +11.42 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/fox-news/",
   "raterUpdated": "2026-10-27",
   "factual": "Low",
   "questionable": true,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "nypost",
@@ -302,14 +302,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": 0.49,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center (+4.9 of ±10)",
+  "lean": 0.47,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Right-Center (+4.9 of ±10), Ad Fontes +9.55 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/new-york-post/",
   "raterUpdated": "2025-09-26",
   "factual": "Mixed",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "examiner",
@@ -320,14 +320,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": 0.38,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center (+3.8 of ±10)",
+  "lean": 0.45,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Right-Center (+3.8 of ±10), Ad Fontes +11.28 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/washington-examiner/",
   "raterUpdated": "2025-07-14",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "federalist",
@@ -338,14 +338,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": 0.78,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right (+7.8 of ±10)",
+  "lean": 0.82,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Right (+7.8 of ±10), Ad Fontes +18.48 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/the-federalist/",
   "raterUpdated": "2024-12-13",
   "factual": "Mixed",
   "questionable": true,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "breitbart",
@@ -356,14 +356,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": 0.81,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right (+8.1 of ±10)",
+  "lean": 0.72,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Right (+8.1 of ±10), Ad Fontes +13.56 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/breitbart/",
   "raterUpdated": "2026-04-09",
   "factual": "Mixed",
   "questionable": true,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "dailywire",
@@ -374,14 +374,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": 0.72,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right (+7.2 of ±10)",
+  "lean": 0.67,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Right (+7.2 of ±10), Ad Fontes +13.24 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/the-daily-wire/",
   "raterUpdated": "2026-07-02",
   "factual": "Mixed",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "jacobin",
@@ -392,14 +392,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.67,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left",
+  "lean": -0.84,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Left, Ad Fontes −21.39 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/jacobin/",
   "raterUpdated": "2024-11-15",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-11-26"
+  "checked": "2026-12-25"
  },
  {
   "id": "intercept",
@@ -410,14 +410,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.68,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left (−6.8 of ±10)",
+  "lean": -0.67,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Left (−6.8 of ±10), Ad Fontes −14.23 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/the-intercept/",
   "raterUpdated": "2026-07-02",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "motherjones",
@@ -428,14 +428,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.44,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center (−4.4 of ±10)",
+  "lean": -0.57,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Left-Center (−4.4 of ±10), Ad Fontes −15.05 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/mother-jones/",
   "raterUpdated": "2024-12-14",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "axios",
@@ -446,14 +446,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.28,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center (−2.8 of ±10)",
+  "lean": -0.22,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Left-Center (−2.8 of ±10), Ad Fontes −3.33 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/axios/",
   "raterUpdated": "2026-04-09",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "thehill",
@@ -464,14 +464,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": 0.04,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Least Biased (+0.4 of ±10)",
+  "lean": -0.02,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Least Biased (+0.4 of ±10), Ad Fontes −1.6 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/the-hill/",
   "raterUpdated": "2025-12-05",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "wsj",
@@ -482,14 +482,14 @@
   "country": "US",
   "region": "US",
   "desk": "finance",
-  "lean": 0.42,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center (+4.2 of ±10)",
+  "lean": 0.31,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Right-Center (+4.2 of ±10), Ad Fontes +4.23 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/wall-street-journal/",
   "raterUpdated": "2025-07-14",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "ap",
@@ -500,14 +500,14 @@
   "country": "US",
   "region": "INTL",
   "desk": "general",
-  "lean": -0.21,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center (−2.1 of ±10)",
+  "lean": -0.17,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Left-Center (−2.1 of ±10), Ad Fontes −2.64 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/associated-press/",
   "raterUpdated": "2026-04-09",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-12-18",
+  "checked": "2026-12-25",
   "extraFeeds": [
    "https://news.google.com/rss/search?q=(intitle:china+OR+intitle:chinese+OR+intitle:beijing+OR+intitle:taiwan+OR+intitle:%22hong+kong%22+OR+intitle:xi)+site:apnews.com+when:3d&hl=en-AU&gl=AU&ceid=AU:en"
   ]
@@ -539,14 +539,14 @@
   "country": "US",
   "region": "US",
   "desk": "finance",
-  "lean": 0.28,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Right-Center (+2.8 of ±10)",
+  "lean": 0.05,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Right-Center (+2.8 of ±10), Ad Fontes −3.88 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/marketwatch/",
   "raterUpdated": "2025-01-05",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "bloomberg",
@@ -575,14 +575,14 @@
   "country": "GB",
   "region": "INTL",
   "desk": "general",
-  "lean": -0.05,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Least Biased (−0.5 of ±10)",
+  "lean": -0.06,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Least Biased (−0.5 of ±10), Ad Fontes −1.38 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/reuters/",
   "raterUpdated": "2026-04-10",
   "factual": "Very High",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "bbc",
@@ -593,14 +593,14 @@
   "country": "GB",
   "region": "INTL",
   "desk": "general",
-  "lean": 0.15,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Least Biased (+1.5 of ±10)",
+  "lean": 0.05,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Least Biased (+1.5 of ±10), Ad Fontes −1.27 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/bbc/",
   "raterUpdated": "2026-04-09",
   "factual": "Mostly Factual",
   "questionable": false,
-  "checked": "2026-12-18",
+  "checked": "2026-12-25",
   "extraFeeds": [
    "https://feeds.bbci.co.uk/news/world/asia/china/rss.xml"
   ]
@@ -614,14 +614,14 @@
   "country": "GB",
   "region": "INTL",
   "desk": "general",
-  "lean": 0.04,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Least Biased (+0.4 of ±10)",
+  "lean": -0.05,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Least Biased (+0.4 of ±10), Ad Fontes −3.03 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/the-economist/",
   "raterUpdated": "2024-12-06",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "aljazeera",
@@ -632,14 +632,14 @@
   "country": "QA",
   "region": "INTL",
   "desk": "general",
-  "lean": -0.32,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center (−3.2 of ±10)",
+  "lean": -0.33,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Left-Center (−3.2 of ±10), Ad Fontes −7.29 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/al-jazeera/",
   "raterUpdated": "2026-04-09",
   "factual": "Mixed",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "scmp",
@@ -650,14 +650,14 @@
   "country": "HK",
   "region": "INTL",
   "desk": "general",
-  "lean": -0.29,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center (−2.9 of ±10)",
+  "lean": -0.22,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Left-Center (−2.9 of ±10), Ad Fontes −3.25 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/south-china-morning-post/",
   "raterUpdated": "2024-11-22",
   "factual": "Mixed",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "thehindu",
@@ -956,14 +956,14 @@
   "country": "US",
   "region": "US",
   "desk": "general",
-  "lean": -0.24,
-  "rater": "Media Bias/Fact Check",
-  "raterLabel": "Left-Center (−2.4 of ±10)",
+  "lean": -0.22,
+  "rater": "Media Bias/Fact Check and Ad Fontes Media, averaged",
+  "raterLabel": "MBFC Left-Center (−2.4 of ±10), Ad Fontes −4.16 of ±42",
   "raterUrl": "https://mediabiasfactcheck.com/pbs-news-hour/",
   "raterUpdated": "2025-01-20",
   "factual": "High",
   "questionable": false,
-  "checked": "2026-12-18"
+  "checked": "2026-12-25"
  },
  {
   "id": "kiplinger",

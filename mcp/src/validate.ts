@@ -16,6 +16,7 @@ import newsMeta from '../../schemas/news.meta.schema.json'
 import summary from '../../schemas/news.summary.schema.json'
 import summaryDay from '../../schemas/news.summaries.day.schema.json'
 import scoresDay from '../../schemas/news.scores.day.schema.json'
+import newsText from '../../schemas/news.text.schema.json'
 import mapLayer from '../../schemas/map.layer.schema.json'
 import mapMeta from '../../schemas/map.meta.schema.json'
 import widget from '../../schemas/widget.schema.json'
@@ -36,7 +37,7 @@ import type { Validator } from './github'
 
 const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true })
 addFormats(ajv)
-for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, scoresDay, mapLayer, mapMeta, widget, quotes, fx, history, top20, alertSettings, alertState, alertBreaking, terms, remindersQueue, research, insidersCompanies, insidersPoliticians, insidersState]) ajv.addSchema(s)
+for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, scoresDay, newsText, mapLayer, mapMeta, widget, quotes, fx, history, top20, alertSettings, alertState, alertBreaking, terms, remindersQueue, research, insidersCompanies, insidersPoliticians, insidersState]) ajv.addSchema(s)
 
 const BY_PATH: Record<string, string> = {
   'todos/items.json': 'todos.items',
@@ -49,6 +50,7 @@ const BY_PATH: Record<string, string> = {
   'news/outlets.json': 'news.outlets',
   'news/stories.json': 'news.stories',
   'news/meta.json': 'news.meta',
+  'news/text.json': 'news.text',
   'map/meta.json': 'map.meta',
   'widget.json': 'widget',
   'market/quotes.json': 'market.quotes',

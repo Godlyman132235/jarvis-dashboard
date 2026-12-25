@@ -33,6 +33,10 @@ tell fact from claim. Ground News-style, Apple News look.
   −10 to +10 scale, so `lean` = that number ÷ 10 (−0.36) and `raterLabel` = "Left-Center (−3.6 of ±10)".
   The category steps above are only for a page with no number (The Hindu, Newslaundry, and Jacobin, whose
   page shows "LEFT (7.0)" without the minus sign). Bucketed ratings stacked whole groups of outlets on one dot.
+  **Since 25 Dec 2026, two raters averaged:** where Ad Fontes Media rates the outlet too (26 of 65; its pages can be read,
+  AllSides' can't), `lean` = the average of MBFC ÷ 10 and Ad Fontes × 0.047. That one multiplier (same for left and right,
+  no shift) gives Ad Fontes the same spread as MBFC over the outlets they share. `raterLabel` holds both raw numbers.
+  To add or re-check an outlet: read both pages, average, set `checked` to that day (the news job then refreshes it).
   Use the rater that exists for that outlet and name it. Indian outlets are hand-rated
   from MBFC where listed, otherwise `lean: null` and the UI says "Not rated".
 - **Include both ends on purpose** so Sahaj sees the full range: at least one far-left
@@ -41,11 +45,22 @@ tell fact from claim. Ground News-style, Apple News look.
 - Never invent a rating.
 
 ## The left/right bar (every news card), since 16 Dec 2026
+- **Where a dot stands (Sahaj, 25 Dec 2026):** `placeOf` in news/core.ts mixes the article's own score with its outlet's
+  rating: the article counts 75% for a full page, 70% for the opening and ending, 55% for headline + description, 35% for a
+  headline (`ARTICLE_SHARE`). The label shows both numbers. Score files keep the article's own score only.
+- **The yardstick is fixed and traditional** (table in jobs/summaries-prompt.md), not today's media average, with a swap test
+  (sides swapped = opposite score) and "holding power is not a side". Never add a shift either way; check tilt with mirrored pairs.
+- **Centre is a zone** (`CENTRE` 0.15). Outlets inside it count as neither side for Confirmed and Blind spot. Before, BBC
+  (+0.15) and The Hill (+0.04) stood in for "the right" in 7 of 20 Confirmed stories.
+- **Hollow dot in the middle** = nothing political in the article (`political: false`). A solid dot there really means centre.
+- **What Claude reads:** `jobs/article-text.ts` collects the opening and ending of up to 100 top articles into `news/text.json`
+  just before each routine run; `scores.mjs` hands them over as `body` and refuses a score without a quote found in it.
+  (Until then the routine never opened a page: 1 of 4,959 reads, 18-25 Dec.) Google News links stay headline-only.
 - **Each dot is an article, not an outlet.** Claude's routine reads every new article and scores what it says
   (`news/scores/{date}.json`, written only through `jobs/scores.mjs`): wording, who is quoted, what is left out,
   and which side its facts help. Cyan dot; tapping says where it sits, why, and whether Claude read the full page,
   the description or only the headline. `scores.mjs list` hides the outlet so its rating cannot leak in.
-- **Layout (both bars, `DotScale` in news/ui.tsx):** 21 evenly spaced places; dots at one place stand in one straight column,
+- **Layout (both bars, `DotScale` in news/ui.tsx):** evenly spaced places, 21 on a narrow phone up to 81 (`slotsFor`); dots at one place stand in one straight column,
   never staggered or overlapping, and the bar grows to fit the tallest. Exact score stays in the label. Chips go under the bar.
 - **Not read yet:** a faded dot at the outlet's usual `lean`, labelled as such.
 - Outlet ratings still decide the Confirmed and Blind spot badges and which outlets a summary must compare.
@@ -65,7 +80,7 @@ tell fact from claim. Ground News-style, Apple News look.
   Prefer under-grouping to merging different stories.
 
 ## Badges (exact meanings)
-- **Confirmed**: 3+ outlets including both sides of centre.
+- **Confirmed**: 3+ outlets including both sides of centre (left ≤ −0.15, right ≥ +0.15; near-centre outlets are neither).
 - **Single-source**: one outlet so far. Never headline it as fact.
 - **Blind spot**: >=80% of coverage from one side. Say which side.
 - **Opinion**: from an opinion/editorial feed or clearly opinion.
