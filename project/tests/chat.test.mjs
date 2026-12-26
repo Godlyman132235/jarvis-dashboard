@@ -243,7 +243,7 @@ test('a model that may learn from chats: general questions only, labelled, witho
     const { events } = await post(body, { fetchImpl: p.fetchImpl })
     assert.ok(p.asked.length > 0 && p.asked.every((a) => a.provider.data_collection === 'deny'), JSON.stringify(body))
     assert.equal(events.at(-1).why, 'private')
-    assert.match(events.at(-1).message, /no private one could answer/)
+    assert.match(events.at(-1).message, /No free private model could answer/)
     assert.ok(events.at(-1).offer)
   }
 })
