@@ -79,6 +79,42 @@ describe('the portfolio over the past year or five', () => {
   })
 })
 
+describe('shares and crypto together', () => {
+  // 15 weeks from Monday 5 January: a share flat at 100 on weekdays, a coin at 100 every day but for five weekends,
+  // when it drops to 80 on the Saturday and is back on the Tuesday
+  const calendar = Array.from({ length: 99 }, (_, i) => addDays('2026-01-05', i))
+  const coin = calendar.map((date, i) => ({ date, price: i < 36 && [5, 6, 0].includes(i % 7) && i >= 5 ? 80 : 100 }))
+  const mixed = [
+    { symbol: 'AAA', units: 1, series: series(weekdays(flat(100))) },
+    { symbol: 'BTC-USD', units: 1, series: series(coin) },
+  ]
+  const of = (m: 'volatility' | 'drawdown' | 'var', h = mixed) => recentRisk(m, h) as Recent
+
+  test('moves are counted on share days, so a weekend drop lands whole on Monday', () => {
+    // 200 on Friday, 180 on Monday = −10%, five times in 70 moves; over 99 calendar days it would have read about −1%
+    expect(of('var').moves).toBe(70)
+    expect(of('var').value).toBeCloseTo(-0.1, 10)
+    expect(of('var')).toMatchObject({ now: 200, rolled: ['BTC-USD'], covers: 1, left: [] })
+    expect(of('volatility').value).toBeCloseTo(Math.sqrt((10 * Math.log(0.9) ** 2) / 69) * Math.sqrt(252), 10)
+    expect(of('drawdown').value).toBeCloseTo(-0.1, 10)
+  })
+  test('a speck of crypto does not soften a bad day', () => {
+    const shares = { symbol: 'AAA', units: 2, series: series(weekdays(dips)) }
+    const speck = { symbol: 'BTC-USD', units: 1e-7, series: series(coin) }
+    expect(of('var', [shares, speck]).value).toBeCloseTo(of('var', [shares]).value, 6)
+    expect(of('var', [shares, speck]).moves).toBe(of('var', [shares]).moves)
+  })
+  test('crypto on its own keeps every day', () => {
+    expect(of('var', [mixed[1]])).toMatchObject({ moves: 98, rolled: [] })
+  })
+  test('a coin with under 3 months of weekdays is left out, not allowed to blank the shares', () => {
+    const young = { symbol: 'NEW-USD', units: 1, series: series(coin.slice(-70)) }
+    const r = of('var', [mixed[0], young])
+    expect(r.left).toEqual([{ symbol: 'NEW-USD', why: 'under 3 months of prices' }])
+    expect(r.moves).toBe(70)
+  })
+})
+
 /** A crash series: 100 when it starts, `low` halfway, `end` when it ends. */
 const crash = (id: CrisisId, low: number, end = low): Series => {
   const c = CRISES.find((x) => x.id === id)!

@@ -44,6 +44,7 @@ function One({ r, mine }: { r: Recent; mine: boolean }) {
 function oneNotes(r: Recent): string[] {
   return [
     `${r.moves.toLocaleString('en-AU')} daily moves, ${day(r.from)} to ${day(r.to)}.`,
+    ...(r.rolled.length ? [`Counted on the days shares trade: weekend moves in ${r.rolled.map(displayTicker).join(', ')} are part of the next day’s move.`] : []),
     ...(r.short ? [`Starts later than usual: ${displayTicker(r.short)} has no earlier prices.`] : []),
     ...(r.left.length ? [`Left out: ${named(r.left)}.${counted(r.covers)}`] : []),
   ]

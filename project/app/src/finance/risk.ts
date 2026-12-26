@@ -90,9 +90,18 @@ export function badDay(values: Day[]): number {
   return percentileSorted(moves, 5)
 }
 
-/** Σ units × price on every date any of them traded, from `start`; a market shut that day keeps its last close. */
+/** Crypto trades 7 days a week. */
+const everyDay = (days: Day[]) => closesAYear('', days) === 365
+const weekday = (date: string) => ![0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay())
+
+/**
+ * Σ units × price from `start`, on every date a share among them traded; a market shut that day keeps its last close.
+ * Crypto's own extra days are not dates of their own: shares would sit flat on them, and all those small moves would
+ * make a bad day look milder than it was. Its weekend moves land in the next share day. All crypto: every day counts.
+ */
 function addUp(parts: { units: number; days: Day[] }[], start: string): Day[] {
-  const dates = [...new Set(parts.flatMap((p) => p.days.map((d) => d.date)))].filter((d) => d >= start).sort()
+  const shares = parts.filter((p) => !everyDay(p.days))
+  const dates = [...new Set((shares.length ? shares : parts).flatMap((p) => p.days.map((d) => d.date)))].filter((d) => d >= start).sort()
   const at = parts.map(() => 0)
   return dates.map((date) => {
     let price = 0
@@ -138,6 +147,8 @@ export interface Recent {
   covers: number | null
   /** the holding with the fewest prices, when it made the dates shorter than asked */
   short: string | null
+  /** crypto counted on share days only, because shares are held beside it */
+  rolled: string[]
   asOf: string
 }
 export type No = { why: string }
@@ -148,9 +159,12 @@ export function recentRisk(measure: RecentMeasure, holdings: Holding[]): Recent 
   const left: Left[] = []
   const counted: Holding[] = []
   const since = end && addDays(end, measure === 'drawdown' ? -1827 : -365)
-  for (const h of holdings) {
-    const days = h.series.days.filter((d) => d.date >= since)
-    const why = h.series.why ?? (days.length <= MIN_MOVES ? 'under 3 months of prices' : days.at(-1)!.date < addDays(end, -14) ? 'no recent prices' : null)
+  const recent = holdings.map((h) => ({ h, days: h.series.days.filter((d) => d.date >= since) }))
+  // with shares held too, crypto needs its 3 months in weekdays, or a young coin would leave the whole sum too short
+  const beside = recent.some(({ h, days }) => !h.series.why && days.length > MIN_MOVES && !everyDay(days))
+  for (const { h, days } of recent) {
+    const usable = beside && everyDay(days) ? days.filter((d) => weekday(d.date)).length : days.length
+    const why = h.series.why ?? (usable <= MIN_MOVES ? 'under 3 months of prices' : days.at(-1)!.date < addDays(end, -14) ? 'no recent prices' : null)
     if (why) left.push({ symbol: h.symbol, why })
     else counted.push({ ...h, series: { days, why: null } })
   }
@@ -174,6 +188,7 @@ export function recentRisk(measure: RecentMeasure, holdings: Holding[]): Recent 
     covers: coverage(holdings, counted),
     // five years of data starts a few days either side of five years ago, so allow a fortnight
     short: start > addDays(since, 14) ? latest.symbol : null,
+    rolled: beside ? counted.filter((h) => everyDay(h.series.days)).map((h) => h.symbol) : [],
     asOf: values.at(-1)!.date,
   }
 }
