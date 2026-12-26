@@ -15,6 +15,7 @@ import type { Term } from './quiet'
 import { chatOk, chatPath, indexOk, mergeChat, mergeIndex, type ChatFile, type ChatIndex } from '../chat/core'
 import { adoptChat, adoptIndex, getChats, sendable, unsavedChats } from '../chat/store'
 import { FEATURES, IS_JARVIS } from '../edition'
+import { limitsOk, mergeLimits, type Limits } from '../finance/limits'
 import { fileOk, mergeFile, type WidgetFile } from '../finance/widgets/core'
 
 const EPOCH = new Date(0).toISOString()
@@ -303,6 +304,13 @@ async function syncWidgets(): Promise<void> {
   if (file) setState((s) => ({ widgets: keep(s.widgets, mergeFile(s.widgets, file)) }), false)
 }
 
+// ---------- his own limits: whole file, newest wins (finance/limits.ts) ----------
+
+async function syncLimits(): Promise<void> {
+  const file = await syncFile<Limits>('portfolio/limits.json', (r) => mergeLimits(getState().limits, sound('portfolio/limits.json', r, limitsOk)))
+  if (file) setState((s) => ({ limits: keep(s.limits, mergeLimits(s.limits, file) ?? s.limits) }), false)
+}
+
 // ---------- the sync loop ----------
 
 /** The old value when the new one has the same content (same JSON), else the new one. */
@@ -396,6 +404,7 @@ export function syncNow(): Promise<void> {
       // (and a widgets problem never holds back the asks and chats: it is reported after them)
       let widgetsFailed: unknown = null
       if (FEATURES.pinned) await syncWidgets().catch((e: unknown) => (widgetsFailed = e))
+      if (FEATURES.view) await syncLimits().catch((e: unknown) => (widgetsFailed ??= e))
       if (FEATURES.ask) await syncRequests()
       if (FEATURES.chat) await syncChats()
       if (widgetsFailed) throw widgetsFailed

@@ -47,6 +47,8 @@ test('refuses every personal file, without asking GitHub', async () => {
     'news/summaries/2026-12-13.json', 'jarvis/index.json', 'cards/c1.json', 'README.md',
     // built from Sahaj's holdings and watchlist
     'research/stocks.json',
+    'research/investors.json',
+    'portfolio/limits.json',
     // quotes and lots are his own; the insiders job's bookkeeping is not for sharing (only companies.json and politicians.json are)
     'market/quotes.json', 'holdings/lots.json', 'market/insiders/state.json',
   ]

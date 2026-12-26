@@ -83,15 +83,15 @@ export function trimText(t: string): string {
   return `${t.slice(0, cut > OPENING / 2 ? cut + 1 : OPENING)} […] ${t.slice(from > 0 && from < t.length - 100 ? from + 2 : t.length - ENDING)}`
 }
 
-/** One page's text, or null. Never throws. */
-async function read(url: string, get: typeof fetch): Promise<{ text: string | null; refused: boolean }> {
+/** One article's own words, whole, or null. Never throws. (Also used by jobs/investors.ts, which looks for quotes.) */
+export async function readArticle(url: string, get: typeof fetch): Promise<{ text: string | null; refused: boolean }> {
   try {
     const res = await get(url, { redirect: 'follow', signal: AbortSignal.timeout(10_000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NewsReader/1.0)', Accept: 'text/html' } })
     if (!res.ok) return { text: null, refused: res.status === 401 || res.status === 403 || res.status === 429 }
     if (!/html/i.test(res.headers.get('content-type') ?? 'text/html') || Number(res.headers.get('content-length') ?? 0) > MAX_BYTES || (res.url && isPaywalled(res.url))) return { text: null, refused: false }
     const html = await res.text()
     const text = html.length > MAX_BYTES ? '' : articleText(html)
-    return { text: text.length >= MIN_TEXT ? trimText(text) : null, refused: false }
+    return { text: text.length >= MIN_TEXT ? text : null, refused: false }
   } catch {
     return { text: null, refused: false }
   }
@@ -108,9 +108,9 @@ export async function collectText(stories: Pick<Story, 'articles'>[], scored: Re
       const host = new URL(url).hostname
       if (closed.has(host)) continue
       asked++
-      const r = await read(url, o.fetch ?? fetch)
+      const r = await readArticle(url, o.fetch ?? fetch)
       if (r.refused) closed.add(host)
-      if (r.text && Object.keys(items).length < MAX_ARTICLES) items[url] = { text: r.text }
+      if (r.text && Object.keys(items).length < MAX_ARTICLES) items[url] = { text: trimText(r.text) }
     }
   }
   await Promise.all(Array.from({ length: AT_ONCE }, worker))
