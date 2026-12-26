@@ -81,7 +81,7 @@ function detail(key: ValueInput, a: Accounts, m: ValueMeasure): string | null {
 
 function Inputs({ id, inputs, accounts, ccy, measure }: { id: string; inputs: Input[]; accounts: Accounts; ccy: string | null; measure: ValueMeasure }) {
   const reported = ccySymbol(accounts.currency).trim()
-  const unit = (k: ValueInput) => ({ '%': '% a year', points: 'points', years: '', reported: `${reported} million`, million: 'million', price: ccySymbol(ccy).trim(), fx: `${ccySymbol(ccy).trim()} for ${reported}1` })[VALUE_INPUTS[k].unit]
+  const unit = (k: ValueInput) => ({ '%': '% a year', points: 'points', years: '', reported: `${reported}m`, million: 'million', price: ccySymbol(ccy).trim(), fx: `${ccySymbol(ccy).trim()}/${reported}` })[VALUE_INPUTS[k].unit]
   const set = (i: Input, text: string) => {
     const v = typed(text)
     if (v === null) return toast('Not saved: that isn’t a number.')
@@ -89,7 +89,7 @@ function Inputs({ id, inputs, accounts, ccy, measure }: { id: string; inputs: In
   }
   return (
     <div className="mt-3 border-t border-rule px-3 pt-2">
-      <p className="m-0 text-[12px] text-mute">What goes in. Type over any of these to try your own.</p>
+      <p className="m-0 text-[12px] text-mute">What goes in. Type over any of these to try your own. {reported}m = {reported} million.</p>
       <div className="mt-1.5 grid grid-cols-[repeat(auto-fill,minmax(138px,1fr))] gap-x-3 gap-y-2">
         {inputs.map((i) => {
           const { label } = VALUE_INPUTS[i.key]
@@ -276,6 +276,7 @@ function Multiples({ id, s, a }: { id: string; s: Settings; a: ValueAnswer }) {
       })()}
       <p className="m-0 px-3 pt-2.5 text-[12px] leading-snug text-mute">Lower is only a bargain if the business is as good. Side by side:</p>
       <SideBySide me={me} rivals={a.rivals} />
+      {a.rivals.map((r) => r.why && r.why !== 'loading' && <p key={r.symbol} className="m-0 px-3 pt-1 text-[11px] leading-snug text-faint">{displayTicker(r.symbol)}: [NO DATA: {r.why}]</p>)}
       <div className="px-3 pt-2">
         <p className="m-0 mb-0.5 text-[11.5px] text-ink">Rivals <span className="text-faint">(up to {MAX_RIVALS} tickers, similar size and business)</span></p>
         <Box wide label="Rivals, tickers with commas between" value={(s.rivals ?? []).join(', ')} onSave={setRivals} />
@@ -305,7 +306,7 @@ function SideBySide({ me, rivals }: { me: Compared; rivals: Rival[] }) {
         <tbody>
           {row(me, true)}
           {rivals.map((r) => (r.company ? row(r.company, false) : (
-            <tr key={r.symbol} className="border-b border-rule/50"><th scope="row" className="sticky left-0 bg-[#08111a] py-1.5 pr-2 pl-3 text-left font-sans font-semibold">{displayTicker(r.symbol)}</th><td colSpan={9} className="px-2 text-left text-[11px] text-faint">{r.why === 'loading' ? 'loading…' : `[NO DATA: ${r.why}]`}</td></tr>
+            <tr key={r.symbol} className="border-b border-rule/50"><th scope="row" className="sticky left-0 bg-[#08111a] py-1.5 pr-2 pl-3 text-left font-sans font-semibold">{displayTicker(r.symbol)}</th><td colSpan={9} className="px-2 text-left text-[11px] text-faint">{r.why === 'loading' ? 'loading…' : 'no data (why: below)'}</td></tr>
           )))}
         </tbody>
       </table>
