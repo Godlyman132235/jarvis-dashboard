@@ -1,7 +1,7 @@
 // Price/filings proxy: fixed fixtures, no live calls.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { normaliseChart, normaliseDividends, normaliseFormD, parseForm4, slimFilings, handle, clearCache } from '../api/_lib/proxy.js'
+import { normaliseChart, normaliseDividends, normaliseFormD, normaliseHistory, parseForm4, slimFilings, handle, clearCache } from '../api/_lib/proxy.js'
 
 const chart = (meta, close = [10, null, 11], ts = [1, 2, 3]) => ({
   chart: { result: [{ meta, timestamp: ts, indicators: { quote: [{ close, open: close, high: close, low: close, volume: [5, 6, 7] }] } }] },
@@ -250,6 +250,31 @@ test('dividends: last 12 months summed, older and bad entries left out, source n
   assert.equal(none.trailing12, null)
   assert.equal(none.last, null)
   assert.throws(() => normaliseDividends({ chart: { result: [] } }, 'X', now))
+})
+
+test('daily history: adjusted closes on exchange days, gaps kept, splits listed, today left out until the close is in', () => {
+  const t = (d) => Date.parse(d) / 1000
+  const times = ['2026-03-06T14:30Z', '2026-03-09T13:30Z', '2026-03-10T13:30Z', '2026-03-11T13:30Z'].map(t) // US clocks change on 8 March
+  const raw = { chart: { result: [{
+    meta: { symbol: 'X', currency: 'USD', exchangeTimezoneName: 'America/New_York', currentTradingPeriod: { regular: { start: times[3], end: t('2026-03-11T20:00Z') } } },
+    timestamp: times,
+    events: { splits: { a: { date: times[1], numerator: 10, denominator: 1 }, b: { date: times[1], numerator: 1, denominator: 0 } } },
+    indicators: { quote: [{ close: [1000, 101, null, 103] }], adjclose: [{ adjclose: [100, 101, null, 103] }] },
+  }] } }
+  const open = normaliseHistory(raw, 'X', Date.parse('2026-03-11T20:10Z'))
+  assert.deepEqual(open.days, [['2026-03-06', 100], ['2026-03-09', 101]])
+  assert.deepEqual(open.splits, [{ date: '2026-03-09', ratio: 10 }])
+  assert.match(open.source, /adjusted for dividends and splits/)
+  assert.deepEqual(normaliseHistory(raw, 'X', Date.parse('2026-03-11T20:31Z')).days.at(-1), ['2026-03-11', 103])
+  // a currency pair is stamped at London midnight: summer time must not move it to the day before
+  const fx = { chart: { result: [{ meta: { currency: 'USD', exchangeTimezoneName: 'Europe/London' }, timestamp: [t('2026-06-30T23:00Z')], indicators: { adjclose: [{ adjclose: [0.7] }] } }] } }
+  assert.deepEqual(normaliseHistory(fx, 'AUDUSD=X').days, [['2026-07-01', 0.7]])
+  // unadjusted closes are never used instead
+  assert.throws(() => normaliseHistory({ chart: { result: [{ meta: {}, timestamp: times, indicators: { quote: [{ close: [1] }] } }] } }, 'X'), /no daily price history/)
+})
+
+test('history route: a bad symbol is refused before anything is fetched', async () => {
+  assert.equal((await handle(new Request('http://x/api/history?s=a%20b'))).status, 400)
 })
 
 test('Form D: newest first, link built from the accession number, funds named after the company marked', () => {
