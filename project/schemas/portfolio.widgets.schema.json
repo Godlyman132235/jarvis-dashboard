@@ -51,7 +51,8 @@
               "table",
               "figure",
               "risk",
-              "value"
+              "value",
+              "business"
             ]
           },
           "title": {

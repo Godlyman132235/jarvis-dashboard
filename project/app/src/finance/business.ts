@@ -23,6 +23,8 @@ export interface Business {
   years: Year[]
   source: string
   asOf: string
+  /** years whose sales had to be added up from gross profit and cost of sales */
+  salesAdded?: number[]
 }
 
 const DAY = 86400_000
@@ -61,7 +63,7 @@ export function fromSec(c: Company, today = Date.now()): Business | null {
     currentAssets: of(['AssetsCurrent']),
     totalAssets: of(['Assets']),
     currentLiabilities: of(['LiabilitiesCurrent']),
-    longTermDebt: of(['LongTermDebtNoncurrent', 'LongTermDebt']),
+    longTermDebt: of(['LongTermDebtNoncurrent', 'LongTermDebt', 'LongTermDebtAndCapitalLeaseObligations']),
     equity: of(['StockholdersEquity']),
   }
   // the years are the ones annual reports give a sales or profit figure for (not a "last 12 months" from a quarterly one)
@@ -74,14 +76,20 @@ export function fromSec(c: Company, today = Date.now()): Business | null {
   const flowsByYear = Object.fromEntries(Object.entries(flows).map(([k, ps]) => [k, annual(ps)])) as Record<keyof typeof flows, Period[]>
   const heldByYear = Object.fromEntries(Object.entries(held).map(([k, ps]) => [k, instants(ps)])) as Record<keyof typeof held, Period[]>
   const at = (ps: Period[], end: string) => ps.find((p) => Math.abs(Date.parse(p.end) - Date.parse(end)) <= 7 * DAY)?.val
+  const salesAdded: number[] = []
   const found = [...ends].map(([year, end]): Year => {
     const f = (k: keyof typeof flows) => at(flowsByYear[k], end)
     const h = (k: keyof typeof held) => at(heldByYear[k], end)
+    // older reports sometimes name sales in ways that can't all be trusted; gross profit plus cost of sales is the same figure
+    const [gross, cost] = [f('grossProfit'), f('cost')]
+    const sum = f('sales') === undefined && gross !== undefined && cost !== undefined ? gross + cost : undefined
+    if (sum !== undefined) salesAdded.push(year)
+    const sales = f('sales') ?? sum
     return {
       year,
       end,
       ...only({
-        sales: f('sales'), grossProfit: f('grossProfit') ?? less(f('sales'), f('cost')), operatingProfit: f('operatingProfit'), netIncome: f('netIncome'),
+        sales, grossProfit: gross ?? less(sales, cost), operatingProfit: f('operatingProfit'), netIncome: f('netIncome'),
         operatingCashFlow: f('operatingCashFlow'), capex: f('capex'), freeCashFlow: less(f('operatingCashFlow'), f('capex')), shares: f('shares'),
         cash: h('cash'), currentAssets: h('currentAssets'), totalAssets: h('totalAssets'), currentLiabilities: h('currentLiabilities'), longTermDebt: h('longTermDebt'), equity: h('equity'),
       }),
@@ -90,7 +98,7 @@ export function fromSec(c: Company, today = Date.now()): Business | null {
   const years = everyYear(found)
   const last = years.at(-1)?.end
   if (!last || today - Date.parse(last) > TOO_OLD) return null
-  return { currency: 'USD', years, source: 'SEC EDGAR', asOf: c.asOf }
+  return { currency: 'USD', years, source: 'SEC EDGAR', asOf: c.asOf, salesAdded: salesAdded.sort() }
 }
 
 /** Yahoo's yearly accounts (/api/accounts). Equipment spending comes as a negative figure there. */
@@ -194,17 +202,35 @@ export function millions(x: number): string {
 }
 export function writePart(x: number, unit: Part['unit']): string {
   if (unit === 'money') return millions(x)
-  if (unit === 'shares') return `${(x / 1e6).toLocaleString('en-AU', { maximumFractionDigits: 2 })}m`
+  if (unit === 'shares') return `${(x / 1e6).toLocaleString('en-AU', { maximumFractionDigits: 3 })}m`
   if (unit === 'times') return `${x.toFixed(3).replace('-', '−')}×`
   return `${(x * 100).toFixed(2).replace('-', '−')}%`
 }
 
+/** A part's figures, short enough to stack in a narrow column: ["9.04%", "was 8.81%"] */
+export function partLines(p: Part): string[] {
+  const write = (x: number | null) => (x === null ? 'no data' : writePart(x, p.unit))
+  if (p.id === 'backed') return [`cash ${write(p.now)}`, `profit ${write(p.before)}`]
+  if (p.id === 'profit' || p.id === 'cash' || (p.now === null && p.before === null)) return [write(p.now)]
+  // a rise in shares too small to show in millions is still a fail, so say how many
+  const up = p.id === 'shares' && p.pass === false ? [`up ${Math.round(p.now! - p.before!).toLocaleString('en-AU')}`] : []
+  return [write(p.now), `was ${write(p.before)}`, ...up]
+}
 /** "9.04% (was 8.81%)" */
 export function partFigures(p: Part): string {
-  const write = (x: number | null) => (x === null ? 'no data' : writePart(x, p.unit))
-  if (p.id === 'backed') return `cash ${write(p.now)}, profit ${write(p.before)}`
-  if (p.id === 'profit' || p.id === 'cash') return write(p.now)
-  return p.now === null && p.before === null ? 'no data' : `${write(p.now)} (was ${write(p.before)})`
+  const [first, ...rest] = partLines(p)
+  return !rest.length ? first : p.id === 'backed' ? `${first}, ${rest[0]}` : `${first} (${rest.join(', ')})`
+}
+
+/** [2007, 2008, 2009, 2015] → "2007 to 2009, 2015" */
+export function yearRanges(years: number[]): string {
+  const runs: number[][] = []
+  for (const y of years) {
+    const run = runs.at(-1)
+    if (run && y === run[1] + 1) run[1] = y
+    else runs.push([y, y])
+  }
+  return runs.map(([a, b]) => (a === b ? `${a}` : `${a} to ${b}`)).join(', ')
 }
 
 /** For side by side: figures that aren't part of the score. */

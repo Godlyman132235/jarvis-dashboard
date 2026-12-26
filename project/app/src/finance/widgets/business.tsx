@@ -3,14 +3,15 @@
 import { useRef, useState } from 'react'
 import { asOfLabel, ccySymbol, displayTicker, pct } from '../../lib/market'
 import { SafeLink } from '../../chat/format'
-import { extras, FIELD_NAME, FIELDS, millions, partFigures, qualityScore, scoreWords, writePart, yearsWithData, type Business, type Part } from '../business'
+import { extras, FIELD_NAME, FIELDS, millions, partFigures, partLines, qualityScore, scoreWords, writePart, yearRanges, yearsWithData, type Business, type Part } from '../business'
 import { groupLines, type LiveRow } from '../insiders'
 import { KIND_LABEL, type Holder, type InvestorFile } from '../investors'
 import { isUSListing } from '../stockResearch'
 import { StalePill } from '../ui'
 import { MAX_RIVALS, changeWidget, type BusinessMeasure, type SettingsOf } from './core'
 import { editWidgets } from './store'
-import { useBusiness, useFunds, useInsiderReports, type InsiderReports, type Loaded } from './useBusiness'
+import { useInvestors } from '../view'
+import { useBusiness, useInsiderReports, type InsiderReports, type Loaded } from './useBusiness'
 
 type Settings = SettingsOf['business']
 
@@ -78,7 +79,7 @@ export function Statements({ l }: { l: Loaded }) {
           </tbody>
         </table>
       </div>
-      <Foot b={b} stale={l.stale} notes={['— = the source has no figure for that year.', gaps.length > 0 && `Nothing at all for ${gaps.join(', ')}.`, fewNote(l)]} />
+      <Foot b={b} stale={l.stale} notes={['— = the source has no figure for that year.', gaps.length > 0 && `Nothing at all for ${yearRanges(gaps)}.`, !!b.salesAdded?.length && `Sales for ${yearRanges(b.salesAdded)} is gross profit plus cost of sales: those reports give no total under a usual name.`, fewNote(l)]} />
     </>
   )
 }
@@ -132,7 +133,7 @@ export function insiderTrades(rows: LiveRow[]) {
   }
   return [...reports.values()]
     .flatMap((lines) => groupLines(lines).map((t) => ({ ...t, who: lines[0].owner ?? 'Name not given', role: lines[0].role, url: lines[0].url })))
-    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .sort((a, b) => b.date.localeCompare(a.date))
 }
 
 const usd = (x: number) => `US$${x >= 1e9 ? `${(x / 1e9).toFixed(1)}b` : x >= 1e6 ? `${(x / 1e6).toFixed(1)}m` : Math.round(x).toLocaleString('en-AU')}`
@@ -230,7 +231,7 @@ export function BuyingView({ symbol, insiders, funds }: { symbol: string; inside
   )
 }
 function Buying({ symbol }: { symbol: string }) {
-  return <BuyingView symbol={symbol} insiders={useInsiderReports(symbol)} funds={useFunds()} />
+  return <BuyingView symbol={symbol} insiders={useInsiderReports(symbol)} funds={useInvestors()} />
 }
 
 // ---------- side by side ----------
@@ -266,7 +267,7 @@ export function Rivals({ id, s, all }: { id: string; s: Settings; all: Loaded[] 
   type Col = (typeof cols)[number]
   const row = (label: string, cell: (c: Col) => React.ReactNode, strong = false) => (
     <tr key={label} className="border-b border-rule/50 align-top">
-      <th scope="row" className="sticky left-0 w-28 max-w-32 bg-[#08111a] py-1.5 pr-2 pl-3 text-left font-sans text-[11.5px] leading-[15px] font-medium whitespace-normal text-mute">{label}</th>
+      <th scope="row" className="sticky left-0 w-24 min-w-24 max-w-28 bg-[#08111a] py-1.5 pr-2 pl-3 text-left font-sans text-[11.5px] leading-[15px] font-medium whitespace-normal text-mute">{label}</th>
       {cols.map((c, i) => <td key={c.l.symbol} className={`px-2 py-1.5 text-right last:pr-3 ${strong ? 'text-[15px] font-medium' : ''} ${i === 0 ? 'bg-arc/10' : ''}`}>{c.b ? cell(c) : <span className="text-faint">{c.l.why === 'loading' ? '…' : '—'}</span>}</td>)}
     </tr>
   )
@@ -287,7 +288,7 @@ export function Rivals({ id, s, all }: { id: string; s: Settings; all: Loaded[] 
             {parts.map((p, k) => row(p.name, (c) => (
               <>
                 {c.s!.refused ? <span className="text-faint">—</span> : <Mark pass={c.s!.parts[k].pass} />}
-                <span className="block text-[10.5px] leading-[14px] text-mute">{partFigures(c.s!.parts[k])}</span>
+                {partLines(c.s!.parts[k]).map((line) => <span key={line} className="block text-[10.5px] leading-[14px] text-mute">{line}</span>)}
               </>
             )))}
             {row('Net margin', (c) => share(c.x!.netMargin))}

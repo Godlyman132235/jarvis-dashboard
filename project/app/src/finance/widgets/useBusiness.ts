@@ -4,8 +4,6 @@ import { useEffect } from 'react'
 import { apiData, fetchApi, peekApi, useApiTick } from '../../lib/live'
 import { fromSec, fromYahoo, type Business } from '../business'
 import type { Company } from '../fundamentals'
-import { feedFile } from '../feedFile'
-import type { InvestorFile } from '../investors'
 import { isUSListing } from '../stockResearch'
 import type { Accounts } from '../value'
 import type { SettingsOf } from './core'
@@ -85,6 +83,3 @@ export interface InsiderReports {
   unread?: number
   asOf: string
 }
-
-/** The big investors' file the research job writes: built from his holdings and watchlist, so only his copy asks. */
-export const useFunds = feedFile<InvestorFile>('research/investors.json', 'jarvis.investors.v1', 'big investors').use

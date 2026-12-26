@@ -452,7 +452,7 @@ export const CONCEPTS = {
     'CashAndCashEquivalentsAtCarryingValue', 'InventoryNet', 'LongTermDebtNoncurrent', 'LongTermDebt',
     'NetCashProvidedByUsedInOperatingActivities', 'PaymentsToAcquirePropertyPlantAndEquipment',
     'WeightedAverageNumberOfDilutedSharesOutstanding',
-    'CostOfRevenue', 'CostOfGoodsAndServicesSold', 'CostOfGoodsSold', 'PaymentsToAcquireProductiveAssets',
+    'CostOfRevenue', 'CostOfGoodsAndServicesSold', 'CostOfGoodsSold', 'PaymentsToAcquireProductiveAssets', 'LongTermDebtAndCapitalLeaseObligations',
   ],
   dei: ['EntityCommonStockSharesOutstanding'],
 }
