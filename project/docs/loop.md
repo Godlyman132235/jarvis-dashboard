@@ -23,7 +23,8 @@ Models: hard steps Opus, medium Sonnet, easy Haiku; the checker is never below S
 
 ## When it pauses by itself
 45 minutes on, 20 off (both windows together) · 5-hour usage at 85%, until the reset · weekly usage at 90% · macOS says the Mac is hot (at least 10 minutes) ·
-unplugged · under 10 GB of disk · Claude starts using paid extra usage. It keeps the Mac awake; the lid must stay open.
+battery at 20% or less and unplugged, until it is plugged in (above 20% it works unplugged) · under 10 GB of disk · Claude starts using paid extra usage.
+It keeps the Mac awake, except in the low-battery pause; the lid must stay open.
 
 ## What keeps it safe
 - Shell commands run in Claude Code's sandbox: they can only write to the loop's copy and temporary folders, and can't read `~/.gg`, `~/.ssh`, `~/AI-Assistant`
