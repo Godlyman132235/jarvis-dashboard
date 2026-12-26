@@ -120,6 +120,22 @@ describe('a fund’s own page', () => {
   })
 })
 
+describe('a page with no quote yet', () => {
+  const US500 = { 'IVV.AX': split([['US', 100]]) }
+  const bare = (symbol: string, positions: Position[], noQuote: string | null = null) => checkLimits({ symbol, name: null, type: null, currency: '', noQuote, positions, limits: both, looks: US500 })
+  const others = [p('KO', 40), etf('IVV.AX', 60)]
+  it('a US share or an ASX ETF he doesn’t hold: nothing is placed, no country asked for, while it loads', () => {
+    for (const t of ['AAPL', 'NVDA', 'VTS.AX']) expect(bare(t, others)).toEqual({ checks: [], notes: ['Waiting for its quote before checking it against your limits…'] })
+  })
+  it('and when the quote fails, it says why', () => {
+    for (const t of ['AAPL', 'VTS.AX']) expect(bare(t, others, 'service 502')).toEqual({ why: `no quote for ${t} (service 502), so what it is and its country can’t be checked` })
+  })
+  it('one he holds is checked with what his holdings already say', () => {
+    expect(bare('KO', others, 'service 502').checks!.map((c) => [c.label.split(',')[0], c.pct, c.over])).toEqual([['This company', 40, true], ['United States', 100, true]])
+    expect(bare('IVV.AX', others, 'service 502').checks!.map((c) => [c.label.split(',')[0], c.pct])).toEqual([['United States', 100]])
+  })
+})
+
 describe('the saved file', () => {
   it('newest wins, and a device that never set limits makes no file', () => {
     expect(mergeLimits(NO_LIMITS, null)).toBeNull()

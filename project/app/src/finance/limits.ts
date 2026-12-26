@@ -92,7 +92,7 @@ export function placeOf(p: { ticker: string; type: string | null; currency: stri
   if (p.type === 'ETF' && look && 'split' in look) return { parts: look.split.countries, rest: look.split.rest, from: 'published', split: look.split }
   const pick = limits.countries?.[p.ticker.toUpperCase()]?.country
   if (pick) return pick === MANY ? { many: true } : all(pick, 'picked')
-  if (share(p)) return /\.AX$/i.test(p.ticker) ? all('AU', 'listed') : p.currency === 'USD' ? all('US', 'listed') : { unknown: 'not listed in the US or Australia' }
+  if (share(p)) return /\.AX$/i.test(p.ticker) ? all('AU', 'listed') : p.currency === 'USD' ? all('US', 'listed') : { unknown: p.currency ? 'not listed in the US or Australia' : 'the price service doesn’t say where it is listed' }
   return look && 'why' in look ? { unknown: look.why } : { unknown: 'still checking', loading: true }
 }
 
@@ -195,26 +195,32 @@ const companyKey = (p: { ticker: string; name: string | null }) => (p.name ? sho
 /** A fund over many countries: its biggest ones, and any that is over. */
 const MOST_LINES = 3
 
-/** The limits for the stock or fund on screen: a share gets its company's line and its country's, a fund only its countries'. */
-export function checkLimits(o: { symbol: string; name: string | null; type: string | null; currency: string; positions: Position[]; limits: Limits; looks: Record<string, Lookup | undefined> }): LimitCheck {
+/**
+ * The limits for the stock or fund on screen: a share gets its company's line and its country's, a fund only its countries'.
+ * Until its quote says what it is, nothing is said about it: `noQuote` = why the quote can't be had, null = still on its way.
+ */
+export function checkLimits(o: { symbol: string; name: string | null; type: string | null; currency: string; noQuote?: string | null; positions: Position[]; limits: Limits; looks: Record<string, Lookup | undefined> }): LimitCheck {
   const { positions, limits } = o
   if (limits.company === null && limits.us === null && (limits.other ?? null) === null) return { why: 'your limits are not filled in yet: Settings → Holdings → Your limits' }
   const spread = spreadOf(positions, limits, o.looks)
   if (spread.why !== undefined) return { why: spread.why }
   const total = positions.reduce((s, p) => s + p.valueAud!, 0)
   const symbol = o.symbol.toUpperCase()
+  const held = positions.find((p) => p.ticker.toUpperCase() === symbol)
+  const [type, name, currency] = [o.type ?? held?.type ?? null, o.name ?? held?.name ?? null, o.currency || held?.currency || '']
+  if (!type) return o.noQuote ? { why: `no quote for ${symbol} (${o.noQuote}), so what it is and its country can’t be checked` } : { checks: [], notes: ['Waiting for its quote before checking it against your limits…'] }
   const checks: Check[] = []
   const notes: string[] = []
-  if (!o.type || o.type === 'EQUITY') {
+  if (type === 'EQUITY') {
     if (limits.company !== null) {
-      const key = companyKey({ ticker: symbol, name: o.name })
+      const key = companyKey({ ticker: symbol, name })
       const mine = positions.filter((x) => share(x) && (x.ticker.toUpperCase() === symbol || companyKey(x) === key))
       const p = round((mine.reduce((s, x) => s + x.valueAud!, 0) / total) * 100)
       checks.push({ label: 'This company', pct: p, limit: limits.company, over: p > limits.company })
     } else notes.push('No limit set for one company.')
-  } else if (o.type !== 'ETF') return { checks, notes: [o.type === 'MUTUALFUND' ? 'Mutual funds are not counted in any country’s limit.' : 'This isn’t a share or an ETF, so none of your limits is about it.'] }
+  } else if (type !== 'ETF') return { checks, notes: [type === 'MUTUALFUND' ? 'Mutual funds are not counted in any country’s limit.' : 'This isn’t a share or an ETF, so none of your limits is about it.'] }
 
-  const place = placeOf({ ticker: symbol, type: o.type ?? 'EQUITY', currency: o.currency }, limits, o.looks[symbol])
+  const place = placeOf({ ticker: symbol, type, currency }, limits, o.looks[symbol])
   if ('unknown' in place) return { checks, notes: [...notes, place.loading ? 'Checking which countries it invests in…' : `Its country isn’t known: ${place.unknown}. Until you pick one it is in no country’s line.`], pick: !place.loading }
   if ('many' in place) return { checks, notes: [...notes, 'You marked it as having no single country, so it is in no country’s line.'], pick: true }
   const lines = place.parts.map(({ code }) => spread.lines.find((l) => l.code === code) ?? lineOf(code, 0, 0, limits))

@@ -22,6 +22,8 @@ export interface StockEndProps {
   /** Yahoo's kind of holding: a view is only about a company */
   type: string | null
   currency: string | null
+  /** why there is no quote (or it doesn't say what this is); null = still on its way */
+  noQuote: string | null
   cases: { bull: Point[]; bear: Point[]; skipped: string[] }
   forces: Force[]
   bank: boolean
@@ -29,11 +31,11 @@ export interface StockEndProps {
   ready: boolean
 }
 
-export function StockEnd({ symbol, name, type: said, currency, cases, forces, bank, ready }: StockEndProps) {
+export function StockEnd({ symbol, name, type: said, currency, noQuote, cases, forces, bank, ready }: StockEndProps) {
   const investors = useInvestors()
   const type = kindOf(said, name)
   const { positions, limits, looks } = useSpread(type === 'ETF' ? symbol : null)
-  const check = useMemo(() => checkLimits({ symbol, name, type, currency: currency ?? '', limits, positions, looks }), [symbol, name, type, currency, limits, positions, looks])
+  const check = useMemo(() => checkLimits({ symbol, name, type, currency: currency ?? '', noQuote, limits, positions, looks }), [symbol, name, type, currency, noQuote, limits, positions, looks])
   const view = useMemo(() => (type && type !== 'EQUITY' ? { why: 'a view is about one company, and this isn’t a company’s share' } : ready ? viewOf({ ...cases, forces, bank }) : 'loading'), [type, ready, cases, forces, bank])
   return (
     <>
