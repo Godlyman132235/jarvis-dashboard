@@ -150,6 +150,54 @@
    "placed": "2026-12-25T01:00:00Z",
    "removed": false,
    "removedAt": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk01",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "stress",
+    "symbol": "PORTFOLIO"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk02",
+   "ticker": "BHP.AX",
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "volatility",
+    "symbol": "BHP.AX"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk03",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "together",
+    "symbol": "PORTFOLIO"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
   }
  ],
  "bad": [
@@ -576,6 +624,69 @@
      "PORTFOLIO"
     ],
     "metric": "day"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk11",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "sharpe",
+    "symbol": "PORTFOLIO"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk12",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "together",
+    "symbol": "BHP.AX"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk13",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "var",
+    "symbol": "not a ticker"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk14",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "var"
    },
    "size": "m",
    "order": 1,

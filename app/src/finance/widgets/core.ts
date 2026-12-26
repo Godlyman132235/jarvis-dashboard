@@ -16,7 +16,7 @@
 // The same rules are in schemas/portfolio.widgets.schema.json; tests/fixtures/widgets.json is tried on both.
 import { stampAfter } from '../../chat/core'
 
-export const KINDS = ['note', 'research', 'line', 'columns', 'table', 'figure'] as const
+export const KINDS = ['note', 'research', 'line', 'columns', 'table', 'figure', 'risk'] as const
 export type Kind = (typeof KINDS)[number]
 export const SIZES = ['s', 'm', 'l'] as const
 export type Size = (typeof SIZES)[number]
@@ -25,6 +25,10 @@ export type WidgetRange = (typeof WIDGET_RANGES)[number]
 
 /** Stands for all his holdings together, in a "figure" widget. */
 export const PORTFOLIO = 'PORTFOLIO'
+/** The "risk" widgets (finance/risk.ts has the sums). `together` compares his holdings, so it is portfolio-only. */
+export const MEASURES = ['volatility', 'drawdown', 'var', 'stress', 'together'] as const
+export type Measure = (typeof MEASURES)[number]
+
 /** Instead of a list of tickers: whatever he holds at the time. */
 export const HOLDINGS = 'holdings'
 
@@ -70,6 +74,7 @@ export interface SettingsOf {
   columns: { symbols: string[] | typeof HOLDINGS; metric: Metric }
   table: { symbols: string[] | typeof HOLDINGS; metrics: Metric[] }
   figure: { symbol: string; metric: Metric }
+  risk: { measure: Measure; symbol: string }
 }
 export type By = 'app' | 'jarvis'
 
@@ -194,6 +199,14 @@ const SETTINGS: Record<Kind, { keys: string[]; check: (s: Record<string, unknown
       const bad = badMetric(s.metric)
       if (bad) return bad
       return s.symbol === PORTFOLIO && !PORTFOLIO_METRICS.includes(s.metric as Metric) ? `for the whole portfolio the figure must be one of ${PORTFOLIO_METRICS.join(', ')}` : null
+    },
+  },
+  risk: {
+    keys: ['measure', 'symbol'],
+    check: (s) => {
+      if (!MEASURES.includes(s.measure as Measure)) return `its measure must be one of ${MEASURES.join(', ')}`
+      if (!isTicker(s.symbol)) return 'it needs one ticker (symbol), or PORTFOLIO'
+      return s.measure === 'together' && s.symbol !== PORTFOLIO ? 'together compares his holdings, so its symbol must be PORTFOLIO' : null
     },
   },
 }

@@ -209,11 +209,12 @@ async function dividends(symbol) {
  * the adjusting was done. A day with no close stays out. Today's bar is left out until half an hour after the close
  * (ASX prices are ~20 min late): before that it is a live price.
  */
-export function normaliseHistory(raw, symbol, now = Date.now()) {
+export function normaliseHistory(raw, symbol, now = Date.now(), window = null) {
   const r = raw?.chart?.result?.[0]
   const closes = r?.indicators?.adjclose?.[0]?.adjclose
-  if (!r?.meta || !Array.isArray(r.timestamp) || !Array.isArray(closes)) throw new Upstream(`no daily price history for ${symbol}`, 404)
-  const m = r.meta
+  // inside a set of dates, nothing is an answer: the share wasn't listed then
+  if (!window && (!r?.meta || !Array.isArray(r.timestamp) || !Array.isArray(closes))) throw new Upstream(`no daily price history for ${symbol}`, 404)
+  const m = r?.meta ?? {}
   const local = new Intl.DateTimeFormat('en-CA', { timeZone: m.exchangeTimezoneName ?? 'UTC' })
   const day = (t) => local.format(new Date(t * 1000))
   const session = m.currentTradingPeriod?.regular
@@ -221,8 +222,8 @@ export function normaliseHistory(raw, symbol, now = Date.now()) {
   // a currency's next day starts before Yahoo moves the session on: that newer bar is a live price too
   const lastDay = session ? day(session.end) : '9999'
   const days = []
-  r.timestamp.forEach((t, i) => {
-    const c = closes[i]
+  ;(r?.timestamp ?? []).forEach((t, i) => {
+    const c = closes?.[i]
     if (typeof c === 'number' && c > 0 && t < live && day(t) <= lastDay) days.push([day(t), round(c, 6)])
   })
   return {
@@ -230,19 +231,37 @@ export function normaliseHistory(raw, symbol, now = Date.now()) {
     name: m.longName ?? m.shortName ?? null,
     currency: m.currency ?? null,
     days,
-    splits: Object.values(r.events?.splits ?? {})
+    splits: Object.values(r?.events?.splits ?? {})
       .filter((s) => typeof s?.date === 'number' && s.numerator > 0 && s.denominator > 0)
       .map((s) => ({ date: day(s.date), ratio: s.numerator / s.denominator })),
     source: 'Yahoo Finance daily closes, adjusted for dividends and splits',
     asOf: new Date(now).toISOString(),
+    // the dates asked for, so the app can tell these from the usual five years
+    ...(window ? { window } : {}),
   }
 }
 
-async function history(symbol) {
-  return cached(`history:${symbol}`, 3600, async () =>
-    normaliseHistory(await getJson(`${YAHOO}${encodeURIComponent(symbol)}?range=5y&interval=1d&events=div%2Csplit&includePrePost=false`), symbol),
-  )
+/** The last 5 years, or (for the crash tests) the closes between two days, from a few days before the first. */
+async function history(symbol, window) {
+  if (!window) {
+    return cached(`history:${symbol}`, 3600, async () =>
+      normaliseHistory(await getJson(`${YAHOO}${encodeURIComponent(symbol)}?range=5y&interval=1d&events=div%2Csplit&includePrePost=false`), symbol),
+    )
+  }
+  return cached(`history:${symbol}:${window.from}:${window.to}`, 6 * 3600, async () => {
+    const at = (day, plus) => Math.floor(Date.parse(day) / 1000) + plus * 86400
+    const res = await fetch(`${YAHOO}${encodeURIComponent(symbol)}?period1=${at(window.from, -10)}&period2=${at(window.to, 1)}&interval=1d&events=div%2Csplit&includePrePost=false`, { headers: { 'User-Agent': BROWSER_UA, Accept: 'application/json' } })
+    if (res.status === 404) throw new Upstream('not found', 404)
+    const body = await res.json().catch(() => null)
+    // Yahoo answers 400 for dates from before a share was listed
+    const early = res.status === 400 && /data doesn't exist/i.test(body?.chart?.error?.description ?? '')
+    if (!res.ok && !early) throw new Upstream(`upstream ${res.status}`)
+    return normaliseHistory(early ? null : body, symbol, Date.now(), window)
+  })
 }
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+const isDay = (d) => DAY.test(d) && !Number.isNaN(Date.parse(d))
 
 // ---------- private companies: SEC Form D (money raised without a stock-market listing) ----------
 // forms=D already returns D and D/A (amendments); "D,D/A" narrows it to amendments only (checked 10 Dec 2026)
@@ -295,9 +314,9 @@ async function fx(base, to, date) {
 }
 
 /** Daily rates from a start date to today: [{date, rate}], business days only (weekends carry Friday). */
-async function fxSeries(base, to, from) {
-  return cached(`fxs:${base}:${to}:${from}`, 3600, async () => {
-    const j = await getJson(`${FRANKFURTER}${from}..?base=${base}&symbols=${to}`, { ttl: 3600 })
+async function fxSeries(base, to, from, end = '') {
+  return cached(`fxs:${base}:${to}:${from}:${end}`, 3600, async () => {
+    const j = await getJson(`${FRANKFURTER}${from}..${end}?base=${base}&symbols=${to}`, { ttl: 3600 })
     const rates = Object.entries(j?.rates ?? {})
       .map(([date, r]) => ({ date, rate: r?.[to] }))
       .filter((x) => typeof x.rate === 'number' && x.rate > 0)
@@ -474,7 +493,11 @@ export async function handle(request) {
     if (path === '/history') {
       const s = p('s')
       if (!SYMBOL.test(s)) return json({ error: 'bad symbol' }, 400)
-      return json(await history(s), 200, 3600)
+      const [from, to] = [p('from'), p('to')]
+      // a crash test asks for set dates: at most 3 years of them
+      const dated = from || to
+      if (dated && !(isDay(from) && isDay(to) && from >= '1990-01-01' && to > from && Date.parse(to) - Date.parse(from) <= 1100 * 86400_000)) return json({ error: 'bad dates' }, 400)
+      return json(await history(s, dated ? { from, to } : null), 200, 3600)
     }
     if (path === '/search') {
       const q = p('q').trim()
@@ -494,8 +517,9 @@ export async function handle(request) {
       const base = p('base').toUpperCase()
       const to = p('to').toUpperCase()
       const from = p('from')
-      if (!/^[A-Z]{3}$/.test(base) || !/^[A-Z]{3}$/.test(to) || !/^\d{4}-\d{2}-\d{2}$/.test(from)) return json({ error: 'bad fx query' }, 400)
-      return json(await fxSeries(base, to, from), 200, 3600)
+      const end = p('end')
+      if (!/^[A-Z]{3}$/.test(base) || !/^[A-Z]{3}$/.test(to) || !DAY.test(from) || (end && !DAY.test(end))) return json({ error: 'bad fx query' }, 400)
+      return json(await fxSeries(base, to, from, end), 200, 3600)
     }
     if (path === '/map/live') {
       const layer = p('layer')
