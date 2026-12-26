@@ -1,9 +1,11 @@
 // Morning reads end to end (step J051): made-up emails, to-dos and news, a fake GitHub, Discord and KV. No live calls.
 import { describe, expect, it } from 'vitest'
 import type { MorningFile } from '../../jobs/morning-rules.mjs'
+import quotes from '../../jobs/quotes.json'
+import { findQuote, pageText } from '../../jobs/check-quotes.mjs'
 import { writeBrief } from '../../jobs/morning-write'
 import { buildBody, LIMITS } from '../../app/src/lib/discord'
-import { buildBrief, fitLines, morningMessage, morningTime, readBrief, readLatest, type Brief } from '../../app/src/lib/morning'
+import { buildBrief, fitLines, morningMessage, morningTime, QUOTE_KINDS, quoteFor, QUOTES_FROM, readBrief, readLatest, type Brief, type Quote } from '../../app/src/lib/morning'
 import type { Block } from '../../app/src/lib/schedule'
 import type { Todo } from '../../app/src/lib/todo'
 import type { Outlet, Story } from '../../app/src/news/core'
@@ -80,12 +82,14 @@ const both = () => ({ 'morning/brief.json': brief(), 'morning/latest.json': late
 const part = (b: Body, title: string) => b.embeds.find((e) => e.title === title)!.description
 
 describe('the message', () => {
-  it('has his day, emails, school site, world and markets, in that order', async () => {
+  it('has his day, emails, school site, world, markets and the quote, in that order', async () => {
     const s = setup(both())
     expect((await s.run(P(DAY, '07:45'))).sent).toBe(true)
     const m = s.posts[0]
     expect(m.content).toBe('☀️ Morning reads · Tuesday 29 December')
-    expect(m.embeds.map((e) => e.title)).toEqual(['Today', 'Emails', 'School classes site', 'World news', 'Markets'])
+    expect(m.embeds.map((e) => e.title)).toEqual(['Today', 'Emails', 'School classes site', 'World news', 'Markets', 'Quote of the day'])
+    const q = quoteFor(quotes, DAY)!
+    expect(part(m, 'Quote of the day')).toBe(`“${q.text}”\n— **${q.name}**, ${q.knownFor}\n[${q.source}](${q.url})`)
     expect(m.allowed_mentions).toEqual({ parse: [] })
     expect(part(m, 'Today')).toBe('10:00–11:00 Study\n**To-dos**\n• Return library book (overdue)\n• Maths revision (due 16:00)\n• Scholarship essay (important)')
     expect(part(m, 'Emails')).toBe(`**Gmail**\n• **Reply needed** · Ms Nguyen: Permission form for the excursion · [open](${GMAIL})\nNewsletters and ads: 14\nSchool email: not connected`)
@@ -287,5 +291,76 @@ describe('the news job writes the brief', () => {
     expect(validate('morning/latest.json', { ...latest(), notes: 'x' })).toMatch(/break its format/)
     expect(validate('morning/brief.json', { ...brief(), value: 5 })).toMatch(/break its format/)
     expect(readLatest(JSON.stringify(latest()), DAY).state).toBe('ok')
+  })
+})
+
+describe('quote of the day', () => {
+  const list = quotes as Quote[]
+  const dayAt = (n: number) => new Date(Date.parse(QUOTES_FROM) + n * 86400_000).toISOString().slice(0, 10)
+
+  it('every entry is complete, short, sourced, dated and safe to put in a message', () => {
+    expect(list.length).toBeGreaterThanOrEqual(120)
+    for (const q of list) {
+      expect(QUOTE_KINDS).toContain(q.kind)
+      for (const k of ['name', 'knownFor', 'text', 'source'] as const) expect(q[k].trim()).toBeTruthy()
+      expect(q.url).toMatch(/^https?:\/\/[^\s()]*[^\s]*$/)
+      expect(q.url).not.toMatch(/wikiquote|brainyquote|goodreads|quotefancy|azquotes/i)
+      expect(q.checked).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(q.text.length).toBeLessThan(200)
+      // shown exactly as saved: nothing Discord would read as formatting or a ping
+      expect(`${q.text}${q.name}${q.knownFor}${q.source}`).not.toMatch(/[*_~`|<>@[\]\n]/)
+    }
+    expect(new Set(list.map((q) => q.text.toLowerCase())).size).toBe(list.length)
+    for (const k of QUOTE_KINDS) expect(list.filter((q) => q.kind === k).length).toBe(list.length / 4)
+  })
+
+  it('the kinds take turns, nothing repeats until all are used, then the round starts again', () => {
+    const got = [...Array(list.length * 2)].map((_, n) => quoteFor(list, dayAt(n))!)
+    expect(new Set(got.slice(0, list.length).map((q) => q.text)).size).toBe(list.length)
+    expect(got.slice(list.length)).toEqual(got.slice(0, list.length))
+    got.forEach((q, n) => expect(q.kind).toBe(QUOTE_KINDS[n % 4]))
+    expect(quoteFor(list, dayAt(-1))).toEqual(got[list.length - 1])
+  })
+
+  it('an uneven list still uses every line once before repeating', () => {
+    const uneven = [...list.filter((q) => q.kind === 'athlete').slice(0, 3), list.find((q) => q.kind === 'leader')!]
+    expect(new Set(uneven.map((_, n) => quoteFor(uneven, dayAt(n))!.text)).size).toBe(4)
+  })
+
+  it('the same day gives the same quote, also when the send is tried again', async () => {
+    const s = setup(both(), [500])
+    expect(await s.day(DAY)).toEqual(['07:50'])
+    expect(s.posts.map((p) => part(p, 'Quote of the day'))).toEqual(Array(2).fill(part(s.posts[0], 'Quote of the day')))
+    expect(part(s.posts[0], 'Quote of the day')).toContain(quoteFor(list, DAY)!.text)
+  })
+
+  it('a missing or broken list still sends the message', () => {
+    for (const bad of [undefined, null, [], {}, 'x', [null], [{ kind: 'leader' }]]) {
+      const m = morningMessage({ now: P(DAY, '07:45'), brief: { state: 'ok', data: brief() }, latest: { state: 'ok', data: latest() }, quotes: bad })
+      expect(m.embeds!.map((e) => e.title)).toEqual(['Today', 'Emails', 'School classes site', 'World news', 'Markets'])
+    }
+  })
+
+  it('near the length limit the quote is left out, never the news', () => {
+    const m = morningMessage({ now: P(DAY, '07:45'), brief: { state: 'ok', data: brief() }, latest: { state: 'ok', data: latest() }, quotes })
+    const size = (e: NonNullable<typeof m.embeds>[number]) => e.title!.length + e.description!.length + (e.footer?.text.length ?? 0)
+    const others = m.embeds!.slice(0, -1).reduce((n, e) => n + size(e), 0)
+    // the news grows until the quote is one character too many
+    let extra = LIMITS.total - others - size(m.embeds![5]) + 1
+    for (const e of m.embeds!.slice(0, -1)) {
+      const add = Math.min(extra, LIMITS.description - e.description!.length)
+      e.description += 'x'.repeat(add)
+      extra -= add
+    }
+    const { body, dropped } = buildBody(m)
+    expect(dropped).toBe(1)
+    expect(body.embeds!.map((e) => e.title)).toEqual(['Today', 'Emails', 'School classes site', 'World news', 'Markets'])
+  })
+
+  it('the checker finds words only when they are on the page, whatever the spacing and quote marks', () => {
+    const page = pageText('<p>He said:&nbsp;\u201cDon\u2019t give   up,<br>ever.\u201d<sup>1</sup></p><script>Win now</script>')
+    expect(findQuote(page, "Don't give up, ever.")?.words).toBe('Don\u2019t give up, ever.')
+    expect(findQuote(page, "Don't ever give up.")).toBeNull()
+    expect(findQuote(page, 'Win now')).toBeNull()
   })
 })
