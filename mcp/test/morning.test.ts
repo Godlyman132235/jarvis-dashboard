@@ -190,7 +190,8 @@ describe('once a day, in Perth time, outside quiet hours', () => {
     const open = (d: string, hm: string) => morningTime(P(d, hm), [{ start: '2027-02-02', end: '2027-04-09' }]).open
     expect([open('2027-01-02', '07:45'), open('2027-01-02', '12:59'), open('2027-01-02', '13:00')]).toEqual([false, false, true])
     expect([open('2027-02-03', '07:44'), open('2027-02-03', '07:45'), open('2027-02-03', '08:19'), open('2027-02-03', '08:20'), open('2027-02-03', '15:04'), open('2027-02-03', '15:05'), open('2027-02-03', '16:00')]).toEqual([false, true, true, false, false, true, false])
-    expect(morningTime(P('2027-02-03', '08:10'), null)).toEqual({ open: true, lastCall: true })
+    expect(morningTime(P('2027-02-03', '07:54'), null)).toEqual({ open: true, lastCall: false })
+    expect(morningTime(P('2027-02-03', '07:55'), null)).toEqual({ open: true, lastCall: true })
   })
 
   it('Discord says no: tried again five minutes later, then never again that day', async () => {
@@ -229,7 +230,7 @@ describe('once a day, in Perth time, outside quiet hours', () => {
 describe('when something is missing, the rest still goes out', () => {
   const at = async (files: Record<string, unknown>) => {
     const s = setup(files)
-    expect(await s.day(DAY)).toEqual(['08:10']) // it waits 25 minutes for the late half
+    expect(await s.day(DAY)).toEqual(['07:55']) // it waits 10 minutes for the late half: on his phone by 8am
     return s.posts[0]
   }
   it('no emails file', async () => {
