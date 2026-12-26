@@ -178,12 +178,22 @@ const shortName = (m) => String(m.name ?? m.id).replace(/^[^:]+:\s*/, '').replac
 // ---------- one request to a model ----------
 
 class Failed extends Error {
-  constructor(why, resetAt = null) {
+  constructor(why, resetAt = null, detail = '') {
     super(why)
     this.why = why
     this.resetAt = resetAt
+    /** OpenRouter's own reason, short and safe to show: "404 No endpoints found…" */
+    this.detail = detail
   }
 }
+
+/** The reason OpenRouter gave, for the page: one line, no keys, no addresses. */
+export function safeDetail(status, message) {
+  const text = typeof message === 'string' ? message : ''
+  const clean = text.replace(/https?:\/\/\S+/gi, '').replace(/\b(?:sk|user|org|key)[-_][\w-]{6,}/gi, '…').replace(/[^\x20-\x7e…]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)
+  return [status, clean].filter(Boolean).join(' ')
+}
+const because = (detail) => (detail ? ` Reason given: ${detail}` : '')
 
 /** Ask one model once. Hands words on as they arrive; returns the tools it wants. Throws Failed. */
 async function askModel({ model, body, env, fetchImpl, signal, onWords }) {
@@ -216,7 +226,7 @@ async function askModel({ model, body, env, fetchImpl, signal, onWords }) {
         continue
       }
       alive()
-      if (chunk.error) throw new Failed('model')
+      if (chunk.error) throw new Failed('model', null, safeDetail(chunk.error.code, chunk.error.message))
       const choice = chunk.choices?.[0]
       const text = choice?.delta?.content
       if (typeof text === 'string' && text) {
@@ -233,13 +243,13 @@ async function askModel({ model, body, env, fetchImpl, signal, onWords }) {
       if (choice?.finish_reason) finished = true
     }
     // a stream that just stops, or says nothing, is not an answer
-    if (!finished) throw new Failed('model')
+    if (!finished) throw new Failed('model', null, 'the answer stopped halfway')
     const wanted = calls.filter((c) => c?.name).slice(0, 4).map((c, i) => ({ id: c.id || `call_${i}`, name: c.name.slice(0, 60), args: (c.args || '{}').slice(0, 4000) }))
-    if (!wanted.length && !words.trim()) throw new Failed('model')
+    if (!wanted.length && !words.trim()) throw new Failed('model', null, 'an empty answer')
     return wanted
   } catch (e) {
     if (e instanceof Failed) throw e
-    throw new Failed(signal.aborted ? 'gone' : 'model')
+    throw new Failed(signal.aborted ? 'gone' : 'model', null, quiet.signal.aborted ? 'no reply for 30 seconds' : 'the connection failed')
   } finally {
     clearTimeout(timer)
   }
@@ -247,9 +257,16 @@ async function askModel({ model, body, env, fetchImpl, signal, onWords }) {
 
 async function refusal(res) {
   const text = await res.text().catch(() => '')
+  let said = ''
+  try {
+    said = JSON.parse(text).error?.message
+  } catch {
+    /* not JSON: the number alone */
+  }
+  const detail = safeDetail(res.status, said)
   if (res.status === 401) return new Failed('key')
   if (res.status === 402) return new Failed('credit')
-  if (res.status === 404) return new Failed('nobody') // no provider fits the rules on the request
+  if (res.status === 404) return new Failed('nobody', null, detail) // no provider fits the rules on the request
   // these headers come only with OpenRouter's own limits, which count for every free model together
   const limit = Number(res.headers.get('x-ratelimit-limit'))
   if (res.status === 429 && (limit > 0 || /free-models-per/.test(text))) {
@@ -257,7 +274,7 @@ async function refusal(res) {
     const daily = /per-day/.test(text) || (!/per-min/.test(text) && limit > 20)
     return new Failed(daily ? 'day' : 'minute', reset)
   }
-  return new Failed('model')
+  return new Failed('model', null, detail)
 }
 
 /** The data lines of a server-sent event stream (comments such as ": OPENROUTER PROCESSING" are skipped). */
@@ -289,6 +306,7 @@ async function freeTurn(p, b, { env, fetchImpl, signal, send }) {
   // (capped: OpenRouter allows 20 free requests a minute)
   const tries = [...free.filter((m) => !notPrivate.has(m.id)).slice(0, 8).map((m) => [m, false]), ...(p.general ? free.slice(0, 4).map((m) => [m, true]) : [])]
   const last = p.steps.length >= MAX_STEPS
+  let reason = '' // from the best model that refused
   for (const [model, mayLearn] of tries) {
     let said = false
     try {
@@ -311,6 +329,7 @@ async function freeTurn(p, b, { env, fetchImpl, signal, send }) {
       throw new Failed('model')
     } catch (e) {
       const why = e instanceof Failed ? e.why : 'model'
+      if (e instanceof Failed && e.detail) reason ||= `${shortName(model)}: ${e.detail}`
       if (said) send({ t: 'again' }) // half an answer: the next model starts afresh
       if (why === 'gone') return
       if (why === 'nobody' && !mayLearn) notPrivate.add(model.id)
@@ -319,8 +338,8 @@ async function freeTurn(p, b, { env, fetchImpl, signal, send }) {
       if (why === 'day') return stop(why, `Free models are used up for today${e.resetAt ? `. They come back ${clock.format(new Date(e.resetAt))} Perth time` : ''}.`)
     }
   }
-  if (p.general) return stop('none', 'Free models are used up right now: none of them could answer.')
-  return stop('private', 'Free models are used up right now: no private one could answer. This may be about your own things, so it was not sent to a model that may learn from chats.')
+  if (p.general) return stop('none', `No free model could answer right now.${because(reason)}`)
+  return stop('private', `No free private model could answer right now. This may be about your own things, so it was not sent to a model that may learn from chats.${because(reason)}`)
 }
 
 async function paidTurn(p, b, { env, fetchImpl, signal, send }) {
@@ -352,7 +371,7 @@ async function paidTurn(p, b, { env, fetchImpl, signal, send }) {
     if (e.why === 'gone') return
     if (e.why === 'key') return fail(KEY_TEXT)
     if (e.why === 'credit') return fail('OpenRouter says the credit or the key’s limit is used up.')
-    fail('The paid answer didn’t come through. It was asked once and is not asked again by itself.')
+    fail(`The paid answer didn’t come through. It was asked once and is not asked again by itself.${because(e.detail)}`)
   }
 }
 

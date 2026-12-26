@@ -151,7 +151,7 @@ describe('money', () => {
     const d = await app()
     const { id, messages } = await d.ask('How is my portfolio?')
     expect(messages).toHaveLength(1)
-    expect(d.getChats().stopped[id]).toMatchObject({ message: expect.stringMatching(/^Free models are used up/), offer: { most: 0.0044 } })
+    expect(d.getChats().stopped[id]).toMatchObject({ message: expect.stringMatching(/^No free private model could answer/), offer: { most: 0.0044 } })
     await d.ask('How is my portfolio?', id) // asking again is free again
     expect(paid()).toBe(0)
     d.payForAnswer(id)
