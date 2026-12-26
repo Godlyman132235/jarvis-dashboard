@@ -9,6 +9,7 @@
 
 import SEC_TICKERS, { SEC_TICKERS_DATE } from './sec-tickers.js'
 import { parseForm4, readForm4, secUserAgent } from './form4.js'
+import { fundCountries } from './fundCountries.js'
 
 export { parseForm4 }
 
@@ -599,6 +600,14 @@ export async function handle(request) {
       const s = p('s')
       if (!SYMBOL.test(s)) return json({ error: 'bad symbol' }, 400)
       return json(await accounts(s), 200, 3600)
+    }
+    if (path === '/fund/countries') {
+      const s = p('s').toUpperCase()
+      if (!SYMBOL.test(s)) return json({ error: 'bad symbol' }, 400)
+      const key = `countries:${s}`
+      const r = await cached(key, 12 * 3600, () => fundCountries(s))
+      if (!r.sure) memo.delete(key) // a site was down: ask again next time
+      return r.found ? json(r.found, 200, 12 * 3600) : json({ error: r.why }, r.sure ? 404 : 502)
     }
     if (path === '/search') {
       const q = p('q').trim()

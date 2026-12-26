@@ -2,13 +2,14 @@
 import { asOfLabel } from '../../lib/market'
 import type { LimitCheck } from '../limits'
 import { Box, Head, NoData } from '../ui'
+import { PickCountry } from './PickCountry'
 import { HEADLINES, type View } from './view'
 
 const when = (iso: string) => (iso.length > 10 ? asOfLabel(iso) : new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }))
 const TONE = { positive: 'text-up', negative: 'text-down', none: 'text-ink' }
 const facts = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`
 
-export function ViewBox({ view, limits }: { view: View | 'loading'; limits: LimitCheck }) {
+export function ViewBox({ view, limits, symbol, picked }: { view: View | 'loading'; limits: LimitCheck; symbol: string; /** the country he picked for it */ picked: string | null }) {
   const over = limits.checks?.filter((c) => c.over) ?? []
   return (
     <Box label="The view">
@@ -20,11 +21,12 @@ export function ViewBox({ view, limits }: { view: View | 'loading'; limits: Limi
             <ul className="m-0 flex flex-col gap-0.5 p-0 text-[12.5px]">
               {limits.checks.map((c) => (
                 <li key={c.label} className="list-none">
-                  {c.label}: <span className="num">{c.pct.toFixed(1)}%</span> of what you hold, {c.over ? <strong className="text-warn">over your limit of <span className="num">{c.limit}%</span></strong> : <>within your limit of <span className="num">{c.limit}%</span></>}
+                  {c.label}: <span className="num">{c.pct.toFixed(1)}%</span> of what you hold, {c.over ? <strong className="text-warn">over your limit of <span className="num">{c.limit}%</span></strong> : <>within your limit of <span className="num">{c.limit}%</span></>}{c.aim ? <span className="text-faint"> (aim <span className="num">{c.aim}%</span>)</span> : null}
                 </li>
               ))}
             </ul>
             {limits.notes.length > 0 && <p className="m-0 mt-1 text-[11px] text-faint">{limits.notes.join(' ')}</p>}
+            {limits.pick && <div className="mt-2"><PickCountry ticker={symbol} value={picked} /></div>}
           </>
         )}
       </div>
@@ -53,7 +55,7 @@ export function ViewBox({ view, limits }: { view: View | 'loading'; limits: Limi
                 </p>
               </div>
             </div>
-            {over.length > 0 && <p className="m-0 mt-3 text-[12.5px] text-warn">You are already past {over.length > 1 ? 'both of your own limits' : 'your own limit'}. That stands whatever the lean says.</p>}
+            {over.length > 0 && <p className="m-0 mt-3 text-[12.5px] text-warn">You are already past {over.length > 1 ? `${over.length} of your own limits` : 'your own limit'}. That stands whatever the lean says.</p>}
           </>
         )}
       </div>

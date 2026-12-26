@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "portfolio.limits",
-  "title": "portfolio/limits.json: his own limits, in % of everything he holds; null = not set (J10)",
+  "title": "portfolio/limits.json: his own limits and aims, in % of everything he holds; null or missing = not set (J10, J101)",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -26,7 +26,68 @@
       ],
       "exclusiveMinimum": 0,
       "maximum": 100,
-      "description": "the most in all US-listed shares together, funds not counted"
+      "description": "the most in the US: ETFs that invest there plus single US-listed shares"
+    },
+    "usAim": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0,
+      "maximum": 100,
+      "description": "what he aims for in the US"
+    },
+    "other": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0,
+      "maximum": 100,
+      "description": "the most in any other single country"
+    },
+    "funds": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0,
+      "maximum": 100,
+      "description": "what he aims for in all mutual funds together"
+    },
+    "etfs": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0,
+      "maximum": 100,
+      "description": "what he aims for in all ETFs together"
+    },
+    "countries": {
+      "type": "object",
+      "description": "ticker -> the country he picked for a holding no free source places; MANY = no single country, null = taken back. Joined ticker by ticker",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "country",
+          "updated"
+        ],
+        "properties": {
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^([A-Z]{2}|MANY)$"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
     },
     "updated": {
       "type": "string",

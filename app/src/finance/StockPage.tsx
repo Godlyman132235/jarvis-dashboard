@@ -454,7 +454,7 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
 
       {/* both cases, then what big investors think, then his limits and the view: last on purpose (00-core B1.1) */}
       <BullBearBox symbol={symbol} name={quote?.name ?? ov?.name ?? null} bull={cases.bull} bear={cases.bear} skipped={cases.skipped} forces={forces} />
-      {FEATURES.view && <StockEnd symbol={symbol} name={quote?.name ?? null} type={quote?.type ?? null} cases={cases} forces={forces} bank={bank} ready={settled} />}
+      {FEATURES.view && <StockEnd symbol={symbol} name={quote?.name ?? null} type={quote?.type ?? null} currency={quote?.currency ?? null} noQuote={quote ? 'it doesn’t say if this is a share or a fund' : error} cases={cases} forces={forces} bank={bank} ready={settled} />}
     </div>
   )
 }

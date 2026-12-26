@@ -5,7 +5,8 @@ import { afterAll, expect, it, vi } from 'vitest'
 
 const VIEW_TEXT = [
   'Leans positive', 'Leans negative', 'No clear lean either way', 'What would change its mind', 'What big investors think', 'Your limits', 'Your limits, checked first',
-  'Checked before the view', 'the view at the end', 'The most in one company', 'research/investors.json',
+  'checked before the view', 'the view at the end', 'The most in one company', 'research/investors.json',
+  'Countries and your limits', 'The most in any other country', 'Pick its country', '/api/fund/countries',
 ]
 /** Every sentence written in the view's own files (and limits.ts), so new wording is covered without adding it above. */
 const sources = import.meta.glob<string>(['./*.ts', './*.tsx', '../limits.ts', '!./*.test.*'], { query: '?raw', import: 'default', eager: true })

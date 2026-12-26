@@ -304,7 +304,7 @@ async function syncWidgets(): Promise<void> {
   if (file) setState((s) => ({ widgets: keep(s.widgets, mergeFile(s.widgets, file)) }), false)
 }
 
-// ---------- his own limits: whole file, newest wins (finance/limits.ts) ----------
+// ---------- his own limits: the numbers newest wins, his country picks fund by fund (finance/limits.ts) ----------
 
 async function syncLimits(): Promise<void> {
   const file = await syncFile<Limits>('portfolio/limits.json', (r) => mergeLimits(getState().limits, sound('portfolio/limits.json', r, limitsOk)))
