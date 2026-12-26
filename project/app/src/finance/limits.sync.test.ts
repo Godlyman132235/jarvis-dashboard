@@ -49,6 +49,20 @@ it('limits set on one device show on another; nothing is written before he sets 
   await phone.syncNow()
   expect(phone.getState().limits).toMatchObject({ company: 15, us: 30 })
 })
+it('aims and a picked country travel too, and an older file is read and not rewritten', async () => {
+  const old = '{"company":15,"us":30,"updated":"2026-12-26T00:00:00Z"}'
+  repo.set(PATH, old)
+  const mac = await device()
+  await mac.syncNow()
+  expect(mac.getState().limits).toEqual(JSON.parse(old))
+  expect(repo.get(PATH)).toBe(old)
+  mac.setCountry('abc.ax', 'JP')
+  mac.setLimits({ other: 12, usAim: 25 })
+  await mac.syncNow()
+  const phone = await device()
+  await phone.syncNow()
+  expect(phone.getState().limits).toMatchObject({ company: 15, us: 30, usAim: 25, other: 12, countries: { 'ABC.AX': { country: 'JP' } } })
+})
 it('a file it can’t read is left as it is', async () => {
   repo.set(PATH, '{"company":"lots"}')
   const mac = await device()
