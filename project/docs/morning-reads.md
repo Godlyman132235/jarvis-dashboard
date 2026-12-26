@@ -1,6 +1,6 @@
 # Morning reads: setting it up
 
-One Discord message each morning, in this order: your day and to-dos, important emails (Gmail and school), the school
+One Discord message each morning, in this order: your day and to-dos, important emails (Gmail), the school
 classes site, the biggest world stories, then the biggest market stories with your own stocks first.
 
 **When it comes:** 7:45am, when your sleep time ends, because Jarvis never pings you in quiet hours. On Saturdays that is
@@ -36,9 +36,8 @@ The next morning you already get your day and the news. The emails part says "No
    that is allowed. It applies to all your Claude chats, so Claude can't send Gmail for you anywhere until you change it back.
 4. **Reconnect:** if it is in the list and says connected, there is nothing to do. If not, connect it with your
    school sign-in.
-5. **School Outlook:** find **Microsoft 365** → **Connect** → sign in with your school account. If it says an
-   **administrator must approve**, your school blocks it. Stop there: the message will say "School email: not connected"
-   and everything else still works. If it does connect, block its write tools as in 3.
+
+School email is left out for good (26 Dec 2026): the school would have to approve it.
 
 ## 3. The routine (about 5 minutes)
 
@@ -50,9 +49,9 @@ The next morning you already get your day and the news. The emails part says "No
 5. **Repository**: add **jarvis-data** and **jarvis-dashboard**. (Not there? Open **Advanced settings**.)
 6. **Cloud environment**: click it → **New environment** → name `No web` → **Network access** → **None** → add it, and
    pick it. This keeps it off the web; your connected accounts and GitHub still work.
-7. **Advanced settings** → **Connectors**: keep only **Gmail**, **Microsoft 365** and **Reconnect**. Remove the rest.
+7. **Advanced settings** → **Connectors**: keep only **Gmail** and **Reconnect**. Remove the rest.
 8. Click **Create**, then **Run now** to try it.
-   You should see it end with one line, such as `Gmail ok 3, school email not connected, Reconnect ok 2`.
+   You should see it end with one line, such as `Gmail ok 3, Reconnect ok 2`.
 
 Keep it separate from the two news routines: they open web pages, and this one must not.
 
