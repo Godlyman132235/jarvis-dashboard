@@ -3,8 +3,9 @@
 // (api/_lib/proxy.js), so Jarvis and the app always agree. Research only, never advice.
 import { handle } from '../../api/_lib/proxy.js'
 import { todayPerth } from '../../app/src/lib/dates'
-import { asOfLabel, compact, currencyOf, exchangeOf, lotResult, money, pct, totals, type Lot, type Quote } from '../../app/src/lib/market'
+import { asOfLabel, compact, currencyOf, exchangeOf, lotResult, money, pct, price, totals, type FxDay, type Lot, type Quote } from '../../app/src/lib/market'
 import { stats, type Company } from '../../app/src/finance/fundamentals'
+import { mainCurrency, RUNS, SEED, whatIfs, type HistoryAnswer, type Way } from '../../app/src/finance/maths'
 import { RESEARCH } from '../../app/src/finance/research'
 import { INDUSTRIES, watchId, type WatchItem } from '../../app/src/lib/watchlist'
 import { newId } from '../../app/src/lib/todo'
@@ -85,6 +86,32 @@ export class Finance {
       `Latest filings: ${co.filings.filter((f) => f.form !== '4').slice(0, 3).map((f) => `${f.form} ${f.date}`).join(', ') || 'none'}`,
     )
     return [...out, FOOT].join('\n')
+  }
+
+  /** The stock page's what-if fan in words: the same sums and settings (app/src/finance/maths.ts), so the figures match. */
+  async getWhatIfs(i: { ticker: string; way?: Way; years?: number; aud?: boolean }): Promise<string> {
+    const t = norm(i.ticker)
+    if (!TICKER.test(t)) throw new DataError(`Not a ticker: ${i.ticker}.`)
+    const { way = 'smooth', years = 1 } = i
+    const h = await this.api<HistoryAnswer>(`/api/history?s=${encodeURIComponent(t)}`)
+    const own = h.currency ? mainCurrency(h.currency).code : null
+    let fx: { rates: FxDay[]; source: string } | null = null
+    if (i.aud && own && own !== 'AUD' && h.days.length) {
+      const from = new Date(Date.parse(h.days[0][0]) - 7 * 86_400_000).toISOString().slice(0, 10)
+      fx = await this.api<{ rates: FxDay[]; source: string }>(`/api/fxseries?base=${own}&to=AUD&from=${from}`)
+    }
+    const r = whatIfs(h, { way, years, fx: fx?.rates })
+    if ('why' in r) return [`${t}: [NO DATA: ${r.why}]`, FOOT].join('\n')
+    const end = r.bands.map((b) => `${price(b.at(-1)!, r.currency)} (${pct((b.at(-1)! / r.start.price - 1) * 100, 0)})`)
+    const past = way === 'smooth' ? 'random daily steps with the growth and swings of its real past' : 'random 21-day stretches of its real past, crashes included'
+    const ccy = own === 'AUD' ? '' : fx ? ' In A$, past currency moves included.' : ` In ${r.currency}, moves against the A$ not included.`
+    return [
+      `${t}: ${RUNS.toLocaleString('en-AU')} what-ifs over ${years} year${years === 1 ? '' : 's'}, a range and NOT a forecast. Start ${price(r.start.price, r.currency)}, close of ${r.start.date}.`,
+      `1 in 20 ended below ${end[0]}, 1 in 4 below ${end[1]}, the middle one ${end[2]}, 1 in 4 above ${end[3]}, 1 in 20 above ${end[4]}. ${Math.round(r.below * 100)} in 100 ended below the start.`,
+      `Assumes ${past}: ${pct(r.growth * 100, 0)} a year, swings ±${Math.round(r.swings * 100)}% a year, ${r.from} to ${r.start.date} (${r.moves} daily moves). If that past was unusually good or bad, so is this. Dividends count as put back in; no fees or tax.${ccy}${r.pauses ? ` Trading stopped for over 10 days ${r.pauses} time(s).` : ''} Seed ${SEED}.`,
+      `Source: ${h.source}${fx ? `; ${fx.source}` : ''}, fetched ${asOfLabel(h.asOf, this.now())}.`,
+      FOOT,
+    ].join('\n')
   }
 
   async watchTicker(i: { ticker?: string; name?: string; industry: string; tier: 'major' | 'emerging'; source: string; note?: string }): Promise<string> {

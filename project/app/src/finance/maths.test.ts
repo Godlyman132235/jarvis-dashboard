@@ -46,7 +46,8 @@ describe('Monte Carlo, smooth', () => {
     const { at, bands } = simulate(moves, { way: 'smooth', days: 252 })
     at.forEach((d, k) => LEVELS.forEach((_, i) => {
       const exact = m * d + Z[i] * s * Math.sqrt(d)
-      expect(Math.abs(Math.log(bands[i][k]) - exact)).toBeLessThan(0.04 * s * Math.sqrt(d) + 1e-12)
+      // luck alone places the outer bands of 10,000 runs to about 0.02 spreads; 0.08 is four times that
+      expect(Math.abs(Math.log(bands[i][k]) - exact)).toBeLessThan(0.08 * s * Math.sqrt(d) + 1e-12)
     }))
   })
   it('the share ending below the start matches the formula', () => {
