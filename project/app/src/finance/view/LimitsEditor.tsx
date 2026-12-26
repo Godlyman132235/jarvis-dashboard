@@ -4,7 +4,7 @@ import { useState, type ComponentType, type ReactNode } from 'react'
 import { setLimits, useStore } from '../../lib/store'
 import { toast } from '../../ui/Toast'
 import { displayTicker } from '../../lib/market'
-import { countryName, placeOf } from '../limits'
+import { countryName, dayLabel, placeOf } from '../limits'
 import { PickCountry } from './PickCountry'
 import { useSpread } from './useSpread'
 
@@ -52,8 +52,8 @@ function Holdings() {
           const listed = p.type === 'EQUITY' && placeOf(p, { ...limits, countries: {} }, undefined)
           return (
             <li key={p.ticker} className="flex list-none flex-wrap items-center gap-x-2.5 gap-y-1">
-              <span className="font-medium text-ink">{displayTicker(p.ticker)}</span>
-              {known ? <span>{place.parts.slice(0, 3).map((c) => `${countryName(c.code)} ${c.pct.toFixed(1)}%`).join(', ')}{place.parts.length > 3 && ` and ${place.parts.length - 3} more`} <span className="text-faint">({known.source}, {known.date})</span></span>
+              <span className="w-14 font-medium text-ink">{displayTicker(p.ticker)}</span>
+              {known ? <span>{place.parts.slice(0, 3).map((c) => `${countryName(c.code)} ${c.pct.toFixed(1)}%`).join(', ')}{place.parts.length > 3 && ` and ${place.parts.length - 3} more`} <span className="text-faint">({known.source}, {dayLabel(known.date)})</span></span>
                 : 'loading' in place && place.loading ? <span className="text-faint">checking…</span>
                 : <>{'unknown' in place && <span>country not known</span>}<PickCountry ticker={p.ticker} value={limits.countries?.[p.ticker]?.country ?? null} listed={listed && 'parts' in listed ? listed.parts[0].code : null} /></>}
             </li>

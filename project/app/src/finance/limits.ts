@@ -78,6 +78,8 @@ export const kindOf = (type: string | null, name: string | null) => (type === 'E
 
 const names = new Intl.DisplayNames('en', { type: 'region', style: 'short' })
 export const countryName = (code: string) => (code === 'US' ? 'United States' : code === 'GB' ? 'United Kingdom' : names.of(code) ?? code)
+/** "2026-12-24" → "24 Dec 2026" */
+export const dayLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 const share = (p: { type: string | null }) => p.type === 'EQUITY'
 
 export type Place =
@@ -222,7 +224,7 @@ export function checkLimits(o: { symbol: string; name: string | null; type: stri
     else notes.push(`No limit set for ${l.code === 'US' ? 'the United States' : l.name}.`)
   }
   if (lines.length > shown.length) notes.push(`It covers ${lines.length} countries: its ${shown.length} that matter most here are shown.`)
-  if (place.split) notes.push(`Countries: ${place.split.source}, ${place.split.date}.`)
+  if (place.split) notes.push(`Countries: ${place.split.source}, ${dayLabel(place.split.date)}.`)
   if (place.from === 'picked') notes.push('You picked this country.')
   if (spread.unknown.length) notes.push(`Not in any line yet, country not known: ${spread.unknown.map((u) => u.ticker).join(', ')}.`)
   return { checks, notes, pick: place.from === 'picked' }

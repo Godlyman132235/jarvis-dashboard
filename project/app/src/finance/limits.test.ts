@@ -106,7 +106,7 @@ describe('a fund’s own page', () => {
   it('shows its country’s line, not the one-company one', () => {
     const r = page('IVV.AX', { 'IVV.AX': split([['US', 99.8]], 0.2) }, [etf('IVV.AX', 100)])
     expect(r.checks).toEqual([{ label: 'United States, ETFs and shares together', pct: 99.8, limit: 30, aim: 25, over: true }])
-    expect(r.notes!.join(' ')).toContain('Countries: Fund company, 2026-12-24.')
+    expect(r.notes!.join(' ')).toContain('Countries: Fund company, 24 Dec 2026.')
   })
   it('a fund over many countries: the biggest three, and any that is over', () => {
     const looks = { 'WRLD.AX': split([['US', 40], ['JP', 20], ['GB', 15], ['FR', 13], ['DE', 12]]), 'FRA.AX': split([['FR', 100]]) }

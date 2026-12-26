@@ -1,11 +1,10 @@
 // Portfolio page, his copy only: how much of everything he has invested is in each country, beside the most he set.
 import { displayTicker } from '../../lib/market'
-import type { Limits, Spread } from '../limits'
+import { dayLabel, type Limits, type Spread } from '../limits'
 import { Box, Head, NoData } from '../ui'
 import { PickCountry } from './PickCountry'
 import { useSpread } from './useSpread'
 
-const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 const P = ({ x }: { x: number }) => <span className="num text-ink">{x.toFixed(1)}%</span>
 const and = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`)
 
@@ -94,7 +93,7 @@ export function CountryLimitsView({ spread, limits, waiting, onEdit }: { spread:
           )}
           <p className="m-0 border-t border-rule pt-2 text-[11px] leading-relaxed text-faint">
             An ETF counts where it invests, not where it is listed. A single share counts where it is listed, unless you say otherwise in Settings. Mutual funds aren’t in a country’s line.
-            {s.sources.length > 0 && <> Country figures: {s.sources.map(({ ticker, split }, i) => <span key={ticker}>{i > 0 && ', '}{displayTicker(ticker)} <a className="text-mute underline hover:text-ink" href={split.url} target="_blank" rel="noreferrer">{split.source}</a> {day(split.date)}</span>)}.</>}
+            {s.sources.length > 0 && <> Country figures: {s.sources.map(({ ticker, split }, i) => <span key={ticker}>{i > 0 && ', '}{displayTicker(ticker)} <a className="text-mute underline hover:text-ink" href={split.url} target="_blank" rel="noreferrer">{split.source}</a> {dayLabel(split.date)}</span>)}.</>}
           </p>
         </div>
       )}

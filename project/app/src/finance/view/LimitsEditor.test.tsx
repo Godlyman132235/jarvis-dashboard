@@ -29,7 +29,7 @@ it('lists where each holding counts, and asks only about what no source knows', 
   h.limits = { ...NO_LIMITS, us: 30, usAim: 35, funds: 40, etfs: 70 }
   h.spread = { positions: [pos('IVV.AX', 'ETF'), pos('X.AX', 'ETF'), pos('BHP.AX', 'EQUITY'), pos('M', 'MUTUALFUND')], looks: { 'IVV.AX': { split: { countries: [{ code: 'US', pct: 99.8 }], rest: 0.2, date: '2026-12-24', source: 'Fund company', url: '' } }, 'X.AX': { why: 'no figures' } } }
   const html = renderToStaticMarkup(<LimitsEditor Group={Group} />)
-  expect(html).toMatch(/United States 99\.8%.*Fund company, 2026-12-24/)
+  expect(html).toMatch(/United States 99\.8%.*Fund company, 24 Dec 2026/)
   expect(html).not.toContain('Country IVV.AX invests in')
   expect(html).toContain('country not known')
   expect(html).toContain('Country X.AX invests in')
