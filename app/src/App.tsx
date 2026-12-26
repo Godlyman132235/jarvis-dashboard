@@ -39,6 +39,7 @@ import { riseGroup } from './ui/motion'
 import { ToastHost } from './ui/Toast'
 import { useMorphId, useReducedMotionSafe } from './ui/motion'
 import { AskJarvis } from './ask/AskJarvis'
+import { startDoor } from './chat/mac'
 import { FEATURES, HEADER_NAME } from './edition'
 import { Core } from './ui/Core'
 
@@ -197,7 +198,7 @@ export default function App() {
     document.documentElement.dataset.glow = glow
   }, [glow])
   useEffect(() => startSync(), [])
-  // Chats: the online AI answers on the website (phone or browser). The Mac app gets the AI Assistant in step J04.
+  // Chats: the online AI answers on the website (phone or browser), the AI Assistant in the Mac app (below).
   useEffect(() => {
     if (!FEATURES.chat || apiBase()) return
     connectBrain((file, help) => import('./chat/phone').then((m) => m.phoneBrain(file, help)))
@@ -205,6 +206,8 @@ export default function App() {
   }, [])
   // Discord reminders and the routine are Sahaj's only (edition.ts)
   useEffect(() => (FEATURES.discord ? startReminderSync() : undefined), [])
+  // the Mac app: is the AI Assistant there to answer chats?
+  useEffect(() => (FEATURES.chat ? startDoor() : undefined), [])
   useEffect(() => { if (FEATURES.routine) topUpRoutine(todayPerth()) }, [])
   useEffect(() => {
     sessionStorage.setItem('jarvis.seen', '1')

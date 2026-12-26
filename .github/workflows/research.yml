@@ -1,9 +1,11 @@
 # Research job once a day, 06:37 Perth (Step 6, stock pages). Plain code: Alpha Vantage free tier
 # (1 earnings-calendar call + at most 15 company overviews; the news job uses up to 6 of the ~25 a day)
-# → research/stocks.json in jarvis-data. No model runs here.
+# → research/stocks.json in jarvis-data, then what big investors hold and said → research/investors.json
+# (J10; once a day is Sahaj's OK, 26 Dec 2026). No model runs here.
 # Secrets (repo Settings → Secrets and variables → Actions):
 #   JARVIS_GITHUB_TOKEN    fine-grained token, Contents read/write on jarvis-data only (required)
 #   ALPHAVANTAGE_API_KEY   free key (without it the job fetches nothing and the page says "no data")
+#   SEC_CONTACT            contact email the SEC asks for (without it investor holdings are not read)
 name: research
 on:
   schedule:
@@ -17,7 +19,7 @@ concurrency:
 jobs:
   research:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20 # a new quarter of investor holdings is about 200 MB
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,3 +30,8 @@ jobs:
         env:
           JARVIS_GITHUB_TOKEN: ${{ secrets.JARVIS_GITHUB_TOKEN }}
           ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+      - run: npm run investors
+        if: ${{ !cancelled() }}
+        env:
+          JARVIS_GITHUB_TOKEN: ${{ secrets.JARVIS_GITHUB_TOKEN }}
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}

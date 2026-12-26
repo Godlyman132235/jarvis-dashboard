@@ -15,6 +15,7 @@ import type { Term } from './quiet'
 import { chatOk, chatPath, indexOk, mergeChat, mergeIndex, type ChatFile, type ChatIndex } from '../chat/core'
 import { adoptChat, adoptIndex, getChats, sendable, unsavedChats } from '../chat/store'
 import { FEATURES, IS_JARVIS } from '../edition'
+import { limitsOk, mergeLimits, type Limits } from '../finance/limits'
 import { fileOk, mergeFile, type WidgetFile } from '../finance/widgets/core'
 
 const EPOCH = new Date(0).toISOString()
@@ -185,6 +186,15 @@ export async function writeWhole<T>(path: string, next: (current: T | null) => T
   }
 }
 
+/** Save a new text file (a card). A file that is already there is left as it is. */
+export async function createText(path: string, text: string): Promise<void> {
+  if (!getToken()) throw new Error('Sync is off, so there is nowhere to save it. Turn it on in Settings → Sync.')
+  const res = await gh(path, { method: 'PUT', body: JSON.stringify({ message: `app: add ${path}`, content: b64encode(text) }) })
+  if (res.ok) return
+  if ((res.status === 409 || res.status === 422) && (await readText(path)) !== null) return
+  throw new Error(`Couldn't save ${path} (GitHub ${res.status}).`)
+}
+
 /** Read, merge, write back if changed. Retries once on a write race. */
 async function syncFile<T>(path: string, merge: (remote: T | null) => T): Promise<T>
 async function syncFile<T>(path: string, merge: (remote: T | null) => T | null): Promise<T | null>
@@ -294,6 +304,13 @@ async function syncWidgets(): Promise<void> {
   if (file) setState((s) => ({ widgets: keep(s.widgets, mergeFile(s.widgets, file)) }), false)
 }
 
+// ---------- his own limits: whole file, newest wins (finance/limits.ts) ----------
+
+async function syncLimits(): Promise<void> {
+  const file = await syncFile<Limits>('portfolio/limits.json', (r) => mergeLimits(getState().limits, sound('portfolio/limits.json', r, limitsOk)))
+  if (file) setState((s) => ({ limits: keep(s.limits, mergeLimits(s.limits, file) ?? s.limits) }), false)
+}
+
 // ---------- the sync loop ----------
 
 /** The old value when the new one has the same content (same JSON), else the new one. */
@@ -387,6 +404,7 @@ export function syncNow(): Promise<void> {
       // (and a widgets problem never holds back the asks and chats: it is reported after them)
       let widgetsFailed: unknown = null
       if (FEATURES.pinned) await syncWidgets().catch((e: unknown) => (widgetsFailed = e))
+      if (FEATURES.view) await syncLimits().catch((e: unknown) => (widgetsFailed ??= e))
       if (FEATURES.ask) await syncRequests()
       if (FEATURES.chat) await syncChats()
       if (widgetsFailed) throw widgetsFailed

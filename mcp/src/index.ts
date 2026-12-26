@@ -7,7 +7,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import * as z from 'zod/v4'
 import { DataClient, DataError, readToken } from './github'
 import { Jarvis } from './jarvis'
-import { METRIC_IDS } from '../../app/src/finance/widgets/core'
+import { KINDS, MAX_RIVALS, MEASURES, METRIC_IDS, VALUE_INPUT_IDS, VALUE_INPUTS, VALUES, type ValueInput } from '../../app/src/finance/widgets/core'
 import { getCompanyFigures, getNews, getPortfolio, getResearch, getTrades } from './reading'
 
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
@@ -523,16 +523,27 @@ export function createServer(jarvis: Jarvis): McpServer {
   )
 
   // ---------- pinned widgets (J06): settings only, drawn by the app from live data ----------
+  const VALUE_HELP: Partial<Record<ValueInput, string>> = {
+    discount: 'discount rate %, 9 if left out (11 for a growing or mid-sized company, 13 for a small or risky one)',
+    terminal: 'growth % for ever after the forecast, 2.5 if left out',
+    growth: 'middle growth %, past sales growth kept between 0 and 10 if left out',
+    spread: 'low and high are this many points either side of the middle, 3 if left out',
+    years: 'years of forecast, 5 if left out (10 for assumes)',
+    freeCashFlow: 'his own yearly free cash flow, in millions of the currency the company reports in, instead of the 3-year average',
+  }
   const widgetSettings = {
     size: z.enum(['s', 'm', 'l']).optional().describe('s = small, m = half the page, l = full width. He can resize by hand'),
     text: z.string().max(8000).optional().describe('note, research: the words, Markdown (headings, lists, tables)'),
     sources: z.array(z.object({ name: z.string().max(200), url: z.string().max(2000), accessed: z.string().describe('YYYY-MM-DD') })).max(20).optional().describe('research: required'),
     symbols: z.union([z.array(z.string().max(12)).max(12), z.string().max(150)]).optional().describe('line: 1 to 5 tickers. columns, table: up to 12 tickers, or "holdings" for whatever he holds'),
-    symbol: z.string().max(12).optional().describe('figure: one ticker, or PORTFOLIO for all his holdings (day, gain or value only)'),
+    symbol: z.string().max(12).optional().describe('figure: one ticker, or PORTFOLIO for all his holdings (day, gain or value only). risk: one ticker or PORTFOLIO (the default on the Portfolio page); together needs PORTFOLIO. value: one ticker'),
     range: z.enum(['1D', '5D', '1M', '6M', '1Y', '5Y']).optional().describe('line; 1Y if left out'),
     show: z.enum(['percent', 'price']).optional().describe('line: percent change (default), or price for a single ticker'),
     metric: z.enum(METRIC_IDS as [string, ...string[]]).optional().describe('columns, figure: which live figure'),
     metrics: z.array(z.enum(METRIC_IDS as [string, ...string[]])).max(8).optional().describe('table: its columns'),
+    measure: z.enum([...MEASURES, ...VALUES]).optional().describe('risk: volatility (how much it swings), drawdown (worst fall from a peak, 5 years), var (a bad day: 1 in 20 was worse), stress (replayed through the 2008, 2020 and 2022 crashes), together (which holdings move together). value: cashflow (DCF: low, middle, high and a what-if grid), assumes (the growth today\'s price needs), margin (margin of safety), multiples (P/E, EV/EBITDA, price/book, price/sales against its own past and rivals). A bank or a company burning cash gets multiples, not the others'),
+    rivals: z.array(z.string().max(12)).max(MAX_RIVALS).nullable().optional().describe('value, multiples: 3 or 4 real rivals of similar size in the same industry'),
+    ...(Object.fromEntries(VALUE_INPUT_IDS.map((k) => [k, z.number().nullable().optional().describe(`value: ${VALUE_HELP[k] ?? `his own ${VALUE_INPUTS[k].label.toLowerCase()} instead of the live one`}. null = back to the usual`)])) as Record<ValueInput, z.ZodOptional<z.ZodNullable<z.ZodNumber>>>),
   }
   const widgetRef = z.string().min(1).max(100).describe('its id (best) or title')
 
@@ -552,8 +563,8 @@ export function createServer(jarvis: Jarvis): McpServer {
     {
       title: 'Pin a widget',
       description:
-        'Pin a widget in the app when Sahaj asks to pin, keep or show something there. Without ticker it goes on the Portfolio page; with ticker, on that stock\'s page. Kinds: note (text), research (text + sources), line (symbols, range, show), columns (symbols, metric), table (symbols, metrics), figure (symbol, metric). You choose tickers and figures only; the app fills in live numbers, so never type current prices into a note, and never his dollar amounts or share counts. Research text gives both sides and its sources, never buy/sell/hold advice. It stays until he removes it.',
-      inputSchema: z.object({ kind: z.enum(['note', 'research', 'line', 'columns', 'table', 'figure']), title: z.string().min(1).max(80), ticker: ticker.optional(), ...widgetSettings }),
+        'Pin a widget in the app when Sahaj asks to pin, keep or show something there. Without ticker it goes on the Portfolio page; with ticker, on that stock\'s page. Kinds: note (text), research (text + sources), line (symbols, range, show), columns (symbols, metric), table (symbols, metrics), figure (symbol, metric), risk (measure, symbol: one per measure; the app works it out from real daily prices), value (measure, symbol: one per measure; the app works it out with the same settings as your calculator, so change a figure only for a reason you state). You choose tickers and figures only; the app fills in live numbers, so never type current prices into a note, and never his dollar amounts or share counts. Research text gives both sides and its sources, never buy/sell/hold advice. It stays until he removes it.',
+      inputSchema: z.object({ kind: z.enum(KINDS), title: z.string().min(1).max(80), ticker: ticker.optional(), ...widgetSettings }),
       annotations: { ...WRITE, openWorldHint: true },
     },
     wrap((a) => jarvis.widgets.add(a)),

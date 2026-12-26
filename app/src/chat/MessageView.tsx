@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
-import { isOnline, PORTFOLIO_SOURCE, whenPerth, type Answer, type Message } from './core'
+import { isOnline, PORTFOLIO_SOURCE, whenPerth, type Answer, type Message, type Source } from './core'
 import { Formatted, SafeLink } from './format'
+import { Proposals } from './ProposalCard'
 
 const YourAmounts = lazy(() => import('./YourAmounts'))
 
@@ -17,6 +18,23 @@ export function MessageView({ m }: { m: Message }) {
   )
 }
 
+export function Sources({ sources }: { sources: Source[] }) {
+  if (!sources.length) return null
+  return (
+    <div className="mt-3 border-t border-rule pt-2">
+      <h4 className="m-0 text-[12px] font-medium text-mute">Sources</h4>
+      <ul className="m-0 mt-1 space-y-0.5 p-0 text-[12px] text-mute">
+        {sources.map((s, i) => (
+          <li key={i} className="list-none">
+            {s.url ? <SafeLink url={s.url}>{s.name}</SafeLink> : s.name}
+            <span className="num text-[11px] text-faint">, {whenPerth(s.at, true)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 /** The short answer and its sources; the full explanation only after More (Sahaj, 25 Dec 2026). */
 export function AnswerView({ m, open, onToggle }: { m: Answer; open: boolean; onToggle: () => void }) {
   const full = `full-${m.id}`
@@ -25,25 +43,14 @@ export function AnswerView({ m, open, onToggle }: { m: Answer; open: boolean; on
       <h3 className="sr-only">Answer</h3>
       <div className="text-ink wrap-anywhere"><Formatted text={m.text} /></div>
       {isOnline(m.model) && m.sources.some((s) => s.name === PORTFOLIO_SOURCE) && <Suspense><YourAmounts /></Suspense>}
-      {m.sources.length > 0 && (
-        <div className="mt-3 border-t border-rule pt-2">
-          <h4 className="m-0 text-[12px] font-medium text-mute">Sources</h4>
-          <ul className="m-0 mt-1 space-y-0.5 p-0 text-[12px] text-mute">
-            {m.sources.map((s, i) => (
-              <li key={i} className="list-none">
-                {s.url ? <SafeLink url={s.url}>{s.name}</SafeLink> : s.name}
-                <span className="num text-[11px] text-faint">, {whenPerth(s.at, true)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <Sources sources={m.sources} />
       {m.full && (
         <>
           <button type="button" className="btn mt-3 text-[13px]" aria-expanded={open} aria-controls={open ? full : undefined} onClick={onToggle}>{open ? 'Less' : 'More'}</button>
           {open && <div id={full} className="mt-3 text-ink wrap-anywhere"><Formatted text={m.full} /></div>}
         </>
       )}
+      <Proposals answer={m.id} />
       <p className="num m-0 mt-2 text-[11px] text-faint">{m.model}, {whenPerth(m.at, true)}</p>
     </li>
   )

@@ -8,6 +8,7 @@ import { addRequest, useStore } from '../lib/store'
 import { neutralPick, type Outlet, type Story } from '../news/core'
 import { ago, SentimentBar } from '../news/ui'
 import type { Benchmark, Point } from './bullbear'
+import type { Force } from './drivers'
 import { daysUntil, type NextEarnings, type ResearchName } from './stockResearch'
 import { Box, Head, Move, NoData } from './ui'
 import { APP_NAME, FEATURES } from '../edition'
@@ -164,7 +165,9 @@ export function SectorContext({ symbol, bench, sectorLine, move1y, benchMove, be
   )
 }
 
-function Points({ pts, side }: { pts: Point[]; side: 'bull' | 'bear' }) {
+const stamp = (iso: string) => (iso.length > 10 ? asOfLabel(iso) : day(iso))
+
+function Points({ pts, forces, side }: { pts: Point[]; forces: Force[]; side: 'bull' | 'bear' }) {
   const bull = side === 'bull'
   return (
     <div className="min-w-0">
@@ -174,17 +177,28 @@ function Points({ pts, side }: { pts: Point[]; side: 'bull' | 'bear' }) {
           {pts.map((p) => (
             <li key={p.id} className={`list-none border-l-2 pl-2 ${bull ? 'border-up/50' : 'border-down/50'}`}>
               <div className="text-[12.5px] leading-snug text-ink">{p.text}</div>
-              <div className="text-[10px] text-faint">{p.source}{p.asOf ? ` · ${p.asOf.length > 10 ? asOfLabel(p.asOf) : day(p.asOf)}` : ''}</div>
+              <div className="text-[10px] text-faint">{p.source}{p.asOf ? ` · ${stamp(p.asOf)}` : ''}</div>
             </li>
           ))}
         </ul>
       ) : <p className="m-0 text-[12px] text-faint">No {bull ? 'bull' : 'bear'} point is backed by the data we have. Nothing is made up to fill this side.</p>}
+      <h4 className="mt-3 mb-1 text-[11.5px] font-semibold text-mute">Driving forces</h4>
+      {forces.length ? (
+        <ul className="m-0 space-y-1.5 p-0">
+          {forces.map((f) => (
+            <li key={f.id} className={`list-none border-l-2 border-dashed pl-2 ${bull ? 'border-up/50' : 'border-down/50'}`}>
+              <div className="text-[12.5px] leading-snug text-ink"><strong className="font-semibold">{f.label}:</strong> {f.url ? <a className="hover:text-arc-hot" href={f.url} target="_blank" rel="noreferrer">{f.text}</a> : f.text}</div>
+              <div className="text-[10px] text-faint">{f.source} · {stamp(f.asOf)}</div>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="m-0 text-[12px] text-faint">No outside price or recent headline we can source pushes this way.</p>}
     </div>
   )
 }
 
 /** Bull vs bear, side by side on wide screens, one under the other on the phone. */
-export function BullBearBox({ symbol, name, bull, bear, skipped }: { symbol: string; name: string | null; bull: Point[]; bear: Point[]; skipped: string[] }) {
+export function BullBearBox({ symbol, name, bull, bear, skipped, forces }: { symbol: string; name: string | null; bull: Point[]; bear: Point[]; skipped: string[]; forces: Force[] }) {
   const requests = useStore((s) => s.requests)
   const [sent, setSent] = useState(false)
   const label = `${displayTicker(symbol)}${name ? ` (${name})` : ''}`
@@ -196,8 +210,8 @@ export function BullBearBox({ symbol, name, bull, bear, skipped }: { symbol: str
     <Box label="Bull case vs bear case">
       <Head title="Bull case vs bear case" source={`Built by ${APP_NAME} from the numbers on this page · research, not advice`} />
       <div className="@container"><div className="grid gap-4 px-3 py-2.5 @xl:grid-cols-2">
-        <Points pts={bull} side="bull" />
-        <Points pts={bear} side="bear" />
+        <Points pts={bull} forces={forces.filter((f) => f.side === 'bull')} side="bull" />
+        <Points pts={bear} forces={forces.filter((f) => f.side === 'bear')} side="bear" />
       </div></div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-rule px-3 py-2">
         {FEATURES.ask && <button className="btn min-h-8! text-[12px]" onClick={ask} disabled={sent || already}>{sent || already ? 'Asked Jarvis ✓ (answer arrives as a card)' : 'Ask Jarvis for a written bull/bear case'}</button>}

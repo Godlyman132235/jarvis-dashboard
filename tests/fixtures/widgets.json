@@ -150,6 +150,134 @@
    "placed": "2026-12-25T01:00:00Z",
    "removed": false,
    "removedAt": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk01",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "stress",
+    "symbol": "PORTFOLIO"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk02",
+   "ticker": "BHP.AX",
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "volatility",
+    "symbol": "BHP.AX"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk03",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "together",
+    "symbol": "PORTFOLIO"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wval001",
+   "ticker": "BHP.AX",
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "cashflow",
+    "symbol": "BHP.AX"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval002",
+   "ticker": null,
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "margin",
+    "symbol": "AAPL",
+    "discount": 11,
+    "growth": 6,
+    "spread": 2,
+    "years": 8,
+    "freeCashFlow": 114543.3,
+    "netDebt": -20,
+    "shares": 14532.3,
+    "price": 300,
+    "fx": 1
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval003",
+   "ticker": "BHP.AX",
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "assumes",
+    "symbol": "BHP.AX",
+    "terminal": -1
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval004",
+   "ticker": "BHP.AX",
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "multiples",
+    "symbol": "BHP.AX",
+    "rivals": [
+     "RIO.AX",
+     "VALE"
+    ],
+    "profit": -5,
+    "ebitda": 30000
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
   }
  ],
  "bad": [
@@ -583,6 +711,229 @@
    "created": "2026-12-25T01:00:00Z",
    "updated": "2026-12-25T01:00:00Z",
    "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk11",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "sharpe",
+    "symbol": "PORTFOLIO"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk12",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "together",
+    "symbol": "BHP.AX"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk13",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "var",
+    "symbol": "not a ticker"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk14",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "var"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wval011",
+   "ticker": null,
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "dcf",
+    "symbol": "BHP.AX"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval012",
+   "ticker": null,
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "cashflow",
+    "symbol": "PORTFOLIO"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval013",
+   "ticker": null,
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "cashflow",
+    "symbol": "BHP.AX",
+    "rivals": [
+     "RIO.AX"
+    ]
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval014",
+   "ticker": null,
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "cashflow",
+    "symbol": "BHP.AX",
+    "discount": "9"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval015",
+   "ticker": null,
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "assumes",
+    "symbol": "BHP.AX",
+    "growth": 3
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval016",
+   "ticker": null,
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "cashflow",
+    "symbol": "BHP.AX",
+    "years": 5.5
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval017",
+   "ticker": null,
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "multiples",
+    "symbol": "BHP.AX",
+    "rivals": [
+     "A",
+     "B",
+     "C",
+     "D",
+     "E",
+     "F"
+    ]
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval018",
+   "ticker": null,
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "cashflow",
+    "symbol": "BHP.AX",
+    "freeCashFlow": 0
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval019",
+   "ticker": null,
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "cashflow",
+    "symbol": "BHP.AX",
+    "beta": 1
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
   }
  ]
 }
