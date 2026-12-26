@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  LIMITS, WINDOWS, answersFor, claudeSettings, editAllowed, houseProblems, latestUsage, loadCards, nextCard, parseCard, pauseReason, reportText, waitingFor,
+  LIMITS, WINDOWS, answersFor, claudeSettings, editAllowed, houseProblems, latestUsage, loadCards, nextCard, parseCard, pauseReason, readBattery, reportText, waitingFor,
 } from '../scripts/loop/loop.mjs';
 
 const LOOP = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'loop', 'loop.mjs');
@@ -18,7 +18,12 @@ test('pauses for his button, battery, heat, disk, usage and rest, and says when 
   assert.equal(pauseReason(ok), null);
   assert.equal(pauseReason({ ...ok, ctl: { paused: true } }).kind, 'you');
   assert.equal(pauseReason({ ...ok, ctl: { paused: true, stop: true } }).kind, 'stop');
-  assert.equal(pauseReason({ ...ok, mac: { ...ok.mac, plugged: false } }).kind, 'battery');
+  const onBattery = (battery) => pauseReason({ ...ok, mac: { ...ok.mac, plugged: false, battery } });
+  assert.equal(onBattery(95), null, 'works unplugged');
+  assert.equal(onBattery(21), null);
+  assert.equal(onBattery(20).kind, 'battery');
+  assert.equal(onBattery(null).kind, 'battery', 'no reading counts as low');
+  assert.equal(pauseReason({ ...ok, mac: { ...ok.mac, battery: 5 } }), null, 'plugged in: any level is fine');
   assert.equal(pauseReason({ ...ok, mac: { ...ok.mac, heat: 1 } }), null);
   assert.equal(pauseReason({ ...ok, mac: { ...ok.mac, heat: 2 } }).kind, 'heat');
   assert.equal(pauseReason({ ...ok, hotUntil: now + 1 }).kind, 'heat');
@@ -32,6 +37,12 @@ test('pauses for his button, battery, heat, disk, usage and rest, and says when 
   assert.deepEqual([rest.kind, rest.until], ['rest', now + 65 * 60_000]);
   assert.equal(pauseReason({ ...ok, nowMs: now + 66 * 60_000 }), null);
   assert.equal(LIMITS.workMs, 45 * 60_000);
+});
+
+test('reads the battery from macOS', () => {
+  assert.deepEqual(readBattery("Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t47%; discharging; 3:10 remaining"), { plugged: false, battery: 47 });
+  assert.deepEqual(readBattery("Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged"), { plugged: true, battery: 100 });
+  assert.deepEqual(readBattery("Now drawing from 'Battery Power'"), { plugged: false, battery: null });
 });
 
 test('uses the newest usage reading', () => {
@@ -230,7 +241,7 @@ test('high usage pauses by itself and carries on after the reset; unplugging pau
   const run = w.begin();
   await until(() => /5-hour usage is at 90%/.test(run.out()), 'usage pause');
   mkdirSync(w.p('state'), { recursive: true });
-  writeFileSync(w.p('state/fake-mac.json'), JSON.stringify({ plugged: false }));
+  writeFileSync(w.p('state/fake-mac.json'), JSON.stringify({ plugged: false, battery: 20 }));
   await until(() => /unplugged/.test(run.out()), 'battery pause');
   writeFileSync(w.p('state/fake-mac.json'), '{}');
   await run.end;

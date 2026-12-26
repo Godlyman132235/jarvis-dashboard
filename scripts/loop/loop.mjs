@@ -37,6 +37,7 @@ export const LIMITS = {
   fiveHour: 85, // % of the 5-hour window: wait for the reset
   weekly: 90, // % of the week: stop until the reset
   minDiskGb: 10,
+  minBattery: 20, // % left when unplugged: pause until it is plugged in
   stepMs: 150 * MIN, // working time on one step before it is parked
   quietMs: 20 * MIN, // nothing heard from Claude: restart that conversation
   fixRounds: 2,
@@ -169,18 +170,24 @@ export function nextCard(cards, n, states, qs) {
 }
 
 // ---------------------------------------------------------------------------
-// When to pause: his button, unplugged, hot, usage, rest time, disk
+// When to pause: his button, low battery, hot, usage, rest time, disk
 // ---------------------------------------------------------------------------
 
 const quiet = (cmd, args) => { try { return execFileSync(cmd, args, { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return ''; } };
 let macRead = { at: 0 };
+// From `pmset -g batt`. battery is null when macOS gives no number.
+export function readBattery(text) {
+  const pct = /(\d+)%/.exec(text);
+  return { plugged: !/Battery Power/.test(text), battery: pct ? Number(pct[1]) : null };
+}
 function readMac() {
   if (TEST) return { plugged: true, heat: 0, diskGb: 100, ...readJson(at('fake-mac.json'), {}) };
   if (Date.now() - macRead.at < 30_000) return macRead;
   const df = /\s\d+\s+\d+\s+(\d+)\s+\d+%/.exec(quiet('df', ['-k', HOME]));
+  const batt = quiet('pmset', ['-g', 'batt']);
   const heat = Number(quiet('osascript', ['-l', 'JavaScript', '-e', "ObjC.import('Foundation'); $.NSProcessInfo.processInfo.thermalState"]).trim());
   macRead = {
-    at: Date.now(), plugged: !/Battery Power/.test(quiet('pmset', ['-g', 'batt'])),
+    at: Date.now(), ...readBattery(batt),
     heat: Number.isFinite(heat) ? heat : 0, // 0 normal, 1 warm, 2 hot, 3 very hot (Apple's own scale)
     diskGb: df ? Number(df[1]) / 1048576 : 100,
   };
@@ -198,7 +205,9 @@ const livePct = (w, nowSec) => (w && w.resets_at > nowSec ? w.used_percentage : 
 export function pauseReason({ ctl, mac, usage, shared, nowMs, hotUntil = 0, limits = LIMITS }) {
   if (ctl.stop) return { kind: 'stop', why: 'you typed stop' };
   if (ctl.paused) return { kind: 'you', why: ctl.why || 'you paused it' };
-  if (!mac.plugged) return { kind: 'battery', why: 'the Mac is unplugged. Plug it in and I carry on' };
+  if (!mac.plugged && !(mac.battery > limits.minBattery)) { // no reading counts as low
+    return { kind: 'battery', why: `the battery is ${mac.battery == null ? 'at an unknown level' : `at ${mac.battery}%`} and the Mac is unplugged. Plug it in and I carry on` };
+  }
   if (mac.heat >= 2 || nowMs < hotUntil) return { kind: 'heat', why: 'the Mac is hot. Cooling down for at least 10 minutes' };
   if (mac.diskGb < limits.minDiskGb) return { kind: 'disk', why: `only ${mac.diskGb.toFixed(0)} GB of disk space is left (needs ${limits.minDiskGb})` };
   const sec = nowMs / 1000;
@@ -233,6 +242,15 @@ function say(text) {
   if (screen.n) { mkdirSync(DIRS.state, { recursive: true }); appendFileSync(at(`window-${screen.n}.log`), `${new Date().toISOString()} ${text}\n`); }
 }
 
+// Keeps the Mac awake while the window runs, but not during a low-battery pause: then it may sleep and save what is left.
+let awake = null;
+function keepAwake(on) {
+  if (TEST || on === Boolean(awake)) return;
+  if (!on) { awake.kill(); awake = null; return; }
+  awake = spawn('caffeinate', ['-i', '-s', '-w', String(process.pid)], { stdio: 'ignore' });
+  awake.on('error', () => say('Could not keep the Mac awake: set it to never sleep in System Settings.'));
+}
+
 // Waits here until work is allowed. Resets the 45-minute clock after a long enough break.
 async function gate() {
   const began = Date.now();
@@ -241,6 +259,7 @@ async function gate() {
     const p = currentPause();
     if (!p) break;
     if (p.kind === 'stop') throw new Stopped();
+    keepAwake(p.kind !== 'battery');
     if (!last || last.kind !== p.kind) {
       say(`PAUSED: ${p.why}.${p.until ? ` Back at about ${clock(p.until)}.` : ''}`);
       if (p.kind === 'you') showWaiting();
@@ -248,6 +267,7 @@ async function gate() {
     last = p;
     await sleep(TICK);
   }
+  keepAwake(true);
   if (!last) return;
   if (last.kind !== 'rest' && Date.now() - began >= LIMITS.restMs) update('shared.json', {}, (s) => ({ ...s, cycleStart: Date.now() }));
   say('Carrying on.');
@@ -783,8 +803,6 @@ async function start(n, one) {
   const other = running(n === 1 ? 2 : 1);
   setControl({ stop: false, ...(other ? {} : { paused: false, why: null }) });
   if (!other) update('shared.json', {}, (s) => ({ ...s, cycleStart: Date.now() }));
-  const awake = TEST ? null : spawn('caffeinate', ['-i', '-s', '-w', String(process.pid)], { stdio: 'ignore' });
-  awake?.on('error', () => say('Could not keep the Mac awake: set it to never sleep on power in System Settings.'));
   for (const sig of ['SIGTERM', 'SIGHUP', 'SIGINT']) process.on(sig, () => { stopMe = true; });
   say(`Window ${n}: ${w.name}. Keys: p pause, c continue, a answer questions, s status, q stop.`);
   keys();
@@ -813,7 +831,7 @@ async function start(n, one) {
   } catch (e) {
     if (!(e instanceof Stopped)) throw e;
   } finally {
-    awake?.kill();
+    keepAwake(false);
     if (process.stdin.isTTY && !TEST) { process.stdin.setRawMode(false); process.stdin.pause(); }
   }
   const open = questions().filter((q) => q.status === 'open').length;
