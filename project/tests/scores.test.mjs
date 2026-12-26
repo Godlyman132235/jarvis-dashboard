@@ -445,7 +445,7 @@ test('checkScores: an item that carries parts has them checked', () => {
 
 // ---------- bunchedProblems (18 Dec 2026) ----------
 /** a finished read that carries its parts, as batchItems stores it now */
-const withParts = (lean, extra = {}) => ({ ...item({ lean, leanWhy: `Reason at ${lean}.` }), leanParts: lp(lean), ...extra })
+const withParts = (lean, extra = {}) => ({ ...item({ lean, leanWhy: `Reason at ${lean}.` }), leanParts: { ...lp(lean), words: lean / 2 }, ...extra })
 const urlsOf = (name, n) => Array.from({ length: n }, (_, i) => `https://b.test/${name}/${i}`)
 /** articles(url -> {section, sid, story}); each article is its own story unless sidOf says otherwise */
 const artMap = (urls, section = 'world', sidOf = (i) => `s${i}`) => new Map(urls.map((u, i) => [u, { section, sid: sidOf(i), story: `Story ${i}` }]))
@@ -762,7 +762,7 @@ test('hideOutlet: the outlet\'s own name goes, other outlets and ordinary words 
   assert.equal(hideOutlet('A fox crossed the road; CNN reported it.', 'Fox News'), 'A fox crossed the road; CNN reported it.')
   assert.equal(hideOutlet('PBS NewsHour and PBS News spoke to him.', 'PBS News'), '[this outlet] NewsHour and [this outlet] spoke to him.')
   assert.equal(hideOutlet("The Nightly's reporter", 'The Nightly'), "[this outlet]'s reporter")
-  assert.equal(hideOutlet('It happens nightly.', 'The Nightly'), 'It happens [this outlet].'.replace('[this outlet]', 'nightly'))
+  assert.equal(hideOutlet('It happens nightly.', 'The Nightly'), 'It happens nightly.')
   assert.equal(hideOutlet('news.com.au and newsXcomXau', 'news.com.au'), '[this outlet] and newsXcomXau')
   for (const x of [null, undefined, '']) assert.equal(hideOutlet(x, 'Fox News'), x)
   assert.equal(hideOutlet('Plain text', undefined), 'Plain text')
@@ -780,7 +780,7 @@ test('list hides the outlet inside the text, and a quote is checked against what
 
 test('bunchedProblems: one number pasted into every part is called out; headlines and honest reads are not', () => {
   const urls = urlsOf('pp', 20)
-  const items = (n, basis = 'text') => Object.fromEntries(urls.map((u, i) => [u, withParts(0.1 + i / 100, { political: true, basis, ...(i < n ? {} : { leanParts: { words: 0, voices: 0.4, missing: 0.1, helps: 0.2 } }) })]))
+  const items = (n, basis = 'text') => Object.fromEntries(urls.map((u, i) => [u, withParts(0.1 + i / 100, { political: true, basis, ...(i < n ? { leanParts: lp(0.1 + i / 100) } : { leanParts: { words: 0, voices: 0.4, missing: 0.1, helps: 0.2 } }) })]))
   assert.match(bunchedProblems(items(6), artMap(urls)).join(), /6 of 20 articles read from their text have one number in every part/)
   assert.deepEqual(bunchedProblems(items(5), artMap(urls)), [])
   assert.deepEqual(bunchedProblems(items(20, 'headline'), artMap(urls)), [])

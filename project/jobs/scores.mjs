@@ -47,9 +47,9 @@ export function hideOutlet(text, name) {
   const core = name?.replace(/^The\s+/i, '').trim()
   if (!text || !core || core.length < 3) return text
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  // "PBS News" is also written "PBS": the short form counts when it is all capitals
+  // "PBS News" is also written "PBS". Capitals must match, so "nightly" is not The Nightly
   const short = /^([A-Z]{3,5})\s/.exec(core)?.[1]
-  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:The\\s+)?(?:${[core, short].filter(Boolean).map(esc).join('|')})(?![\\p{L}\\p{N}])`, 'giu'), (m) => (short && m.replace(/^The\s+/i, '').length === short.length && m.replace(/^The\s+/i, '') !== short ? m : '[this outlet]'))
+  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:[Tt]he\\s+)?(?:${[core, short].filter(Boolean).map(esc).join('|')})(?![\\p{L}\\p{N}])`, 'gu'), '[this outlet]')
 }
 
 /**
