@@ -421,7 +421,7 @@ export function SettingsPage() {
         {tab === 'holdings' && (
           <>
             <Group title="Holdings" note="One row for each buy. Your Portfolio page and the home chart use these. Research only. Not financial advice."><HoldingsEditor /></Group>
-            {FEATURES.view && <Group title="Your limits" note="Checked before the view at the end of every stock page. Kept in your private data; empty means no check."><LimitsEditor /></Group>}
+            {FEATURES.view && <LimitsEditor Group={Group} />}
           </>
         )}
         {tab === 'alerts' && shownTab('alerts') && <AlertsTab />}

@@ -1,5 +1,6 @@
-// Settings → Holdings → Your limits (portfolio/limits.json). Empty until he fills them in.
-import { useState } from 'react'
+// Settings → Holdings → Your limits (portfolio/limits.json). Empty until he fills them in. Its title and note are here, not
+// in SettingsPage.tsx, so the friend's build doesn't get them either (friendBuild.test.ts).
+import { useState, type ComponentType, type ReactNode } from 'react'
 import { setLimits, useStore } from '../../lib/store'
 import { toast } from '../../ui/Toast'
 
@@ -31,12 +32,13 @@ function Field({ id, label, note, value, onSave }: { id: string; label: string; 
   )
 }
 
-export function LimitsEditor() {
+/** `Group` = the settings page's own section frame. */
+export function LimitsEditor({ Group }: { Group: ComponentType<{ title: string; note?: string; children: ReactNode }> }) {
   const limits = useStore((s) => s.limits)
   return (
-    <>
+    <Group title="Your limits" note="Checked before the view at the end of every stock page. Kept in your private data; empty means no check.">
       <Field id="limit-company" label="The most in one company" note="Any country. Two listings of the same company count as one." value={limits.company} onSave={(company) => setLimits({ company })} />
       <Field id="limit-us" label="The most in all US shares together" note="Shares listed in the US. ETFs, mutual funds and crypto are not counted as US shares, but they are part of “everything you hold”." value={limits.us} onSave={(us) => setLimits({ us })} />
-    </>
+    </Group>
   )
 }
