@@ -16,7 +16,7 @@
 // The same rules are in schemas/portfolio.widgets.schema.json; tests/fixtures/widgets.json is tried on both.
 import { stampAfter } from '../../chat/core'
 
-export const KINDS = ['note', 'research', 'line', 'columns', 'table', 'figure', 'risk', 'value', 'business'] as const
+export const KINDS = ['note', 'research', 'line', 'columns', 'table', 'figure', 'risk', 'value', 'business', 'trend'] as const
 export type Kind = (typeof KINDS)[number]
 export const SIZES = ['s', 'm', 'l'] as const
 export type Size = (typeof SIZES)[number]
@@ -38,6 +38,9 @@ const MULT: ValueMeasure[] = ['multiples']
 /** The "business" widgets (finance/business.ts has the sums): one company, never the portfolio. */
 export const BUSINESS = ['statements', 'score', 'buying', 'rivals'] as const
 export type BusinessMeasure = (typeof BUSINESS)[number]
+/** The "short term" widgets (finance/trend.ts has the sums): one share, never the portfolio. */
+export const TRENDS = ['averages', 'rsi', 'results'] as const
+export type TrendMeasure = (typeof TRENDS)[number]
 
 /**
  * Every figure that goes into a value widget. Left out of the record = the usual one (the assistant's calculator's
@@ -114,6 +117,7 @@ export interface SettingsOf {
   risk: { measure: Measure; symbol: string }
   value: { measure: ValueMeasure; symbol: string; rivals?: string[] } & { [K in ValueInput]?: number }
   business: { measure: BusinessMeasure; symbol: string; rivals?: string[] }
+  trend: { measure: TrendMeasure; symbol: string }
 }
 export type By = 'app' | 'jarvis'
 
@@ -281,6 +285,13 @@ const SETTINGS: Record<Kind, { keys: string[]; check: (s: Record<string, unknown
       const bad = badSymbols(s.rivals, MAX_RIVALS, false)
       if (bad) return `rivals: ${bad}`
       return (s.rivals as string[]).includes(s.symbol) ? 'a share can’t be its own rival' : null
+    },
+  },
+  trend: {
+    keys: ['measure', 'symbol'],
+    check: (s) => {
+      if (!TRENDS.includes(s.measure as TrendMeasure)) return `its measure must be one of ${TRENDS.join(', ')}`
+      return isTicker(s.symbol) && s.symbol !== PORTFOLIO ? null : 'it needs one ticker (symbol): it is about one share'
     },
   },
 }

@@ -9,6 +9,7 @@ import { KIND_LABEL, type Holder, type InvestorFile } from '../investors'
 import { isUSListing } from '../stockResearch'
 import { StalePill } from '../ui'
 import { MAX_RIVALS, changeWidget, type BusinessMeasure, type SettingsOf } from './core'
+import { ExportButton, type Cell } from './export'
 import { editWidgets } from './store'
 import { useInvestors } from '../view'
 import { useBusiness, useInsiderReports, type InsiderReports, type Loaded } from './useBusiness'
@@ -29,17 +30,21 @@ const unit = (ccy: string | null) => `${ccySymbol(ccy).trim()} millions`
 const share = (x: number | null) => (x === null ? 'no data' : pct(x * 100, 1).replace('+', ''))
 
 function Mark({ pass }: { pass: boolean | null }) {
-  const [sign, word, colour] = pass === null ? ['—', 'not checked', 'text-faint'] : pass ? ['✓', 'passed', 'text-up'] : ['✗', 'failed', 'text-down']
+  const [sign, colour] = pass === null ? ['—', 'text-faint'] : pass ? ['✓', 'text-up'] : ['✗', 'text-down']
+  const word = passWord(pass)
   return <span role="img" aria-label={word} title={word} className={`font-semibold ${colour}`}>{sign}</span>
 }
+const passWord = (pass: boolean | null) => (pass === null ? 'not checked' : pass ? 'passed' : 'failed')
+const inMillions = (v: number | undefined) => (v === undefined ? 'no data' : Number((v / 1e6).toFixed(3)))
 const Waiting = ({ why }: { why: string }) => <div className="px-3 pt-2.5">{why === 'loading' ? <span className="ghost block h-8 w-28" aria-label="Loading" /> : <p className="num m-0 text-[12px] text-faint">[NO DATA: {why}]</p>}</div>
 
-function Foot({ b, stale, notes }: { b?: Business | null; stale?: boolean; notes: (string | null | undefined | false)[] }) {
+function Foot({ b, stale, notes, rows }: { b?: Business | null; stale?: boolean; notes: (string | null | undefined | false)[]; rows?: () => Cell[][] }) {
   return (
     <div className="mt-auto space-y-0.5 px-3 pt-2.5 pb-2.5 text-[10.5px] leading-[15px] text-faint">
       {b && <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-0.5"><span>{b.source} · fetched {asOfLabel(b.asOf)}</span>{stale && <StalePill at={b.asOf} />}</p>}
       {notes.map((n) => n && <p key={n} className="m-0">{n}</p>)}
       <p className="m-0">Research only. Not financial advice.</p>
+      {rows && <ExportButton rows={rows} about={[b && `${b.source} · fetched ${asOfLabel(b.asOf)}${stale ? ' (stale)' : ''}`, ...notes]} />}
     </div>
   )
 }
@@ -79,7 +84,7 @@ export function Statements({ l }: { l: Loaded }) {
           </tbody>
         </table>
       </div>
-      <Foot b={b} stale={l.stale} notes={['— = the source has no figure for that year.', gaps.length > 0 && `Nothing at all for ${yearRanges(gaps)}.`, !!b.salesAdded?.length && `Sales for ${yearRanges(b.salesAdded)} is gross profit plus cost of sales: those reports give no total under a usual name.`, fewNote(l)]} />
+      <Foot b={b} stale={l.stale} rows={() => [[`${displayTicker(l.symbol)}, ${unit(b.currency)}: year to`, ...newest.map((y) => y.end ?? y.year)], ...rows.map((f) => [FIELD_NAME[f], ...newest.map((y) => inMillions(y[f]))])]} notes={['— = the source has no figure for that year.', gaps.length > 0 && `Nothing at all for ${yearRanges(gaps)}.`, !!b.salesAdded?.length && `Sales for ${yearRanges(b.salesAdded)} is gross profit plus cost of sales: those reports give no total under a usual name.`, fewNote(l)]} />
     </>
   )
 }
@@ -117,7 +122,7 @@ export function Score({ l }: { l: Loaded }) {
           <ul className="m-0 mt-2 border-t border-rule p-0">{s.parts.map((p) => <PartRow key={p.id} p={p} />)}</ul>
         </>
       )}
-      <Foot b={b} stale={l.stale} notes={['It says whether the business got better, not whether the share price is right. Not meant for banks, insurers or property trusts.', s.parts.some((p) => p.id === 'shares' && p.pass === false) && 'A rise in shares can be a share split or shares given to staff, not only money raised.', fewNote(l)]} />
+      <Foot b={b} stale={l.stale} rows={s.refused ? undefined : () => [[`${displayTicker(l.symbol)}: check`, 'Result', 'Rule', 'Figures'], ...s.parts.map((p) => [p.name, passWord(p.pass), p.rule, partFigures(p)]), ['Passed', scoreWords(s), `Year to ${day(end)}`]]} notes={['It says whether the business got better, not whether the share price is right. Not meant for banks, insurers or property trusts.', s.parts.some((p) => p.id === 'shares' && p.pass === false) && 'A rise in shares can be a share split or shares given to staff, not only money raised.', fewNote(l)]} />
     </>
   )
 }
@@ -221,12 +226,23 @@ function Funds({ symbol, state: { file, error } }: { symbol: string; state: Fund
   )
 }
 
+/** Every trade and holder on screen (and those folded under "and more"), for the spreadsheet. */
+export function buyingRows(symbol: string, insiders: InsiderState | null, funds: FundState): Cell[][] {
+  const data = isUSListing(symbol) ? insiders?.data : null
+  const holders = funds.file?.names[symbol]?.holders ?? []
+  return [
+    ...(data ? [['The company’s own people'], ['Bought or sold', 'Date', 'Person', 'Role', 'Value (US$)', 'Report'], ...insiderTrades(data.rows).map((t) => [t.side === 'buy' ? 'Bought' : 'Sold', t.date, t.who, t.role, t.value === null ? 'price not given' : Math.round(t.value), t.url])] : []),
+    ...(data && holders.length ? [[]] : []),
+    ...(holders.length ? [['Big investors'], ['Investor', 'Kind', 'Change', 'Value (US$)', 'Filed', 'Report'], ...holders.map((h) => [h.name, KIND_LABEL[h.kind], moved(h), Math.round(h.value), h.filed, h.url])] : []),
+  ]
+}
+
 export function BuyingView({ symbol, insiders, funds }: { symbol: string; insiders: InsiderState | null; funds: FundState }) {
   return (
     <>
       <Insiders symbol={symbol} state={insiders} />
       <Funds symbol={symbol} state={funds} />
-      <Foot notes={[insiders?.data && `Insiders: SEC EDGAR Form 4 · fetched ${asOfLabel(insiders.data.asOf)}`, funds.file && `Big investors: SEC 13F reports · gathered ${asOfLabel(funds.file.built)}`, 'People sell for many reasons (tax, a house); a buy with their own money says more.']} />
+      <Foot rows={insiders?.data || funds.file?.names[symbol]?.holders.length ? () => buyingRows(symbol, insiders, funds) : undefined} notes={[insiders?.data && `Insiders: SEC EDGAR Form 4 · fetched ${asOfLabel(insiders.data.asOf)}`, funds.file && `Big investors: SEC 13F reports · gathered ${asOfLabel(funds.file.built)}`, 'People sell for many reasons (tax, a house); a buy with their own money says more.']} />
     </>
   )
 }
@@ -273,6 +289,17 @@ export function Rivals({ id, s, all }: { id: string; s: Settings; all: Loaded[] 
   )
   const parts = cols.find((c) => c.s)?.s?.parts ?? []
   const oldest = cols.flatMap((c) => c.b?.asOf ?? []).sort()[0]
+  const sheet = (): Cell[][] => {
+    const each = (label: string, cell: (c: Col) => Cell) => [label, ...cols.map((c) => (c.b ? cell(c) : `NO DATA: ${c.l.why}`))]
+    const pc = (x: number | null | undefined) => (x === null || x === undefined ? 'no data' : Number((x * 100).toFixed(2)))
+    return [
+      ['Check', ...cols.map((c) => displayTicker(c.l.symbol))],
+      each('Passed', (c) => (c.s!.refused ? 'not scored' : `${c.s!.points} of ${c.s!.checked}`)),
+      ...parts.map((p, k) => each(p.name, (c) => (c.s!.refused ? 'not scored' : `${passWord(c.s!.parts[k].pass)}: ${partFigures(c.s!.parts[k])}`))),
+      each('Net margin (%)', (c) => pc(c.x!.netMargin)),
+      each('Sales growth a year (%)', (c) => pc(c.x!.growth?.rate)),
+    ]
+  }
   return (
     <>
       <div className="scroll-quiet mt-1.5 overflow-x-auto" tabIndex={0} role="group" aria-label="Quality checks side by side">
@@ -306,7 +333,7 @@ export function Rivals({ id, s, all }: { id: string; s: Settings; all: Loaded[] 
         <p className="m-0 mb-0.5 text-[11.5px] text-ink">Rivals <span className="text-faint">(up to {MAX_RIVALS} tickers, similar size and business)</span></p>
         <RivalsBox value={(s.rivals ?? []).join(', ')} onSave={setRivals} />
       </div>
-      <Foot notes={[oldest && `Accounts from SEC EDGAR or Yahoo Finance, oldest fetched ${asOfLabel(oldest)}.`, cols.some((c) => c.l.stale) && 'Some accounts could not be refreshed: the last good copy is shown.', !s.rivals?.length && 'No rivals yet: add 3 or 4 above.']} />
+      <Foot rows={cols.some((c) => c.b) ? sheet : undefined} notes={[oldest && `Accounts from SEC EDGAR or Yahoo Finance, oldest fetched ${asOfLabel(oldest)}.`, cols.some((c) => c.l.stale) && 'Some accounts could not be refreshed: the last good copy is shown.', !s.rivals?.length && 'No rivals yet: add 3 or 4 above.']} />
     </>
   )
 }

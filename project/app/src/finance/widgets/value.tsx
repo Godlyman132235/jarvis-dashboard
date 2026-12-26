@@ -7,6 +7,7 @@ import { toast } from '../../ui/Toast'
 import { DelayedPill, StalePill } from '../ui'
 import { cashFlowValue, companyNow, marginMeans, MULTIPLE_IDS, MULTIPLES, ownPast, pastGrowth, priceAssumes, rivalsMiddle, type Accounts, type Case, type Compared, type Input, type Maybe } from '../value'
 import { changeWidget, MAX_RIVALS, VALUE_INPUTS, type SettingsOf, type ValueInput, type ValueMeasure } from './core'
+import { ExportButton, type Cell as SheetCell } from './export'
 import { editWidgets } from './store'
 import { useValue, type Rival, type ValueAnswer } from './useValue'
 
@@ -79,9 +80,49 @@ function detail(key: ValueInput, a: Accounts, m: ValueMeasure): string | null {
   }
 }
 
+const unitOf = (k: ValueInput, accounts: Accounts, ccy: string | null) => {
+  const reported = ccySymbol(accounts.currency).trim()
+  return ({ '%': '% a year', points: 'points', years: '', reported: `${reported}m`, million: 'million', price: ccySymbol(ccy).trim(), fx: `${ccySymbol(ccy).trim()}/${reported}` })[VALUE_INPUTS[k].unit]
+}
+
+/** The figures on screen as tables, for the spreadsheet: the answer first, then everything that went into it. */
+export function valueRows(s: Settings, a: ValueAnswer): SheetCell[][] {
+  const c = a.company!
+  const ccy = c.quote.currency ?? null
+  const round = (x: number | null | undefined) => (x === null || x === undefined ? null : Number(x.toFixed(4)))
+  const pc = (x: number | null) => (x === null ? null : round(x * 100))
+  const inputs: SheetCell[][] = [[], ['What goes in', 'Value', 'Unit', 'Whose'], ...a.inputs.map((i) => [VALUE_INPUTS[i.key].label, round(i.value), unitOf(i.key, c.accounts, ccy), i.mine ? 'yours' : 'usual or live'])]
+  if (s.measure === 'assumes') {
+    const v = priceAssumes(a.inputs)
+    return [['Discount rate (%)', `Cash must grow, % a year for ${v.years} years`], ...v.rows.map((r) => [r.discount, r.growth === null ? 'no steady growth fits' : pc(r.growth)]), ...inputs]
+  }
+  if (s.measure === 'multiples') {
+    const me = companyNow(c.accounts, { price: c.quote.price, currency: ccy }, c.fx ?? 1, c.dividends, a.inputs)
+    const past = ownPast(c.accounts)
+    const middle = rivalsMiddle(a.rivals.flatMap((r) => (r.company ? [r.company] : [])))
+    const side = (x: Compared) => [displayTicker(x.symbol), ...MULTIPLE_IDS.map((k) => round(x.now[k].value)), pc(x.business.yield), pc(x.business.growth), pc(x.business.margin), pc(x.business.roe), round(x.business.debt), x.to]
+    return [
+      ['Multiple (times)', 'Now', 'Past low', 'Past middle', 'Past high', 'Middle rival'],
+      ...MULTIPLE_IDS.map((k) => [MULTIPLES[k].label, me.now[k].value === null ? `NO DATA: ${me.now[k].why}` : round(me.now[k].value), round(past[k]?.low), round(past[k]?.middle), round(past[k]?.high), round(middle[k]?.middle)]),
+      [],
+      ['Share', ...MULTIPLE_IDS.map((k) => MULTIPLES[k].label), 'Yield (%)', 'Sales growth (%)', 'Net margin (%)', 'Return on equity (%)', 'Debt / EBITDA', 'Accounts to'],
+      side(me),
+      ...a.rivals.map((r) => (r.company ? side(r.company) : [displayTicker(r.symbol), `NO DATA: ${r.why}`])),
+      ...inputs,
+    ]
+  }
+  const v = cashFlowValue(a.inputs)
+  const cases: SheetCell[][] = [
+    ['Case', `Value per share (${ccy})`, 'Value against the price (%)', 'Margin of safety (%)', 'Cash growth (% a year)'],
+    ...v.cases.map((x) => [x.name, round(x.perShare), pc(x.gap), pc(x.margin), round(x.growth)]),
+  ]
+  if (s.measure === 'margin') return [...cases, ...inputs]
+  return [...cases, [], ['Discount rate (%) down, long-run growth (%) across', ...v.grid.terminals], ...v.grid.discounts.map((d, i) => [d, ...v.grid.cells[i].map(round)]), ...inputs]
+}
+
 function Inputs({ id, inputs, accounts, ccy, measure }: { id: string; inputs: Input[]; accounts: Accounts; ccy: string | null; measure: ValueMeasure }) {
   const reported = ccySymbol(accounts.currency).trim()
-  const unit = (k: ValueInput) => ({ '%': '% a year', points: 'points', years: '', reported: `${reported}m`, million: 'million', price: ccySymbol(ccy).trim(), fx: `${ccySymbol(ccy).trim()}/${reported}` })[VALUE_INPUTS[k].unit]
+  const unit = (k: ValueInput) => unitOf(k, accounts, ccy)
   const set = (i: Input, text: string) => {
     const v = typed(text)
     if (v === null) return toast('Not saved: that isn’t a number.')
@@ -361,6 +402,7 @@ export function ValueView({ id, s, a }: { id: string; s: Settings; a: ValueAnswe
         )}
         {notes.map((n) => <p key={n} className="m-0">{n}</p>)}
         <p className="m-0">Research only. Not financial advice.</p>
+        {ready && <ExportButton rows={() => valueRows(s, a)} about={[`Share: ${displayTicker(s.symbol)} · ${VALUE_NAME[s.measure]}`, last && `${c.accounts.source} to ${last}${a.asOf ? `, prices ${asOfLabel(a.asOf)}` : ''}`, a.stale && 'Stale: could not be refreshed', ...notes]} />}
       </div>
     </>
   )
