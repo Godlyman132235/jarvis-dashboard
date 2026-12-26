@@ -58,13 +58,17 @@ function useNear(ref: React.RefObject<HTMLElement | null>): boolean {
 
 // ---------- the picture ----------
 
-/** Round prices for the scale. The scale is by ratio (each step up is the same % move), so a wide fan gets 1-2-5 steps. */
+/** Round prices for the scale. The scale is by ratio (each step up is the same % move), so a wide fan gets steps like 1, 2, 5, 10. */
 export function priceTicks(lo: number, hi: number): number[] {
   if (!(hi > lo) || !(lo > 0)) return [lo]
   if (hi / lo > 6) {
-    const all: number[] = []
-    for (let e = Math.floor(Math.log10(lo)); e <= Math.log10(hi); e++) for (const m of [1, 2, 5]) all.push(+(m * 10 ** e).toPrecision(12))
-    const inside = all.filter((x) => x >= lo && x <= hi)
+    const within = (ms: number[]) => {
+      const all: number[] = []
+      for (let e = Math.floor(Math.log10(lo)); e <= Math.log10(hi); e++) for (const m of ms) all.push(+(m * 10 ** e).toPrecision(12))
+      return all.filter((x) => x >= lo && x <= hi)
+    }
+    const few = within([1, 2, 5])
+    const inside = few.length < 4 ? within([1, 1.5, 2, 3, 5, 7]) : few
     return inside.length > 6 ? inside.filter((_, i) => i % Math.ceil(inside.length / 6) === 0) : inside
   }
   const rough = (hi - lo) / 5
@@ -140,8 +144,8 @@ export function Readout({ r }: { r: Result }) {
   const swings = `±${Math.round(r.swings * 100)}%`
   return (
     <div className="min-w-0 px-3 pt-2 pb-3">
-      <table className="num w-full border-collapse text-[12.5px]">
-        <caption className="pb-1 text-left font-sans text-[12px] text-mute">After {yearsWord(r.years)}, of {RUNS.toLocaleString('en-AU')} what-ifs</caption>
+      <p className="m-0 pb-1 text-[12px] text-mute">After {yearsWord(r.years)}, of {RUNS.toLocaleString('en-AU')} what-ifs</p>
+      <table className="num w-full border-collapse text-[12.5px]" aria-label={`Where the what-ifs ended after ${yearsWord(r.years)}`}>
         <tbody>
           {ROWS.map(({ i, text, key }) => {
             const p = r.bands[i].at(-1)!
@@ -161,7 +165,7 @@ export function Readout({ r }: { r: Result }) {
           <b className="font-semibold text-ink">Assumes</b>{' '}
           {r.way === 'smooth'
             ? `every day is a random step, with the growth (${yearly} a year) and swings (${swings} a year) of its real past. Sudden crashes are rarer here than in real life.`
-            : `the future is made of random 21-day stretches of its real past, crashes included. That past grew ${yearly} a year, with swings of ${swings} a year.`}
+            : `the future is made of random 21-day stretches of its real past, crashes included. That past moved ${yearly} a year, with swings of ${swings} a year.`}
           {' '}If the past was unusually good or bad, so is this fan.
         </p>
         <p className="m-0">

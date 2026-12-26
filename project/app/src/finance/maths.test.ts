@@ -125,6 +125,9 @@ describe('gaps, splits, too little history', () => {
     expect(whatIfs(answer({ days: series(252, wavy) }), { way: 'replay', years: 1 })).toMatchObject({ why: expect.stringContaining('only 251 daily moves') })
     expect(whatIfs(answer({ days: [] }), { way: 'replay', years: 1 })).toMatchObject({ why: expect.stringContaining('only 0 daily moves') })
     drawn(whatIfs(answer({ days: series(253, wavy) }), { way: 'replay', years: 1 }))
+    // 5 years ahead from one year of past would be mostly luck
+    expect(whatIfs(answer({ days: series(630, wavy) }), { way: 'replay', years: 5 })).toEqual({ why: 'only 629 daily moves of price history; a 5-year fan needs at least 630 (about 2.5 years)' })
+    drawn(whatIfs(answer({ days: series(631, wavy) }), { way: 'replay', years: 5 }))
   })
 })
 
@@ -155,7 +158,7 @@ describe('currency', () => {
 
 it('the biggest fan is quick', () => {
   const t = performance.now()
-  for (const way of ['smooth', 'replay'] as const) whatIfs(answer(), { way, years: 5 })
+  for (const way of ['smooth', 'replay'] as const) drawn(whatIfs(answer({ days: series(1250, wavy) }), { way, years: 5 }))
   expect(performance.now() - t).toBeLessThan(3000)
   console.log(`two 5-year fans: ${Math.round(performance.now() - t)} ms`)
 })

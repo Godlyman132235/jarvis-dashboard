@@ -19,10 +19,10 @@ const quote = (symbol: string, price: number, prevClose: number, currency: strin
   changePct: ((price - prevClose) / prevClose) * 100, asOf: '2026-11-25T21:00:00Z', source: 'Yahoo Finance', delayed: symbol.endsWith('.AX'), suspect: false,
 })
 const QUOTES: Record<string, unknown> = { AAPL: quote('AAPL', 150, 148, 'USD'), 'BHP.AX': quote('BHP.AX', 54, 52, 'AUD') }
-/** Made-up closes up to the day before NOW: 400 of them, but only 50 for XNEW. */
+/** Made-up closes up to the day before NOW: 700 of them, but only 50 for XNEW. */
 const history = (symbol: string): HistoryAnswer => ({
   symbol, name: symbol, currency: 'USD', splits: [], source: 'Yahoo Finance daily closes, adjusted for dividends and splits', asOf: NOW.toISOString(),
-  days: Array.from({ length: symbol === 'XNEW' ? 50 : 400 }, (_, i): [string, number] => [new Date(Date.UTC(2026, 10, 25 - i)).toISOString().slice(0, 10), 100 + 5 * Math.sin(i)]).reverse(),
+  days: Array.from({ length: symbol === 'XNEW' ? 50 : 700 }, (_, i): [string, number] => [new Date(Date.UTC(2026, 10, 25 - i)).toISOString().slice(0, 10), 100 + 5 * Math.sin(i)]).reverse(),
 })
 const fakeApi: Api = async <T>(path: string) => {
   const u = new URL(`http://x${path}`)
@@ -61,7 +61,7 @@ describe('finance tools', () => {
     if ('why' in r) throw new Error(r.why)
     expect(out).toContain(`the middle one US$${r.bands[2].at(-1)!.toFixed(2)}`)
     expect(out).toMatch(/NOT a forecast\. Start US\$100\.00, close of 2026-11-25/)
-    expect(out).toMatch(/Assumes random 21-day stretches of its real past, crashes included: .*\(399 daily moves\)/)
+    expect(out).toMatch(/Assumes random 21-day stretches of its real past, crashes included: .*\(699 daily moves\)/)
     expect(out).toMatch(/moves against the A\$ not included/)
     expect(out).toMatch(/Source: Yahoo Finance daily closes.*\nResearch only\. Not financial advice\.$/)
     const aud = await j.finance.getWhatIfs({ ticker: 'AAPL', aud: true })

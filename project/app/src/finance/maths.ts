@@ -12,7 +12,7 @@ export const TRADING_DAYS = 252
 export const BLOCK = 21
 export const RUNS = 10_000
 export const SEED = 1
-/** Fewer daily moves than this (a year of trading) say too little about a share to draw a fan. */
+/** Fewer daily moves than this (a year of trading) say too little to draw a fan; a long fan needs half its own length. */
 export const MIN_MOVES = 252
 export const LEVELS = [5, 25, 50, 75, 95] as const
 /** points along the fan */
@@ -211,8 +211,9 @@ export function whatIfs(h: HistoryAnswer, o: { way: Way; years: number; fx?: FxD
   // an exchange rate missing for the newest close would quietly start the fan on an older day
   if (o.fx && days.at(-1)?.date !== own.at(-1)?.date) return { why: 'no recent exchange rate into A$' }
   const moves = logMoves(days)
-  if (moves.length < MIN_MOVES) return { why: `only ${Math.max(0, moves.length)} daily moves of price history; a fan needs at least ${MIN_MOVES} (about a year)` }
   const ahead = Math.round(o.years * TRADING_DAYS)
+  const need = Math.max(MIN_MOVES, Math.round(ahead / 2))
+  if (moves.length < need) return { why: `only ${moves.length} daily moves of price history; a ${o.years}-year fan needs at least ${need} (about ${+(need / TRADING_DAYS).toFixed(1)} years)`.replace('about 1 years', 'about a year') }
   const fan = simulate(moves, { way: o.way, days: ahead, runs: o.runs, seed: o.seed })
   const start = days.at(-1)!
   return {

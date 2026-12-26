@@ -11,7 +11,7 @@ const { FanPicture, priceTicks, Readout, WhatIfs } = await import('./WhatIfs')
 
 const history: HistoryAnswer = {
   symbol: 'TEST', name: null, currency: 'USD', splits: [], source: 'made up', asOf: '2026-12-26T00:00:00Z',
-  days: Array.from({ length: 600 }, (_, i): [string, number] => [new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10), 100 * Math.exp(i * 0.0005 + Math.sin(i * 13) / 40)]),
+  days: Array.from({ length: 700 }, (_, i): [string, number] => [new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10), 100 * Math.exp(i * 0.0005 + Math.sin(i * 13) / 40)]),
 }
 const make = (way: 'smooth' | 'replay', years = 1) => whatIfs(history, { way, years }) as Result
 const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')
@@ -38,7 +38,7 @@ describe('the figures beside the fan', () => {
     const r = make('smooth')
     const html = text(renderToStaticMarkup(<Readout r={r} />))
     expect(html).toMatch(/Assumes every day is a random step, with the growth \(\+\d+% a year\) and swings \(±\d+% a year\) of its real past/)
-    expect(html).toContain('(599 daily moves)')
+    expect(html).toContain('(699 daily moves)')
     expect(html).toContain('If the past was unusually good or bad, so is this fan.')
     const prices = [...html.matchAll(/US\$([\d,]+\.\d\d)/g)].slice(0, 5).map((m) => Number(m[1].replace(',', '')))
     expect(prices).toEqual([...prices].sort((a, b) => b - a))
@@ -66,6 +66,7 @@ describe('the picture', () => {
       expect(t.every((x) => x >= lo && x <= hi)).toBe(true)
     }
     expect(priceTicks(90, 131)).toEqual([90, 100, 110, 120, 130])
+    expect(priceTicks(75, 480)).toEqual([100, 150, 200, 300]) // two labels before: too few to read
     expect(priceTicks(20, 900)).toEqual([20, 50, 100, 200, 500])
   })
 })
