@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react'
 import { cardId, checkCard, renderCard, type Card } from '../lib/cards'
 import { prettyTime, shortDate, timeRange, todayPerth, weekday, DAY_SHORT } from '../lib/dates'
 import { findOccurrence, ms, toPerthIso, wall, type Block } from '../lib/schedule'
-import { addBlock, createTodo, deleteBlock, deleteTodo, deleteWatch, getState, upsertWatch } from '../lib/store'
+import { addBlock, createTodo, deleteBlock, deleteHabit, deleteTodo, deleteWatch, getState, upsertWatch } from '../lib/store'
 import { createText } from '../lib/sync'
 import { INDUSTRIES, watchId, type Industry } from '../lib/watchlist'
 import type { Change } from './protocol'
@@ -179,6 +179,11 @@ export function planOf(p: Pick<Proposal, 'answer' | 'id' | 'change' | 'at'>): Pl
     const t = s.todos.find((x) => x.id === c.id)
     if (!t) return { cant: 'That to-do isn’t there any more.' }
     return { title: `Delete the to-do “${t.title}”`, details: [t.due ? `Due ${dayOf(t.due)}` : 'No due date'], run: () => void deleteTodo(t.id) }
+  }
+  if (c.item === 'habit') {
+    const h = s.habits.find((x) => x.id === c.id)
+    if (!h) return { cant: 'That habit isn’t there any more.' }
+    return { title: `Delete the habit “${h.name}”`, details: [`On ${h.days.map((d) => DAY_SHORT[d]).join(', ')}`, 'Its ticks and streak go with it'], run: () => deleteHabit(h.id) }
   }
   if (c.item === 'watchlist') {
     const w = s.watch.find((x) => x.id === c.id)
