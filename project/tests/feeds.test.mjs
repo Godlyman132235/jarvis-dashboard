@@ -50,7 +50,7 @@ test('refuses every personal file, without asking GitHub', async () => {
     'research/investors.json',
     'portfolio/limits.json',
     // quotes and lots are his own; the insiders job's bookkeeping is not for sharing (only companies.json and politicians.json are)
-    'market/quotes.json', 'holdings/lots.json', 'market/insiders/state.json', 'market/insiders/reasons.json',
+    'market/quotes.json', 'holdings/lots.json', 'market/insiders/state.json',
   ]
   for (const path of personal) {
     const gh = fakeGitHub()

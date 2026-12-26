@@ -2,7 +2,6 @@
 //   companies.json    every Form 4 filed with the SEC in the last 14 days, open-market buys and sales only
 //   politicians.json  US House members' trade reports of the last 12 months, read from each PDF
 //   state.json        which SEC reports were already opened (so each one is asked for once)
-//   reasons.json      possible reasons behind some of those trades, from public facts (jobs/reasons.ts)
 // Both lists cover the whole market and are never filtered by Sahaj's holdings (they are shared feeds).
 // SEC rules: say who you are (SEC_CONTACT, a secret; without it the SEC part does not run), at most 10
 // requests a second (this keeps under 8), and stop when refused.
@@ -18,7 +17,6 @@ import { filingYear, ptrPath, readPtrAnswer, type PtrAnswer } from '../app/src/f
 import { cleanTicker, groupLines, mergeCompany, type CompanyFile, type CompanyTrade, type PoliticianFile, type PoliticianReport } from '../app/src/finance/insiders'
 import { DataClient, noTokenHelp, readToken } from '../mcp/src/github'
 import { validate } from '../mcp/src/validate'
-import { runReasons } from './reasons'
 
 export const COMPANIES = 'market/insiders/companies.json'
 export const POLITICIANS = 'market/insiders/politicians.json'
@@ -288,10 +286,7 @@ if (process.argv[1] && /insiders\.(m?js|ts)$/.test(process.argv[1])) {
     console.error(noTokenHelp())
     process.exit(1)
   }
-  const store = out ? folderStore(out) : new DataClient({ token, repo: process.env.JARVIS_DATA_REPO })
-  // reasons are looked up even when one of the lists failed: the other one (or the saved copy) is still there
-  runInsiders(store)
-    .finally(() => runReasons(store))
+  runInsiders(out ? folderStore(out) : new DataClient({ token, repo: process.env.JARVIS_DATA_REPO }))
     .then((r) => {
       console.error(`saved: ${r.companies.trades.length} company trades, ${r.politicians.reports.length} House reports`)
       process.exit(0)

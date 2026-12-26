@@ -27,8 +27,7 @@ news/stories.json (each story's `tickers` emptied), news/outlets.json, news/meta
 map/layers/<id>.geojson, market/insiders/companies.json and market/insiders/politicians.json. The two
 insider files cover the whole US market (SEC Form 4 and House reports), are never filtered by Sahaj's
 holdings, and go out as written. market/insiders/state.json (the job's own list of reports already
-opened) is NOT shared, and neither is market/insiders/reasons.json (possible reasons behind trades: which
-ones are looked up follows Sahaj's holdings), so the Dashboard shows no reasons line. Everything else is refused (tests/feeds.test.mjs tries every synced file).
+opened) is NOT shared. Everything else is refused (tests/feeds.test.mjs tries every synced file).
 Claude's summaries are never served or requested. One exception to know: a story's place on the map (`geo`) may have been picked by Claude's read; only the place is shared, looked up in our own list. research/investors.json is NOT shared either (it has his tickers). research/stocks.json is NOT shared: it lists
 every stock Sahaj holds or watches (his stock pages say research is not part of the app), and the
 story ticker tags come from the same lists, so his app re-tags stories from his own holdings and

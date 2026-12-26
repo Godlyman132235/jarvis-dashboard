@@ -5,8 +5,7 @@
 // (cleaned by scrub() below)
 // The two insider files are market-wide (every US company's insiders, every House member's report) and are
 // never filtered by Sahaj's holdings or watchlist, so they say nothing about him; scrub() leaves them as written.
-// market/insiders/state.json (the job's own bookkeeping) is NOT shared, nor market/insiders/reasons.json
-// (which trades get possible reasons follows his holdings and watchlist).
+// market/insiders/state.json (the job's own bookkeeping) is NOT shared.
 // and NOTHING else: never to-dos, habits, schedule, holdings, watchlist, asks, alerts, reminders,
 // the widget file, or Claude's summaries. Also never research/stocks.json or research/investors.json: they have one entry for each
 // stock Sahaj holds or watches, and story `tickers` are tagged from those same lists (his app re-tags
