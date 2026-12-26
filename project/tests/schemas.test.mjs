@@ -10,6 +10,8 @@ const T = '2026-11-23T01:00:00Z'
 // shared with the app's own checks (app/src/chat/core.test.ts)
 const CHATS = JSON.parse(readFileSync(new URL('./fixtures/chats.json', import.meta.url), 'utf8'))
 const WIDGETS = JSON.parse(readFileSync(new URL('./fixtures/widgets.json', import.meta.url), 'utf8')) // shared with app/src/finance/widgets/core.test.ts
+const INVESTORS = JSON.parse(readFileSync(new URL('./fixtures/investors.json', import.meta.url), 'utf8')) // made-up holders, real letter quotes; shared with app/src/finance/view/end.test.tsx
+const oneName = (o) => ({ ...INVESTORS, names: { MSFT: { ...INVESTORS.names.MSFT, ...o } } })
 const widgetFile = (widgets, history = []) => ({ v: 1, widgets, history })
 const WC = { id: 'c1', widget: 'wnote01', at: T, by: 'app', action: 'remove', part: 'shown', before: { removed: false } }
 const chatCase = (id) => ({ good: CHATS[id].good[0], bad: CHATS[id].bad[0], more: CHATS[id].bad.slice(1) })
@@ -31,6 +33,21 @@ const perSourceList = (n) => Array.from({ length: n }, (_, i) => ({ url: `https:
 
 // good = must validate; bad = must be rejected.
 const CASES = {
+  'research.investors': {
+    good: INVESTORS,
+    // a quote without a link, a holding without the day it was filed: refused
+    bad: oneName({ quotes: [{ ...INVESTORS.names.MSFT.quotes[0], url: undefined }] }),
+    more: [
+      oneName({ quotes: [{ ...INVESTORS.names.MSFT.quotes[0], url: 'http://x.example' }] }),
+      oneName({ holders: [{ ...INVESTORS.names.MSFT.holders[0], filed: null }] }),
+      oneName({ holders: [{ ...INVESTORS.names.MSFT.holders[0], kind: 'famous' }] }),
+    ],
+  },
+  'portfolio.limits': {
+    good: { company: 15, us: null, updated: T },
+    bad: { company: 0, us: 30, updated: T },
+    more: [{ company: 15, us: 101, updated: T }, { company: 15, updated: T }, { company: '15', us: 30, updated: T }],
+  },
   'todos.items': {
     good: [{ id: 't1', title: 'Essay', desc: null, due: '2026-11-27', dueTime: '09:00', priority: 1, categories: ['School'], subtasks: [{ id: 's1', title: 'Outline', done: false }], done: false, doneAt: null, created: T, updated: T }],
     bad:  [{ id: 't1', title: 'Essay', priority: 5, categories: ['School'], done: false, created: T, updated: T }],

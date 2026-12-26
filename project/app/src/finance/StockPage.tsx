@@ -12,6 +12,10 @@ import { buildLiquidityLines, buildPeLines } from './ratioLines'
 import { RatioReadout } from './RatioReadout'
 import { Box, DelayedPill, ExtPrice, Head, LivePrice, Move, NoData, StalePill } from './ui'
 import { BullBearBox, EarningsChip, Headlines, ResearchNumbers, SectorContext, type Dividends } from './analyst'
+import { outsideFor, outsideForce, newsForces } from './drivers'
+import { FEATURES } from '../edition'
+import type { Accounts } from './value'
+import { StockEnd } from './view'
 import { benchmarkFor, bullBear, median, type Fact } from './bullbear'
 import { newsTone, storiesFor } from './headlines'
 import { isUSListing } from './stockResearch'
@@ -151,15 +155,40 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
     const last = sum(0, 365), prev = sum(365, 730)
     return prev > 0 && div.data ? { value: (last / prev - 1) * 100, source: 'Yahoo dividend history', asOf: div.data.asOf } : null
   }, [div.data])
+  // what its business hangs on outside the company (at most two prices), and themes in its headlines
+  const outside = useMemo(() => outsideFor(symbol, me?.industry ?? null, ov?.sector ?? null, `${ov?.industry ?? ''} ${me?.source ?? ''}`), [symbol, me?.industry, me?.source, ov?.sector, ov?.industry])
+  const outsideUrl = (i: number) => (outside[i] ? `/api/chart?s=${encodeURIComponent(outside[i].symbol)}&range=6mo` : null)
+  const out0 = useApi<{ points: { t: number; c: number }[] }>(outsideUrl(0), 60 * 60_000)
+  const out1 = useApi<{ points: { t: number; c: number }[] }>(outsideUrl(1), 60 * 60_000)
+  const forces = useMemo(() => {
+    const now = new Date()
+    return [...outside.map((d, i) => outsideForce(d, [out0, out1][i].data?.points, now)).filter((f) => f !== null), ...newsForces(storiesFor(news.stories, { ticker: symbol }, 50), { symbol, name: quote?.name ?? ov?.name ?? null }, news.outlets, now)]
+  }, [outside, out0.data, out1.data, news.stories, news.outlets, symbol, quote?.name, ov?.name])
+  // no SEC reports outside the US: the last full year of Yahoo's accounts instead
+  const accountsUrl = isUS(symbol) || quote?.type !== 'EQUITY' ? null : `/api/accounts?s=${encodeURIComponent(symbol)}`
+  const acc = useApi<Accounts>(accountsUrl, 24 * 3600_000)
+  const yearly = useMemo(() => {
+    const [b, y] = (acc.data?.years ?? []).slice(-2)
+    if (!y) return null
+    const grew = (now?: number, then?: number) => (now !== undefined && then !== undefined && then > 0 ? (now / then - 1) * 100 : null)
+    return {
+      asOf: y.year, revenue: grew(y.sales, b.sales), earnings: grew(y.netIncome, b.netIncome),
+      margin: y.netIncome !== undefined && (y.sales ?? 0) > 0 ? (y.netIncome / y.sales!) * 100 : null,
+      debt: y.totalDebt !== undefined && (y.equity ?? 0) > 0 ? y.totalDebt / y.equity! : null,
+    }
+  }, [acc.data])
+  const bank = me?.industry === 'banking-fintech' || /financ|bank/i.test(ov?.sector ?? '')
   const cases = useMemo(() => {
     const f = (v: number | null | undefined, source: string, asOf: string | null | undefined): Fact | null => (v === null || v === undefined || !Number.isFinite(v) || !asOf ? null : { value: v, source, asOf })
     const avAt = ov?.latestQuarter ?? ov?.fetched
     const yq = quote ? `Yahoo Finance` : ''
+    const ya = (v: number | null | undefined) => f(v, 'Yahoo yearly accounts', yearly?.asOf)
     return bullBear({
       currency: quote?.currency ?? null,
       price: f(quote?.price, yq, quote?.asOf),
-      revenueGrowth: f(ov?.revenueGrowthYoY != null ? ov.revenueGrowthYoY * 100 : null, 'Alpha Vantage (latest quarter vs a year ago)', avAt),
-      earningsGrowth: f(ov?.earningsGrowthYoY != null ? ov.earningsGrowthYoY * 100 : qtrs[0]?.yoy ?? null, ov?.earningsGrowthYoY != null ? 'Alpha Vantage (latest quarter vs a year ago)' : 'SEC 10-Q diluted EPS', ov?.earningsGrowthYoY != null ? avAt : qtrs[0]?.end),
+      growthOver: yearly ? 'the year before' : undefined,
+      revenueGrowth: yearly ? ya(yearly.revenue) : f(ov?.revenueGrowthYoY != null ? ov.revenueGrowthYoY * 100 : null, 'Alpha Vantage (latest quarter vs a year ago)', avAt),
+      earningsGrowth: yearly ? ya(yearly.earnings) : f(ov?.earningsGrowthYoY != null ? ov.earningsGrowthYoY * 100 : qtrs[0]?.yoy ?? null, ov?.earningsGrowthYoY != null ? 'Alpha Vantage (latest quarter vs a year ago)' : 'SEC 10-Q diluted EPS', ov?.earningsGrowthYoY != null ? avAt : qtrs[0]?.end),
       pe: f(st?.pe ?? null, 'Yahoo price ÷ SEC EPS', st?.ttmEps?.end),
       peMedian5y: peMed,
       target: quote?.currency === 'USD' ? f(ov?.targetPrice, 'Alpha Vantage analysts’ average', ov?.fetched) : null,
@@ -167,8 +196,8 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
       low52: f(quote?.low52, yq, quote?.asOf),
       move1y: f(move1y, 'Yahoo 1-year closes', quote?.asOf ?? null),
       sectorMove1y: benchMove !== null ? { value: benchMove, source: 'Yahoo 1-year closes', asOf: quote?.asOf ?? new Date().toISOString(), label: bench.label } : null,
-      netMargin: f(st?.netMargin?.val ?? (ov?.profitMargin != null ? ov.profitMargin * 100 : null), st?.netMargin ? 'SEC 10-K/10-Q' : 'Alpha Vantage', st?.netMargin?.end ?? avAt),
-      debtToEquity: f(st?.debtToEquity?.val, 'SEC balance sheet', st?.debtToEquity?.end),
+      netMargin: yearly ? ya(yearly.margin) : f(st?.netMargin?.val ?? (ov?.profitMargin != null ? ov.profitMargin * 100 : null), st?.netMargin ? 'SEC 10-K/10-Q' : 'Alpha Vantage', st?.netMargin?.end ?? avAt),
+      debtToEquity: yearly ? ya(yearly.debt) : f(st?.debtToEquity?.val, 'SEC balance sheet', st?.debtToEquity?.end),
       currentRatio: f(st?.current?.val, 'SEC balance sheet', st?.current?.end),
       dividendChange: divChange,
       dividendYield: null,
@@ -176,9 +205,12 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
       newsSentiment: toneNow ? { value: toneNow.value, stories: toneNow.stories, source: 'Alpha Vantage news scores', asOf: toneNow.asOf } : null,
       insiderBuys: ins.data ? { value: value(buys), source: 'SEC Form 4', asOf: ins.data.asOf } : null,
       insiderSells: ins.data ? { value: value(sells), source: 'SEC Form 4', asOf: ins.data.asOf } : null,
-      bank: me?.industry === 'banking-fintech' || /financ|bank/i.test(ov?.sector ?? ''),
+      bank,
     })
-  }, [quote?.price, quote?.asOf, ov, st, peMed, move1y, benchMove, divChange, toneNow, ins.data, qtrs, me?.industry])
+  }, [quote?.price, quote?.asOf, ov, st, peMed, move1y, benchMove, divChange, toneNow, ins.data, qtrs, bank, yearly])
+  const arrived = (a: { data: unknown; error: string | null }, url: unknown = true) => !url || a.data !== null || a.error !== null
+  const settled = (quote !== null || !!error) && (research.file !== null || !!research.error) && [year, benchYear, div].every((a) => arrived(a)) &&
+    [co, ins, fiveYear].every((a) => arrived(a, isUS(symbol))) && arrived(out0, outside[0]) && arrived(out1, outside[1]) && arrived(acc, accountsUrl)
 
   return (
     <div className="flex flex-col gap-3">
@@ -254,7 +286,36 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
 
       <div className="grid gap-3 lg:grid-cols-2">
         <Headlines stories={mine} outlets={news.outlets} builtAt={news.meta?.built ?? null} error={news.error} />
-        <BullBearBox symbol={symbol} name={quote?.name ?? ov?.name ?? null} bull={cases.bull} bear={cases.bear} skipped={cases.skipped} />
+        <div className="flex min-w-0 flex-col gap-3">
+          <Box label="Filings">
+            <Head title="Latest filings" source="SEC EDGAR" />
+            {co.data ? (
+              <>
+                <ul className="m-0 p-0">
+                  {filingRows.shown.map((f) => (
+                    <li key={f.url} className="flex list-none items-center gap-3 border-b border-rule/50 px-3 py-1 text-[12px]">
+                      <span className="num w-20 text-mute">{f.date}</span>
+                      <span className="num w-16 font-semibold text-ink">{f.form}</span>
+                      <a className="min-w-0 flex-1 truncate text-mute hover:text-arc-hot" href={f.url} target="_blank" rel="noreferrer">{f.desc ?? f.form}{f.report ? ` · period ${f.report}` : ''}</a>
+                    </li>
+                  ))}
+                </ul>
+                <ShowAllButton list={filingRows} />
+              </>
+            ) : <div className="p-3">{sec(null)}</div>}
+          </Box>
+          <Box label="Supply chain">
+            <Head title="Supply chain · partial, from filings" />
+            <div className="space-y-2 p-3 text-[12.5px]">
+              <NoData reason="reading customers, suppliers and concentration from the 10-K text is not built yet" />
+              {co.data?.filings.find((f) => f.form === '10-K') && (
+                <p className="m-0 text-[12px] text-mute">Until then, the latest annual report lists them under “Customers” and “Concentration”:{' '}
+                  <a className="text-arc-hot hover:underline" href={co.data.filings.find((f) => f.form === '10-K')!.url} target="_blank" rel="noreferrer">open the 10-K</a>.
+                </p>
+              )}
+            </div>
+          </Box>
+        </div>
       </div>
 
       {myRows.length > 0 && (
@@ -387,40 +448,13 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
               <p className="m-0">Politicians: US House members, last 12 months, as dollar ranges. No US Senate data.</p>
             </div>
           )}
-          <p className="m-0 border-t border-rule px-3 py-2 text-[11px] text-faint">[NO DATA: top institutional holders (13F) need a scheduled filings job, not built yet]</p>
+          {!FEATURES.view && <p className="m-0 border-t border-rule px-3 py-2 text-[11px] text-faint">[NO DATA: what big managers hold (SEC 13F) is not part of this app]</p>}
         </Box>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Box label="Filings">
-          <Head title="Latest filings" source="SEC EDGAR" />
-          {co.data ? (
-            <>
-              <ul className="m-0 p-0">
-                {filingRows.shown.map((f) => (
-                  <li key={f.url} className="flex list-none items-center gap-3 border-b border-rule/50 px-3 py-1 text-[12px]">
-                    <span className="num w-20 text-mute">{f.date}</span>
-                    <span className="num w-16 font-semibold text-ink">{f.form}</span>
-                    <a className="min-w-0 flex-1 truncate text-mute hover:text-arc-hot" href={f.url} target="_blank" rel="noreferrer">{f.desc ?? f.form}{f.report ? ` · period ${f.report}` : ''}</a>
-                  </li>
-                ))}
-              </ul>
-              <ShowAllButton list={filingRows} />
-            </>
-          ) : <div className="p-3">{sec(null)}</div>}
-        </Box>
-        <Box label="Supply chain">
-          <Head title="Supply chain · partial, from filings" />
-          <div className="space-y-2 p-3 text-[12.5px]">
-            <NoData reason="reading customers, suppliers and concentration from the 10-K text is not built yet" />
-            {co.data?.filings.find((f) => f.form === '10-K') && (
-              <p className="m-0 text-[12px] text-mute">Until then, the latest annual report lists them under “Customers” and “Concentration”:{' '}
-                <a className="text-arc-hot hover:underline" href={co.data.filings.find((f) => f.form === '10-K')!.url} target="_blank" rel="noreferrer">open the 10-K</a>.
-              </p>
-            )}
-          </div>
-        </Box>
-      </div>
+      {/* both cases, then what big investors think, then his limits and the view: last on purpose (00-core B1.1) */}
+      <BullBearBox symbol={symbol} name={quote?.name ?? ov?.name ?? null} bull={cases.bull} bear={cases.bear} skipped={cases.skipped} forces={forces} />
+      {FEATURES.view && <StockEnd symbol={symbol} name={quote?.name ?? null} type={quote?.type ?? null} cases={cases} forces={forces} bank={bank} ready={settled} />}
     </div>
   )
 }

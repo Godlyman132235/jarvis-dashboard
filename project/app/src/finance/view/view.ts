@@ -90,4 +90,4 @@ export function viewOf(i: { bull: Point[]; bear: Point[]; skipped: string[]; for
   return { lean, sure, ...counts, reasons: [mine[0]], changes: mine.slice(0, 3).map((x) => x.flip), together: turned.size }
 }
 
-export const HEADLINES: Record<Lean['lean'], string> = { positive: 'Leans positive', negative: 'Leans negative', none: 'No clear lean' }
+export const HEADLINES: Record<Lean['lean'], string> = { positive: 'Leans positive', negative: 'Leans negative', none: 'No clear lean either way' }

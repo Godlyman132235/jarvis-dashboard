@@ -15,6 +15,7 @@ import type { Term } from './quiet'
 import { chatOk, chatPath, indexOk, mergeChat, mergeIndex, type ChatFile, type ChatIndex } from '../chat/core'
 import { adoptChat, adoptIndex, getChats, sendable, unsavedChats } from '../chat/store'
 import { FEATURES, IS_JARVIS } from '../edition'
+import { limitsOk, mergeLimits, type Limits } from '../finance/limits'
 import { fileOk, mergeFile, type WidgetFile } from '../finance/widgets/core'
 
 const EPOCH = new Date(0).toISOString()
