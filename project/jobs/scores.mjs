@@ -40,24 +40,39 @@ export function keyOf(url) {
 }
 
 /**
+ * Take an outlet's own name out of its text ("Smith told Fox News Digital"), so the article is judged and not who
+ * published it (26 Dec 2026: 23 of 100 collected texts named their outlet). `name` is outlets.json's name for it.
+ */
+export function hideOutlet(text, name) {
+  const core = name?.replace(/^The\s+/i, '').trim()
+  if (!text || !core || core.length < 3) return text
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  // "PBS News" is also written "PBS": the short form counts when it is all capitals
+  const short = /^([A-Z]{3,5})\s/.exec(core)?.[1]
+  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:The\\s+)?(?:${[core, short].filter(Boolean).map(esc).join('|')})(?![\\p{L}\\p{N}])`, 'giu'), (m) => (short && m.replace(/^The\s+/i, '').length === short.length && m.replace(/^The\s+/i, '') !== short ? m : '[this outlet]'))
+}
+
+/**
  * Every article once, best story first: url -> {outlet, section, story, headline, description, body}.
  * `texts` is news/text.json's items: the opening and ending of articles the news job could collect.
+ * `names` (outlet id -> name) hides each outlet's own name in its article.
  */
-export function articlesOf(stories, texts = {}) {
+export function articlesOf(stories, texts = {}, names = new Map()) {
   const out = new Map()
   for (const s of stories) {
     for (const a of s.articles ?? []) {
       if (out.has(a.url)) continue
-      out.set(a.url, { outlet: a.outlet, section: s.section, sid: s.id, story: s.title, headline: a.headline, description: a.description || null, body: (Object.hasOwn(texts, a.url) && texts[a.url]?.text) || null })
+      const hide = (t) => hideOutlet(t, names.get(a.outlet)) || null
+      out.set(a.url, { outlet: a.outlet, section: s.section, sid: s.id, story: hide(s.title), headline: hide(a.headline), description: hide(a.description), body: hide(Object.hasOwn(texts, a.url) ? texts[a.url]?.text : null) })
     }
   }
   return out
 }
 
 /** One line per article still to score. No outlet name and no address (it would give the outlet away): the article is judged, not who published it. */
-export function listUnscored(stories, done, texts = {}) {
+export function listUnscored(stories, done, texts = {}, names = new Map()) {
   const lines = []
-  for (const [url, a] of articlesOf(stories, texts)) {
+  for (const [url, a] of articlesOf(stories, texts, names)) {
     if (done.has(url)) continue
     lines.push({ k: keyOf(url), section: a.section, story: a.story, headline: a.headline, ...(a.description ? { text: a.description } : {}), ...(a.body ? { body: a.body } : {}) })
   }
@@ -143,9 +158,9 @@ export function readProblems(r, a) {
 }
 
 /** Turn a batch ({key: read}) into file items. Nothing is returned when anything is wrong. */
-export function batchItems(batch, stories, now, texts = {}) {
+export function batchItems(batch, stories, now, texts = {}, names = new Map()) {
   if (!isObj(batch)) return { items: {}, problems: ['the batch must be one JSON object: {"<k>": {"basis": …}, …}'] }
-  const byKey = new Map([...articlesOf(stories, texts)].map(([url, a]) => [keyOf(url), { url, ...a }]))
+  const byKey = new Map([...articlesOf(stories, texts, names)].map(([url, a]) => [keyOf(url), { url, ...a }]))
   const items = {}
   const problems = []
   for (const [k, r] of Object.entries(batch)) {
@@ -205,6 +220,16 @@ export function bunchedProblems(items, articles) {
   const flat = fin.filter(([, x]) => x.sentiment === 0).length
   if (fin.length >= 10 && flat / fin.length > 0.5)
     out.push(`${flat} of ${fin.length} finance "sentiment" scores are exactly 0: 0 is only for news that is neither good nor bad for the company or market. Re-read the rest`)
+  // one number pasted into every part is a formula, not four judgements (26 Dec 2026: 27 of 34). A bare headline has only
+  // two parts to judge, so it may honestly repeat
+  const pasted = (parts, score) => {
+    const v = Object.values(parts ?? {}).filter((p) => typeof p === 'number')
+    return score !== 0 && v.length >= 3 && new Set(v).size === 1
+  }
+  const judged = fresh.filter(([, x]) => x.basis !== 'headline' && (x.lean !== 0 || (x.sentiment ?? 0) !== 0))
+  const same4 = judged.filter(([, x]) => pasted(x.leanParts, x.lean) || pasted(x.sentimentParts, x.sentiment)).length
+  if (judged.length >= 12 && same4 / judged.length > 0.25)
+    out.push(`${same4} of ${judged.length} articles read from their text have one number in every part: judge "words", "voices", "missing" and "helps" (or "facts", "numbers", "tone", "outlook") separately, never fill them in with a formula. Re-read those and add them again`)
   const byStory = new Map()
   for (const [u, x] of fresh) {
     const a = articles.get(u)
@@ -260,13 +285,14 @@ export function run(args, root = process.cwd(), now = new Date()) {
   const path = join(dir, today)
   const stories = readJson(join(root, 'news', 'stories.json'))
   const outlets = new Map(readJson(join(root, 'news', 'outlets.json')).map((o) => [o.id, o]))
+  const names = new Map([...outlets].map(([id, o]) => [id, o.name]))
   const textPath = join(root, 'news', 'text.json')
   const texts = existsSync(textPath) ? readJson(textPath).items ?? {} : {}
   const scored = () => new Set([...new Set([...days, ...(existsSync(path) ? [today] : [])])].sort().slice(-LOOK_BACK).flatMap((f) => Object.keys(readJson(join(dir, f)).items ?? {})))
   const fail = (problems) => ({ code: 1, text: `${problems.length} problem(s):\n${problems.slice(0, 40).join('\n')}${problems.length > 40 ? `\n… +${problems.length - 40} more` : ''}` })
 
   if (cmd === 'list') {
-    const lines = listUnscored(stories, scored(), texts)
+    const lines = listUnscored(stories, scored(), texts, names)
     return { code: 0, text: [`${lines.length} article(s) to score${lines.some((l) => l.body) ? `, ${lines.filter((l) => l.body).length} with their text ("body")` : ''}`, ...lines.map((l) => JSON.stringify(l))].join('\n') }
   }
   if (cmd === 'add' && file) {
@@ -276,7 +302,7 @@ export function run(args, root = process.cwd(), now = new Date()) {
     } catch (e) {
       return fail([`${file} is not valid JSON: ${e.message}`])
     }
-    const { items, problems } = batchItems(batch, stories, now.toISOString(), texts)
+    const { items, problems } = batchItems(batch, stories, now.toISOString(), texts, names)
     if (problems.length) return fail([...problems, 'Nothing was added. Fix the batch and run add again.'])
     const day = { written: now.toISOString(), items: { ...(existsSync(path) ? readJson(path).items : {}), ...items } }
     mkdirSync(dir, { recursive: true })
