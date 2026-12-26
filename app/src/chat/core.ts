@@ -74,6 +74,13 @@ export interface Answer {
   model: string
   sources: Source[]
 }
+/** The model line of every answer from the online AI (api/_lib/chatPrivacy.js VIA) ends like this. It was written without his
+ *  dollar amounts and share counts; any other answer may hold them. */
+export const ONLINE = 'via OpenRouter'
+export const isOnline = (model: string): boolean => model.endsWith(ONLINE)
+/** A source with this name makes the page show his own amounts under the answer (MessageView.tsx). They are never in the text. */
+export const PORTFOLIO_SOURCE = 'Your portfolio'
+
 /** Never edited after it is made, so two devices can always be joined message by message. */
 export type Message = Question | Answer
 

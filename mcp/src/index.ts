@@ -7,6 +7,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import * as z from 'zod/v4'
 import { DataClient, DataError, readToken } from './github'
 import { Jarvis } from './jarvis'
+import { METRIC_IDS } from '../../app/src/finance/widgets/core'
 import { getCompanyFigures, getNews, getPortfolio, getResearch, getTrades } from './reading'
 
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
@@ -364,6 +365,23 @@ export function createServer(jarvis: Jarvis): McpServer {
   )
 
   server.registerTool(
+    'get_what_ifs',
+    {
+      title: 'What-if fan',
+      description:
+        "The stock page's what-if fan (Monte Carlo) in words, with the same figures: where 10,000 made-up price paths ended, built from up to 5 years of real daily closes. way: smooth = random steps with the share's own growth and swings; replay = random stretches of its real past, crashes included. Always say it is a range of what-ifs, never a forecast, and what it assumes. Read-only. Research only, not financial advice.",
+      inputSchema: z.object({
+        ticker,
+        way: z.enum(['smooth', 'replay']).default('smooth'),
+        years: z.union([z.literal(1), z.literal(5)]).default(1),
+        aud: z.boolean().default(false).describe('true = in A$, with past currency moves included'),
+      }),
+      annotations: NET,
+    },
+    wrap((a) => jarvis.finance.getWhatIfs(a)),
+  )
+
+  server.registerTool(
     'watch_ticker',
     {
       title: 'Add to the watchlist',
@@ -502,6 +520,76 @@ export function createServer(jarvis: Jarvis): McpServer {
       annotations: NET,
     },
     wrap(() => getPortfolio(jarvis.reading)),
+  )
+
+  // ---------- pinned widgets (J06): settings only, drawn by the app from live data ----------
+  const widgetSettings = {
+    size: z.enum(['s', 'm', 'l']).optional().describe('s = small, m = half the page, l = full width. He can resize by hand'),
+    text: z.string().max(8000).optional().describe('note, research: the words, Markdown (headings, lists, tables)'),
+    sources: z.array(z.object({ name: z.string().max(200), url: z.string().max(2000), accessed: z.string().describe('YYYY-MM-DD') })).max(20).optional().describe('research: required'),
+    symbols: z.union([z.array(z.string().max(12)).max(12), z.string().max(150)]).optional().describe('line: 1 to 5 tickers. columns, table: up to 12 tickers, or "holdings" for whatever he holds'),
+    symbol: z.string().max(12).optional().describe('figure: one ticker, or PORTFOLIO for all his holdings (day, gain or value only)'),
+    range: z.enum(['1D', '5D', '1M', '6M', '1Y', '5Y']).optional().describe('line; 1Y if left out'),
+    show: z.enum(['percent', 'price']).optional().describe('line: percent change (default), or price for a single ticker'),
+    metric: z.enum(METRIC_IDS as [string, ...string[]]).optional().describe('columns, figure: which live figure'),
+    metrics: z.array(z.enum(METRIC_IDS as [string, ...string[]])).max(8).optional().describe('table: its columns'),
+  }
+  const widgetRef = z.string().min(1).max(100).describe('its id (best) or title')
+
+  server.registerTool(
+    'list_widgets',
+    {
+      title: 'List pinned widgets',
+      description: 'The widgets pinned in the app under "My widgets": id, page, kind and settings, the ones he removed, and the last changes. ticker = one stock\'s page only. Settings, never prices or amounts. Read-only.',
+      inputSchema: z.object({ ticker: ticker.optional() }),
+      annotations: RO,
+    },
+    wrap((a) => jarvis.widgets.list(a)),
+  )
+
+  server.registerTool(
+    'add_widget',
+    {
+      title: 'Pin a widget',
+      description:
+        'Pin a widget in the app when Sahaj asks to pin, keep or show something there. Without ticker it goes on the Portfolio page; with ticker, on that stock\'s page. Kinds: note (text), research (text + sources), line (symbols, range, show), columns (symbols, metric), table (symbols, metrics), figure (symbol, metric). You choose tickers and figures only; the app fills in live numbers, so never type current prices into a note, and never his dollar amounts or share counts. Research text gives both sides and its sources, never buy/sell/hold advice. It stays until he removes it.',
+      inputSchema: z.object({ kind: z.enum(['note', 'research', 'line', 'columns', 'table', 'figure']), title: z.string().min(1).max(80), ticker: ticker.optional(), ...widgetSettings }),
+      annotations: { ...WRITE, openWorldHint: true },
+    },
+    wrap((a) => jarvis.widgets.add(a)),
+  )
+
+  server.registerTool(
+    'update_widget',
+    {
+      title: 'Change a pinned widget',
+      description: 'Change a pinned widget: only what you give changes. It keeps its kind and page. The change is kept in its history and can be undone.',
+      inputSchema: z.object({ widget: widgetRef, title: z.string().min(1).max(80).optional(), ...widgetSettings }),
+      annotations: { ...WRITE, openWorldHint: true },
+    },
+    wrap((a) => jarvis.widgets.update(a)),
+  )
+
+  server.registerTool(
+    'remove_widget',
+    {
+      title: 'Remove a pinned widget',
+      description: 'Take a widget off its page, only when Sahaj asks. It is hidden, not deleted: undo_widget_change brings it back.',
+      inputSchema: z.object({ widget: widgetRef }),
+      annotations: { ...WRITE, destructiveHint: true },
+    },
+    wrap((a) => jarvis.widgets.remove(a)),
+  )
+
+  server.registerTool(
+    'undo_widget_change',
+    {
+      title: 'Undo a widget change',
+      description: 'Take back the last widget change (add, change, move, resize or remove), his or yours. widget = only that widget\'s last change; change = one exact change from list_widgets. Only what that change altered goes back; if the same thing was changed again later, undo the later one first.',
+      inputSchema: z.object({ widget: widgetRef.optional(), change: z.string().max(40).optional() }),
+      annotations: WRITE,
+    },
+    wrap((a) => jarvis.widgets.undo(a)),
   )
 
   return server

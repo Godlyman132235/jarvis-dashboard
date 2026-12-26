@@ -56,3 +56,13 @@ above 0 (0 is refused); the TypeScript shapes are in `app/src/finance/insiders.t
 chat) and `chats.chat` (`chats/<folder>/<chat>.json`: one chat's messages; an answer must have its `model` and `sources`, and
 every source a time; its `text` is the short answer, the optional `full` is what More shows). The app checks the same rules in `app/src/chat/core.ts`; `tests/fixtures/chats.json` is tried on both, so
 change all three together.
+
+**Morning reads (step J051):** `morning.brief` (`morning/brief.json`, news job: his day and the biggest stories, no share counts or
+dollar values) and `morning.latest` (`morning/latest.json`, his own Claude's morning routine: sender and topic only). The schema
+holds the shape; the stricter text rules (no email text, amounts, codes, links) are in `jobs/morning-rules.mjs`, used by the
+routine's checker and again by the timer before it sends. Change the schema, those rules and `jobs/morning-prompt.md` together.
+
+**Pinned widgets (step J06, written by the app and jarvis-mcp):** `portfolio.widgets` (`portfolio/widgets.json`): settings
+records and their history, one settings shape per kind. The same rules in plain words are in
+`app/src/finance/widgets/core.ts` (`problem`); `tests/fixtures/widgets.json` is tried on both, so change all three together.
+A wrong record is kept and shown as a small error, and never blocks the others.

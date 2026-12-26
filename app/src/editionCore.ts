@@ -20,12 +20,15 @@ export interface Features {
   widget: boolean
   /** Settings → Status: the health board of Sahaj's jobs and timers */
   status: boolean
+  /** "My widgets" on the Portfolio and stock pages (finance/widgets/), synced to portfolio/widgets.json,
+   *  and the what-if fan on stock pages (finance/WhatIfs.tsx) */
+  pinned: boolean
   /** the fixed weekly routine in lib/schedule.ts ROUTINE */
   routine: boolean
 }
 
 export function featuresOf(e: Edition): Features {
   const mine = e === 'jarvis'
-  return { ask: mine, chat: mine, discord: true, widget: mine, status: mine, routine: mine }
+  return { ask: mine, chat: mine, discord: true, widget: mine, status: mine, routine: mine, pinned: mine }
 }
 

@@ -26,6 +26,14 @@ test('/api/house/ptr has its own function, listed before the /api/* catch-all', 
   assert.ok(cfg.functions['api/house/ptr.js'].maxDuration >= 15)
 })
 
+test('/api/chat has its own function that may stream for 300 s, listed before the /api/* catch-all', () => {
+  const i = cfg.rewrites.findIndex((r) => r.source === '/api/chat')
+  assert.ok(i >= 0 && i < cfg.rewrites.findIndex((r) => r.source === '/api/:path*'))
+  assert.equal(cfg.rewrites[i].destination, '/api/chat')
+  assert.ok(existsSync(new URL('../api/chat.js', import.meta.url)))
+  assert.equal(cfg.functions['api/chat.js'].maxDuration, 300)
+})
+
 test('the root install brings pdfjs-dist (the function resolves it from the repo root)', () => {
   assert.match(cfg.installCommand, /^npm ci --omit=dev[^&]*&& cd app && npm ci/)
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))

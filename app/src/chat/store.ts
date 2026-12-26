@@ -5,7 +5,7 @@
 // safely in the data repo may be dropped from this device to make room; unsaved ones never are.
 import { useSyncExternalStore } from 'react'
 import { newId } from '../lib/todo'
-import { addRequest, CACHES, deviceName, setState } from '../lib/store'
+import { addRequest, CACHES, deviceName, getState, setState, subscribe as onAppChange } from '../lib/store'
 import { FEATURES } from '../edition'
 import {
   chatOk, indexOk, isArchived, MAX_ANSWER, MAX_NAME, MAX_QUESTION, MAX_TITLE, mergeChat, mergeIndex, projectOf, QUICK, stampAfter, STARTERS, titleFrom,
@@ -32,6 +32,26 @@ export interface Chats {
   quick: string | null
   /** chats a brain is answering right now */
   answering: string[]
+  /** the answer being written, per chat: on screen only, saved once it is finished */
+  live: Record<string, Live>
+  /** why the last question of a chat got no answer, and what can be done; gone after a restart */
+  stopped: Record<string, Stopped>
+}
+
+export interface Live {
+  text: string
+  /** "Reading the news…" */
+  doing?: string
+}
+/** One paid answer: which model, and the most it can cost in US dollars. */
+export interface PaidOffer {
+  model: string
+  name: string
+  most: number
+}
+export interface Stopped {
+  message: string
+  offer?: PaidOffer
 }
 
 export const ARCHIVED = ':archived'
@@ -60,7 +80,7 @@ const localOk = (x: unknown): x is LocalChat => {
 const chatKeys = () => Object.keys(localStorage).filter((k) => k.startsWith(CHAT_KEY))
 
 function load(): Chats {
-  const idle = { view: { place: QUICK, chat: null }, quick: null, answering: [] }
+  const idle = { view: { place: QUICK, chat: null }, quick: null, answering: [], live: {}, stopped: {} }
   const seed: ChatIndex = { projects: STARTERS, chats: [] }
   const files: Record<string, LocalChat> = {}
   if (!canStore()) return { index: seed, files, ...idle }
@@ -257,10 +277,30 @@ export function releaseQuestion(questionId: string): void {
 
 // ---------- sending, and whoever answers ----------
 
-/** Answers the last question of a chat. Steps J04 (Mac) and J05 (phone) connect one; until then there is none. */
-export type Brain = (file: ChatFile) => Promise<Pick<Answer, 'text' | 'full' | 'model' | 'sources'>>
+export type Finished = Pick<Answer, 'text' | 'full' | 'model' | 'sources'>
+export interface AnswerHelp {
+  /** show the words written so far, or what is being looked up */
+  show: (text: string, doing?: string) => void
+  /** set only when he tapped the paid button, for this one answer */
+  paid?: PaidOffer
+}
+/** Throw this to say why there is no answer. `toMac`: file the question for the Mac straight away. */
+export class NoAnswer extends Error {
+  readonly offer?: PaidOffer
+  readonly toMac: boolean
+  constructor(message: string, { offer, toMac = false }: { offer?: PaidOffer; toMac?: boolean } = {}) {
+    super(message)
+    this.offer = offer
+    this.toMac = toMac
+  }
+}
+/** Answers the last question of a chat. On the website that is phone.ts (App.tsx connects it); the Mac app has none until step J04. */
+export type Brain = (file: ChatFile, help: AnswerHelp) => Promise<Finished>
 let brain: Brain | null = null
-export const connectBrain = (b: Brain | null): void => void (brain = b)
+export function connectBrain(b: Brain | null): void {
+  brain = b
+  set({}) // the page says whether anyone answers
+}
 
 /** Text typed but not sent, per chat (or per place for a blank chat), so looking at another chat never loses it. */
 export const drafts = new Map<string, string>()
@@ -278,19 +318,63 @@ export function sendQuestion(id: string | null, place: string, text: string, { a
   return chat
 }
 
-async function answer(answerer: Brain, id: string, questionId: string) {
-  set({ answering: [...chats.answering, id] })
+const without = <T,>(all: Record<string, T>, id: string): Record<string, T> => Object.fromEntries(Object.entries(all).filter(([k]) => k !== id))
+
+async function answer(answerer: Brain, id: string, questionId: string, paid?: PaidOffer) {
+  set({ answering: [...chats.answering, id], stopped: without(chats.stopped, id) })
+  const show = (text: string, doing?: string) => set({ live: { ...chats.live, [id]: { text, doing } } })
   try {
-    const a = await answerer(chats.files[id].file)
+    const a = await answerer(chats.files[id].file, { show, ...(paid ? { paid } : {}) })
     if (!a.text.trim()) throw new Error('empty answer') // an empty message would spoil the chat's file
     finishAnswer(id, questionId, a)
-  } catch {
+  } catch (e) {
     releaseQuestion(questionId) // the page says no answer came
+    if (e instanceof NoAnswer && e.toMac) sendToMac(id)
+    else if (e instanceof NoAnswer) set({ stopped: { ...chats.stopped, [id]: { message: e.message, offer: e.offer } } })
   } finally {
-    set({ answering: chats.answering.filter((x) => x !== id) })
+    set({ answering: chats.answering.filter((x) => x !== id), live: without(chats.live, id) })
   }
 }
-export const hasBrain = (): boolean => !!brain
+
+/** His tap on "Get one paid answer": the last question once more, paid this one time. A second tap finds no offer left. */
+export function payForAnswer(id: string): void {
+  const offer = chats.stopped[id]?.offer
+  const last = chats.files[id]?.file.messages.at(-1)
+  if (!brain || !offer || last?.role !== 'user' || chats.answering.includes(id)) return
+  void answer(brain, id, last.id, offer)
+}
+
+// ---------- "Send to my Mac": the question goes on the requests list, the answer comes back into the chat ----------
+
+/** The request of a question. The same on every device, so it is filed once and its answer finds the chat. */
+export const macRequestId = (questionId: string): string => `r${questionId}`
+const lastQuestion = (id: string) => chats.files[id]?.file.messages.findLast((m) => m.role === 'user')
+export const MAX_MAC = 2000
+
+export function sendToMac(id: string): boolean {
+  const q = lastQuestion(id)
+  if (!q || q.text.length > MAX_MAC) return false
+  addRequest(q.text, macRequestId(q.id))
+  set({ stopped: without(chats.stopped, id) })
+  return true
+}
+
+/** Put finished Mac answers under their question. The same words and id on every device, so they never double up. */
+function takeMacAnswers() {
+  const done = getState().requests.filter((r) => r.status === 'done' && r.result?.trim() && r.id.startsWith('rm'))
+  for (const r of done) {
+    const [questionId, answerId] = [r.id.slice(1), `m${r.id}`]
+    const l = Object.values(chats.files).find((f) => f.file.messages.some((m) => m.id === questionId))
+    if (!l || l.file.messages.some((m) => m.id === answerId)) continue
+    const q = l.file.messages.find((m) => m.id === questionId)!
+    append(l.file.id, { id: answerId, role: 'assistant', text: r.result!.trim(), at: stampAfter(q.at, r.doneAt ?? q.at), model: 'AI Assistant on your Mac', sources: [] })
+    queueSync()
+  }
+}
+const hasBrain = (): boolean => !!brain
+export const useHasBrain = (): boolean => useChats(hasBrain)
+
+if (FEATURES.chat) onAppChange(takeMacAnswers)
 
 // ---------- the quick chat above the bar ----------
 
@@ -348,4 +432,5 @@ export function adoptChat(file: ChatFile): void {
   const saved = file.messages.map((m) => m.id)
   if (old && old.saved.length === saved.length && old.file.messages.length === saved.length && saved.every((id) => old.saved.includes(id))) return
   saveChat(file.id, { file: old ? mergeChat(old.file, file) : file, saved })
+  if (FEATURES.chat) takeMacAnswers() // one may have been waiting for this chat to be opened
 }

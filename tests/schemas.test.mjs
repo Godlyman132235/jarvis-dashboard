@@ -9,6 +9,9 @@ import { buildAjv, schemaIds, validateDataDir, MAP, DATA_DIR } from './validate.
 const T = '2026-11-23T01:00:00Z'
 // shared with the app's own checks (app/src/chat/core.test.ts)
 const CHATS = JSON.parse(readFileSync(new URL('./fixtures/chats.json', import.meta.url), 'utf8'))
+const WIDGETS = JSON.parse(readFileSync(new URL('./fixtures/widgets.json', import.meta.url), 'utf8')) // shared with app/src/finance/widgets/core.test.ts
+const widgetFile = (widgets, history = []) => ({ v: 1, widgets, history })
+const WC = { id: 'c1', widget: 'wnote01', at: T, by: 'app', action: 'remove', part: 'shown', before: { removed: false } }
 const chatCase = (id) => ({ good: CHATS[id].good[0], bad: CHATS[id].bad[0], more: CHATS[id].bad.slice(1) })
 // a minimal valid to-do; reminder cases spread it and change only `remind`
 const R = { id: 'r0', title: 'Laundry', priority: 4, categories: [], due: '2026-11-30', done: false, created: T, updated: T }
@@ -136,6 +139,11 @@ const CASES = {
     good: [{ id: 'l1', ticker: 'VAS', exchange: 'ASX', date: '2026-10-01', units: 10, price: 98.5, fees: 5, currency: 'AUD', source: 'manual' }],
     bad:  [{ id: 'l1', ticker: 'VAS', exchange: 'ASX', date: '2026-10-01', units: 10, price: 98.5, fees: 5, currency: 'AUD', source: 'typed-it-in' }],
   },
+  'portfolio.widgets': {
+    good: widgetFile(WIDGETS.good, [WC, { ...WC, id: 'c2', action: 'undo', before: { removed: true }, undoes: 'c1' }, { ...WC, id: 'c3', action: 'change', part: 'content', before: { settings: { range: '1Y' } }, unset: ['settings.show'] }]),
+    bad: widgetFile([], [{ ...WC, action: 'run' }]),
+    more: [widgetFile([], [{ ...WC, before: { script: 'x' } }]), widgetFile([], [{ ...WC, unset: ['id'] }]), ...WIDGETS.bad.map((w) => widgetFile([w])), { v: 2, widgets: [] }, []],
+  },
   'watchlist': {
     good: [{ id: 'w-openai', ticker: null, name: 'OpenAI', industry: 'ai-tech', listed: false, tier: 'emerging', note: null, source: 'Company press release', ipo: 'No IPO filed (news-only row)' }],
     bad:  [{ id: 'w-openai', ticker: null, name: 'OpenAI', industry: 'ai-tech', listed: false, tier: 'emerging' }], // no source
@@ -174,6 +182,14 @@ const CASES = {
   'alerts.breaking': {
     good: { sent: { s1abc: T }, seen: { s1abc: 4, s2def: 1 }, held: ['s2def'], day: '2026-12-18', today: 1, updated: T },
     bad:  { sent: { s1abc: 'yesterday' }, seen: { s1abc: -1 }, held: 's2def', day: '18 Dec', today: 1, updated: T },
+  },
+  'morning.brief': {
+    good: { v: 1, day: '2026-12-29', built: T, blocks: [{ title: 'Study', start: T, end: T, allDay: false }], todos: [{ id: 't1', title: 'Essay', when: 'today', time: '16:00' }], moreTodos: 0, newsAt: T, world: [{ title: 'RBA holds', url: 'https://www.abc.net.au/a', outlet: 'ABC News', outlets: 3, note: null, mine: null }], markets: [] },
+    bad:  { v: 1, day: '2026-12-29', built: T, blocks: [], todos: [], moreTodos: 0, newsAt: T, world: [], markets: [], portfolioValue: 1512.4 },
+  },
+  'morning.latest': {
+    good: { v: 1, day: '2026-12-29', written: T, gmail: { status: 'ok', important: [{ sender: 'Ms Nguyen', topic: 'Excursion form', reply: true, link: 'https://mail.google.com/mail/u/0/#all/18c2f0a1b2c3d4e5' }], skipped: 14 }, outlook: { status: 'not-connected', important: [], skipped: 0 }, reconnect: { status: 'ok', items: [{ kind: 'post', className: 'Chemistry', title: 'Titration notes' }] } },
+    bad:  { v: 1, day: '2026-12-29', written: T, gmail: { status: 'ok', important: [{ sender: 'Ms Nguyen', topic: 'Excursion form', reply: true, link: null, body: 'Dear Sahaj' }], skipped: 14 }, outlook: { status: 'not-connected', important: [], skipped: 0 }, reconnect: { status: 'ok', items: [] } },
   },
   'schedule.terms': {
     good: [{ id: 'term-1-2027', name: 'Term 1 2027', start: '2027-02-02', end: '2027-04-09', updated: T }],
@@ -483,7 +499,7 @@ test('empty objects and arrays are valid (the Phase 0 skeleton)', () => {
   for (const id of schemaIds()) {
     const validate = ajv.getSchema(id)
     const empty = Array.isArray(CASES[id].good) ? [] : {}
-    if (id.startsWith('chats.') || id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer' || id === 'reminders.queue' || id === 'research.stocks' || id === 'news.scores.day' || id === 'news.text' || id.startsWith('market.insiders.')) continue // the chats files (the app writes them whole), one-item files, meta written only by the news job, the queue (always has a header), the research file, the article scores and the insider files (job-written, always have a header)
+    if (id.startsWith('chats.') || id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer' || id === 'reminders.queue' || id === 'research.stocks' || id === 'news.scores.day' || id === 'news.text' || id.startsWith('market.insiders.') || id.startsWith('morning.')) continue // the chats and morning files (always written whole), one-item files, meta written only by the news job, the queue (always has a header), the research file, the article scores and the insider files (job-written, always have a header)
     assert.ok(validate(empty), `${id} rejected the empty skeleton:\n${ajv.errorsText(validate.errors)}`)
   }
 })

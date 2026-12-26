@@ -65,6 +65,10 @@ save DISCORD_WEBHOOK_URL_2 "$V" address; unset V
 V="$(ask 'Paste the NEWS TIMER GitHub token, the one named jarvis-news-timer (starts with github_pat_), then press Return:' '^github_pat_[A-Za-z0-9_]{20,}$' 'github_pat_')"
 save JARVIS_ACTIONS_TOKEN "$V" token; unset V
 
+# optional: without it there is no morning message (docs/morning-reads.md)
+V="$(ask 'Paste the Discord #morning-reads webhook address (starts with https://discord.com/api/webhooks/), then press Return:' '^https://((ptb|canary)\.)?discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$' 'https://discord.com/api/webhooks/')"
+save DISCORD_WEBHOOK_URL_MORNING "$V" address; unset V
+
 # optional: the friend's Dashboard reminders (docs/friend-pings.md). Press Return three times to skip.
 echo
 echo "Your mate's reminders (press Return to skip each one):"

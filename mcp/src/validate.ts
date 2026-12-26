@@ -27,17 +27,20 @@ import top20 from '../../schemas/market.top20.schema.json'
 import alertSettings from '../../schemas/alerts.settings.schema.json'
 import alertState from '../../schemas/alerts.state.schema.json'
 import alertBreaking from '../../schemas/alerts.breaking.schema.json'
+import morningBrief from '../../schemas/morning.brief.schema.json'
+import morningLatest from '../../schemas/morning.latest.schema.json'
 import terms from '../../schemas/schedule.terms.schema.json'
 import remindersQueue from '../../schemas/reminders.queue.schema.json'
 import research from '../../schemas/research.stocks.schema.json'
 import insidersCompanies from '../../schemas/market.insiders.companies.schema.json'
 import insidersPoliticians from '../../schemas/market.insiders.politicians.schema.json'
 import insidersState from '../../schemas/market.insiders.state.schema.json'
+import portfolioWidgets from '../../schemas/portfolio.widgets.schema.json'
 import type { Validator } from './github'
 
 const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true })
 addFormats(ajv)
-for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, scoresDay, newsText, mapLayer, mapMeta, widget, quotes, fx, history, top20, alertSettings, alertState, alertBreaking, terms, remindersQueue, research, insidersCompanies, insidersPoliticians, insidersState]) ajv.addSchema(s)
+for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, scoresDay, newsText, mapLayer, mapMeta, widget, quotes, fx, history, top20, alertSettings, alertState, alertBreaking, morningBrief, morningLatest, terms, remindersQueue, research, insidersCompanies, insidersPoliticians, insidersState, portfolioWidgets]) ajv.addSchema(s)
 
 const BY_PATH: Record<string, string> = {
   'todos/items.json': 'todos.items',
@@ -46,6 +49,7 @@ const BY_PATH: Record<string, string> = {
   'habits/log.json': 'habits.log',
   'schedule/blocks.json': 'schedule.blocks',
   'holdings/lots.json': 'holdings.lots',
+  'portfolio/widgets.json': 'portfolio.widgets',
   'watchlist.json': 'watchlist',
   'news/outlets.json': 'news.outlets',
   'news/stories.json': 'news.stories',
@@ -61,6 +65,8 @@ const BY_PATH: Record<string, string> = {
   'alerts/breaking.json': 'alerts.breaking',
   'friend/alerts-state.json': 'alerts.state',
   'friend/breaking.json': 'alerts.breaking',
+  'morning/brief.json': 'morning.brief',
+  'morning/latest.json': 'morning.latest',
   'schedule/terms.json': 'schedule.terms',
   'reminders/queue.json': 'reminders.queue',
   'research/stocks.json': 'research.stocks',

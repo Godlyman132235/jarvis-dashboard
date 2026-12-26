@@ -61,7 +61,7 @@ export interface RunOptions {
   sleep?: (ms: number) => Promise<void>
 }
 
-async function readRepoFile(p: Profile, path: string, f: typeof fetch): Promise<{ status: number; text: string | null }> {
+export async function readRepoFile(p: Pick<Profile, 'repo' | 'token'>, path: string, f: typeof fetch): Promise<{ status: number; text: string | null }> {
   const res = await f(`https://api.github.com/repos/${p.repo}/contents/${path}`, {
     headers: {
       Authorization: `Bearer ${p.token}`,
@@ -74,7 +74,7 @@ async function readRepoFile(p: Profile, path: string, f: typeof fetch): Promise<
   return { status: res.status, text: res.ok ? await res.text() : null }
 }
 
-const parse = <T>(s: string | null): T | null => {
+export const parse = <T>(s: string | null): T | null => {
   try {
     return s ? (JSON.parse(s) as T) : null
   } catch {

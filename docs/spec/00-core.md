@@ -75,6 +75,13 @@ schedule/pins.json    [{id,name,icon,color,note}]  custom pins; blocks carry pin
 schedule/routine.json [{id,kind:"sleep|school|muaythai|work",weekday,from,startMin,endMin,updated}]  routine changed by dragging: from `from` on, that weekday's block uses these minutes after its own midnight (newest change wins)
 holdings/lots.json    [{id,ticker,exchange,date,units,price,fees,currency,source:"manual|cmc-email"}]
 watchlist.json        [{ticker|null,name,industry,listed:bool,tier:"major|emerging",note}]
+portfolio/widgets.json {v:1,widgets:[{id,ticker|null(null = Portfolio page),kind:"note|research|line|columns|table|figure",title,settings{},size:"s|m|l",order,
+                       by:"app|jarvis",created,updated(title/settings),placed(size/order),removed?,removedAt?}],
+                       history:[{id,widget,at,by,action,part:"content|place|shown",before{},unset?[],undoes?}]}
+                      Pinned widgets (J06, 26 Dec 2026). Settings only, never a price: the app draws them from live data. Two devices join part by
+                      part (newest updated / placed / removedAt), so a move, a change and a removal all survive. Removing only hides; undo is
+                      itself a history line. before = only the fields that change altered (unset = those that didn't exist), so an older line
+                      can be undone without losing later changes; the same field changed twice is undone newest first. Keeps the last 300 changes and 100 removed widgets, 40 on the pages. Jarvis only until J16
 market/quotes.json, market/history/{ticker}.json, market/fx.json
 market/companies/{ticker}.json  {statements,earnings,estimates,ownership,insiders,supplyChain,filings,asOf,sources} (B8)
 news/outlets.json     [{name,url,feed,country,lean:-1.0..1.0|null,rater,raterLabel,checked}]  -1 far left, +1 far right (B8)
@@ -88,6 +95,11 @@ news/text.json       {built,items:{articleUrl:{text}}}  opening + ending of up t
 research/stocks.json  {built,avDate,avCalls,note,names:{TICKER:{overview?{fetched,source,sector,industry,eps,peTrailing,peForward,peg,beta,
                        dividendPerShare,dividendYield,targetPrice,ratings,…},earnings?{reportDate,estimate,…}|null}}}  daily, Alpha Vantage free
                        tier, US names only (Step 6, jobs/research.ts; schema schemas/research.stocks.schema.json)
+morning/latest.json   {v,day,written,gmail{status,important[{sender,topic,reply,link}],skipped},outlook{same},reconnect{status,items[{kind,className,title}]}}
+                      Saved by his own Claude's morning routine (jobs/morning-prompt.md). Sender and topic only, never what an email
+                      says, an amount or a code: jobs/morning-rules.mjs refuses the whole file otherwise (J051, 25 Dec 2026)
+morning/brief.json    {v,day,built,blocks[],todos[],moreTodos,newsAt,world[],markets[]}  his day and the biggest stories, news job, 05:00–13:00
+                      Perth. The Cloudflare timer joins both into ONE Discord message a Perth day at the first free time (07:45, Sat 13:00)
 map/layers/{layer}.geojson
 requests/*.json       queued asks from the app (school time / Claude unreachable)
 chats/projects.json   {projects:[{id,name,instructions,tickers[],documents[{name,path,added}],archived,created,updated}],
@@ -97,9 +109,11 @@ chats/{folder}/{chat}.json  {id,created,messages:[{id,role:"user",text,at,device
                       Answers are short by default (Sahaj, 25 Dec 2026): text = a few lines, always shown with the sources;
                       full = the whole explanation, behind a More button, the same in the bar and on the page (chat/MessageView.tsx)
                       asked: true = also filed in requests/ when sent (the Ask bar, no AI connected yet)
+                      "Send to my Mac" files requests/r{question id}.json; its result comes back as message mr{question id} (J05)
+                      model ending in "via OpenRouter" = written online, without his dollar amounts or share counts (J05)
                       A message is never edited, so two devices join message by message. Saved once per finished answer.
                       Moving a chat changes `project` only: the file stays in `folder`. Nothing is deleted, only archived
-snapshot.md           <=1 page context for Jarvis (built by script)
+snapshot.md           <=1 page context for Jarvis (built by script). Percentages and prices only: no holding value, cost, dollar gain or share count
 widget.json           {v,written,portfolio{aud,usd,pctToday,asOf,stale},blocks[],now,next,todos[],headline{},health{}}  (Phase 8: see phase-8.md)
 cards/*.md            Claude work (card format from vault note 01)
 ```

@@ -24,6 +24,7 @@ export const MAP = [
   { file: 'schedule/pins.json',       schema: 'schedule.pins', optional: true },  // app creates on first sync
   { file: 'schedule/marks.json',      schema: 'schedule.marks', optional: true },
   { file: 'holdings/lots.json',       schema: 'holdings.lots' },
+  { file: 'portfolio/widgets.json',   schema: 'portfolio.widgets', optional: true }, // pinned widgets: made by the first one
   { file: 'watchlist.json',           schema: 'watchlist' },
   { file: 'market/quotes.json',       schema: 'market.quotes' },
   { file: 'market/top20.json',        schema: 'market.top20', optional: true },    // researched every 3 months (Phase 7)
@@ -32,6 +33,8 @@ export const MAP = [
   { file: 'alerts/breaking.json',     schema: 'alerts.breaking', optional: true }, // written by the news job (breaking-news pings)
   { file: 'friend/alerts-state.json', schema: 'alerts.state', optional: true },    // the friend's price alerts sent (jobs/friend.ts)
   { file: 'friend/breaking.json',     schema: 'alerts.breaking', optional: true }, // the friend's breaking news sent (jobs/friend.ts)
+  { file: 'morning/brief.json',       schema: 'morning.brief', optional: true },   // his day and the news, for the morning message (jobs/morning-write.ts)
+  { file: 'morning/latest.json',      schema: 'morning.latest', optional: true },  // emails and school site, saved by his Claude's morning routine
   { file: 'schedule/terms.json',      schema: 'schedule.terms', optional: true },  // Sahaj enters his term dates
   { file: 'reminders/queue.json',     schema: 'reminders.queue', optional: true }, // built by the app, Jarvis and the news job
   { file: 'market/fx.json',           schema: 'market.fx' },
