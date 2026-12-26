@@ -92,11 +92,9 @@ portfolio/widgets.json {v:1,widgets:[{id,ticker|null(null = Portfolio page),kind
                       Value (J09): kind "value", settings {measure:"cashflow|assumes|multiples|margin", symbol: ticker, rivals?[] (multiples), and any input he
                       typed over: discount, terminal, growth, spread, years, freeCashFlow, profit, ebitda, sales, equity, netDebt, shares, price, fx}. An input
                       left out = the usual or live one; company amounts in millions of the currency it reports in. Sums: app/src/finance/value.ts.
-portfolio/limits.json {company|null,us|null,usAim?|null,other?|null,funds?|null,etfs?|null,countries?{TICKER:{country:"US"…|"MANY"|null,updated}},updated}  his own limits and
-                      aims in % of everything he holds: the most in one company (optional), the most and the aim for the US, the most in any other country, the aims for all
-                      mutual funds and all ETFs. null or missing = not set; no file until he sets one. A country = ETFs by where they INVEST (the fund company's published figures,
-                      split by country) + single shares by where they are listed; mutual funds are in no country. countries = his pick where no free source knows (MANY = no
-                      single country), joined ticker by ticker; the numbers: newest file wins. Settings → Holdings. Sums: app/src/finance/limits.ts. Jarvis only (J10, J101, 27 Dec 2026)
+portfolio/limits.json {company|null,us|null,updated}  his own limits in % of everything he holds: the most in one company (any country) and in
+                      all US-listed shares together (funds and crypto not counted as US shares). null = not set; no file until he sets one. Settings →
+                      Holdings. Sums: app/src/finance/limits.ts. Jarvis only (J10, 26 Dec 2026)
 market/quotes.json, market/history/{ticker}.json, market/fx.json
 market/companies/{ticker}.json  {statements,earnings,estimates,ownership,insiders,supplyChain,filings,asOf,sources} (B8)
 news/outlets.json     [{name,url,feed,country,lean:-1.0..1.0|null,rater,raterLabel,checked}]  -1 far left, +1 far right (B8)

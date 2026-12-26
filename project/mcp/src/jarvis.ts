@@ -28,6 +28,7 @@ import {
   DEFAULT_SCHED_CATEGORIES,
   describeRepeat,
   findFreeTime,
+  findOccurrence,
   iso as isoAt,
   migrateSeries,
   ms,
@@ -46,6 +47,7 @@ import {
   type Scope,
 } from '../../app/src/lib/schedule'
 import { addDays, shortDate, weekday as wd } from '../../app/src/lib/dates'
+import { createHash } from 'node:crypto'
 import { cardId, checkCard, renderCard, type Card } from './cards'
 import { DataClient, DataError } from './github'
 import { validate } from './validate'
@@ -129,6 +131,30 @@ export function remindText(t: Pick<Todo, 'due' | 'dueTime' | 'remind'>): string 
   if (!r) return t.remind === undefined ? 'no reminder (no due time)' : "reminder can't fire (no due time)"
   const how = t.remind && 'before' in t.remind ? (t.remind.before === 0 ? ' (at its due time)' : ` (${t.remind.before} min before its due time)`) : t.remind === undefined ? ' (its due time)' : ''
   return `reminder ${r.hm} on Discord${how}${r.every ? `, repeats every ${r.every} min until done` : ''}${t.due ? '' : ', starts once it has a due date'}`
+}
+
+/** Stands for his yes to deleting exactly this: another item, another scope or a change since he was asked gives another code. */
+const okCode = (...what: unknown[]) => createHash('sha256').update(JSON.stringify(what)).digest('hex').slice(0, 8)
+
+/** The answer to a delete call without `ok`. */
+const askFirst = (tool: string, what: string, name: string, detail: string, args: string, code: string) =>
+  `NOTHING IS DELETED YET. This would delete the ${what} “${name}” (${detail}).\nAsk Sahaj: “Delete the ${what} ${name}?” Only after he says yes to that, call ${tool} again with ${args} and ok "${code}".`
+
+/** A call with `ok` for an id that isn't there: usually the same delete sent twice. */
+const notThere = (what: string, id: string) =>
+  `No ${what} has the id "${id}", so nothing was deleted now. If you just deleted it, it is already gone. (With ok, only the id works: call without ok to find one.)`
+
+/** The one item he means, by id or name. Several that fit are listed for him to pick (done ones too). */
+function pickForDelete<T extends { id: string }>(what: string, all: T[], ref: string, name: (x: T) => string, row: (x: T) => string): T {
+  const byId = all.find((x) => x.id === ref)
+  if (byId) return byId
+  const r = ref.trim().toLowerCase()
+  const exact = all.filter((x) => name(x).toLowerCase() === r)
+  const m = exact.length ? exact : all.filter((x) => name(x).toLowerCase().includes(r))
+  if (m.length === 1) return m[0]
+  if (!m.length) throw new DataError(`No ${what} matches "${ref}". Nothing was deleted.`)
+  const more = m.length > 20 ? `\n…${m.length - 20} more.` : ''
+  throw new DataError(`"${ref}" matches ${m.length} ${what}s. Nothing was deleted. Ask him which one, then use its id:\n${m.slice(0, 20).map(row).join('\n')}${more}`)
 }
 
 export interface Request {
@@ -404,6 +430,30 @@ export class Jarvis {
     return msg
   }
 
+  /** Two steps: without `ok` it only says what would go; with the ok from that answer it deletes that one task. */
+  async deleteTodo(i: { todo: string; ok?: string }): Promise<string> {
+    const all = await this.todos()
+    const code = (t: Todo) => okCode('todo', t.id, t.title, t.updated)
+    const ask = (t: Todo) => askFirst('delete_todo', 'to-do', t.title, this.row(t, true), `todo "${t.id}"`, code(t))
+    if (i.ok === undefined) return ask(pickForDelete('task', all, i.todo, (t) => t.title, (t) => this.row(t)))
+    const t = all.find((x) => x.id === i.todo)
+    if (!t) return notThere('to-do', i.todo)
+    if (i.ok !== code(t)) throw new DataError(`That ok isn't for this to-do, or it has changed since he was asked.\n${ask(t)}`)
+    await this.data.update<Todo[]>(
+      ITEMS,
+      [],
+      (cur) => {
+        const fresh = cur.find((x) => x.id === t.id)
+        if (fresh && code(fresh) !== i.ok) throw new DataError('Nothing was deleted: it changed just now. Call again without ok and ask him again.')
+        return cur.filter((x) => x.id !== t.id)
+      },
+      validate,
+      `jarvis: delete to-do "${t.title}" (${t.id})`,
+    )
+    await this.refreshSnapshot()
+    return `Deleted the to-do “${t.title}”. It can be put back from the data repo's history.`
+  }
+
   // ---------- habits ----------
 
   /** The reminder time a new habit gets when none is given: Settings -> Alerts "habitTime", else 18:00. */
@@ -465,6 +515,31 @@ export class Jarvis {
     )
     const n = streak(h, log, this.today())
     return `${i.untick ? 'Unticked' : 'Ticked'} ${h.name} for ${date === this.today() ? 'today' : date}. Streak: ${n} day${n === 1 ? '' : 's'}.`
+  }
+
+  /** Like deleteTodo. Its ticks stay in habits/log.json, so putting the habit back brings its streak back. */
+  async deleteHabit(i: { habit: string; ok?: string }): Promise<string> {
+    const all = await this.habits()
+    const code = (h: Habit) => okCode('habit', h.id, h.name, h.updated)
+    const row = (h: Habit) => `${h.id} | ${h.name} | ${h.days.map((d) => DAY_SHORT[d]).join(', ')}`
+    const ask = (h: Habit) => askFirst('delete_habit', 'habit', h.name, row(h), `habit "${h.id}"`, code(h))
+    if (i.ok === undefined) return ask(pickForDelete('habit', all, i.habit, (h) => h.name, row))
+    const h = all.find((x) => x.id === i.habit)
+    if (!h) return notThere('habit', i.habit)
+    if (i.ok !== code(h)) throw new DataError(`That ok isn't for this habit, or it has changed since he was asked.\n${ask(h)}`)
+    await this.data.update<Habit[]>(
+      HABITS,
+      [],
+      (cur) => {
+        const fresh = cur.find((x) => x.id === h.id)
+        if (fresh && code(fresh) !== i.ok) throw new DataError('Nothing was deleted: it changed just now. Call again without ok and ask him again.')
+        return cur.filter((x) => x.id !== h.id)
+      },
+      validate,
+      `jarvis: delete habit "${h.name}" (${h.id})`,
+    )
+    await this.refreshSnapshot()
+    return `Deleted the habit “${h.name}”. It can be put back from the data repo's history, with its ticks.`
   }
 
   // ---------- requests ----------
@@ -671,16 +746,52 @@ ${uniq.join('\n')}`
     return [`Moved: ${this.blockRow(moved)}${what}`, clash.length ? `Note: it now overlaps ${clash.map((x) => x.title).join(', ')}.` : ''].filter(Boolean).join('\n')
   }
 
-  async deleteBlock(i: { block: string; on?: string; scope?: Scope }): Promise<string> {
+  /** The block a delete means: an id, a series id, or a title. Different blocks under one title are listed. */
+  private blockToDelete(around: Block[], ref: string, on?: string): Block {
+    if (around.some((b) => b.seriesId === ref && b.id.startsWith(`${ref}@`))) return this.findBlock(around, ref, on)
+    const r = ref.trim().toLowerCase()
+    let m = around.filter((b) => b.title.toLowerCase().includes(r) && (on ? wall(b.start).date === on : ms(b.end) > this.now().getTime()))
+    const exact = m.filter((b) => b.title.toLowerCase() === r)
+    if (exact.length) m = exact
+    // the days of one repeating block count once (the next one)
+    const each = new Map<string, Block>()
+    for (const b of m.sort((a, b) => ms(a.start) - ms(b.start))) {
+      const key = b.id.includes('@') ? b.id.split('@')[0] : b.id
+      if (!each.has(key)) each.set(key, b)
+    }
+    const found = [...each.values()]
+    if (found.length === 1) return found[0]
+    if (!found.length) throw new DataError(`No block matches "${ref}"${on ? ` on ${on}` : ''}. Nothing was deleted. Use list_blocks to see ids.`)
+    throw new DataError(`"${ref}" matches ${found.length} blocks. Nothing was deleted. Ask him which one, then use its id:\n${found.slice(0, 8).map((b) => this.blockRow(b)).join('\n')}`)
+  }
+
+  /** Like deleteTodo. The ok also holds the scope, so a yes to one day can't delete the series. */
+  async deleteBlock(i: { block: string; on?: string; scope?: Scope; ok?: string }): Promise<string> {
     const on = i.on ? this.parseDay(i.on) : (occurrenceRef(i.block)?.date ?? undefined)
     const around = await this.blocksAround(on ?? this.today(), on ? 2 : 14)
-    const b = this.findBlock(around, i.block, on)
-    const scope = i.scope ?? 'one'
-    await this.writeEdit((cur) => seriesDelete(cur, b.id, scope) ?? { put: [], del: [] }, `jarvis: delete block "${b.title}"`)
-    if (b.source === 'routine') return `Removed ${b.title} on ${wall(b.start).date} from the saved schedule. Note: routine comes back on devices that haven't synced it yet; delete it in the app to be sure.`
+    // a one-off block further off than those days is still found by its id
+    const saved = migrateSeries((await this.data.readJson<Block[]>(BLOCKS)).data ?? [])
+    const byId = around.find((x) => x.id === i.block) ?? saved.find((x) => x.id === i.block && !x.repeat)
+    if (i.ok !== undefined && !byId) return notThere('block', i.block)
+    const b = byId ?? this.blockToDelete(around, i.block, on)
     const series = b.id.includes('@')
+    const scope = series ? (i.scope ?? 'one') : 'one'
+    const code = (x: Pick<Block, 'title' | 'start' | 'end'>) => okCode('block', b.id, scope, x.title, x.start, x.end)
     const what = !series ? '' : scope === 'all' ? ' and the whole series' : scope === 'following' ? ' and every later one' : ' (only this day; the series goes on)'
-    return `Deleted: ${this.blockRow(b)}${what}. (Undo in the app's Schedule, or ask me to add it back.)`
+    const note = b.source === 'routine' ? ' It is part of his routine, so removing it here may not stick: deleting it in the app is sure.' : ''
+    const ask = () =>
+      askFirst('delete_block', 'block', b.title, `${this.blockRow(b)}${what}`, `block "${b.id}"${series ? ` and scope "${scope}"` : ''}`, code(b)) + note
+    if (i.ok === undefined) return ask()
+    if (i.ok !== code(b)) throw new DataError(`That ok isn't for this block and scope, or it has changed since he was asked.\n${ask()}`)
+    await this.writeEdit((cur) => {
+      const occ = findOccurrence(cur, b.id)
+      const fresh = occ ? { title: occ.master.title, start: occ.start, end: occ.end } : cur.find((x) => x.id === b.id)
+      if (fresh && code(fresh) !== i.ok) throw new DataError('Nothing was deleted: it changed just now. Call again without ok and ask him again.')
+      return seriesDelete(cur, b.id, scope) ?? { put: [], del: [] }
+    }, `jarvis: delete block "${b.title}" (${b.id})`)
+    await this.refreshSnapshot()
+    if (b.source === 'routine') return `Removed ${b.title} on ${wall(b.start).date} from the saved schedule. Note: routine comes back on devices that haven't synced it yet; delete it in the app to be sure.`
+    return `Deleted: ${this.blockRow(b)}${what}. (It can be put back from the data repo's history, or ask me to add it again.)`
   }
 
   async findFree(i: { before: string; minutes_needed?: number; from?: string; min_chunk?: number; max_chunk?: number; day_start?: string; day_end?: string }): Promise<string> {

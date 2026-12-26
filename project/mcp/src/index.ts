@@ -40,6 +40,11 @@ const remindFields = {
   repeat_every_min: z.number().optional().describe('15, 30 or 60: ping again every N min until the task is done. Only with a reminder'),
 }
 
+// The delete tools: jarvis.ts refuses to delete without the ok that the first call gives.
+const ASK_FIRST =
+  'It asks him first, every time: call without ok, which deletes NOTHING and returns the exact name of what would go and an ok code. Tell him that name and ask. Only after he says yes to it (his first "delete …" is not that yes), call again with its id and that ok. One item per yes; there is no delete-all.'
+const okCode = z.string().max(20).optional().describe('Leave out the first time. The code from that answer, only after he said yes.')
+
 const dayOrDate = z
   .string()
   .max(30)
@@ -239,6 +244,29 @@ export function createServer(jarvis: Jarvis): McpServer {
     wrap((a) => jarvis.addCard(a)),
   )
 
+  // ---------- deleting to-dos and habits: always two calls, with his yes in between ----------
+  server.registerTool(
+    'delete_todo',
+    {
+      title: 'Delete a to-do',
+      description: 'Delete one task (for a task he has finished, use complete_todo). ' + ASK_FIRST + ' todo = id (best) or title; the second call takes the id. A repeating task goes with all its future dates.',
+      inputSchema: z.object({ todo: z.string().min(1).max(200), ok: okCode }),
+      annotations: { ...WRITE, destructiveHint: true },
+    },
+    wrap((a) => jarvis.deleteTodo(a)),
+  )
+
+  server.registerTool(
+    'delete_habit',
+    {
+      title: 'Delete a habit',
+      description: 'Delete one habit. ' + ASK_FIRST + ' habit = id (best) or name; the second call takes the id.',
+      inputSchema: z.object({ habit: z.string().min(1).max(80), ok: okCode }),
+      annotations: { ...WRITE, destructiveHint: true },
+    },
+    wrap((a) => jarvis.deleteHabit(a)),
+  )
+
   // ---------- schedule (Phase 3) ----------
   const hm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe('24h time, e.g. 16:30 (Perth)')
 
@@ -309,11 +337,11 @@ export function createServer(jarvis: Jarvis): McpServer {
     'delete_block',
     {
       title: 'Delete a schedule block',
-      description: 'Remove one block. block = id (best) or title; "on" = its day when using a title. For a repeating block: scope one (default) = only that day, following = that day and every later one, all = the whole series. Sahaj can undo in the app.',
-      inputSchema: z.object({ block: z.string().min(1).max(120), on: dayOrDate.optional(), scope: z.enum(['one', 'following', 'all']).optional() }),
+      description: 'Remove one block. ' + ASK_FIRST + ' block = id (best) or title; "on" = its day when using a title. For a repeating block: scope one (default) = only that day, following = that day and every later one, all = the whole series; send the same scope both times.',
+      inputSchema: z.object({ block: z.string().min(1).max(120), on: dayOrDate.optional(), scope: z.enum(['one', 'following', 'all']).optional(), ok: okCode }),
       annotations: { ...WRITE, destructiveHint: true },
     },
-    wrap((a) => jarvis.deleteBlock(a), refresh),
+    wrap((a) => jarvis.deleteBlock(a)),
   )
 
   server.registerTool(

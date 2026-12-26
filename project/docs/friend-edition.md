@@ -7,7 +7,7 @@ Every push to main rebuilds both, so the friend gets every change.
 What the setting does (app/src/edition.ts, app/src/editionCore.ts):
 - Name: header, tab title (index.html `%VITE_APP_NAME%`), error messages, backup file name.
   The home-screen name is "Dashboard" on every phone, Sahaj's too (app/manifest.json, index.html).
-- Off in Dashboard (`featuresOf`): Ask bar and asks sync; the Chats page and chats sync (`chat`); "My widgets", their sync and the what-if fan on stock pages (`pinned`, until step J16); the view at the end of a stock page with "What big investors think" and "Your limits", and "Countries and your limits" on the Portfolio page (`view`: he stays research-only, 00-core B1.1); "Ask Jarvis" buttons; the widget writer;
+- Off in Dashboard (`featuresOf`): Ask bar and asks sync; the Chats page and chats sync (`chat`); "My widgets", their sync and the what-if fan on stock pages (`pinned`, until step J16); the view at the end of a stock page with "What big investors think" and "Your limits" (`view`: he stays research-only, 00-core B1.1); "Ask Jarvis" buttons; the widget writer;
   Settings → Status; the built-in routine (Sahaj's sleep, school, Muay Thai, work). Todoist import banner too.
 - Discord pings (since 18 Dec 2026): his own Discord, sent by Sahaj's timers (docs/friend-pings.md). His
   Settings → Alerts has the setup guide, his own quiet hours and switches; reminder fields show once he ticks

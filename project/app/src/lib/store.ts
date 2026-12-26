@@ -28,7 +28,7 @@ import type { AlertSettings } from './alerts'
 import type { Term } from './quiet'
 import { DEFAULT_HABIT_TIME } from './reminders'
 import type { WatchItem } from './watchlist'
-import { NO_LIMITS, type LimitName, type Limits } from '../finance/limits'
+import { NO_LIMITS, type Limits } from '../finance/limits'
 import { EMPTY as NO_WIDGETS, type WidgetFile } from '../finance/widgets/core'
 import {
   DEFAULT_SETTINGS,
@@ -426,13 +426,9 @@ export function deleteTerm(id: string): void {
   setState((s) => ({ terms: s.terms.filter((t) => t.id !== id) }))
 }
 
-/** His own limits and aims, in % of everything he holds; null = not set. */
-export function setLimits(patch: Partial<Record<LimitName, number | null>>): void {
+/** His own limits, in % of everything he holds; null = not set. */
+export function setLimits(patch: Partial<Pick<Limits, 'company' | 'us'>>): void {
   setState((s) => ({ limits: { ...s.limits, ...patch, updated: now() } }))
-}
-/** Where he says a holding invests, when no free source does; null takes it back. Leaves the numbers' own time alone. */
-export function setCountry(ticker: string, country: string | null): void {
-  setState((s) => ({ limits: { ...s.limits, countries: { ...s.limits.countries, [ticker.toUpperCase()]: { country, updated: now() } } } }))
 }
 
 // ---------- look ----------

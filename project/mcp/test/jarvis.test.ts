@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Todo } from '../../app/src/lib/todo'
+import { logKeys, mergeItems, mergeLog } from '../../app/src/lib/merge'
+import type { Habit, HabitLog } from '../../app/src/lib/habits'
 import { DataClient } from '../src/github'
 import { Jarvis } from '../src/jarvis'
 import { FakeGithub } from './fakeGithub'
@@ -15,6 +17,10 @@ const todo = (p: Partial<Todo>): Todo => ({
 
 let gh: FakeGithub
 let j: Jarvis
+/** Both halves of a delete, as after his yes: ask, then send the ok that came back. */
+const okIn = (s: string) => /ok "([0-9a-f]{8})"/.exec(s)![1]
+const yes = async (i: { block: string; scope?: 'one' | 'following' | 'all' }) => j.deleteBlock({ ...i, ok: okIn(await j.deleteBlock(i)) })
+
 beforeEach(() => {
   gh = new FakeGithub()
   gh.set('todos/items.json', [])
@@ -331,7 +337,7 @@ describe('schedule tools', () => {
     const id = blocks()[0].id
     expect(await j.moveBlock({ block: id, date: 'fri', start: '07:00' })).toMatch(/Fri 27 Nov 07:00–08:30 \| Gym/)
     expect(await j.moveBlock({ block: 'Gym', on: 'fri', end: '09:00' })).toMatch(/07:00–09:00/)
-    expect(await j.deleteBlock({ block: id })).toMatch(/Deleted/)
+    expect(await yes({ block: id })).toMatch(/Deleted/)
     expect(blocks()).toEqual([])
   })
 
@@ -364,9 +370,9 @@ describe('schedule tools', () => {
     expect(after).toHaveLength(2)
     expect(after[0].repeat!.exdates).toEqual(['2026-12-02'])
     expect(after[1]).toMatchObject({ seriesId: id, recurrenceId: '2026-12-02', start: '2026-12-02T18:00:00+08:00' })
-    expect(await j.deleteBlock({ block: `${id}@2026-12-09`, scope: 'following' })).toMatch(/every later one/)
+    expect(await yes({ block: `${id}@2026-12-09`, scope: 'following' })).toMatch(/every later one/)
     expect((await j.listBlocks({ date: 'today', days: 28, include_routine: false })).match(/\| Gym \| Gym/g)).toHaveLength(2) // 25 Nov + the moved 2 Dec
-    expect(await j.deleteBlock({ block: `${id}@2026-11-25`, scope: 'all' })).toMatch(/whole series/)
+    expect(await yes({ block: `${id}@2026-11-25`, scope: 'all' })).toMatch(/whole series/)
     expect(blocks()).toEqual([])
   })
 
@@ -378,7 +384,7 @@ describe('schedule tools', () => {
     })))
     const list = await j.listBlocks({ date: 'today', days: 28, include_routine: false })
     expect(list.match(/first@2026-1\d-\d\d \| \w+ \d+ \w+ 16:00–17:00 \| Piano/g)).toHaveLength(4)
-    await j.deleteBlock({ block: 'first@2026-12-09' })
+    await yes({ block: 'first@2026-12-09' })
     const saved = gh.json<(B & { repeat?: unknown })[]>('schedule/blocks.json')
     expect(saved).toHaveLength(1) // collapsed on write, with that day skipped
     expect(saved[0]).toMatchObject({ id: 'first', repeat: { exdates: ['2026-12-09'] } })
@@ -402,5 +408,128 @@ describe('big files', () => {
     expect(await j.listTodos({ view: 'all', limit: 5 })).toMatch(/tBig \| Big file task/)
     await j.addTodo({ title: 'Another' })
     expect(gh.json<Todo[]>('todos/items.json').map((t) => t.title)).toEqual(['Big file task', 'Another'])
+  })
+})
+
+describe('deleting asks him first', () => {
+  const habit = (id: string, name: string): Habit => ({ id, name, days: [1, 3], remindAt: null, created: T0, updated: T0 })
+  const items = () => gh.json<Todo[]>('todos/items.json')
+  const habits = () => gh.json<Habit[]>('habits/habits.json')
+  const two = () => {
+    gh.set('todos/items.json', [todo({ id: 'tA', title: 'Bike service' }), todo({ id: 'tB', title: 'Essay' })])
+    gh.set('habits/habits.json', [habit('hA', 'Stretch'), habit('hB', 'Read')])
+  }
+
+  it('the first call changes nothing, not even the snapshot, and names exactly what would go', async () => {
+    two()
+    await j.addBlock({ title: 'Gym', category: 'Gym', date: 'today', start: '17:00' })
+    const before = new Map(gh.files)
+    const writes = gh.writes
+    expect(await j.deleteTodo({ todo: 'bike' })).toMatch(/NOTHING IS DELETED YET[^]*to-do “Bike service”[^]*todo "tA" and ok/)
+    expect(await j.deleteHabit({ habit: 'stretch' })).toMatch(/NOTHING IS DELETED YET[^]*habit “Stretch”[^]*Mon, Wed/)
+    expect(await j.deleteBlock({ block: 'gym' })).toMatch(/NOTHING IS DELETED YET[^]*block “Gym”[^]*17:00–18:00/)
+    expect(gh.writes).toBe(writes)
+    expect(gh.files).toEqual(before)
+  })
+
+  it('with the ok that one item goes and nothing else', async () => {
+    two()
+    expect(await j.deleteTodo({ todo: 'tA', ok: okIn(await j.deleteTodo({ todo: 'tA' })) })).toMatch(/Deleted the to-do “Bike service”/)
+    expect(await j.deleteHabit({ habit: 'hA', ok: okIn(await j.deleteHabit({ habit: 'hA' })) })).toMatch(/Deleted the habit “Stretch”/)
+    expect(items().map((t) => t.id)).toEqual(['tB'])
+    expect(habits().map((h) => h.id)).toEqual(['hB'])
+    expect(gh.files.get('snapshot.md')).not.toContain('Bike service')
+  })
+
+  it('the ok for one item can\'t delete another, and a made-up ok deletes nothing', async () => {
+    two()
+    const todoOk = okIn(await j.deleteTodo({ todo: 'tA' }))
+    const habitOk = okIn(await j.deleteHabit({ habit: 'hA' }))
+    await expect(j.deleteTodo({ todo: 'tB', ok: todoOk })).rejects.toThrow(/isn't for this to-do/)
+    await expect(j.deleteTodo({ todo: 'tA', ok: 'yes' })).rejects.toThrow(/isn't for this to-do/)
+    await expect(j.deleteHabit({ habit: 'hB', ok: habitOk })).rejects.toThrow(/isn't for this habit/)
+    await expect(j.deleteHabit({ habit: 'hB', ok: todoOk })).rejects.toThrow(/isn't for this habit/)
+    expect(items()).toHaveLength(2)
+    expect(habits()).toHaveLength(2)
+  })
+
+  it('a block: the ok for one day can\'t delete the series or another block', async () => {
+    await j.addBlock({ title: 'Gym', category: 'Gym', date: 'today', start: '17:00', repeat: 'weekly' })
+    await j.addBlock({ title: 'Swim', category: 'Gym', date: 'today', start: '07:00' })
+    const [gym, swim] = gh.json<{ id: string }[]>('schedule/blocks.json')
+    const day = `${gym.id}@2026-12-02`
+    const ok = okIn(await j.deleteBlock({ block: day }))
+    await expect(j.deleteBlock({ block: day, scope: 'all', ok })).rejects.toThrow(/this block and scope/)
+    await expect(j.deleteBlock({ block: `${gym.id}@2026-12-09`, ok })).rejects.toThrow(/this block and scope/)
+    await expect(j.deleteBlock({ block: swim.id, ok })).rejects.toThrow(/this block and scope/)
+    expect(gh.json<unknown[]>('schedule/blocks.json')).toHaveLength(2)
+  })
+
+  it('an item that changed since he was asked is asked about again', async () => {
+    two()
+    const ok = okIn(await j.deleteTodo({ todo: 'tA' }))
+    await j.updateTodo({ task: 'tA', title: 'Car service' })
+    await expect(j.deleteTodo({ todo: 'tA', ok })).rejects.toThrow(/changed since he was asked[^]*Car service/)
+    // and one that changes between the read and the write
+    const ok2 = okIn(await j.deleteTodo({ todo: 'tB' }))
+    gh.beforeNextPut = () => gh.set('todos/items.json', items().map((t) => (t.id === 'tB' ? { ...t, title: 'Essay v2', updated: NOW.toISOString() } : t)))
+    await expect(j.deleteTodo({ todo: 'tB', ok: ok2 })).rejects.toThrow(/changed just now/)
+    expect(items().map((t) => t.title)).toEqual(['Car service', 'Essay v2'])
+  })
+
+  it('several with the same name are listed for him to pick, done ones too', async () => {
+    gh.set('todos/items.json', [todo({ id: 'a1', title: 'Laundry' }), todo({ id: 'a2', title: 'Laundry', done: true })])
+    gh.set('habits/habits.json', [habit('h1', 'Read news'), habit('h2', 'Read book')])
+    await j.addBlock({ title: 'Study', category: 'Study', date: 'today', start: '16:00' })
+    await j.addBlock({ title: 'Study', category: 'Study', date: 'fri', start: '16:00' })
+    await expect(j.deleteTodo({ todo: 'laundry' })).rejects.toThrow(/matches 2 tasks[^]*a1 \|[^]*a2 \|/)
+    await expect(j.deleteHabit({ habit: 'read' })).rejects.toThrow(/matches 2 habits[^]*h1 \| Read news[^]*h2 \| Read book/)
+    await expect(j.deleteBlock({ block: 'study' })).rejects.toThrow(/matches 2 blocks/)
+    await expect(j.deleteTodo({ todo: 'nothing like it' })).rejects.toThrow(/No task matches/)
+  })
+
+  it('sending the same delete twice is harmless, even with a namesake left', async () => {
+    gh.set('todos/items.json', [todo({ id: 'a1', title: 'Laundry' }), todo({ id: 'a2', title: 'Laundry' })])
+    gh.set('habits/habits.json', [habit('hA', 'Stretch')])
+    await j.addBlock({ title: 'Gym', category: 'Gym', date: 'today', start: '17:00', repeat: 'weekly' })
+    const day = `${gh.json<{ id: string }[]>('schedule/blocks.json')[0].id}@2026-12-02`
+    const [t, h, b] = [okIn(await j.deleteTodo({ todo: 'a1' })), okIn(await j.deleteHabit({ habit: 'hA' })), okIn(await j.deleteBlock({ block: day }))]
+    await j.deleteTodo({ todo: 'a1', ok: t })
+    await j.deleteHabit({ habit: 'hA', ok: h })
+    await j.deleteBlock({ block: day, ok: b })
+    const writes = gh.writes
+    expect(await j.deleteTodo({ todo: 'a1', ok: t })).toMatch(/already gone/)
+    expect(await j.deleteHabit({ habit: 'hA', ok: h })).toMatch(/already gone/)
+    expect(await j.deleteBlock({ block: day, ok: b })).toMatch(/already gone/)
+    // a name is never enough on the second call
+    expect(await j.deleteTodo({ todo: 'Laundry', ok: t })).toMatch(/only the id works/)
+    expect(gh.writes).toBe(writes)
+    expect(items().map((x) => x.id)).toEqual(['a2'])
+  })
+
+  it('a one-off block weeks away can still be deleted by its id', async () => {
+    await j.addBlock({ title: 'Exam', category: 'School', date: '2027-02-10', start: '09:00' })
+    const id = gh.json<{ id: string }[]>('schedule/blocks.json')[0].id
+    expect(await yes({ block: id })).toMatch(/Deleted/)
+    expect(gh.json<unknown[]>('schedule/blocks.json')).toEqual([])
+  })
+
+  it('a device that hasn\'t synced since doesn\'t bring it back, and the history can', async () => {
+    two()
+    gh.set('habits/log.json', { '2026-11-23': ['hA'] })
+    const [oldItems, oldHabits, oldLog] = [items(), habits(), gh.json<HabitLog>('habits/log.json')]
+    await j.deleteTodo({ todo: 'tA', ok: okIn(await j.deleteTodo({ todo: 'tA' })) })
+    await j.deleteHabit({ habit: 'hA', ok: okIn(await j.deleteHabit({ habit: 'hA' })) })
+    // the older device: last synced with both there, then edited them offline (a newer "updated")
+    const edited = <T extends { id: string }>(l: T[]) => l.map((x) => ({ ...x, updated: '2026-12-30T00:00:00.000Z' }))
+    const todos = mergeItems(edited(oldItems), items(), oldItems.map((t) => t.id))
+    const kept = mergeItems(edited(oldHabits), habits(), oldHabits.map((h) => h.id))
+    expect(todos.map((t) => t.id)).toEqual(['tB'])
+    expect(kept.map((h) => h.id)).toEqual(['hB'])
+    // the ticks were left alone, so putting the habit back brings them with it
+    expect(mergeLog(oldLog, gh.json<HabitLog>('habits/log.json'), logKeys(oldLog))).toEqual({ '2026-11-23': ['hA'] })
+    // put back from the history: a device that already dropped them takes them again
+    expect(mergeItems(todos, oldItems, todos.map((t) => t.id)).map((t) => t.id).sort()).toEqual(['tA', 'tB'])
+    expect(mergeItems(kept, oldHabits, kept.map((h) => h.id)).map((h) => h.id).sort()).toEqual(['hA', 'hB'])
   })
 })

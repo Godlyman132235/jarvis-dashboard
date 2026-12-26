@@ -104,7 +104,7 @@ describe('an answer', () => {
     expect(a.getChats().live).toEqual({})
     // what the assistant was told: the project and the chat, nothing else
     expect(assistant.got.find((m) => m.type === 'start')).toEqual({
-      v: 1, type: 'start', answer: answer.id, chat: a.chat(), project: { name: 'My portfolio', instructions: '', tickers: [] },
+      v: 2, type: 'start', answer: answer.id, chat: a.chat(), project: { name: 'My portfolio', instructions: '', tickers: [] },
       messages: [{ role: 'user', text: 'What moved?', at: question.at }],
     })
   })
@@ -358,6 +358,24 @@ describe('a suggestion', () => {
     await new Promise((ok) => setTimeout(ok, a.SURE_AFTER + 20))
     await a.accept(key)
     expect(a.data().todos).toEqual([])
+  })
+
+  it('deleting a habit asks twice too, and takes only that one', async () => {
+    const { a, keys: [add] } = await suggest(MILK)
+    await a.accept(add)
+    const store = await import('../lib/store')
+    store.addHabit('Stretch', [1, 3])
+    store.addHabit('Read', [2])
+    const change = { kind: 'delete', item: 'habit', id: a.data().habits[0].id }
+    expect(a.addProposal('mhabittest', 'p1', change)).toBe(true)
+    expect(a.planOf({ answer: 'mhabittest', id: 'p1', at, change }).title).toBe('Delete the habit “Stretch”')
+    await a.accept('mhabittest/p1')
+    expect(a.data().habits).toHaveLength(2)
+    await new Promise((ok) => setTimeout(ok, a.SURE_AFTER + 20))
+    await a.accept('mhabittest/p1')
+    expect(a.data().habits.map((h) => h.name)).toEqual(['Read'])
+    expect(a.data().todos).toHaveLength(1)
+    expect(a.planOf({ answer: 'mhabittest', id: 'p1', at, change })).toEqual({ cant: 'That habit isn’t there any more.' })
   })
 
   it('what can’t be done says why, and changes nothing', async () => {

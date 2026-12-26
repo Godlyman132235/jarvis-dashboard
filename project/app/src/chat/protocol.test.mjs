@@ -47,7 +47,7 @@ describe.each(rows)('$group.$field', ({ group, field, limit, example }) => {
 
 it('every example line on the page is one Jarvis takes', () => {
   const part = page.slice(page.indexOf('## From the assistant'), page.indexOf('## Every field'))
-  const lines = [...part.matchAll(/`(\{"v":1.+\})` \|$/gm)].map((m) => m[1]).filter((l) => !l.includes('{…}')).map((l) => l.replace('https://…', 'https://example.com'))
+  const lines = [...part.matchAll(/`(\{"v":2.+\})` \|$/gm)].map((m) => m[1]).filter((l) => !l.includes('{…}')).map((l) => l.replace('https://…', 'https://example.com'))
   expect(lines).toHaveLength(6)
   for (const l of lines) expect(readLine(l), l).toBeTruthy()
 })

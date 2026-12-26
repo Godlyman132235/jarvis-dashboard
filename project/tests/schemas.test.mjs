@@ -45,14 +45,8 @@ const CASES = {
   },
   'portfolio.limits': {
     good: { company: 15, us: null, updated: T },
-    bad: { company: 0, us: 33, updated: T },
-    more: [{ company: 15, us: 101, updated: T }, { company: 15, updated: T }, { company: '15', us: 33, updated: T }],
-  },
-  'portfolio.limits (aims and countries)': {
-    schema: 'portfolio.limits',
-    good: { company: null, us: 45, usAim: 35, other: 12.5, funds: 20, etfs: null, countries: { 'ABC.AX': { country: 'JP', updated: T }, 'GLD.AX': { country: 'MANY', updated: T }, 'X.AX': { country: null, updated: T } }, updated: T },
-    bad: { company: 15, us: 33, other: 0, updated: T },
-    more: [{ company: 15, us: 33, usAim: '37', updated: T }, { company: 15, us: 33, countries: { X: { country: 'Japan', updated: T } }, updated: T }, { company: 15, us: 33, countries: { X: 'JP' }, updated: T }, { company: 15, us: 33, nz: 5, updated: T }],
+    bad: { company: 0, us: 30, updated: T },
+    more: [{ company: 15, us: 101, updated: T }, { company: 15, updated: T }, { company: '15', us: 30, updated: T }],
   },
   'todos.items': {
     good: [{ id: 't1', title: 'Essay', desc: null, due: '2026-11-27', dueTime: '09:00', priority: 1, categories: ['School'], subtasks: [{ id: 's1', title: 'Outline', done: false }], done: false, doneAt: null, created: T, updated: T }],
