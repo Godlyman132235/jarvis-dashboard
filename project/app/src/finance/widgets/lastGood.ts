@@ -45,10 +45,13 @@ export const figKey = (symbol: string, metric: string, lots: string) => `f|${sym
 export const lineKey = (symbol: string, range: string) => `l|${symbol}|${range}`
 
 /** The figure to show: itself, or the last good one marked stale when it couldn't be fetched. */
-export function orLast(key: string, f: Fig): Fig {
-  if (f.value !== null || !f.failed) return f
+export function orLast(key: string, f: Fig, now = Date.now()): Fig {
+  if (!f.partial && (f.value !== null || !f.failed)) return f
   const old = kept[key]
-  return old && 'value' in old ? { ...old, stale: true } : f
+  if (!old || !('value' in old)) return f
+  // a total missing a holding: the last whole one is truer for a few days (a long weekend), after that the partial one is
+  if (f.partial && now - Date.parse(old.asOf ?? '') > 4 * 86400_000) return f
+  return { ...old, stale: true }
 }
 export function lastLine(key: string): SavedLine | null {
   const old = kept[key]

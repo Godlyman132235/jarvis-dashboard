@@ -58,6 +58,10 @@ describe('a failed figure', () => {
     const failed = figure('price', 'NVDA', { quote: { quote: null, error: 'price service 502' } })
     expect(orLast('k', failed)).toMatchObject({ value: 90, asOf: good.asOf, stale: true })
     expect(orLast('k', figure('pe', 'BHP.AX', q()))).toMatchObject({ value: null, stale: false })
+    // a total that suddenly leaves out a holding: the last whole one, for a few days only
+    const part: Fig = { ...good, value: 5, partial: true, detail: 'leaves out ZZZ' }
+    expect(orLast('k', part, Date.parse('2026-12-26T00:00:00Z'))).toMatchObject({ value: 90, stale: true })
+    expect(orLast('k', part, Date.parse('2027-01-26T00:00:00Z'))).toMatchObject({ value: 5, stale: false })
     expect(orLast('never-seen', failed)).toMatchObject({ value: null, why: 'price service 502' })
   })
 })

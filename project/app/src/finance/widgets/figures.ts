@@ -18,6 +18,8 @@ export interface Fig {
   why: string | null
   /** true = it exists but could not be fetched (yet), so the last good value may stand in */
   failed: boolean
+  /** a total that leaves out a holding with no price or exchange rate right now */
+  partial?: boolean
 }
 export interface Answer<T> {
   data: T | null
@@ -110,7 +112,7 @@ function heldFigure(metric: Metric, symbol: string, i: Inputs): Fig {
   if (!h?.rows.length) return none('no holdings yet')
   const t = h.totals
   const ok = (value: number | null, missing: string, left: string[] = []): Fig =>
-    value === null ? none(missing, true) : { value, asOf: h.fresh.oldest, source: h.fresh.source, stale: h.fresh.stale, why: null, failed: false, ...(left.length ? { detail: `leaves out ${left.join(', ')}` } : {}) }
+    value === null ? none(missing, true) : { value, asOf: h.fresh.oldest, source: h.fresh.source, stale: h.fresh.stale, why: null, failed: false, ...(left.length ? { detail: `leaves out ${left.join(', ')}`, partial: true } : {}) }
   const out = [...new Set(t.excluded.map((e) => e.ticker))]
   if (symbol === PORTFOLIO) {
     if (out.length && out.length === new Set(h.rows.map((r) => r.lot.ticker)).size) return none(t.excluded[0].reason, true)

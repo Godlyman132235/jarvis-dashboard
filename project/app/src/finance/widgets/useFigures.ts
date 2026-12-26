@@ -67,7 +67,7 @@ export function useFigures(symbols: string[], metrics: Metric[]): Read {
         company: needsCompany(m, s) ? answer<Company>(companyUrl(s)) : undefined,
         held,
       })
-      if (f.value !== null && !f.stale) fresh[key] = f
+      if (f.value !== null && !f.stale && !f.partial) fresh[key] = f
       out.set(`${s}|${m}`, orLast(key, f))
     }
   useEffect(() => remember(fresh))

@@ -25,7 +25,7 @@ function Broken({ w }: { w: AnyWidget }) {
   return (
     <div role="alert" className="space-y-1 px-3 py-2.5 text-[12px] leading-snug">
       <p className="m-0 text-warn">This widget can’t be drawn.</p>
-      <p className="m-0 wrap-anywhere text-faint">{problem(w)}. Ask {APP_NAME} to fix it, or remove it with Arrange.</p>
+      <p className="m-0 wrap-anywhere text-faint">Why: {problem(w)}. Ask {APP_NAME} to fix it, or remove it with Arrange.</p>
     </div>
   )
 }
