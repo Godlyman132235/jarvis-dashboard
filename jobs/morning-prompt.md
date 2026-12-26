@@ -14,7 +14,7 @@ GET READY: in jarvis-data run `git fetch origin main && git checkout -B main ori
 3. SCHOOL CLASSES SITE (Reconnect connector). New posts and new marks from the last 24 hours, and today's timetable.
 Each one stands alone. If its connector is not there or asks for a sign-in, its status is "not-connected". If it is there but reading fails twice, its status is "failed". Go on with the others, and never ask a question: nobody is there to answer.
 
-IMPORTANT means: a real person wrote to him, or something needs him to act or know today (school, a deadline, an appointment, a security or account warning, a delivery problem). At most 8 for each mailbox, most important first. Newsletters, ads, social notifications and routine receipts are only counted, in "skipped".
+IMPORTANT means: a real person wrote to him, or something needs him to act or know today (school, a deadline, an appointment, a security or account warning, a delivery problem). ALWAYS important, even when a machine sent it (his choice, 26 Dec 2026): school, exams, courses and competitions; his bank, his broker and results of companies he invests in (never an amount); parcels arriving, tickets, bookings and appointments. An advert from one of those is still only an ad. At most 8 for each mailbox, most important first. Newsletters, ads, social notifications and routine receipts are only counted, in "skipped".
 
 THE FILE, morning/latest.json, exactly these fields and no others:
 {"v":1,"day":"YYYY-MM-DD","written":"ISO time now",
