@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import samples from '../../../../tests/fixtures/widgets.json'
 import {
-  addWidget, changeWidget, EMPTY, fileOk, historyOf, lastChange, mergeFile, moveWidget, problem, removeWidget, resizeWidget, undoChange, widgetsOn,
+  addWidget, changedAgain, changeWidget, EMPTY, fileOk, historyOf, lastChange, mergeFile, moveWidget, problem, removeWidget, resizeWidget, undoChange, widgetsOn,
   type By, type Who, type WidgetFile,
 } from './core'
 
@@ -61,6 +61,120 @@ describe('add, change, remove, undo', () => {
     expect(ids(f)).toEqual(['w-a', 'w-b', 'w-c'])
     expect(() => undoChange(f, 'c6', who(9))).toThrow(/already undone/)
   })
+  // newest first: [change, undone, waits for a later one]
+  const lines = (f: WidgetFile, n: number) => historyOf(f, null).slice(0, n).map((h) => [h.change.id, h.undone, h.waits])
+  it('undoing an older resize leaves a later move alone, and undoing again takes back the move only', () => {
+    let f = moveWidget(resizeWidget(three, 'w-c', 'l', who(5)), 'w-c', 0, who(6))
+    f = undoChange(f, 'c5', who(7))
+    expect(get(f, 'w-c').size).toBe('m')
+    expect(ids(f)).toEqual(['w-c', 'w-a', 'w-b'])
+    expect(lines(f, 3)).toEqual([['c7', false, false], ['c6', false, false], ['c5', true, false]])
+    expect(lastChange(f)!.id).toBe('c6')
+    f = undoChange(f, 'c6', who(8))
+    expect(get(f, 'w-c').size).toBe('m')
+    expect(ids(f)).toEqual(['w-a', 'w-b', 'w-c'])
+    expect(lastChange(f)!.id).toBe('c3')
+  })
+  it('undoing an older title leaves a later text alone, the other way round too', () => {
+    const f = changeWidget(changeWidget(three, 'w-a', { title: 'New' }, who(5)), 'w-a', { settings: { text: 'rewritten' } }, who(6))
+    const g = undoChange(f, 'c5', who(7))
+    expect(get(g, 'w-a')).toMatchObject({ title: 'w-a', settings: { text: 'rewritten' } })
+    expect(get(undoChange(g, lastChange(g)!.id, who(8)), 'w-a')).toMatchObject({ title: 'w-a', settings: { text: 'text of w-a' } })
+    expect(get(undoChange(g, 'c7', who(8)), 'w-a')).toMatchObject({ title: 'New', settings: { text: 'rewritten' } })
+  })
+  it('settings go back one by one', () => {
+    let f = addWidget(EMPTY, { id: 'w-l', ticker: null, kind: 'line', title: 'L', settings: { symbols: ['BHP.AX'], range: '1Y', show: 'percent' }, size: 'm' }, who(1))
+    f = changeWidget(f, 'w-l', { settings: { range: '5Y', show: 'percent' } }, who(2))
+    expect(f.history.at(-1)!.before).toEqual({ settings: { range: '1Y' } }) // only what really changed
+    f = changeWidget(f, 'w-l', { settings: { symbols: ['BHP.AX', 'CBA.AX'] } }, who(3))
+    expect(get(undoChange(f, 'c2', who(4)), 'w-l').settings).toEqual({ symbols: ['BHP.AX', 'CBA.AX'], range: '1Y', show: 'percent' })
+  })
+  it('an undo that would leave settings that don’t go together is refused, and changes nothing', () => {
+    let f = addWidget(EMPTY, { id: 'w-l', ticker: null, kind: 'line', title: 'L', settings: { symbols: ['BHP.AX'], range: '1Y', show: 'price' }, size: 'm' }, who(1))
+    f = changeWidget(f, 'w-l', { settings: { show: 'percent' } }, who(2))
+    f = changeWidget(f, 'w-l', { settings: { symbols: ['BHP.AX', 'CBA.AX'] } }, who(3))
+    expect(() => undoChange(f, 'c2', who(4))).toThrow(/Can’t undo that on its own: prices can be drawn for one ticker/)
+    expect(get(undoChange(undoChange(f, 'c3', who(4)), 'c2', who(5)), 'w-l').settings).toMatchObject({ symbols: ['BHP.AX'], show: 'price' })
+  })
+  it('the same field changed twice: the older one waits for the later one, then both go back', () => {
+    let f = resizeWidget(resizeWidget(three, 'w-a', 'l', who(5)), 'w-a', 's', who(6))
+    expect(changedAgain(f, 'c5')!.id).toBe('c6')
+    expect(() => undoChange(f, 'c5', who(7))).toThrow(/Undo the later change first/)
+    f = undoChange(f, 'c6', who(7))
+    expect(get(f, 'w-a').size).toBe('l')
+    f = undoChange(f, 'c5', who(8))
+    expect(get(f, 'w-a').size).toBe('m')
+    // putting the newer one back now would bring the undone older one along: it waits too
+    expect(() => undoChange(f, 'c7', who(9))).toThrow(/Undo the later change first/)
+    f = undoChange(undoChange(f, 'c8', who(9)), 'c7', who(10))
+    expect(get(f, 'w-a').size).toBe('s')
+    expect(lines(f, 2).every(([, undone]) => !undone)).toBe(true)
+  })
+  it('settings that were missing before are taken away again', () => {
+    const raw = (w: object) => mergeFile(EMPTY, { v: 1, widgets: [{ ...get(three, 'w-a'), kind: 'line', ...w }], history: [] } as unknown as WidgetFile)
+    const fixed = changeWidget(raw({ settings: { symbols: ['BHP.AX'], show: 'price' } }), 'w-a', { settings: { range: '1Y' } }, who(5))
+    expect(fixed.history[0]).toMatchObject({ before: {}, unset: ['settings.range'] })
+    // that would break it again, so it is refused; a widget with no settings at all is repaired whole
+    expect(() => undoChange(fixed, 'c5', who(6))).toThrow(/Can’t undo that on its own: its range/)
+    const whole = changeWidget(raw({ settings: undefined }), 'w-a', { settings: { symbols: ['BHP.AX'], range: '1Y', show: 'price' } }, who(5))
+    expect(whole.history[0]).toMatchObject({ before: {}, unset: ['settings'] })
+    expect(problem(get(whole, 'w-a'))).toBeNull()
+    // a missing size on a damaged record does come off again
+    const f = mergeFile(EMPTY, { v: 1, widgets: [{ id: 'w-odd', kind: 'heatmap', title: 'Odd' }], history: [] } as unknown as WidgetFile)
+    const back = undoChange(resizeWidget(f, 'w-odd', 'l', who(5)), 'c5', who(6))
+    expect('size' in get(back, 'w-odd')).toBe(false)
+    expect(get(undoChange(back, 'c6', who(7)), 'w-odd').size).toBe('l')
+  })
+  it('undone, moved and removed in any order, undoing everything newest first always gives the start', () => {
+    let f = three
+    f = resizeWidget(f, 'w-b', 'l', who(5))
+    f = moveWidget(f, 'w-b', 0, who(6))
+    f = changeWidget(f, 'w-b', { title: 'T', settings: { text: 'U' } }, who(7))
+    f = undoChange(f, 'c5', who(8))
+    f = resizeWidget(f, 'w-b', 's', who(9))
+    f = removeWidget(f, 'w-b', who(10))
+    for (let i = 11; lastChange(f)!.action !== 'add'; i++) f = undoChange(f, lastChange(f)!.id, who(i))
+    expect(ids(f)).toEqual(['w-a', 'w-b', 'w-c'])
+    expect(get(f, 'w-b')).toMatchObject({ title: 'w-b', size: 'm', settings: { text: 'text of w-b' } })
+  })
+  it('1,500 random edits and undos: each field always shows the newest change to it that isn’t undone', () => {
+    let seed = 7
+    const rnd = (n: number) => Math.floor(((seed = (seed * 48271) % 2147483647) / 2147483647) * n)
+    const field = (f: WidgetFile, k: string) => { const w = get(f, 'w-b'); return k === 'text' ? (w.settings as { text: string }).text : w[k] }
+    let refused = 0
+    let redone = 0
+    for (let run = 0; run < 100; run++) {
+      let f = three
+      const start = Object.fromEntries(['size', 'order', 'title', 'text'].map((k) => [k, field(three, k)]))
+      const made: { id: string; to: Record<string, unknown> }[] = []
+      for (let i = 0; i < 15; i++) {
+        const w = who(5 + i)
+        const was = f
+        if (rnd(2) || !made.length) {
+          const pick = rnd(4)
+          f = pick === 0 ? resizeWidget(f, 'w-b', (['s', 'm', 'l'] as const)[rnd(3)], w) : pick === 1 ? moveWidget(f, 'w-b', rnd(3), w)
+            : changeWidget(f, 'w-b', pick === 2 ? { title: `t${rnd(4)}` } : { title: `t${rnd(4)}`, settings: { text: `x${rnd(4)}` } }, w)
+          if (f === was) continue
+          made.push({ id: w.id, to: Object.fromEntries(Object.keys(start).filter((k) => field(f, k) !== field(was, k)).map((k) => [k, field(f, k)])) })
+        } else {
+          const mine = f.history.filter((x) => x.widget === 'w-b' && x.id !== 'c2')
+          const c = mine[rnd(mine.length)]
+          try {
+            f = undoChange(f, c.id, w)
+            if (c.action === 'undo') redone++
+          } catch (e) {
+            expect((e as Error).message).toMatch(/already undone|later change first/)
+            refused++
+          }
+        }
+        for (const k of Object.keys(start)) {
+          const on = made.findLast((m) => k in m.to && !historyOf(f, null).find((h) => h.change.id === m.id)!.undone)
+          expect(field(f, k), `run ${run}, step ${i}, ${k}`).toBe(on ? on.to[k] : start[k])
+        }
+      }
+    }
+    expect(Math.min(refused, redone)).toBeGreaterThan(50) // both really happened
+  })
   it('moves by hand to any place; a change to nothing is not a history line', () => {
     expect(ids(moveWidget(three, 'w-a', 1, who(5)))).toEqual(['w-b', 'w-a', 'w-c'])
     expect(ids(moveWidget(three, 'w-a', 9, who(5)))).toEqual(['w-b', 'w-c', 'w-a'])
@@ -96,6 +210,22 @@ describe('joining two devices', () => {
     const m = both(removeWidget(three, 'w-a', who(5)), changeWidget(three, 'w-a', { title: 'Later' }, who(9, 'jarvis')))
     expect(ids(m)).toEqual(['w-b', 'w-c'])
     expect(get(undoChange(m, 'c5', who(10)), 'w-a')).toMatchObject({ title: 'Later', removed: false })
+  })
+  it('the same undo pressed on two devices can still be passed and put back', () => {
+    const f = resizeWidget(three, 'w-a', 'l', who(5))
+    let m = both(undoChange(f, 'c5', who(6, 'app', 'c-mac')), undoChange(f, 'c5', who(7, 'app', 'c-phone')))
+    expect(get(m, 'w-a').size).toBe('m')
+    expect(lastChange(m)!.id).toBe('c3')
+    m = undoChange(undoChange(m, 'c-phone', who(8)), 'c-mac', who(9))
+    expect(get(m, 'w-a').size).toBe('l')
+    expect(lastChange(m)!.id).toBe('c5')
+  })
+  it('two devices resize the same widget: undoing both ends at the start', () => {
+    let m = both(resizeWidget(three, 'w-a', 'l', who(5, 'app', 'c-mac')), resizeWidget(three, 'w-a', 's', who(6, 'app', 'c-phone')))
+    expect(get(m, 'w-a').size).toBe('s')
+    for (const i of [7, 8]) m = undoChange(m, lastChange(m)!.id, who(i))
+    expect(get(m, 'w-a').size).toBe('m')
+    expect(lastChange(m)!.id).toBe('c3')
   })
   it('an undo beats what it undoes even on a device with a slow clock', () => {
     const f = removeWidget(three, 'w-a', who(50))

@@ -2,7 +2,7 @@
 // the merge are the app's own (app/src/finance/widgets/core.ts). A widget is settings only; the app draws it from
 // live prices. Nothing here reads a price or a holding, so no dollar amount or share count can be in an answer.
 import {
-  addWidget, changeWidget, EMPTY, fileOk, HOLDINGS, isTicker, KINDS, lastChange, mergeFile, METRICS, PORTFOLIO, problem, removeWidget, resizeWidget, titleOf, undoChange,
+  addWidget, changedAgain, changeWidget, EMPTY, fileOk, HOLDINGS, isTicker, KINDS, lastChange, mergeFile, METRICS, PORTFOLIO, problem, removeWidget, resizeWidget, titleOf, undoChange,
   type AnyWidget, type Kind, type Metric, type Size, type Who, type WidgetFile,
 } from '../../app/src/finance/widgets/core'
 import { asOfLabel } from '../../app/src/lib/market'
@@ -142,6 +142,8 @@ export class Widgets {
       const target = i.widget && (f.widgets.find((w) => w.id === i.widget!.trim()) ?? f.widgets.find((w) => titleOf(w).toLowerCase() === i.widget!.trim().toLowerCase()) ?? this.find(f, i.widget))
       const c = i.change ? f.history.find((x) => x.id === i.change) : lastChange(f, target ? target.id : undefined)
       if (!c) throw new DataError(i.change ? 'That change is not in the history.' : 'There is no widget change left to undo.')
+      const later = changedAgain(f, c.id)
+      if (later) throw new DataError(`The same thing was changed again after that (${later.action}, ${asOfLabel(later.at, this.now())}). Undo that one first: change ${later.id}.`)
       title = `${c.action} of "${titleOf(f.widgets.find((w) => w.id === c.widget) ?? { id: c.widget })}" (${c.by === 'app' ? 'by Sahaj' : 'by Jarvis'}, ${asOfLabel(c.at, this.now())})`
       return undoChange(f, c.id, who)
     })

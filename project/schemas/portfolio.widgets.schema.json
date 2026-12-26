@@ -545,11 +545,28 @@
           },
           "before": {
             "type": "object",
-            "description": "that part of the widget as it was before this change"
+            "additionalProperties": false,
+            "description": "the old value of each field this change altered, and no others (settings: only the altered ones). Any type: a damaged record may have held anything",
+            "properties": {
+              "title": {},
+              "settings": {},
+              "size": {},
+              "order": {},
+              "removed": {}
+            }
           },
           "undoes": {
             "type": "string",
             "description": "for an undo: the change it took back"
+          },
+          "unset": {
+            "type": "array",
+            "minItems": 1,
+            "description": "altered fields that did not exist before",
+            "items": {
+              "type": "string",
+              "pattern": "^(title|size|order|settings(\\.[A-Za-z]+)?)$"
+            }
           }
         }
       }

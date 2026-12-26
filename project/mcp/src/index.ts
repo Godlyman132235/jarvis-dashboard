@@ -568,7 +568,7 @@ export function createServer(jarvis: Jarvis): McpServer {
     'undo_widget_change',
     {
       title: 'Undo a widget change',
-      description: 'Take back the last widget change (add, change, move, resize or remove), his or yours. widget = only that widget\'s last change; change = one exact change from list_widgets.',
+      description: 'Take back the last widget change (add, change, move, resize or remove), his or yours. widget = only that widget\'s last change; change = one exact change from list_widgets. Only what that change altered goes back; if the same thing was changed again later, undo the later one first.',
       inputSchema: z.object({ widget: widgetRef.optional(), change: z.string().max(40).optional() }),
       annotations: WRITE,
     },

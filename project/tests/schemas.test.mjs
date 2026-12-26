@@ -140,9 +140,9 @@ const CASES = {
     bad:  [{ id: 'l1', ticker: 'VAS', exchange: 'ASX', date: '2026-10-01', units: 10, price: 98.5, fees: 5, currency: 'AUD', source: 'typed-it-in' }],
   },
   'portfolio.widgets': {
-    good: widgetFile(WIDGETS.good, [WC, { ...WC, id: 'c2', action: 'undo', before: { removed: true }, undoes: 'c1' }]),
+    good: widgetFile(WIDGETS.good, [WC, { ...WC, id: 'c2', action: 'undo', before: { removed: true }, undoes: 'c1' }, { ...WC, id: 'c3', action: 'change', part: 'content', before: { settings: { range: '1Y' } }, unset: ['settings.show'] }]),
     bad: widgetFile([], [{ ...WC, action: 'run' }]),
-    more: [...WIDGETS.bad.map((w) => widgetFile([w])), { v: 2, widgets: [] }, []],
+    more: [widgetFile([], [{ ...WC, before: { script: 'x' } }]), widgetFile([], [{ ...WC, unset: ['id'] }]), ...WIDGETS.bad.map((w) => widgetFile([w])), { v: 2, widgets: [] }, []],
   },
   'watchlist': {
     good: [{ id: 'w-openai', ticker: null, name: 'OpenAI', industry: 'ai-tech', listed: false, tier: 'emerging', note: null, source: 'Company press release', ipo: 'No IPO filed (news-only row)' }],

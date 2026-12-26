@@ -9,8 +9,10 @@
 //   content  title, settings       `updated`
 //   place    size, order           `placed`
 //   shown    removed               `removedAt`
-// Removing only hides a record, so it can always be put back. Every edit adds one line to `history` with what
-// that part was before; undo puts that back, and is itself a line in the history.
+// Removing only hides a record, so it can always be put back. Every edit adds one line to `history` with the old
+// value of each field it altered, and only those (a resize keeps the old size, not the order), so taking back an
+// older line leaves later changes to other fields alone. A line whose field was changed again later waits until that
+// later change is undone. An undo is itself a line in the history.
 // The same rules are in schemas/portfolio.widgets.schema.json; tests/fixtures/widgets.json is tried on both.
 import { stampAfter } from '../../chat/core'
 
@@ -99,8 +101,10 @@ export interface Change {
   by: By
   action: Action
   part: Part
-  /** that part as it was before this change */
+  /** the old value of every field this change altered, and no others; `settings` holds only the altered settings */
   before: Record<string, unknown>
+  /** altered fields that didn't exist before: "title", "settings.range" */
+  unset?: string[]
   /** for an undo: the id of the change it took back */
   undoes?: string
 }
@@ -302,19 +306,43 @@ export function widgetsOn(f: WidgetFile, ticker: string | null): AnyWidget[] {
 /** Has this change been taken back (and not put back again since)? */
 export const isUndone = (f: WidgetFile, id: string): boolean => f.history.some((c) => c.undoes === id && !isUndone(f, c.id))
 
-/** A page's history, newest first. */
-export function historyOf(f: WidgetFile, ticker: string | null): { change: Change; title: string; undone: boolean }[] {
+/** The fields a change altered: "size", "title", "settings.range". */
+function fieldsOf(c: Change): string[] {
+  const before = obj(c.before) ? c.before : {}
+  const named = Object.keys(before).flatMap((k) => (k === 'settings' && obj(before.settings) ? Object.keys(before.settings).map((x) => `settings.${x}`) : [k]))
+  return [...named, ...(Array.isArray(c.unset) ? c.unset.filter((x) => typeof x === 'string') : [])]
+}
+const overlap = (a: string, b: string) => a === b || a.startsWith(`${b}.`) || b.startsWith(`${a}.`)
+
+/**
+ * The latest change still in effect that altered one of the same fields after this one, if any. It has to be undone
+ * first: putting the older value back now would throw that change away, and undoing it later would bring this one back.
+ * A later change that was itself taken back since does not count, and neither does the undo that did it.
+ */
+export function changedAgain(f: WidgetFile, id: string): Change | undefined {
+  const at = f.history.findIndex((c) => c.id === id)
+  if (at < 0) return undefined
+  const mine = fieldsOf(f.history[at])
+  const later = f.history.slice(at + 1).filter((c) => c.widget === f.history[at].widget)
+  return later.findLast((c) => !isUndone(f, c.id) && !later.some((x) => x.id === c.undoes) && fieldsOf(c).some((x) => mine.some((y) => overlap(x, y))))
+}
+
+/** A page's history, newest first. `waits` = a later change to the same thing has to be undone before this one. */
+export function historyOf(f: WidgetFile, ticker: string | null): { change: Change; title: string; undone: boolean; waits: boolean }[] {
   const mine = new Map(f.widgets.filter((w) => pageOf(w) === ticker).map((w) => [w.id, w]))
   return f.history
     .filter((c) => mine.has(c.widget) && Object.hasOwn(PARTS, c.part))
-    .map((change) => ({ change, title: titleOf(mine.get(change.widget)!), undone: isUndone(f, change.id) }))
+    .map((change) => {
+      const undone = isUndone(f, change.id)
+      return { change, title: titleOf(mine.get(change.widget)!), undone, waits: !undone && !!changedAgain(f, change.id) }
+    })
     .reverse()
 }
 export const titleOf = (w: AnyWidget) => (typeof w.title === 'string' && w.title.trim() ? w.title.slice(0, 80) : 'Widget')
 
 /** The last change that can still be taken back (undos themselves are skipped, so undo steps further back each time). */
 export const lastChange = (f: WidgetFile, widget?: string): Change | undefined =>
-  f.history.findLast((c) => c.action !== 'undo' && (!widget || c.widget === widget) && !isUndone(f, c.id) && f.widgets.some((w) => w.id === c.widget))
+  f.history.findLast((c) => c.action !== 'undo' && (!widget || c.widget === widget) && !isUndone(f, c.id) && !changedAgain(f, c.id) && f.widgets.some((w) => w.id === c.widget))
 
 // ---------- edits (each returns a new file; a refused one throws in plain words) ----------
 
@@ -325,24 +353,54 @@ export interface Who {
   id: string
 }
 
-function edit(f: WidgetFile, id: string, part: Part, action: Action, to: Record<string, unknown>, who: Who, undoes?: string): WidgetFile {
+/** One field, by path: "size" or "settings.range". */
+function readField(w: Record<string, unknown>, path: string): { has: boolean; value: unknown } {
+  const [top, key] = path.split('.')
+  const from = key === undefined ? w : obj(w[top]) ? w[top] : {}
+  const k = key ?? top
+  return { has: Object.hasOwn(from, k) && from[k] !== undefined, value: from[k] }
+}
+function writeField(w: Record<string, unknown>, path: string, value: unknown): void {
+  const [top, key] = path.split('.')
+  const into = key === undefined ? w : (w[top] = obj(w[top]) ? { ...w[top] } : {})
+  if (value === undefined) delete (into as Record<string, unknown>)[key ?? top]
+  else (into as Record<string, unknown>)[key ?? top] = value
+}
+
+/** `to`: field path → its new value; undefined takes the field away. */
+function edit(f: WidgetFile, id: string, part: Part, action: Action, to: [string, unknown][], who: Who, undoes?: string): WidgetFile {
   const w = f.widgets.find((x) => x.id === id)
   if (!w) throw new Error('That widget is no longer kept.')
   const { stamp, keys } = PARTS[part]
-  const before = Object.fromEntries(keys.filter((k) => w[k] !== undefined).map((k) => [k, w[k]]))
-  if (part === 'shown') before.removed = w.removed === true
-  const changed = Object.fromEntries(keys.filter((k) => k in to).map((k) => [k, to[k]]))
-  if (Object.entries(changed).every(([k, v]) => text(before[k]) === text(v))) return f // nothing to do
-  const at = typeof w[stamp] === 'string' && time(w[stamp]) ? stampAfter(w[stamp] as string, who.now) : who.now
-  const next = { ...w, ...changed, [stamp]: at }
-  // a broken record may still be moved or removed, but a change never makes a good one bad
-  if (part === 'content' || okWidget(w)) {
-    const bad = problem(next)
-    if (bad) throw new Error(`Not saved: ${bad}.`)
+  const fields = to.filter(([path]) => keys.includes(path.split('.')[0]))
+  // a record that was never removed has no `removed` field: the same as false
+  const old = (path: string) => (path === 'removed' ? { has: true, value: w.removed === true } : readField(w, path))
+  const altered = fields.filter(([path, v]) => (v === undefined ? old(path).has : text(old(path).value) !== text(v)))
+  // an undo is always written down, even if the widget already looks that way (two devices), or it could never be passed
+  if (!altered.length && !undoes) return f // nothing to do
+  const next: AnyWidget = { ...w }
+  for (const [path, v] of altered) writeField(next, path, v)
+  const before: Record<string, unknown> = {}
+  const unset: string[] = []
+  for (const [path] of undoes ? fields : altered) {
+    const { has, value } = old(path)
+    if (has) writeField(before, path, value)
+    else unset.push(path)
   }
-  const line: Change = { id: who.id, widget: id, at: who.now, by: who.by, action, part, before, ...(undoes ? { undoes } : {}) }
+  if (altered.length) next[stamp] = typeof w[stamp] === 'string' && time(w[stamp]) ? stampAfter(w[stamp] as string, who.now) : who.now
+  // a broken record may still be moved or removed, but a change never makes a good one bad
+  if (altered.length && (part === 'content' || okWidget(w))) {
+    const bad = problem(next)
+    if (bad) throw new Error(`${undoes ? 'Can’t undo that on its own' : 'Not saved'}: ${bad}.`)
+  }
+  // always after the widget's earlier lines, even on a device with a slow clock: undo relies on the order
+  const last = f.history.reduce((m, c) => (c.widget === id && time(c.at) > time(m) ? c.at : m), '')
+  const line: Change = { id: who.id, widget: id, at: last ? stampAfter(last, who.now) : who.now, by: who.by, action, part, before, ...(unset.length ? { unset } : {}), ...(undoes ? { undoes } : {}) }
   return tidy(f.widgets.map((x) => (x.id === id ? next : x)), [...f.history, line])
 }
+
+/** Settings one by one, or all of them when the record has no proper settings to change one in. */
+const settingFields = (w: AnyWidget | undefined, s: unknown): [string, unknown][] => (obj(s) && obj(w?.settings) ? Object.entries(s).map(([k, v]) => [`settings.${k}`, v]) : [['settings', s]])
 
 export interface NewWidget {
   id: string
@@ -368,10 +426,10 @@ export function addWidget(f: WidgetFile, n: NewWidget, who: Who, jitter = Math.r
 /** New title and/or settings; settings that aren't named stay as they are. */
 export function changeWidget(f: WidgetFile, id: string, to: { title?: string; settings?: Record<string, unknown> }, who: Who): WidgetFile {
   const w = f.widgets.find((x) => x.id === id)
-  return edit(f, id, 'content', 'change', { ...(to.title !== undefined ? { title: to.title.trim() } : {}), ...(to.settings ? { settings: { ...(obj(w?.settings) ? w.settings : {}), ...to.settings } } : {}) }, who)
+  return edit(f, id, 'content', 'change', [...(to.title !== undefined ? [['title', to.title.trim()] as [string, unknown]] : []), ...(to.settings ? settingFields(w, to.settings) : [])], who)
 }
-export const resizeWidget = (f: WidgetFile, id: string, size: Size, who: Who) => edit(f, id, 'place', 'resize', { size }, who)
-export const removeWidget = (f: WidgetFile, id: string, who: Who) => edit(f, id, 'shown', 'remove', { removed: true }, who)
+export const resizeWidget = (f: WidgetFile, id: string, size: Size, who: Who) => edit(f, id, 'place', 'resize', [['size', size]], who)
+export const removeWidget = (f: WidgetFile, id: string, who: Who) => edit(f, id, 'shown', 'remove', [['removed', true]], who)
 
 /** Put a widget at a place on its page (0 = first). Only the moved record changes. */
 export function moveWidget(f: WidgetFile, id: string, index: number, who: Who): WidgetFile {
@@ -384,15 +442,21 @@ export function moveWidget(f: WidgetFile, id: string, index: number, who: Who): 
   const before = others[at - 1] && orderOf(others[at - 1])
   const after = others[at] && orderOf(others[at])
   const order = before === undefined ? (after ?? 1) - 1 : after === undefined ? before + 1 : (before + after) / 2
-  return edit(f, id, 'place', 'move', { order }, who)
+  return edit(f, id, 'place', 'move', [['order', order]], who)
 }
 
-/** Take one change back: that part of the widget goes back to how it was before it. */
+/** Take one change back: the fields it altered go back to what they were, and nothing else. */
 export function undoChange(f: WidgetFile, changeId: string, who: Who): WidgetFile {
   const c = f.history.find((x) => x.id === changeId)
   if (!c || !Object.hasOwn(PARTS, c.part) || !obj(c.before)) throw new Error('That change is no longer in the history.')
   if (isUndone(f, c.id)) throw new Error('That change was already undone.')
-  const next = edit(f, c.widget, c.part, 'undo', c.before, who, c.id)
-  if (next === f) throw new Error('Nothing to undo: the widget is already how it was before that change.')
-  return next
+  if (changedAgain(f, c.id)) throw new Error('The same thing was changed again after that. Undo the later change first.')
+  const w = f.widgets.find((x) => x.id === c.widget)
+  const { settings, ...rest } = c.before
+  const back: [string, unknown][] = [
+    ...Object.entries(rest),
+    ...(settings !== undefined ? settingFields(w, settings) : []),
+    ...fieldsOf({ ...c, before: {} }).map((path): [string, unknown] => [path, undefined]),
+  ]
+  return edit(f, c.widget, c.part, 'undo', back, who, c.id)
 }

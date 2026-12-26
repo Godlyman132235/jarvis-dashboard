@@ -69,12 +69,14 @@ function History({ ticker }: { ticker: string | null }) {
   return (
     <div className="border-b border-rule">
       <ul className="scroll-quiet m-0 max-h-72 overflow-y-auto p-0" aria-label="Widget history">
-        {rows.slice(0, all ? undefined : 8).map(({ change: c, title, undone }) => (
+        {rows.slice(0, all ? undefined : 8).map(({ change: c, title, undone, waits }) => (
           <li key={c.id} className="flex list-none items-center gap-3 border-b border-rule/50 px-3 py-1 text-[12.5px] last:border-b-0">
             <span className={`min-w-0 flex-1 ${undone ? 'text-faint line-through' : 'text-mute'}`}>{c.by === 'app' ? 'You' : APP_NAME} {DID[c.action] ?? 'changed'} <span className={undone ? '' : 'text-ink'}>{title}</span></span>
             <span className="num shrink-0 text-[10.5px] text-faint">{asOfLabel(c.at)}</span>
             {undone ? <span className="w-14 shrink-0 text-center text-[11.5px] text-faint">undone</span> : (
-              <button className="w-14 shrink-0 rounded-md py-1 text-[12px] text-arc-hot hover:bg-white/[0.05] pointer-coarse:py-2.5" title={`Put “${title}” back to how it was before this`}
+              // a waiting one still answers a tap: it says why (a hover hint is no use on a phone)
+              <button className={`w-14 shrink-0 rounded-md py-1 text-[12px] hover:bg-white/[0.05] pointer-coarse:py-2.5 ${waits ? 'text-faint' : 'text-arc-hot'}`}
+                title={waits ? 'Changed again after this: undo the later change first' : 'Take back this change only'}
                 onClick={() => editWidgets((f, who) => undoChange(f, c.id, who))}>Undo</button>
             )}
           </li>
