@@ -28,6 +28,7 @@ import type { AlertSettings } from './alerts'
 import type { Term } from './quiet'
 import { DEFAULT_HABIT_TIME } from './reminders'
 import type { WatchItem } from './watchlist'
+import { NO_LIMITS, type Limits } from '../finance/limits'
 import { EMPTY as NO_WIDGETS, type WidgetFile } from '../finance/widgets/core'
 import {
   DEFAULT_SETTINGS,
@@ -96,6 +97,8 @@ export interface State {
   terms: Term[]
   /** portfolio/widgets.json: pinned widgets and their history (finance/widgets/) */
   widgets: WidgetFile
+  /** portfolio/limits.json: his own limits (finance/limits.ts) */
+  limits: Limits
 }
 
 const KEY = 'jarvis.v1'
@@ -138,6 +141,7 @@ function initial(): State {
     alertSettings: { updated: new Date(0).toISOString() },
     terms: [],
     widgets: NO_WIDGETS,
+    limits: NO_LIMITS,
   }
 }
 
@@ -420,6 +424,11 @@ export function upsertTerm(t: Omit<Term, 'id' | 'updated'> & { id?: string }): T
 
 export function deleteTerm(id: string): void {
   setState((s) => ({ terms: s.terms.filter((t) => t.id !== id) }))
+}
+
+/** His own limits, in % of everything he holds; null = not set. */
+export function setLimits(patch: Partial<Pick<Limits, 'company' | 'us'>>): void {
+  setState((s) => ({ limits: { ...s.limits, ...patch, updated: now() } }))
 }
 
 // ---------- look ----------

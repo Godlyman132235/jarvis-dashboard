@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "portfolio.limits",
+  "title": "portfolio/limits.json: his own limits, in % of everything he holds; null = not set (J10)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "company",
+    "us",
+    "updated"
+  ],
+  "properties": {
+    "company": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0,
+      "maximum": 100,
+      "description": "the most in one company, any country"
+    },
+    "us": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0,
+      "maximum": 100,
+      "description": "the most in all US-listed shares together, funds not counted"
+    },
+    "updated": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

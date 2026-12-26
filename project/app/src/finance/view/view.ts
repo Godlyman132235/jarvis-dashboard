@@ -52,7 +52,7 @@ export interface Lean {
   /** the point that counts most on the lean's side; with no clear lean, the biggest on each side */
   reasons: Item[]
   changes: string[]
-  /** how many of its strongest points would have to turn, together, before the lean is gone */
+  /** how many of its strongest points would have to turn, together, before the lean is gone; 0 with no clear lean */
   together: number
 }
 export type View = (Lean & { why?: undefined }) | { why: string }
@@ -79,19 +79,15 @@ export function viewOf(i: { bull: Point[]; bear: Point[]; skipped: string[]; for
   const counts = { bull: top('bull').length, bear: top('bear').length }
   if (lean === 'none') {
     const reasons = [top('bull')[0], top('bear')[0]].filter(Boolean)
-    return { lean, sure: known >= 10 ? 'medium' : 'low', ...counts, reasons, changes: reasons.map((r) => r.flip), together: 1 }
+    return { lean, sure: known >= 10 ? 'medium' : 'low', ...counts, reasons, changes: reasons.map((r) => r.flip), together: 0 }
   }
   const mine = top(lean === 'positive' ? 'bull' : 'bear')
-  let together = 0
-  let now = items
-  while (together < mine.length && leanOf(balance(now)) === lean) {
-    const turned = mine[together++]
-    now = now.map((x) => (x === turned ? { ...x, side: x.side === 'bull' ? 'bear' : 'bull' } : x))
-    // keep pointing at the same objects next round
-    mine.forEach((m, k) => k >= together && !now.includes(m) && now.push(m))
-  }
+  // turn its strongest points one after another until the lean is gone
+  const turned = new Set<Item>()
+  const now = () => items.map((x): Item => (turned.has(x) ? { ...x, side: x.side === 'bull' ? 'bear' : 'bull' } : x))
+  while (turned.size < mine.length && leanOf(balance(now())) === lean) turned.add(mine[turned.size])
   const sure: Sure = Math.abs(b) >= 0.6 && known >= 10 ? 'high' : Math.abs(b) >= 0.4 && known >= 7 ? 'medium' : 'low'
-  return { lean, sure, ...counts, reasons: [mine[0]], changes: mine.slice(0, 3).map((x) => x.flip), together }
+  return { lean, sure, ...counts, reasons: [mine[0]], changes: mine.slice(0, 3).map((x) => x.flip), together: turned.size }
 }
 
 export const HEADLINES: Record<Lean['lean'], string> = { positive: 'Leans positive', negative: 'Leans negative', none: 'No clear lean' }

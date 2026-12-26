@@ -99,8 +99,10 @@ const TONE = 0.15
 
 /** Themes in headlines that are clearly about this company: one per theme and side, newest first. */
 export function newsForces(stories: Story[], o: { symbol: string; name: string | null }, outlets: Map<string, Pick<Outlet, 'name'>>, now: Date): Force[] {
-  const word = o.name ? shortName(o.name).toLowerCase() : ''
-  const about = (headline: string) => word.length > 2 && headline.toLowerCase().includes(word)
+  // any case after a capital ("NVIDIA", "Nvidia"), so a travel visa is not Visa
+  const word = o.name ? shortName(o.name) : ''
+  const re = word.length > 2 ? new RegExp(`(?<![\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'giu') : null
+  const about = (headline: string) => !!re && [...headline.matchAll(re)].some((m) => /^[\p{Lu}\p{N}]/u.test(m[0]))
   const out: Force[] = []
   for (const s of [...stories].filter((x) => now.getTime() - Date.parse(x.last) <= NEWS_DAYS * DAY).sort((a, b) => b.last.localeCompare(a.last))) {
     for (const a of s.articles) {

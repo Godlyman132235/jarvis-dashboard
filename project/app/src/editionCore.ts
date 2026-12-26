@@ -23,12 +23,16 @@ export interface Features {
   /** "My widgets" on the Portfolio and stock pages (finance/widgets/), synced to portfolio/widgets.json,
    *  and the what-if fan on stock pages (finance/WhatIfs.tsx) */
   pinned: boolean
+  /** the view at the end of a stock page (Leans positive / negative), what big investors think, and the limits it is
+   *  checked against (finance/view/, portfolio/limits.json). Off = research only, and the view isn't even in the build:
+   *  vite.config.ts leaves the whole folder out */
+  view: boolean
   /** the fixed weekly routine in lib/schedule.ts ROUTINE */
   routine: boolean
 }
 
 export function featuresOf(e: Edition): Features {
   const mine = e === 'jarvis'
-  return { ask: mine, chat: mine, discord: true, widget: mine, status: mine, routine: mine, pinned: mine }
+  return { ask: mine, chat: mine, discord: true, widget: mine, status: mine, routine: mine, pinned: mine, view: mine }
 }
 

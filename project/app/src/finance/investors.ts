@@ -142,12 +142,14 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
  */
 export function quotesIn(text: string, company: string, at: Pick<InvestorQuote, 'source' | 'url' | 'published'>): InvestorQuote[] {
   if (company.length < 3) return []
-  const named = new RegExp(`(^|[^\\p{L}\\p{N}])${esc(company)}(?![\\p{L}\\p{N}])`, 'iu')
+  // any case after a capital ("NVIDIA", "Nvidia"), so a travel visa is not Visa
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])${esc(company)}(?![\\p{L}\\p{N}])`, 'giu')
+  const named = (q: string) => [...q.matchAll(re)].some((m) => /^[\p{Lu}\p{N}]/u.test(m[0]))
   const after = new RegExp(String.raw`^\s*(?:${SAID}\s+(${NAME}),\s+(?:an?\s+|the\s+)?([^.;“”"]{6,140}?)|(${NAME}),\s+(?:an?\s+|the\s+)?([^.;“”"]{6,140}?),\s*${SAID}\b[^.“”"]{0,60})(?=[.;]|,\s|$)`, 'u')
   const out: InvestorQuote[] = []
   for (const m of text.matchAll(/(?:^|[\s(—–])[“"]([^\s“”"][^“”"]{38,318}[,.?!])[”"]/gu)) {
     const quote = m[1].replace(/,$/, '')
-    if (!named.test(quote) || quote.includes('[…]')) continue
+    if (!named(quote) || quote.includes('[…]')) continue
     const a = after.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 260))
     const who = a?.[1] ?? a?.[3]
     const role = (a?.[2] ?? a?.[4])?.trim()
