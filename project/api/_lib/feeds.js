@@ -7,7 +7,7 @@
 // never filtered by Sahaj's holdings or watchlist, so they say nothing about him; scrub() leaves them as written.
 // market/insiders/state.json (the job's own bookkeeping) is NOT shared.
 // and NOTHING else: never to-dos, habits, schedule, holdings, watchlist, asks, alerts, reminders,
-// the widget file, or Claude's summaries. Also never research/stocks.json: it has one entry for each
+// the widget file, or Claude's summaries. Also never research/stocks.json or research/investors.json: they have one entry for each
 // stock Sahaj holds or watches, and story `tickers` are tagged from those same lists (his app re-tags
 // stories from his own holdings and watchlist). The list below is the safeguard, because a GitHub token
 // cannot be limited to folders. The token (FEEDS_TOKEN: fine-grained, Contents read-only, jarvis-data

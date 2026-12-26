@@ -53,7 +53,7 @@ export function ViewBox({ view, limits }: { view: View | 'loading'; limits: Limi
                 </p>
               </div>
             </div>
-            {over.length > 0 && <p className="m-0 mt-3 text-[12.5px] text-warn">You are already past your own limit ({over.map((c) => c.label.toLowerCase()).join('; ')}). That stands whatever the lean says.</p>}
+            {over.length > 0 && <p className="m-0 mt-3 text-[12.5px] text-warn">You are already past {over.length > 1 ? 'both of your own limits' : 'your own limit'}. That stands whatever the lean says.</p>}
           </>
         )}
       </div>

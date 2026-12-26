@@ -31,6 +31,9 @@ describe('viewOf', () => {
     expect([missing(3), missing(6), missing(8)]).toEqual(['high', 'medium', 'low'])
     expect(lean(see({ ...good, earningsGrowth: F(0), pe: F(30), beta: F(1.6) }))).toMatchObject({ lean: 'positive', sure: 'low' })
   })
+  it('is never highly sure of a lean that one point turning would undo', () => {
+    expect(lean(see({ revenueGrowth: F(12), earningsGrowth: F(7), beta: F(1.6), dividendChange: F(-11) }))).toMatchObject({ lean: 'positive', sure: 'medium', together: 1 })
+  })
   it('says no view rather than guess: too little data, or only a share price', () => {
     expect(viewOf({ bull: [], bear: [], skipped: [], forces: [] }).why).toContain('too few')
     expect(viewOf({ ...bullBear({ ...middle, ...good }), skipped: Array(9).fill('x'), forces: [] }).why).toContain('only 4 of 13')

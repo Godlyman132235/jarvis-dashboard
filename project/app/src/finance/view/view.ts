@@ -86,7 +86,8 @@ export function viewOf(i: { bull: Point[]; bear: Point[]; skipped: string[]; for
   const turned = new Set<Item>()
   const now = () => items.map((x): Item => (turned.has(x) ? { ...x, side: x.side === 'bull' ? 'bear' : 'bull' } : x))
   while (turned.size < mine.length && leanOf(balance(now())) === lean) turned.add(mine[turned.size])
-  const sure: Sure = Math.abs(b) >= 0.6 && known >= 10 ? 'high' : Math.abs(b) >= 0.4 && known >= 7 ? 'medium' : 'low'
+  // never "high" when one point turning would undo it
+  const sure: Sure = Math.abs(b) >= 0.6 && known >= 10 && turned.size > 1 ? 'high' : Math.abs(b) >= 0.4 && known >= 7 ? 'medium' : 'low'
   return { lean, sure, ...counts, reasons: [mine[0]], changes: mine.slice(0, 3).map((x) => x.flip), together: turned.size }
 }
 
