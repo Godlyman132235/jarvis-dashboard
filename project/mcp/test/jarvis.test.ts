@@ -465,6 +465,19 @@ describe('deleting asks him first', () => {
     expect(gh.json<unknown[]>('schedule/blocks.json')).toHaveLength(2)
   })
 
+  it('the question he hears says which day, what time and how much goes', async () => {
+    await j.addBlock({ title: 'Gym', category: 'Gym', date: 'today', start: '17:00', repeat: 'weekly' })
+    const day = `${gh.json<{ id: string }[]>('schedule/blocks.json')[0].id}@2026-12-02`
+    const asked = async (scope?: 'one' | 'following' | 'all') => /Ask Sahaj: “([^”]*)”/.exec(await j.deleteBlock({ block: day, scope }))![1]
+    expect(await asked()).toBe('Delete Gym on Wed 2 Dec 17:00–18:00, only that day?')
+    expect(await asked('following')).toBe('Delete Gym on Wed 2 Dec 17:00–18:00, and every later one?')
+    expect(await asked('all')).toBe('Delete Gym on Wed 2 Dec 17:00–18:00, and the whole series?')
+    await j.addBlock({ title: 'Swim', category: 'Gym', date: 'fri', start: '07:00' })
+    expect(await j.deleteBlock({ block: 'swim' })).toContain('“Delete Swim on Fri 27 Nov 07:00–08:00?”')
+    gh.set('todos/items.json', [todo({ id: 'tR', title: 'Water plants', due: '2026-11-25', repeat: 'every day' })])
+    expect(await j.deleteTodo({ todo: 'tR' })).toContain('“Delete the to-do Water plants, and all its repeats (every day)?”')
+  })
+
   it('an item that changed since he was asked is asked about again', async () => {
     two()
     const ok = okIn(await j.deleteTodo({ todo: 'tA' }))

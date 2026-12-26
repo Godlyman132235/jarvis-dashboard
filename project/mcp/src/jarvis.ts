@@ -136,9 +136,9 @@ export function remindText(t: Pick<Todo, 'due' | 'dueTime' | 'remind'>): string 
 /** Stands for his yes to deleting exactly this: another item, another scope or a change since he was asked gives another code. */
 const okCode = (...what: unknown[]) => createHash('sha256').update(JSON.stringify(what)).digest('hex').slice(0, 8)
 
-/** The answer to a delete call without `ok`. */
-const askFirst = (tool: string, what: string, name: string, detail: string, args: string, code: string) =>
-  `NOTHING IS DELETED YET. This would delete the ${what} “${name}” (${detail}).\nAsk Sahaj: “Delete the ${what} ${name}?” Only after he says yes to that, call ${tool} again with ${args} and ok "${code}".`
+/** The answer to a delete call without `ok`. `question` is what he hears, so it says all that would go. */
+const askFirst = (tool: string, what: string, name: string, detail: string, args: string, code: string, question = `Delete the ${what} ${name}?`) =>
+  `NOTHING IS DELETED YET. This would delete the ${what} “${name}” (${detail}).\nAsk Sahaj: “${question}” Only after he says yes to that, call ${tool} again with ${args} and ok "${code}".`
 
 /** A call with `ok` for an id that isn't there: usually the same delete sent twice. */
 const notThere = (what: string, id: string) =>
@@ -434,7 +434,7 @@ export class Jarvis {
   async deleteTodo(i: { todo: string; ok?: string }): Promise<string> {
     const all = await this.todos()
     const code = (t: Todo) => okCode('todo', t.id, t.title, t.updated)
-    const ask = (t: Todo) => askFirst('delete_todo', 'to-do', t.title, this.row(t, true), `todo "${t.id}"`, code(t))
+    const ask = (t: Todo) => askFirst('delete_todo', 'to-do', t.title, this.row(t, true), `todo "${t.id}"`, code(t), t.repeat ? `Delete the to-do ${t.title}, and all its repeats (${t.repeat})?` : undefined)
     if (i.ok === undefined) return ask(pickForDelete('task', all, i.todo, (t) => t.title, (t) => this.row(t)))
     const t = all.find((x) => x.id === i.todo)
     if (!t) return notThere('to-do', i.todo)
@@ -607,11 +607,15 @@ export class Jarvis {
     return (r?.length ? r : DEFAULT_SCHED_CATEGORIES).map((c) => c.name)
   }
 
-  private blockRow(b: Block): string {
+  private blockWhen(b: Block): string {
     const s = wall(b.start)
     const e = wall(b.end)
     const day = `${DAY_SHORT[wd(s.date)]} ${shortDate(s.date)}`
-    const when = b.allDay ? `${day} all day` : `${day} ${s.hm}–${e.hm}${e.date !== s.date ? ' (next day)' : ''}`
+    return b.allDay ? `${day} all day` : `${day} ${s.hm}–${e.hm}${e.date !== s.date ? ' (next day)' : ''}`
+  }
+
+  private blockRow(b: Block): string {
+    const when = this.blockWhen(b)
     const rep = b.repeat ? ` | ${describeRepeat(b.repeat).toLowerCase()}` : b.recurrenceId && b.id.includes('@') ? ' | repeats' : ''
     return `${b.id} | ${when} | ${b.title} | ${b.category}${b.source !== 'app' ? ` | ${b.source}` : ''}${b.location ? ` | at ${b.location}` : ''}${rep}`
   }
@@ -779,8 +783,10 @@ ${uniq.join('\n')}`
     const code = (x: Pick<Block, 'title' | 'start' | 'end'>) => okCode('block', b.id, scope, x.title, x.start, x.end)
     const what = !series ? '' : scope === 'all' ? ' and the whole series' : scope === 'following' ? ' and every later one' : ' (only this day; the series goes on)'
     const note = b.source === 'routine' ? ' It is part of his routine, so removing it here may not stick: deleting it in the app is sure.' : ''
+    const howMuch = !series ? '' : scope === 'all' ? ', and the whole series' : scope === 'following' ? ', and every later one' : ', only that day'
+    const question = `Delete ${b.title} on ${this.blockWhen(b)}${howMuch}?`
     const ask = () =>
-      askFirst('delete_block', 'block', b.title, `${this.blockRow(b)}${what}`, `block "${b.id}"${series ? ` and scope "${scope}"` : ''}`, code(b)) + note
+      askFirst('delete_block', 'block', b.title, `${this.blockRow(b)}${what}`, `block "${b.id}"${series ? ` and scope "${scope}"` : ''}`, code(b), question) + note
     if (i.ok === undefined) return ask()
     if (i.ok !== code(b)) throw new DataError(`That ok isn't for this block and scope, or it has changed since he was asked.\n${ask()}`)
     await this.writeEdit((cur) => {
