@@ -194,9 +194,17 @@ export function millions(x: number): string {
 }
 export function writePart(x: number, unit: Part['unit']): string {
   if (unit === 'money') return millions(x)
-  if (unit === 'shares') return `${millions(x)}m`
+  if (unit === 'shares') return `${(x / 1e6).toLocaleString('en-AU', { maximumFractionDigits: 2 })}m`
   if (unit === 'times') return `${x.toFixed(3).replace('-', '−')}×`
   return `${(x * 100).toFixed(2).replace('-', '−')}%`
+}
+
+/** "9.04% (was 8.81%)" */
+export function partFigures(p: Part): string {
+  const write = (x: number | null) => (x === null ? 'no data' : writePart(x, p.unit))
+  if (p.id === 'backed') return `cash ${write(p.now)}, profit ${write(p.before)}`
+  if (p.id === 'profit' || p.id === 'cash') return write(p.now)
+  return p.now === null && p.before === null ? 'no data' : `${write(p.now)} (was ${write(p.before)})`
 }
 
 /** For side by side: figures that aren't part of the score. */

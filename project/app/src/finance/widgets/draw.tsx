@@ -1,10 +1,12 @@
-// How each kind of pinned widget is drawn ("risk" is in risk.tsx, "value" in value.tsx). Eight kinds, all built here: a record only fills in their settings.
+// How each kind of pinned widget is drawn ("risk" is in risk.tsx, "value" in value.tsx, "business" in business.tsx).
+// Nine kinds, all built here: a record only fills in their settings.
 import { arrow, asOfLabel, displayTicker, pct, tone } from '../../lib/market'
 import { Formatted, SafeLink } from '../../chat/format'
 import { Chart } from '../Chart'
 import { Move, StalePill } from '../ui'
 import { METRICS, PORTFOLIO, type Metric, type SettingsOf, type Widget } from './core'
 import { gaps, provenance, write, type Fig } from './figures'
+import { BusinessWidget } from './business'
 import { RiskWidget } from './risk'
 import { ValueWidget } from './value'
 import { useFigures, useLines, useSymbols } from './useFigures'
@@ -194,6 +196,7 @@ export function Draw({ w, onOpen }: { w: Widget; onOpen: (t: string) => void }) 
     case 'line': return <LineView s={w.settings} />
     case 'risk': return <RiskWidget s={w.settings} />
     case 'value': return <ValueWidget id={w.id} s={w.settings} />
+    case 'business': return <BusinessWidget id={w.id} s={w.settings} />
   }
 }
 
