@@ -280,7 +280,7 @@ const ACCOUNT_TYPES = [...new Set(Object.values(ACCOUNT_FIELDS).flat())]
 // and Yahoo's own multiples, which show when the share count doesn't belong to this price (value.ts shareCheck)
 const EXTRA_FIELDS = { steadyProfit: 'NormalizedIncome', steadyEbitda: 'NormalizedEBITDA', yahooPb: 'PbRatio', yahooPs: 'PsRatio' }
 // what the widgets use; the others are only asked for so the currency check sees the same figures
-const SENT_FIELDS = ['sales', 'cogs', 'ebit', 'netIncome', 'currentAssets', 'equity', 'totalDebt', 'cash', 'depreciation', 'freeCashFlow', 'shares']
+const SENT_FIELDS = ['sales', 'cogs', 'ebit', 'netIncome', 'currentAssets', 'equity', 'totalDebt', 'cash', 'depreciation', 'freeCashFlow', 'shares', 'totalAssets', 'currentLiabilities', 'longTermDebt', 'capex', 'operatingCashFlow']
 
 /** The last four yearly accounts, oldest first, in the currency the company reports in. A figure Yahoo doesn't have is left out. */
 export function normaliseAccounts(raw, symbol) {
@@ -452,6 +452,7 @@ export const CONCEPTS = {
     'CashAndCashEquivalentsAtCarryingValue', 'InventoryNet', 'LongTermDebtNoncurrent', 'LongTermDebt',
     'NetCashProvidedByUsedInOperatingActivities', 'PaymentsToAcquirePropertyPlantAndEquipment',
     'WeightedAverageNumberOfDilutedSharesOutstanding',
+    'CostOfRevenue', 'CostOfGoodsAndServicesSold', 'CostOfGoodsSold', 'PaymentsToAcquireProductiveAssets', 'LongTermDebtAndCapitalLeaseObligations',
   ],
   dei: ['EntityCommonStockSharesOutstanding'],
 }
