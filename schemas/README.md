@@ -50,7 +50,9 @@ side and day) and `market.insiders.politicians` (`market/insiders/politicians.js
 trade an amount range `min`/`max`, never one dollar figure). Both are market-wide, never filtered by holdings, and shared
 with the friend's Dashboard. `market.insiders.state` (`market/insiders/state.json`: `built` + `seen`, filing day to the
 accession numbers already opened) is the job's own bookkeeping and is never shared. Money and share counts are `null` or
-above 0 (0 is refused); the TypeScript shapes are in `app/src/finance/insiders.ts`.
+above 0 (0 is refused); the TypeScript shapes are in `app/src/finance/insiders.ts`. `market.insiders.reasons`
+(`market/insiders/reasons.json`, written by `jobs/reasons.ts`: trade key to at most three public facts, each with text,
+link and date; `[]` = looked up, nothing public; no key = not looked up) follows his holdings, so it is never shared.
 
 **Chats (step J01, written by the app):** `chats.projects` (`chats/projects.json`: projects, and the name and place of every
 chat) and `chats.chat` (`chats/<folder>/<chat>.json`: one chat's messages; an answer must have its `model` and `sources`, and

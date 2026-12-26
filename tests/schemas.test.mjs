@@ -436,6 +436,16 @@ const CASES = {
       { ...PF, reports: {} }, // not a list
     ],
   },
+  'market.insiders.reasons': {
+    good: { built: T, note: null, trades: { '0001696841-26-000022|sell|2026-12-15': [{ text: 'Planned sale', url: 'https://www.sec.gov/x', date: '2026-12-17' }], '20034567|0': [] } },
+    bad:  { built: T, note: null, trades: { '20034567|0': [{ text: 'No link', date: '2026-12-17' }] } },
+    more: [
+      { built: T, note: null, trades: { '20034567|0': [{ text: 'No date', url: 'https://www.sec.gov/x' }] } },
+      { built: T, note: null, trades: { '20034567|0': [{ text: 'Not a web link', url: 'javascript:alert(1)', date: '2026-12-17' }] } },
+      { built: T, note: null, trades: { AAPL: [] } }, // not a trade key
+      { built: T, note: null, trades: { '20034567|0': Array(4).fill({ text: 'x', url: 'https://x', date: '2026-12-17' }) } }, // at most three
+    ],
+  },
   'market.insiders.state': {
     good: { built: T, seen: { '2026-12-18': ['0001696841-26-000022', '0001045810-26-000101'], '2026-12-19': [] } },
     bad:  { built: T, seen: { '18 Dec': ['0001696841-26-000022'] } }, // the key must be a date
