@@ -125,8 +125,8 @@ export function readBrief(text: string | null, today: string): Part<Brief> {
 export const EARLIEST = '07:00'
 /** after this it is no longer a morning read: skip the day */
 export const LATEST = '16:00'
-/** how long to wait for a half that is late, once he is free (07:45 + 25 min is still before school) */
-export const GRACE_MS = 25 * 60_000
+/** how long to wait for a half that is late, once he is free: 07:55 at the latest, as he wants it on his phone by 8am (26 Dec) */
+export const GRACE_MS = 10 * 60_000
 
 /** May it be sent now, and is it time to stop waiting for a late half? */
 export function morningTime(now: number, terms: Term[] | null): { open: boolean; lastCall: boolean } {

@@ -378,3 +378,49 @@ test('quote.ext is part of the proxy answer: it survives the JSON the app receiv
   assert.deepEqual(json.ext, { price: 127.22, change: 3.94, changePct: 3.196 })
   assert.equal('ext' in JSON.parse(JSON.stringify(nvdaQuote({ fulldayPrice: 123.28 }))), false)
 })
+
+test('history inside set dates: the dates go to Yahoo, and "not listed yet" is an empty answer, not an error', async () => {
+  const real = globalThis.fetch
+  const asked = []
+  clearCache()
+  globalThis.fetch = async (url) => {
+    asked.push(String(url))
+    if (String(url).includes('PLTR')) return Response.json({ chart: { result: null, error: { code: 'Bad Request', description: "Data doesn't exist for startDate = 1, endDate = 2" } } }, { status: 400 })
+    if (String(url).includes('FAIL')) return new Response('oops', { status: 400 })
+    return Response.json({ chart: { result: [{ meta: { symbol: 'BHP.AX', currency: 'AUD', exchangeTimezoneName: 'Australia/Sydney' }, timestamp: [1582070400], indicators: { adjclose: [{ adjclose: [30.5] }] } }] } })
+  }
+  const get = async (q) => {
+    const res = await handle(new Request(`http://x/api/${q}`))
+    return { status: res.status, body: await res.json() }
+  }
+  try {
+    const dates = 'from=2020-02-19&to=2020-03-23'
+    const full = await get(`history?s=BHP.AX&${dates}`)
+    assert.deepEqual(full.body.days, [['2020-02-19', 30.5]])
+    assert.deepEqual(full.body.window, { from: '2020-02-19', to: '2020-03-23' })
+    assert.match(asked[0], /period1=1581206400&period2=1585008000&interval=1d/)
+    const young = await get(`history?s=PLTR&${dates}`)
+    assert.equal(young.status, 200)
+    assert.deepEqual([young.body.days, young.body.currency], [[], null])
+    assert.equal((await get(`history?s=FAIL&${dates}`)).status, 502)
+    for (const bad of ['from=2020-02-19', 'to=2020-03-23', 'from=2020-03-23&to=2020-02-19', 'from=1980-01-01&to=1981-01-01', 'from=2007-01-01&to=2026-01-01', 'from=x&to=y']) assert.equal((await get(`history?s=BHP.AX&${bad}`)).status, 400, bad)
+    assert.equal(asked.length, 3)
+  } finally {
+    globalThis.fetch = real
+  }
+})
+
+test('exchange rates can stop at an end date', async () => {
+  const real = globalThis.fetch
+  let url
+  clearCache()
+  globalThis.fetch = async (u) => ((url = String(u)), Response.json({ rates: { '2020-02-19': { AUD: 1.5 } } }))
+  try {
+    const res = await handle(new Request('http://x/api/fxseries?base=USD&to=AUD&from=2020-01-30&end=2020-03-23'))
+    assert.equal(res.status, 200)
+    assert.match(url, /2020-01-30\.\.2020-03-23\?base=USD&symbols=AUD/)
+    assert.equal((await handle(new Request('http://x/api/fxseries?base=USD&to=AUD&from=2020-01-30&end=soon'))).status, 400)
+  } finally {
+    globalThis.fetch = real
+  }
+})

@@ -13,6 +13,7 @@ import { todayPerth } from '../app/src/lib/dates'
 import type { WherePlace } from '../app/src/news/where'
 import { runMap } from './map'
 import { runBreaking } from './breaking'
+import { collectText, textDue } from './article-text'
 import { runFriendBreaking } from './friend'
 import { redact } from '../app/src/lib/discord'
 import { writeWidget } from './widget-write'
@@ -116,6 +117,11 @@ export async function runNews(data: DataClient, o: { avKey?: string | null; now?
     const placed = c.stories.filter((x) => x.geo)
     log(`stories: ${c.stories.length} (${placed.length} placed on the map, ${placed.filter((x) => x.geo!.by === 'claude').length} by Claude's read)`)
     await save(data, 'news/stories.json', c.stories, 'news: hourly stories', true)
+    // the articles' own words for Claude's routine, only in the run just before it (best effort)
+    if (textDue(now))
+      await collectText(c.stories, new Set(reads.keys()), { now, fetch: o.fetch, log })
+        .then((t) => save(data, 'news/text.json', t, 'news: article text for the scoring run', true))
+        .catch((e) => log(`article text: not saved (${(e as Error).message})`))
     // breaking-news pings to Discord #breaking-news (best effort: a Discord problem never fails the news job)
     await runBreaking(data, { stories: c.stories, outlets, now, log }).catch((e) => log((e as Error).message))
     await runFriendBreaking(data, { stories: c.stories, outlets, now, log }).catch((e) => log(redact((e as Error).message)))

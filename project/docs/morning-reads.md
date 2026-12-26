@@ -4,7 +4,8 @@ One Discord message each morning, in this order: your day and to-dos, important 
 classes site, the biggest world stories, then the biggest market stories with your own stocks first.
 
 **When it comes:** 7:45am, when your sleep time ends, because Jarvis never pings you in quiet hours. On Saturdays that is
-1pm, after work. If the emails are late it waits until about 8:10am, then sends what it has.
+1pm, after work. It comes with a normal buzz and is on your phone by 8am: if the emails are late it waits until
+7:55am (1:10pm on Saturday), then sends what it has.
 **What it holds:** for emails only who sent it, the topic, whether they need a reply, and a link that opens the email.
 Never what an email says, and never an amount or a code. Plain code checks this twice and refuses the file otherwise.
 Research only. Not financial advice.

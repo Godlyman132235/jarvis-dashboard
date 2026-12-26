@@ -24,8 +24,9 @@ export interface WidgetInput {
   show?: string
   metric?: string
   metrics?: string[]
+  measure?: string
 }
-const SETTING_KEYS = ['text', 'sources', 'symbols', 'symbol', 'range', 'show', 'metric', 'metrics'] as const
+const SETTING_KEYS = ['text', 'sources', 'symbols', 'symbol', 'range', 'show', 'metric', 'metrics', 'measure'] as const
 const up = (t: string) => t.trim().toUpperCase()
 
 /** The settings that were given, with tickers in capitals. */
@@ -106,9 +107,10 @@ export class Widgets {
     const ticker = i.ticker ? up(i.ticker) : null
     const settings = settingsFrom(i)
     if (ticker && i.kind === 'figure') settings.symbol ??= ticker
+    if (i.kind === 'risk') settings.symbol ??= ticker ?? PORTFOLIO
     if (i.kind === 'line') Object.assign(settings, { symbols: settings.symbols ?? (ticker ? [ticker] : undefined), range: settings.range ?? '1Y' }, settings.show ? {} : { show: 'percent' })
     const notes = await this.check({ ...settings, ...(ticker && !settings.symbol ? { symbol: ticker } : {}) })
-    const size = i.size ?? (i.kind === 'figure' ? 's' : 'm')
+    const size = i.size ?? (i.kind === 'figure' ? 's' : i.measure === 'together' ? 'l' : 'm')
     const id = newId('w')
     const file = await this.edit(`add widget ${i.title.slice(0, 60)}`, (f, who) => addWidget(f, { id, ticker, kind: i.kind, title: i.title, settings, size }, who))
     const w = file.widgets.find((x) => x.id === id)!

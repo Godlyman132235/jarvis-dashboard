@@ -121,3 +121,15 @@ describe('widget tools', () => {
     expect(gh.writes).toBe(0)
   })
 })
+
+describe('risk widgets', () => {
+  it('pins each measure; the Portfolio page means the whole portfolio, a stock page that stock', async () => {
+    for (const measure of ['volatility', 'drawdown', 'var', 'stress', 'together']) await j.widgets.add({ kind: 'risk', title: measure, measure })
+    await j.widgets.add({ kind: 'risk', title: 'BHP swings', measure: 'volatility', ticker: 'bhp.ax' })
+    expect(validate(PATH, file())).toBeNull()
+    expect(live().map((w) => [w.settings, w.size])).toEqual(['volatility', 'drawdown', 'var', 'stress', 'together'].map((measure) => [{ measure, symbol: 'PORTFOLIO' }, measure === 'together' ? 'l' : 'm']))
+    expect(live('BHP.AX')[0].settings).toEqual({ measure: 'volatility', symbol: 'BHP.AX' })
+    await expect(j.widgets.add({ kind: 'risk', title: 'x', measure: 'together', symbol: 'NVDA' })).rejects.toThrow(/PORTFOLIO/)
+    await expect(j.widgets.add({ kind: 'risk', title: 'x', measure: 'sharpe' })).rejects.toThrow(/measure must be one of/)
+  })
+})

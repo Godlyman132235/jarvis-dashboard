@@ -5,7 +5,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { Close } from '../ui/icons'
 import { useReducedMotionSafe } from '../ui/motion'
 import { usePopupOpen } from '../ui/popup'
-import { leanLabel, sentimentLabel, type Outlet, type Story } from './core'
+import { leanLabel, placeOf, sentimentLabel, sideless, unclear, type Outlet, type Story } from './core'
 import { useNews, useReads, useSummary } from './data'
 import { isPaywalled } from './paywall'
 import { placeLabel } from './where'
@@ -39,17 +39,21 @@ function useOpen() {
 const REGION: Record<string, string> = { IN: 'India', AU: 'Australia', US: 'USA', WORLD: 'World' }
 /** Feeds are outside data: only web links become clickable. */
 const webUrl = (u: string) => (/^https?:\/\//i.test(u) ? u : undefined)
-const leanText = (o: Outlet | undefined) => (!o ? 'not rated' : o.lean === null ? 'not rated' : o.raterLabel)
+const leanText = (o: Outlet | undefined) => (!o ? 'not rated' : o.lean === null ? 'not rated' : leanLabel(o.lean))
 
 function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }) {
   const sum = useSummary(story.id)
   const reads = useReads()
   const claude = sum && typeof sum.sentiment === 'number' ? { score: sum.sentiment, reason: sum.sentimentReason } : null
   // paid articles were already taken out when the news loaded (freeStories in data.ts)
+  // where the article stands on the bar, or its outlet's usual position until Claude has read it
+  const place = (a: (typeof story.articles)[number]) => {
+    const r = reads.get(a.url)
+    return r ? placeOf(r, outlets.get(a.outlet)) : outlets.get(a.outlet)?.lean ?? 9
+  }
   const arts = [...story.articles].sort((a, b) => {
-    // where the article sits, or its outlet's usual position until Claude has read it
-    const la = reads.get(a.url)?.lean ?? outlets.get(a.outlet)?.lean ?? 9
-    const lb = reads.get(b.url)?.lean ?? outlets.get(b.outlet)?.lean ?? 9
+    const la = place(a)
+    const lb = place(b)
     return la - lb || (a.time < b.time ? 1 : -1)
   })
   const desc = arts.find((a) => a.description)?.description ?? null
@@ -81,7 +85,7 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
         ) : (
           <>
             {desc && <p className="m-0 text-[15px] leading-[1.65] text-ink/90">{desc}</p>}
-            <p className="m-0 text-[12px] text-faint">{desc ? 'This is the first outlet’s own description. ' : ''}{IS_JARVIS ? 'A neutral summary arrives after the next run (7:00am or 1:30pm).' : 'Open the outlets below to read the full story.'}</p>
+            <p className="m-0 text-[12px] text-faint">{desc ? 'This is the first outlet’s own description. ' : ''}{IS_JARVIS ? 'A neutral summary arrives after the next run (about 7am, 1:30pm, 5:15pm or 9:15pm).' : 'Open the outlets below to read the full story.'}</p>
           </>
         )}
         {sum?.written && <p className="m-0 text-[11px] text-faint">Summary written {ago(sum.written)} from the outlets listed below. Claims stay attributed (“according to”, “said”).</p>}
@@ -111,9 +115,9 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
         )}
         <p className="m-0 text-[11px] text-faint">
           {IS_JARVIS
-            ? 'Cyan dots are articles, placed by Claude’s read of what each one says: its wording, who it quotes, what it leaves out and which side its facts help. It is a judgement, not a measurement. Faded dots are articles not read yet, at their outlet’s usual position (Media Bias/Fact Check). The Confirmed and Blind spot badges still use the outlets’ ratings.'
-            : 'Dots are outlets, placed by Media Bias/Fact Check ratings (hover for the rating and date).'}{' '}
-          Dots stand at the nearest of 21 evenly spaced places (41 on a wide bar), in one column when they share it; tap one for its exact score. Hollow dots: the rater lists the outlet as a questionable source, or it is state media, so it never counts toward “Confirmed”.
+            ? 'Cyan dots are articles: a mix of Claude’s read of what each one says, on a fixed traditional left and right scale, and its outlet’s usual position. The more of the article Claude read, the more it counts. It is a judgement, not a measurement. A grey dot is an article Claude read but found no clear lean in, so it stands where its outlet usually does (Media Bias/Fact Check, averaged with Ad Fontes Media where it rates them too). An empty dot in the middle has no political side. Articles not read yet are counted under the bar. Confirmed and Blind spot use the outlets’ ratings; near-centre outlets count as neither side.'
+            : 'Dots are outlets, placed by Media Bias/Fact Check ratings, averaged with Ad Fontes Media where it rates them too (hover for the rating and date).'}{' '}
+          Tap a dot for its exact score. Questionable sources and state media never count toward “Confirmed”.
         </p>
       </section>
 
@@ -127,7 +131,7 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
               <li key={a.url} className="list-none py-2.5">
                 <div className="flex flex-wrap items-baseline gap-x-2 text-[11px] text-faint">
                   <span className="font-medium text-mute" title={o ? raterLine(o) : undefined}>{o?.name ?? a.outlet}</span>
-                  {r && o ? <span title={readLine(o, r)}>{leanLabel(r.lean)} · Claude’s read</span> : <span>{leanText(o)}{o?.lean !== null && o ? ` · ${o.rater}${IS_JARVIS ? ', article not read yet' : ''}` : ''}</span>}
+                  {r && o ? <span title={readLine(o, r)}>{sideless(r) ? 'No political side' : unclear(r) ? `No clear lean${o.lean === null ? '' : `, outlet usually ${leanLabel(o.lean)}`}` : leanLabel(placeOf(r, o))} · Claude’s read</span> : <span>{leanText(o)}{o?.lean !== null && o ? ` · the outlet’s rating${IS_JARVIS ? ', article not read yet' : ''}` : ''}</span>}
                   {o?.questionable && <span className="text-arc-hot">questionable source (MBFC)</span>}
                   {o?.stateMedia && <span className="text-arc-hot">{o.stateMedia}</span>}
                   {a.opinion && <span className="rounded-full border border-rule-2 px-1.5">Opinion</span>}
