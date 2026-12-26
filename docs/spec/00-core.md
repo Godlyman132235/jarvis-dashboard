@@ -51,7 +51,7 @@ round 3 answers (22 Nov 2026, B7) folded in. This file plus the current
 | Hosting | **Vercel Hobby** (free, no card, no paid features; moved from Cloudflare Pages 27 Nov 2026) + free password lock (`middleware.js` → `api/_lib/lock.js`, password and key in Vercel environment variables, device remembered 400 days). Address: `https://jarvis-dashboard-1389.vercel.app` (confirmed 29 Nov 2026) |
 | Live prices | Vercel function `api/price.js` (code in `api/_lib/proxy.js`) proxying Yahoo Finance, 60 s cache |
 | Jobs | GitHub Actions: prices every 30 min in ASX/US hours; news hourly 06:00–23:00 Perth; map layers daily; snapshot + `widget.json` after each job; habit check 18:00 Perth; **block/to-do pings every 5 min** |
-| Summaries | scheduled Claude Code cloud task, reads `news/stories.json`, writes `news/summaries/*.json`. **Twice a day, about 07:07 and 13:37 Perth (since 16 Dec 2026; after the US close and after the ASX close)**, scores every new article first (`news/scores`), then summaries. Was once a day, 07:00, one batched run: ~25–30 long summaries (top stories across sections + anything about holdings/watchlist), short summaries for the rest from feed descriptions. Compact JSON out, no repetition (Pro usage) |
+| Summaries | scheduled Claude Code cloud task, reads `news/stories.json`, writes `news/summaries/*.json`. **Four times a day, about 07:07, 13:37, 17:15 and 21:15 Perth (since 26 Dec 2026; the first two since 16 Dec; after the US close and after the ASX close)**, scores every new article first (`news/scores`), then summaries. Was once a day, 07:00, one batched run: ~25–30 long summaries (top stories across sections + anything about holdings/watchlist), short summaries for the rest from feed descriptions. Compact JSON out, no repetition (Pro usage) |
 | Alerts | Discord webhook from Actions; alerts within 10 minutes bundled into one message |
 | Widget | Scriptable (iPhone, large size) reading `widget.json`; Mac: menu-bar item + Glance window (Tauri), iPhone widgets on Mac if it works (Phase 8) |
 | Jarvis | Roamies + `jarvis-mcp` (Node, stdio); fork in phase 9 |
@@ -88,8 +88,10 @@ news/outlets.json     [{name,url,feed,country,lean:-1.0..1.0|null,rater,raterLab
 news/stories.json     [{id,title,section,topic,articles[{outlet,url,time,headline,sentiment?,sentimentLabel?,sentimentBy?}],badges[],tickers[],geo?}]
                       finance articles: sentiment -1..1 bearish→bullish, sentimentBy alphavantage|claude (B8)
 news/summaries/{date}.json  {written,items:{storyId:{short,long,framing,sentiment,sentimentReason,sources[],written}}}
-news/scores/{date}.json  {written,items:{articleUrl:{outlet,basis:"page|text|headline",lean:-1..1,leanWhy,sentiment:-1..1|null,sentimentWhy,scored}}}
+news/scores/{date}.json  {written,items:{articleUrl:{outlet,basis:"page|opening|text|headline",political,market?,lean:-1..1,leanWhy,sentiment:-1..1|null,sentimentWhy,scored}}}
                       Claude's read of each ARTICLE, written only through jobs/scores.mjs; kept 7 days (16 Dec 2026)
+news/text.json       {built,items:{articleUrl:{text}}}  opening + ending of up to 100 top free articles for that scoring run,
+                      written by the news job at about 06:50, 13:20, 17:00 and 21:00 Perth, replaced each time (25 Dec 2026)
 research/stocks.json  {built,avDate,avCalls,note,names:{TICKER:{overview?{fetched,source,sector,industry,eps,peTrailing,peForward,peg,beta,
                        dividendPerShare,dividendYield,targetPrice,ratings,…},earnings?{reportDate,estimate,…}|null}}}  daily, Alpha Vantage free
                        tier, US names only (Step 6, jobs/research.ts; schema schemas/research.stocks.schema.json)

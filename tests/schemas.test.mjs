@@ -288,6 +288,10 @@ const CASES = {
       { written: T, items: { s1abc: PS_ITEM, s2abc: { ...PS_ITEM, perSource: 'nope' } } },
     ],
   },
+  'news.text': {
+    good: { built: '2026-12-25T05:20:00Z', items: { 'https://a.test/1': { text: 'The opening of an article.' } } },
+    bad: { built: '2026-12-25T05:20:00Z', items: { 'http://a.test/1': { text: 'Not a secure address.' } } },
+  },
   'news.scores.day': {
     good: { written: T, items: {
       [AD]: SC,
@@ -495,7 +499,7 @@ test('empty objects and arrays are valid (the Phase 0 skeleton)', () => {
   for (const id of schemaIds()) {
     const validate = ajv.getSchema(id)
     const empty = Array.isArray(CASES[id].good) ? [] : {}
-    if (id.startsWith('chats.') || id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer' || id === 'reminders.queue' || id === 'research.stocks' || id === 'news.scores.day' || id.startsWith('market.insiders.') || id.startsWith('morning.')) continue // the chats and morning files (always written whole), one-item files, meta written only by the news job, the queue (always has a header), the research file, the article scores and the insider files (job-written, always have a header)
+    if (id.startsWith('chats.') || id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer' || id === 'reminders.queue' || id === 'research.stocks' || id === 'news.scores.day' || id === 'news.text' || id.startsWith('market.insiders.') || id.startsWith('morning.')) continue // the chats and morning files (always written whole), one-item files, meta written only by the news job, the queue (always has a header), the research file, the article scores and the insider files (job-written, always have a header)
     assert.ok(validate(empty), `${id} rejected the empty skeleton:\n${ajv.errorsText(validate.errors)}`)
   }
 })

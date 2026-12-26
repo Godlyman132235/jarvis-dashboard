@@ -44,6 +44,7 @@ export const MAP = [
   { file: 'widget.json',              schema: 'widget' },
   { dir:  'market/history',           schema: 'market.history' },
   { dir:  'news/summaries',           schema: 'news.summaries.day' },
+  { file: 'news/text.json',           schema: 'news.text', optional: true }, // the article text for Claude's scoring run (jobs/article-text.ts)
   { dir:  'news/scores',              schema: 'news.scores.day', optional: true }, // Claude's read of each article (jobs/scores.mjs)
   { dir:  'map/layers',               schema: 'map.layer', optional: true },
   { file: 'map/meta.json',            schema: 'map.meta', optional: true },

@@ -1,7 +1,7 @@
 # News routine: two things only Sahaj can switch on
 
 Jarvis's news works in two halves. GitHub **collects** the headlines (plain code, free). Claude's routine then
-**reads** them twice a day, about 7:07am and 1:37pm Perth: it scores every new article on both bars and writes
+**reads** them four times a day, about 7:07am, 1:37pm, 5:15pm and 9:15pm Perth (the evening two since 26 Dec 2026): it scores every new article on both bars and writes
 the summaries. These two steps make the first half punctual and let the second half open full articles.
 Research only. Not financial advice.
 
@@ -37,5 +37,5 @@ Cloudflare can start it on time, with a key that can only start jobs in this one
 ## How to tell it works
 
 - Settings → Status → **News** says it was checked less than about 2 hours ago during the day.
-- On a story, bright cyan dots are articles Claude has read. Tap one to see where it sits and why. Faded dots are
-  articles not read yet, at their outlet's usual position.
+- On a story, bright cyan dots are articles Claude has read. Tap one to see where it sits and why. Grey dots
+  are articles it read but found no clear lean in. "Not read yet" under the bar counts the rest.

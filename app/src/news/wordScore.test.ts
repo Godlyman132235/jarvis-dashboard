@@ -1,7 +1,7 @@
 // The word check is plain code, so these are exact-value tests. No live calls.
 import { describe, expect, it } from 'vitest'
 import { sentimentLabel } from './core'
-import { BEARISH, BULLISH, wordScore } from './wordScore'
+import { BEARISH, BULLISH, moveSize, wordScore } from './wordScore'
 
 describe('bands (score -> label through sentimentLabel)', () => {
   it('one headline bullish word is +0.5 Bullish', () => {
@@ -187,10 +187,10 @@ describe('ambiguous words are left out', () => {
 })
 
 describe('the lists', () => {
-  it('are about 60-100 entries each, lower-case, with no repeats', () => {
+  it('are about 60-130 entries each, lower-case, with no repeats', () => {
     for (const list of [BULLISH, BEARISH]) {
       expect(list.length).toBeGreaterThanOrEqual(60)
-      expect(list.length).toBeLessThanOrEqual(100)
+      expect(list.length).toBeLessThanOrEqual(130)
       expect(new Set(list).size).toBe(list.length)
       for (const w of list) expect(w).toBe(w.toLowerCase())
     }
@@ -201,8 +201,22 @@ describe('the lists', () => {
     expect(flat(BULLISH).filter((w) => bear.has(w))).toEqual([])
   })
   it('every entry scores itself alone, on its own side, as one headline hit', () => {
-    for (const w of BULLISH) expect(wordScore(w), w).toEqual({ score: 0.5, up: [w], down: [] })
-    for (const w of BEARISH) expect(wordScore(w), w).toEqual({ score: -0.5, up: [], down: [w] })
+    // ±0.5 for a clear word, ±0.37 for an ordinary one ("rises", "slips")
+    const ok = (s: number, w: string) => expect([0.5, 0.37], w).toContain(s)
+    for (const w of BULLISH) (expect(wordScore(w), w).toMatchObject({ up: [w], down: [] }), ok(wordScore(w).score, w))
+    for (const w of BEARISH) (expect(wordScore(w), w).toMatchObject({ up: [], down: [w] }), ok(-wordScore(w).score, w))
+  })
+  it('the size of the move decides: small, ordinary and big falls no longer share one score', () => {
+    const s = ['ASX falls 0.4%', 'ASX falls 2%', 'Miner falls 5%', 'Miner falls 12 per cent', 'Miner falls 40%'].map((h) => wordScore(h).score)
+    expect(s).toEqual([...s].sort((a, b) => b - a))
+    expect(new Set(s).size).toBe(5)
+    expect(wordScore('Miner rises 12%').score).toBe(-wordScore('Miner falls 12%').score)
+  })
+  it('a percentage in another clause does not count, and a decimal point does not end a clause', () => {
+    expect(wordScore('Shares plunge, inflation at 0.4%').score).toBe(-0.5)
+    expect(wordScore('Stocks rise as index gains 0.4%').down).toEqual([])
+    expect(moveSize('up 0.4%')).toBe(0.4)
+    expect(moveSize('up 1,200 points')).toBeNull()
   })
 })
 
