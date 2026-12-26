@@ -29,6 +29,9 @@ test('Vanguard: one whole table, never two mixed; "Other" stays unnamed', () => 
   const rows = [vRow('US', 70), vRow('JP', 28), vRow('OT', 2), vRow('US', 71, 'MSCTYATPCS'), vRow('JP', 29, 'MSCTYATPCS'), vRow(null, 100, 'SASTTYPPC')]
   assert.deepEqual(readVanguard(vanguard(rows)), { countries: [{ code: 'US', pct: 70 }, { code: 'JP', pct: 28 }], rest: 2, date: '2026-11-30' })
   assert.deepEqual(readVanguard(vanguard([vRow('US', 40), vRow('US', 100, 'MSCTYATPCS')])).countries, [{ code: 'US', pct: 100 }], 'half a table is skipped')
+  // a bond fund: SP is Vanguard's own code for bodies like the World Bank, not a country; Curaçao is one, however it is spelt
+  const bonds = readVanguard(vanguard([vRow('AU', 88, 'CNTRYATPCB'), { ...vRow('SP', 9, 'CNTRYATPCB'), countryName: 'Supranational' }, { ...vRow('CW', 1, 'CNTRYATPCB'), countryName: 'Curacao' }, vRow('OT', 2, 'CNTRYATPCB')]))
+  assert.deepEqual(bonds, { countries: [{ code: 'AU', pct: 88 }, { code: 'CW', pct: 1 }], rest: 11, date: '2026-11-30' })
   assert.equal(readVanguard(vanguard([])), null) // a fund of funds
   assert.equal(readVanguard({}), null)
 })

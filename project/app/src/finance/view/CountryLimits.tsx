@@ -88,7 +88,7 @@ export function CountryLimitsView({ spread, limits, waiting, onEdit }: { spread:
             <p className="m-0 text-[11.5px] text-faint">
               {checking.length > 0 && `Checking which countries ${and(checking.map((u) => displayTicker(u.ticker)))} ${checking.length > 1 ? 'invest' : 'invests'} in… `}
               {s.many.length > 0 && `No single country, as you marked: ${and(s.many.map((m) => `${displayTicker(m.ticker)} (${m.pct.toFixed(1)}%)`))}. `}
-              {s.unnamed > 0 && `${s.unnamed.toFixed(1)}% is cash or countries your funds don’t name.`}
+              {s.unnamed > 0 && `${s.unnamed.toFixed(1)}% is cash or money your funds don’t put under a country.`}
             </p>
           )}
           <p className="m-0 border-t border-rule pt-2 text-[11px] leading-relaxed text-faint">

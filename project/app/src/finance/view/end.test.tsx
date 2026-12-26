@@ -6,7 +6,7 @@ import { featuresOf } from '../../editionCore'
 import saved from '../../../../tests/fixtures/investors.json'
 import type { InvestorFile } from '../investors'
 
-const h = vi.hoisted(() => ({ view: true, limits: { company: 15 as number | null, us: 30 as number | null, updated: '2026-12-26T00:00:00Z' }, file: null as unknown, api: {} as Record<string, unknown>, ready: true }))
+const h = vi.hoisted(() => ({ view: true, limits: { company: 15 as number | null, us: 33 as number | null, updated: '2026-12-26T00:00:00Z' }, file: null as unknown, api: {} as Record<string, unknown>, ready: true }))
 const NOW = new Date().toISOString()
 const quote = (symbol: string, type = 'EQUITY') => ({ symbol, name: symbol === 'MSFT' ? 'Microsoft Corporation' : symbol, exchange: 'NasdaqGS', currency: 'USD', price: 500, prevClose: 495, change: 5, changePct: 1, dayHigh: 505, dayLow: 490, volume: 1e6, high52: 510, low52: 350, tz: 'America/New_York', type, asOf: NOW, fetched: NOW, source: 'Yahoo Finance', delayed: false, suspect: false })
 const lot = (ticker: string, units: number) => ({ id: ticker, ticker, exchange: 'US', date: '2026-01-05', units, price: 400, fees: 0, currency: 'USD', source: 'manual' })

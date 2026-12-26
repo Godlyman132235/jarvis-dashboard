@@ -1,9 +1,9 @@
-// His limits, with made-up numbers (15% for one company, 30% for the US, 12% for any other country).
+// His limits, with made-up numbers (15% for one company, 33% for the US, 12% for any other country).
 import { describe, expect, it } from 'vitest'
 import { checkLimits, kindOf, limitsOk, MANY, mergeLimits, NO_LIMITS, spreadOf, type Limits, type Lookup, type Position, type Spread } from './limits'
 
 const T = '2026-12-26T01:00:00Z'
-const limits: Limits = { company: 15, us: 30, updated: T }
+const limits: Limits = { company: 15, us: 33, updated: T }
 const p = (ticker: string, valueAud: number | null, o: Partial<Position> = {}): Position => ({ ticker, name: `${ticker} Inc`, type: 'EQUITY', currency: /\.AX$/.test(ticker) ? 'AUD' : 'USD', valueAud, ...o })
 const check = (symbol: string, positions: Position[], l = limits) => checkLimits({ symbol, name: positions.find((x) => x.ticker === symbol)?.name ?? null, type: 'EQUITY', currency: /\.AX$/.test(symbol) ? 'AUD' : 'USD', positions, limits: l, looks: {} })
 const FUND = p('VAS.AX', 0, { type: 'ETF', name: 'Vanguard' })
@@ -49,7 +49,7 @@ describe('countries', () => {
   const US500 = { 'IVV.AX': split([['US', 100]]) }
   it('an S&P 500 ETF bought on the ASX counts as the US, together with a single US share', () => {
     const s = spread([etf('IVV.AX', 25), p('AAPL', 10), p('BHP.AX', 10), p('VFIAX', 55, { type: 'MUTUALFUND' })], US500)
-    expect(line(s, 'US')).toMatchObject({ name: 'United States', pct: 35, etfs: 25, shares: 10, limit: 30, aim: 25, over: true })
+    expect(line(s, 'US')).toMatchObject({ name: 'United States', pct: 35, etfs: 25, shares: 10, limit: 33, aim: 25, over: true })
     expect(line(s, 'AU')).toMatchObject({ pct: 10, etfs: 0, limit: 12, aim: null, over: false })
   })
   it('a world ETF is split by its own figures and adds up to its whole value', () => {
@@ -76,16 +76,16 @@ describe('countries', () => {
     expect(back.unknown).toHaveLength(1)
   })
   it('exactly on a limit is not over; just past it is', () => {
-    expect(line(spread([etf('IVV.AX', 30), p('BTC-USD', 70, { type: 'CRYPTOCURRENCY' })], US500), 'US')).toMatchObject({ pct: 30, over: false })
-    expect(line(spread([etf('IVV.AX', 30.1), p('BTC-USD', 69.9, { type: 'CRYPTOCURRENCY' })], US500), 'US')).toMatchObject({ pct: 30.1, over: true })
+    expect(line(spread([etf('IVV.AX', 33), p('BTC-USD', 67, { type: 'CRYPTOCURRENCY' })], US500), 'US')).toMatchObject({ pct: 33, over: false })
+    expect(line(spread([etf('IVV.AX', 33.1), p('BTC-USD', 66.9, { type: 'CRYPTOCURRENCY' })], US500), 'US')).toMatchObject({ pct: 33.1, over: true })
   })
   it('two buys of the same fund are one holding', () => {
     expect(spread([etf('X.AX', 10), etf('X.AX', 15), p('AAPL', 75)], { 'X.AX': { why: 'no figures' } }).unknown.map((u) => u.pct)).toEqual([25])
   })
   it('mutual funds have their own share and are in no country, even with figures or a pick', () => {
-    const s = spread([p('VFIAX', 30, { type: 'MUTUALFUND' }), etf('IVV.AX', 70)], { ...US500, VFIAX: split([['US', 100]]) }, { ...both, countries: { VFIAX: { country: 'US', updated: T } } })
-    expect(s).toMatchObject({ funds: 30, etfs: 70, shares: 0, other: 0, unknown: [] })
-    expect(line(s, 'US')).toMatchObject({ pct: 70, etfs: 70 })
+    const s = spread([p('VFIAX', 45, { type: 'MUTUALFUND' }), etf('IVV.AX', 55)], { ...US500, VFIAX: split([['US', 100]]) }, { ...both, countries: { VFIAX: { country: 'US', updated: T } } })
+    expect(s).toMatchObject({ funds: 45, etfs: 55, shares: 0, other: 0, unknown: [] })
+    expect(line(s, 'US')).toMatchObject({ pct: 55, etfs: 55 })
   })
   it('no holdings, and a holding with no price, say so instead of a number', () => {
     expect(spreadOf([], both, {})).toEqual({ why: 'no holdings yet' })
@@ -105,7 +105,7 @@ describe('a fund’s own page', () => {
   const page = (symbol: string, looks: Record<string, Lookup>, ps: Position[], type = 'ETF') => checkLimits({ symbol, name: 'A fund', type, currency: 'AUD', positions: ps, limits: both, looks })
   it('shows its country’s line, not the one-company one', () => {
     const r = page('IVV.AX', { 'IVV.AX': split([['US', 99.8]], 0.2) }, [etf('IVV.AX', 100)])
-    expect(r.checks).toEqual([{ label: 'United States, ETFs and shares together', pct: 99.8, limit: 30, aim: 25, over: true }])
+    expect(r.checks).toEqual([{ label: 'United States, ETFs and shares together', pct: 99.8, limit: 33, aim: 25, over: true }])
     expect(r.notes!.join(' ')).toContain('Countries: Fund company, 24 Dec 2026.')
   })
   it('a fund over many countries: the biggest three, and any that is over', () => {
@@ -143,8 +143,8 @@ describe('the saved file', () => {
     expect(mergeLimits(mac, phone)).toEqual(joined)
   })
   it('refuses a file that isn’t limits', () => {
-    for (const bad of [{ ...limits, other: 0 }, { ...limits, usAim: '30' }, { ...limits, countries: [] }, { ...limits, countries: { X: { country: 'Japan', updated: T } } }]) expect(limitsOk(bad)).toBe(false)
+    for (const bad of [{ ...limits, other: 0 }, { ...limits, usAim: '37' }, { ...limits, countries: [] }, { ...limits, countries: { X: { country: 'Japan', updated: T } } }]) expect(limitsOk(bad)).toBe(false)
     expect(limitsOk(limits)).toBe(true)
-    for (const bad of [null, [], { company: '15', us: 30, updated: T }, { company: 0, us: null, updated: T }, { company: 15, us: 130, updated: T }, { company: 15, us: 30, updated: 'x' }]) expect(limitsOk(bad)).toBe(false)
+    for (const bad of [null, [], { company: '15', us: 33, updated: T }, { company: 0, us: null, updated: T }, { company: 15, us: 130, updated: T }, { company: 15, us: 33, updated: 'x' }]) expect(limitsOk(bad)).toBe(false)
   })
 })

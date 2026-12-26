@@ -26,7 +26,7 @@ it('starts empty, then shows what he saved', () => {
 
 it('lists where each holding counts, and asks only about what no source knows', () => {
   const pos = (ticker: string, type: string) => ({ ticker, name: ticker, type, currency: 'AUD', valueAud: 10 })
-  h.limits = { ...NO_LIMITS, us: 30, usAim: 35, funds: 40, etfs: 70 }
+  h.limits = { ...NO_LIMITS, us: 33, usAim: 37, funds: 55, etfs: 60 }
   h.spread = { positions: [pos('IVV.AX', 'ETF'), pos('X.AX', 'ETF'), pos('BHP.AX', 'EQUITY'), pos('M', 'MUTUALFUND')], looks: { 'IVV.AX': { split: { countries: [{ code: 'US', pct: 99.8 }], rest: 0.2, date: '2026-12-24', source: 'Fund company', url: '' } }, 'X.AX': { why: 'no figures' } } }
   const html = renderToStaticMarkup(<LimitsEditor Group={Group} />)
   expect(html).toMatch(/United States 99\.8%.*Fund company, 24 Dec 2026/)
@@ -35,6 +35,6 @@ it('lists where each holding counts, and asks only about what no source knows', 
   expect(html).toContain('Country X.AX invests in')
   expect(html).toContain('Where it is listed: Australia')
   expect(html).not.toContain('Country M invests in')
-  expect(html).toContain('add up to 110%')
+  expect(html).toContain('add up to 115%')
   expect(html).toContain('Your US aim is above the most')
 })

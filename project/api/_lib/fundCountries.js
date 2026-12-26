@@ -12,9 +12,11 @@ const BLACKROCK = 'https://www.blackrock.com/au/'
 // ---------- country names → two-letter codes ----------
 const ALIAS = { 'korea (south)': 'KR', korea: 'KR', britain: 'GB', 'great britain': 'GB', 'czech republic': 'CZ', turkey: 'TR', 'hong kong': 'HK', macao: 'MO', macau: 'MO', 'russian federation': 'RU', usa: 'US', 'united states of america': 'US' }
 let byName
-export function countryCode(name) {
+let codes
+function load() {
   if (!byName) {
     byName = new Map(Object.entries(ALIAS))
+    codes = new Set()
     const names = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' })
     const az = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
     for (const a of az)
@@ -23,11 +25,16 @@ export function countryCode(name) {
         // old codes (DD, SU, UK…) turn into today's: only today's count. EU, UN and the like are not countries
         if (/^(EU|EZ|UN|Q[M-Z]|X[A-JL-Z]|ZZ)$/.test(c) || new Intl.Locale(`und-${c}`).region !== c) continue
         const n = names.of(c)?.toLowerCase()
-        if (n && !byName.has(n)) byName.set(n, c)
+        if (!n) continue
+        codes.add(c)
+        if (!byName.has(n)) byName.set(n, c)
       }
   }
-  return byName.get(String(name ?? '').trim().toLowerCase()) ?? null
+  return { byName, codes }
 }
+export const countryCode = (name) => load().byName.get(String(name ?? '').trim().toLowerCase()) ?? null
+/** Fund companies make up codes too (Vanguard: OT = Other, SP = Supranational): only a real country's code passes. */
+export const realCode = (code) => (load().codes.has(code) ? code : null)
 
 /** [code or null, % of the fund][] → the split, or null when it can't be trusted. */
 export function splitOf(rows) {
@@ -56,7 +63,7 @@ export function readVanguard(raw) {
     const total = rows.reduce((s, r) => s + r.fundMktPercent, 0)
     const date = rows[0]?.date
     if (!(total > 98 && total < 102) || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || rows.some((r) => r.date !== date)) continue
-    const split = splitOf(rows.map((r) => [r.countryCode !== 'OT' && /^[A-Z]{2}$/.test(r.countryCode) ? r.countryCode : null, r.fundMktPercent]))
+    const split = splitOf(rows.map((r) => [realCode(r.countryCode), r.fundMktPercent]))
     if (split) return { ...split, date }
   }
   return null
