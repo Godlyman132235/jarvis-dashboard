@@ -268,7 +268,7 @@ function ratios(p: Parts): Record<Multiple, Maybe> {
   const over = (top: number | undefined, x: number | undefined, below: string): Maybe => (top === undefined || x === undefined ? no('not in its accounts') : x > 0 ? { value: top / x } : no(below))
   return {
     pe: over(cap, p.profit, 'it made a loss'),
-    ev: p.bank ? no('doesn’t suit a bank, insurer or trust') : over(p.netDebt === undefined ? undefined : cap + p.netDebt, p.ebitda, 'EBITDA below zero'),
+    ev: p.bank ? no('doesn’t suit a bank, insurer or trust') : p.netDebt !== undefined && cap + p.netDebt <= 0 ? no('it holds more cash than its shares cost') : over(p.netDebt === undefined ? undefined : cap + p.netDebt, p.ebitda, 'EBITDA below zero'),
     pb: over(cap, p.equity, 'it owes more than it owns'),
     ps: over(cap, p.sales, 'no sales'),
   }

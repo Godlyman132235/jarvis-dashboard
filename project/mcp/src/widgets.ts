@@ -2,8 +2,8 @@
 // the merge are the app's own (app/src/finance/widgets/core.ts). A widget is settings only; the app draws it from
 // live prices. Nothing here reads a price or a holding, so no dollar amount or share count can be in an answer.
 import {
-  addWidget, changedAgain, changeWidget, EMPTY, fileOk, HOLDINGS, isTicker, KINDS, lastChange, mergeFile, METRICS, PORTFOLIO, problem, removeWidget, resizeWidget, titleOf, undoChange,
-  type AnyWidget, type Kind, type Metric, type Size, type Who, type WidgetFile,
+  addWidget, changedAgain, changeWidget, EMPTY, fileOk, HOLDINGS, isTicker, KINDS, lastChange, mergeFile, METRICS, PORTFOLIO, problem, removeWidget, resizeWidget, titleOf, undoChange, VALUE_INPUT_IDS,
+  type AnyWidget, type Kind, type Metric, type Size, type ValueInput, type Who, type WidgetFile,
 } from '../../app/src/finance/widgets/core'
 import { asOfLabel } from '../../app/src/lib/market'
 import { newId } from '../../app/src/lib/todo'
@@ -13,7 +13,8 @@ import { validate } from './validate'
 
 const PATH = 'portfolio/widgets.json'
 
-export interface WidgetInput {
+/** null = back to the usual figure */
+export interface WidgetInput extends Partial<Record<ValueInput, number | null>> {
   title?: string
   size?: Size
   text?: string
@@ -25,14 +26,16 @@ export interface WidgetInput {
   metric?: string
   metrics?: string[]
   measure?: string
+  rivals?: string[] | null
 }
-const SETTING_KEYS = ['text', 'sources', 'symbols', 'symbol', 'range', 'show', 'metric', 'metrics', 'measure'] as const
+const SETTING_KEYS = ['text', 'sources', 'symbols', 'symbol', 'range', 'show', 'metric', 'metrics', 'measure', 'rivals', ...VALUE_INPUT_IDS] as const
 const up = (t: string) => t.trim().toUpperCase()
 
 /** The settings that were given, with tickers in capitals. */
 function settingsFrom(i: WidgetInput): Record<string, unknown> {
   const s: Record<string, unknown> = {}
-  for (const k of SETTING_KEYS) if (i[k] !== undefined) s[k] = i[k]
+  for (const k of SETTING_KEYS) if (i[k] !== undefined) s[k] = i[k] ?? undefined // null takes the setting away
+  if (i.rivals) s.rivals = i.rivals.map(up)
   if (typeof i.symbols === 'string') s.symbols = i.symbols.trim().toLowerCase() === HOLDINGS ? HOLDINGS : i.symbols.split(/[\s,]+/).filter(Boolean).map(up)
   else if (i.symbols) s.symbols = i.symbols.length === 1 && i.symbols[0].trim().toLowerCase() === HOLDINGS ? HOLDINGS : i.symbols.map(up)
   if (i.symbol) s.symbol = up(i.symbol)
@@ -90,7 +93,7 @@ export class Widgets {
 
   /** Every ticker must exist, so a widget is never pinned that can only say NO DATA. Returns notes on figures it can't have. */
   private async check(s: Record<string, unknown>): Promise<string[]> {
-    const symbols = [...(Array.isArray(s.symbols) ? (s.symbols as string[]) : []), ...(typeof s.symbol === 'string' ? [s.symbol] : [])].filter((x) => x !== PORTFOLIO)
+    const symbols = [...(Array.isArray(s.symbols) ? (s.symbols as string[]) : []), ...(typeof s.symbol === 'string' ? [s.symbol] : []), ...(Array.isArray(s.rivals) ? (s.rivals as string[]) : [])].filter((x) => x !== PORTFOLIO)
     if (!symbols.length) return []
     const bad = symbols.filter((x) => !isTicker(x))
     if (bad.length) throw new DataError(`Not a ticker: ${bad.join(', ')}. ASX tickers end in .AX (e.g. BHP.AX); indexes start with ^ (e.g. ^AXJO).`)
@@ -107,6 +110,7 @@ export class Widgets {
     const ticker = i.ticker ? up(i.ticker) : null
     const settings = settingsFrom(i)
     if (ticker && i.kind === 'figure') settings.symbol ??= ticker
+    if (ticker && i.kind === 'value') settings.symbol ??= ticker
     if (i.kind === 'risk') settings.symbol ??= ticker ?? PORTFOLIO
     if (i.kind === 'line') Object.assign(settings, { symbols: settings.symbols ?? (ticker ? [ticker] : undefined), range: settings.range ?? '1Y' }, settings.show ? {} : { show: 'percent' })
     const notes = await this.check({ ...settings, ...(ticker && !settings.symbol ? { symbol: ticker } : {}) })

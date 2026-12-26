@@ -1,939 +1,939 @@
 {
-  "about": "Made-up widgets. Both the schema (tests/schemas.test.mjs) and the app's own check (app/src/finance/widgets/core.ts) must accept every good one and refuse every bad one.",
-  "good": [
-    {
-      "id": "wnote01",
-      "ticker": null,
-      "kind": "note",
-      "title": "Note",
-      "settings": {
-        "text": "Hello"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wres001",
-      "ticker": "BHP.AX",
-      "kind": "research",
-      "title": "Research",
-      "settings": {
-        "text": "Body",
-        "sources": [
-          {
-            "name": "Test Source",
-            "url": "https://example.com/a",
-            "accessed": "2026-12-24"
-          }
-        ]
-      },
-      "size": "l",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wline01",
-      "ticker": null,
-      "kind": "line",
-      "title": "Line",
-      "settings": {
-        "symbols": [
-          "BHP.AX",
-          "^AXJO"
-        ],
-        "range": "1Y",
-        "show": "percent"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wline02",
-      "ticker": null,
-      "kind": "line",
-      "title": "Line",
-      "settings": {
-        "symbols": [
-          "NVDA"
-        ],
-        "range": "5D",
-        "show": "price"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wcol001",
-      "ticker": null,
-      "kind": "columns",
-      "title": "Columns",
-      "settings": {
-        "symbols": "holdings",
-        "metric": "day"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wtab001",
-      "ticker": null,
-      "kind": "table",
-      "title": "Table",
-      "settings": {
-        "symbols": [
-          "NVDA",
-          "AAPL"
-        ],
-        "metrics": [
-          "price",
-          "pe"
-        ]
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z",
-      "removed": true,
-      "removedAt": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wfig001",
-      "ticker": null,
-      "kind": "figure",
-      "title": "Figure",
-      "settings": {
-        "symbol": "PORTFOLIO",
-        "metric": "day"
-      },
-      "size": "s",
-      "order": 2.5,
-      "by": "app",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wfig002",
-      "ticker": null,
-      "kind": "figure",
-      "title": "Figure",
-      "settings": {
-        "symbol": "NVDA",
-        "metric": "marketCap"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z",
-      "removed": false,
-      "removedAt": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wrisk01",
-      "ticker": null,
-      "kind": "risk",
-      "title": "Risk",
-      "settings": {
-        "measure": "stress",
-        "symbol": "PORTFOLIO"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wrisk02",
-      "ticker": "BHP.AX",
-      "kind": "risk",
-      "title": "Risk",
-      "settings": {
-        "measure": "volatility",
-        "symbol": "BHP.AX"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wrisk03",
-      "ticker": null,
-      "kind": "risk",
-      "title": "Risk",
-      "settings": {
-        "measure": "together",
-        "symbol": "PORTFOLIO"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wval001",
-      "ticker": "BHP.AX",
-      "kind": "value",
-      "title": "Value",
-      "settings": {
-        "measure": "cashflow",
-        "symbol": "BHP.AX"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-26T01:00:00Z",
-      "updated": "2026-12-26T01:00:00Z",
-      "placed": "2026-12-26T01:00:00Z"
-    },
-    {
-      "id": "wval002",
-      "ticker": null,
-      "kind": "value",
-      "title": "Value",
-      "settings": {
-        "measure": "margin",
-        "symbol": "AAPL",
-        "discount": 11,
-        "growth": 6,
-        "spread": 2,
-        "years": 8,
-        "freeCashFlow": 114543.3,
-        "netDebt": -20,
-        "shares": 14532.3,
-        "price": 300,
-        "fx": 1
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-26T01:00:00Z",
-      "updated": "2026-12-26T01:00:00Z",
-      "placed": "2026-12-26T01:00:00Z"
-    },
-    {
-      "id": "wval003",
-      "ticker": "BHP.AX",
-      "kind": "value",
-      "title": "Value",
-      "settings": {
-        "measure": "assumes",
-        "symbol": "BHP.AX",
-        "terminal": -1
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-26T01:00:00Z",
-      "updated": "2026-12-26T01:00:00Z",
-      "placed": "2026-12-26T01:00:00Z"
-    },
-    {
-      "id": "wval004",
-      "ticker": "BHP.AX",
-      "kind": "value",
-      "title": "Value",
-      "settings": {
-        "measure": "multiples",
-        "symbol": "BHP.AX",
-        "rivals": [
-          "RIO.AX",
-          "VALE"
-        ],
-        "profit": -5,
-        "ebitda": 30000
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-26T01:00:00Z",
-      "updated": "2026-12-26T01:00:00Z",
-      "placed": "2026-12-26T01:00:00Z"
-    }
-  ],
-  "bad": [
-    {
-      "id": "wbad001",
-      "ticker": null,
-      "kind": "heatmap",
-      "title": "Heatmap",
-      "settings": {},
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad002",
-      "ticker": null,
-      "kind": "note",
-      "title": "Note",
-      "settings": {},
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad003",
-      "ticker": null,
-      "kind": "note",
-      "title": "Note",
-      "settings": {
-        "text": "  "
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad004",
-      "ticker": null,
-      "kind": "note",
-      "title": "Note",
-      "settings": {
-        "text": "x",
-        "html": "<b>x</b>"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad005",
-      "ticker": null,
-      "kind": "research",
-      "title": "Research",
-      "settings": {
-        "text": "x",
-        "sources": []
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad006",
-      "ticker": null,
-      "kind": "research",
-      "title": "Research",
-      "settings": {
-        "text": "x",
-        "sources": [
-          {
-            "name": "Test Source",
-            "url": "javascript:alert(1)",
-            "accessed": "2026-12-24"
-          }
-        ]
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad007",
-      "ticker": null,
-      "kind": "research",
-      "title": "Research",
-      "settings": {
-        "text": "x",
-        "sources": [
-          {
-            "name": "Test Source",
-            "url": "https://example.com/a",
-            "accessed": "yesterday"
-          }
-        ]
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad008",
-      "ticker": null,
-      "kind": "line",
-      "title": "Line",
-      "settings": {
-        "symbols": [
-          "A",
-          "B"
-        ],
-        "range": "1Y",
-        "show": "price"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad009",
-      "ticker": null,
-      "kind": "line",
-      "title": "Line",
-      "settings": {
-        "symbols": [
-          "A",
-          "B",
-          "C",
-          "D",
-          "E",
-          "F"
-        ],
-        "range": "1Y",
-        "show": "percent"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad010",
-      "ticker": null,
-      "kind": "line",
-      "title": "Line",
-      "settings": {
-        "symbols": [
-          "A"
-        ],
-        "range": "2Y",
-        "show": "percent"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad011",
-      "ticker": null,
-      "kind": "columns",
-      "title": "Columns",
-      "settings": {
-        "symbols": [
-          "A"
-        ],
-        "metric": "price"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad012",
-      "ticker": null,
-      "kind": "columns",
-      "title": "Columns",
-      "settings": {
-        "symbols": [
-          "nvda!"
-        ],
-        "metric": "day"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad013",
-      "ticker": null,
-      "kind": "table",
-      "title": "Table",
-      "settings": {
-        "symbols": [
-          "A",
-          "A"
-        ],
-        "metrics": [
-          "day"
-        ]
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad014",
-      "ticker": null,
-      "kind": "table",
-      "title": "Table",
-      "settings": {
-        "symbols": [
-          "A"
-        ],
-        "metrics": [
-          "vibes"
-        ]
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad015",
-      "ticker": null,
-      "kind": "figure",
-      "title": "Figure",
-      "settings": {
-        "symbol": "PORTFOLIO",
-        "metric": "pe"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad016",
-      "ticker": null,
-      "kind": "note",
-      "title": "Note",
-      "settings": {
-        "text": "Hello"
-      },
-      "size": "xl",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad017",
-      "ticker": null,
-      "kind": "note",
-      "title": "",
-      "settings": {
-        "text": "Hello"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad018",
-      "ticker": null,
-      "kind": "note",
-      "title": "Note",
-      "settings": {
-        "text": "Hello"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z",
-      "script": "alert(1)"
-    },
-    {
-      "id": "wbad019",
-      "ticker": "../x",
-      "kind": "note",
-      "title": "Note",
-      "settings": {
-        "text": "Hello"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad020",
-      "ticker": null,
-      "kind": "note",
-      "title": "Note",
-      "settings": {
-        "text": "Hello"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "now",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad021",
-      "ticker": null,
-      "kind": "note",
-      "title": "Note",
-      "settings": {
-        "text": "Hello"
-      },
-      "size": "m",
-      "order": "1",
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "x",
-      "ticker": null,
-      "kind": "note",
-      "title": "Note",
-      "settings": {
-        "text": "Hello"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad023",
-      "ticker": null,
-      "kind": "table",
-      "title": "Table",
-      "settings": {
-        "symbols": "watchlist",
-        "metrics": [
-          "day"
-        ]
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wbad024",
-      "ticker": null,
-      "kind": "note",
-      "title": "Note",
-      "settings": {
-        "text": "Hello"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z",
-      "removed": "yes"
-    },
-    {
-      "id": "wbad025",
-      "ticker": null,
-      "kind": "columns",
-      "title": "Columns",
-      "settings": {
-        "symbols": [
-          "PORTFOLIO"
-        ],
-        "metric": "day"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wrisk11",
-      "ticker": null,
-      "kind": "risk",
-      "title": "Risk",
-      "settings": {
-        "measure": "sharpe",
-        "symbol": "PORTFOLIO"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wrisk12",
-      "ticker": null,
-      "kind": "risk",
-      "title": "Risk",
-      "settings": {
-        "measure": "together",
-        "symbol": "BHP.AX"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wrisk13",
-      "ticker": null,
-      "kind": "risk",
-      "title": "Risk",
-      "settings": {
-        "measure": "var",
-        "symbol": "not a ticker"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wrisk14",
-      "ticker": null,
-      "kind": "risk",
-      "title": "Risk",
-      "settings": {
-        "measure": "var"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-25T01:00:00Z",
-      "updated": "2026-12-25T01:00:00Z",
-      "placed": "2026-12-25T01:00:00Z"
-    },
-    {
-      "id": "wval011",
-      "ticker": "BHP.AX",
-      "kind": "value",
-      "title": "Value",
-      "settings": {
-        "measure": "dcf",
-        "symbol": "BHP.AX"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-26T01:00:00Z",
-      "updated": "2026-12-26T01:00:00Z",
-      "placed": "2026-12-26T01:00:00Z"
-    },
-    {
-      "id": "wval012",
-      "ticker": "BHP.AX",
-      "kind": "value",
-      "title": "Value",
-      "settings": {
-        "measure": "cashflow",
-        "symbol": "PORTFOLIO"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-26T01:00:00Z",
-      "updated": "2026-12-26T01:00:00Z",
-      "placed": "2026-12-26T01:00:00Z"
-    },
-    {
-      "id": "wval013",
-      "ticker": "BHP.AX",
-      "kind": "value",
-      "title": "Value",
-      "settings": {
-        "measure": "cashflow",
-        "symbol": "BHP.AX",
-        "rivals": [
-          "RIO.AX"
-        ]
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-26T01:00:00Z",
-      "updated": "2026-12-26T01:00:00Z",
-      "placed": "2026-12-26T01:00:00Z"
-    },
-    {
-      "id": "wval014",
-      "ticker": "BHP.AX",
-      "kind": "value",
-      "title": "Value",
-      "settings": {
-        "measure": "cashflow",
-        "symbol": "BHP.AX",
-        "discount": "9"
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-26T01:00:00Z",
-      "updated": "2026-12-26T01:00:00Z",
-      "placed": "2026-12-26T01:00:00Z"
-    },
-    {
-      "id": "wval015",
-      "ticker": "BHP.AX",
-      "kind": "value",
-      "title": "Value",
-      "settings": {
-        "measure": "assumes",
-        "symbol": "BHP.AX",
-        "growth": 3
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-26T01:00:00Z",
-      "updated": "2026-12-26T01:00:00Z",
-      "placed": "2026-12-26T01:00:00Z"
-    },
-    {
-      "id": "wval016",
-      "ticker": "BHP.AX",
-      "kind": "value",
-      "title": "Value",
-      "settings": {
-        "measure": "cashflow",
-        "symbol": "BHP.AX",
-        "years": 5.5
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-26T01:00:00Z",
-      "updated": "2026-12-26T01:00:00Z",
-      "placed": "2026-12-26T01:00:00Z"
-    },
-    {
-      "id": "wval017",
-      "ticker": "BHP.AX",
-      "kind": "value",
-      "title": "Value",
-      "settings": {
-        "measure": "multiples",
-        "symbol": "BHP.AX",
-        "rivals": [
-          "A",
-          "B",
-          "C",
-          "D",
-          "E",
-          "F"
-        ]
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-26T01:00:00Z",
-      "updated": "2026-12-26T01:00:00Z",
-      "placed": "2026-12-26T01:00:00Z"
-    },
-    {
-      "id": "wval018",
-      "ticker": "BHP.AX",
-      "kind": "value",
-      "title": "Value",
-      "settings": {
-        "measure": "cashflow",
-        "symbol": "BHP.AX",
-        "freeCashFlow": 0
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-26T01:00:00Z",
-      "updated": "2026-12-26T01:00:00Z",
-      "placed": "2026-12-26T01:00:00Z"
-    },
-    {
-      "id": "wval019",
-      "ticker": "BHP.AX",
-      "kind": "value",
-      "title": "Value",
-      "settings": {
-        "measure": "cashflow",
-        "symbol": "BHP.AX",
-        "beta": 1
-      },
-      "size": "m",
-      "order": 1,
-      "by": "jarvis",
-      "created": "2026-12-26T01:00:00Z",
-      "updated": "2026-12-26T01:00:00Z",
-      "placed": "2026-12-26T01:00:00Z"
-    }
-  ]
+ "about": "Made-up widgets. Both the schema (tests/schemas.test.mjs) and the app's own check (app/src/finance/widgets/core.ts) must accept every good one and refuse every bad one.",
+ "good": [
+  {
+   "id": "wnote01",
+   "ticker": null,
+   "kind": "note",
+   "title": "Note",
+   "settings": {
+    "text": "Hello"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wres001",
+   "ticker": "BHP.AX",
+   "kind": "research",
+   "title": "Research",
+   "settings": {
+    "text": "Body",
+    "sources": [
+     {
+      "name": "Test Source",
+      "url": "https://example.com/a",
+      "accessed": "2026-12-24"
+     }
+    ]
+   },
+   "size": "l",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wline01",
+   "ticker": null,
+   "kind": "line",
+   "title": "Line",
+   "settings": {
+    "symbols": [
+     "BHP.AX",
+     "^AXJO"
+    ],
+    "range": "1Y",
+    "show": "percent"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wline02",
+   "ticker": null,
+   "kind": "line",
+   "title": "Line",
+   "settings": {
+    "symbols": [
+     "NVDA"
+    ],
+    "range": "5D",
+    "show": "price"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wcol001",
+   "ticker": null,
+   "kind": "columns",
+   "title": "Columns",
+   "settings": {
+    "symbols": "holdings",
+    "metric": "day"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wtab001",
+   "ticker": null,
+   "kind": "table",
+   "title": "Table",
+   "settings": {
+    "symbols": [
+     "NVDA",
+     "AAPL"
+    ],
+    "metrics": [
+     "price",
+     "pe"
+    ]
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z",
+   "removed": true,
+   "removedAt": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wfig001",
+   "ticker": null,
+   "kind": "figure",
+   "title": "Figure",
+   "settings": {
+    "symbol": "PORTFOLIO",
+    "metric": "day"
+   },
+   "size": "s",
+   "order": 2.5,
+   "by": "app",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wfig002",
+   "ticker": null,
+   "kind": "figure",
+   "title": "Figure",
+   "settings": {
+    "symbol": "NVDA",
+    "metric": "marketCap"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z",
+   "removed": false,
+   "removedAt": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk01",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "stress",
+    "symbol": "PORTFOLIO"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk02",
+   "ticker": "BHP.AX",
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "volatility",
+    "symbol": "BHP.AX"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk03",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "together",
+    "symbol": "PORTFOLIO"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wval001",
+   "ticker": "BHP.AX",
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "cashflow",
+    "symbol": "BHP.AX"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval002",
+   "ticker": null,
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "margin",
+    "symbol": "AAPL",
+    "discount": 11,
+    "growth": 6,
+    "spread": 2,
+    "years": 8,
+    "freeCashFlow": 114543.3,
+    "netDebt": -20,
+    "shares": 14532.3,
+    "price": 300,
+    "fx": 1
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval003",
+   "ticker": "BHP.AX",
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "assumes",
+    "symbol": "BHP.AX",
+    "terminal": -1
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval004",
+   "ticker": "BHP.AX",
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "multiples",
+    "symbol": "BHP.AX",
+    "rivals": [
+     "RIO.AX",
+     "VALE"
+    ],
+    "profit": -5,
+    "ebitda": 30000
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  }
+ ],
+ "bad": [
+  {
+   "id": "wbad001",
+   "ticker": null,
+   "kind": "heatmap",
+   "title": "Heatmap",
+   "settings": {},
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad002",
+   "ticker": null,
+   "kind": "note",
+   "title": "Note",
+   "settings": {},
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad003",
+   "ticker": null,
+   "kind": "note",
+   "title": "Note",
+   "settings": {
+    "text": "  "
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad004",
+   "ticker": null,
+   "kind": "note",
+   "title": "Note",
+   "settings": {
+    "text": "x",
+    "html": "<b>x</b>"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad005",
+   "ticker": null,
+   "kind": "research",
+   "title": "Research",
+   "settings": {
+    "text": "x",
+    "sources": []
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad006",
+   "ticker": null,
+   "kind": "research",
+   "title": "Research",
+   "settings": {
+    "text": "x",
+    "sources": [
+     {
+      "name": "Test Source",
+      "url": "javascript:alert(1)",
+      "accessed": "2026-12-24"
+     }
+    ]
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad007",
+   "ticker": null,
+   "kind": "research",
+   "title": "Research",
+   "settings": {
+    "text": "x",
+    "sources": [
+     {
+      "name": "Test Source",
+      "url": "https://example.com/a",
+      "accessed": "yesterday"
+     }
+    ]
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad008",
+   "ticker": null,
+   "kind": "line",
+   "title": "Line",
+   "settings": {
+    "symbols": [
+     "A",
+     "B"
+    ],
+    "range": "1Y",
+    "show": "price"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad009",
+   "ticker": null,
+   "kind": "line",
+   "title": "Line",
+   "settings": {
+    "symbols": [
+     "A",
+     "B",
+     "C",
+     "D",
+     "E",
+     "F"
+    ],
+    "range": "1Y",
+    "show": "percent"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad010",
+   "ticker": null,
+   "kind": "line",
+   "title": "Line",
+   "settings": {
+    "symbols": [
+     "A"
+    ],
+    "range": "2Y",
+    "show": "percent"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad011",
+   "ticker": null,
+   "kind": "columns",
+   "title": "Columns",
+   "settings": {
+    "symbols": [
+     "A"
+    ],
+    "metric": "price"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad012",
+   "ticker": null,
+   "kind": "columns",
+   "title": "Columns",
+   "settings": {
+    "symbols": [
+     "nvda!"
+    ],
+    "metric": "day"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad013",
+   "ticker": null,
+   "kind": "table",
+   "title": "Table",
+   "settings": {
+    "symbols": [
+     "A",
+     "A"
+    ],
+    "metrics": [
+     "day"
+    ]
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad014",
+   "ticker": null,
+   "kind": "table",
+   "title": "Table",
+   "settings": {
+    "symbols": [
+     "A"
+    ],
+    "metrics": [
+     "vibes"
+    ]
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad015",
+   "ticker": null,
+   "kind": "figure",
+   "title": "Figure",
+   "settings": {
+    "symbol": "PORTFOLIO",
+    "metric": "pe"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad016",
+   "ticker": null,
+   "kind": "note",
+   "title": "Note",
+   "settings": {
+    "text": "Hello"
+   },
+   "size": "xl",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad017",
+   "ticker": null,
+   "kind": "note",
+   "title": "",
+   "settings": {
+    "text": "Hello"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad018",
+   "ticker": null,
+   "kind": "note",
+   "title": "Note",
+   "settings": {
+    "text": "Hello"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z",
+   "script": "alert(1)"
+  },
+  {
+   "id": "wbad019",
+   "ticker": "../x",
+   "kind": "note",
+   "title": "Note",
+   "settings": {
+    "text": "Hello"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad020",
+   "ticker": null,
+   "kind": "note",
+   "title": "Note",
+   "settings": {
+    "text": "Hello"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "now",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad021",
+   "ticker": null,
+   "kind": "note",
+   "title": "Note",
+   "settings": {
+    "text": "Hello"
+   },
+   "size": "m",
+   "order": "1",
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "x",
+   "ticker": null,
+   "kind": "note",
+   "title": "Note",
+   "settings": {
+    "text": "Hello"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad023",
+   "ticker": null,
+   "kind": "table",
+   "title": "Table",
+   "settings": {
+    "symbols": "watchlist",
+    "metrics": [
+     "day"
+    ]
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wbad024",
+   "ticker": null,
+   "kind": "note",
+   "title": "Note",
+   "settings": {
+    "text": "Hello"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z",
+   "removed": "yes"
+  },
+  {
+   "id": "wbad025",
+   "ticker": null,
+   "kind": "columns",
+   "title": "Columns",
+   "settings": {
+    "symbols": [
+     "PORTFOLIO"
+    ],
+    "metric": "day"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk11",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "sharpe",
+    "symbol": "PORTFOLIO"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk12",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "together",
+    "symbol": "BHP.AX"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk13",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "var",
+    "symbol": "not a ticker"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wrisk14",
+   "ticker": null,
+   "kind": "risk",
+   "title": "Risk",
+   "settings": {
+    "measure": "var"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-25T01:00:00Z",
+   "updated": "2026-12-25T01:00:00Z",
+   "placed": "2026-12-25T01:00:00Z"
+  },
+  {
+   "id": "wval011",
+   "ticker": "BHP.AX",
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "dcf",
+    "symbol": "BHP.AX"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval012",
+   "ticker": "BHP.AX",
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "cashflow",
+    "symbol": "PORTFOLIO"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval013",
+   "ticker": "BHP.AX",
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "cashflow",
+    "symbol": "BHP.AX",
+    "rivals": [
+     "RIO.AX"
+    ]
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval014",
+   "ticker": "BHP.AX",
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "cashflow",
+    "symbol": "BHP.AX",
+    "discount": "9"
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval015",
+   "ticker": "BHP.AX",
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "assumes",
+    "symbol": "BHP.AX",
+    "growth": 3
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval016",
+   "ticker": "BHP.AX",
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "cashflow",
+    "symbol": "BHP.AX",
+    "years": 5.5
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval017",
+   "ticker": "BHP.AX",
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "multiples",
+    "symbol": "BHP.AX",
+    "rivals": [
+     "A",
+     "B",
+     "C",
+     "D",
+     "E",
+     "F"
+    ]
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval018",
+   "ticker": "BHP.AX",
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "cashflow",
+    "symbol": "BHP.AX",
+    "freeCashFlow": 0
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wval019",
+   "ticker": "BHP.AX",
+   "kind": "value",
+   "title": "Value",
+   "settings": {
+    "measure": "cashflow",
+    "symbol": "BHP.AX",
+    "beta": 1
+   },
+   "size": "m",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  }
+ ]
 }
