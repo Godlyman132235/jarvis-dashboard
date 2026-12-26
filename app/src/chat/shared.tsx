@@ -5,7 +5,10 @@ import { useStore } from '../lib/store'
 import { getToken, syncChat, useSyncStatus } from '../lib/sync'
 import { isOnline, QUICK, QUICK_NAME, projectOf, type ChatIndex, type ChatMeta } from './core'
 import { Formatted } from './format'
-import { isUnsaved, macRequestId, MAX_MAC, payForAnswer, sendToMac, useChats, useHasBrain } from './store'
+import { CLOSED, OTHER_VERSION, tryAgain } from './mac'
+import { Sources } from './MessageView'
+import { Proposals } from './ProposalCard'
+import { isUnsaved, macRequestId, MAX_MAC, payForAnswer, sendToMac, stopAnswer, useChats, useHasBrain } from './store'
 
 export type Load = 'ok' | 'loading' | 'offline' | 'sync-off' | 'missing' | { error: string }
 
@@ -50,15 +53,24 @@ export function LoadNote({ load }: { load: Load }) {
 /** Keeps the newest words in view: jumps down for a new message or chat, and follows a growing answer unless he scrolled up. */
 export function useStickToEnd(id: string | null, count: number) {
   const ref = useRef<HTMLDivElement>(null)
+  const follow = useRef(true)
   const answering = useChats((c) => !!id && c.answering.includes(id))
   const live = useChats((c) => (id ? c.live[id] : undefined))
   useLayoutEffect(() => {
+    follow.current = true
     if (ref.current) ref.current.scrollTop = ref.current.scrollHeight
   }, [id, count, answering])
   useLayoutEffect(() => {
-    const el = ref.current
-    if (el && live && el.scrollHeight - el.scrollTop - el.clientHeight < 120) el.scrollTop = el.scrollHeight
+    // `follow` and not a look at the height now: a whole paragraph may just have come in
+    if (ref.current && live && follow.current) ref.current.scrollTop = ref.current.scrollHeight
   }, [live])
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const onScroll = () => void (follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120)
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => el.removeEventListener('scroll', onScroll)
+  }, [id])
   return ref
 }
 
@@ -75,6 +87,22 @@ function MacButton({ id }: { id: string }) {
   return <button type="button" className="btn text-[13px]" onClick={() => sendToMac(id)}>Send to my Mac</button>
 }
 
+/** On the Mac, when the assistant can't be reached: how to open it. Null while it answers, and on other devices. */
+export function useDoorNote(): string | null {
+  const door = useChats((c) => c.door)
+  return door === 'closed' ? CLOSED : door === 'version' ? OTHER_VERSION : null
+}
+
+/** In the Mac app: looks for the AI Assistant, then asks the question again. */
+function TryAgain({ id }: { id: string }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <button type="button" className="btn text-[13px]" disabled={busy} onClick={() => { setBusy(true); void tryAgain(id).finally(() => setBusy(false)) }}>
+      {busy ? 'Looking…' : 'Try again'}
+    </button>
+  )
+}
+
 /** Under the last message: the answer being written, why there is none and what can be done, or a way to ask the Mac. */
 export function ChatStatus({ id, className = '' }: { id: string; className?: string }) {
   const answering = useChats((c) => c.answering.includes(id))
@@ -85,12 +113,19 @@ export function ChatStatus({ id, className = '' }: { id: string; className?: str
   const question = useChats((c) => c.files[id]?.file.messages.findLast((m) => m.role === 'user')?.id)
   const onMac = useStore((s) => (question ? s.requests.find((r) => r.id === macRequestId(question)) : undefined))
   const brain = useHasBrain()
+  const mac = useChats((c) => c.door !== 'none')
+  const door = useDoorNote()
   const sync = useSyncStatus()
   if (answering)
     return (
       <div className={className}>
         {live?.text && <div className="mb-2 text-ink wrap-anywhere"><Formatted text={live.text} /></div>}
-        <p role="status" className="m-0 text-[13px] text-mute">{live?.doing ?? 'Answering…'}</p>
+        {live?.sources && <Sources sources={live.sources} />}
+        {live && <Proposals answer={live.id} />}
+        <div className={mac ? 'mt-3 flex items-center gap-3' : ''}>
+          <p role="status" className="m-0 text-[13px] text-mute">{live?.doing ?? 'Answering…'}</p>
+          {mac && <button type="button" className="btn text-[13px]" onClick={() => stopAnswer(id)}>Stop</button>}
+        </div>
       </div>
     )
   if (!last) return null
@@ -105,7 +140,7 @@ export function ChatStatus({ id, className = '' }: { id: string; className?: str
       </p>
     )
   if (last.role === 'assistant')
-    return brain && !onMac && isOnline(last.model) ? (
+    return brain && !mac && !onMac && isOnline(last.model) ? (
       <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${className}`}>
         <MacButton id={id} />
         <span className="text-[12px] text-faint">for a deeper answer</span>
@@ -116,6 +151,20 @@ export function ChatStatus({ id, className = '' }: { id: string; className?: str
     : sync.kind === 'off' ? 'Your question is saved on this device.'
     : sync.kind === 'offline' ? 'Your question is saved on this device and syncs when you’re back online.'
     : 'Your question is saved on this device and is syncing.'
+  const jarvis =
+    sync.kind === 'off' ? 'It also went on your requests list: turn on sync in Settings → Sync so Jarvis can see it.'
+    : sync.kind === 'offline' ? 'It also went on your requests list, and goes to Jarvis when you’re back online.'
+    : 'It also went on your requests list: on the Mac, say “Jarvis, check my requests”.'
+  if (mac)
+    return (
+      <div className={`${note} border-warn`}>
+        <p role="status" className="m-0">
+          <strong className="font-semibold text-ink">No answer came.</strong> {stopped?.message ?? door ?? ''} {where} {last.asked && jarvis}
+        </p>
+        {/* not for one that is also on the requests list: that would do it twice */}
+        {!last.asked && <div className="mt-2.5"><TryAgain id={id} /></div>}
+      </div>
+    )
   if (brain)
     return (
       <div className={`${note} border-warn`}>
@@ -135,10 +184,6 @@ export function ChatStatus({ id, className = '' }: { id: string; className?: str
         )}
       </div>
     )
-  const jarvis =
-    sync.kind === 'off' ? 'It also went on your requests list: turn on sync in Settings → Sync so Jarvis can see it.'
-    : sync.kind === 'offline' ? 'It also went on your requests list, and goes to Jarvis when you’re back online.'
-    : 'It also went on your requests list: on the Mac, say “Jarvis, check my requests”.'
   return (
     <p role="status" className={`${note} border-warn`}>
       <strong className="font-semibold text-ink">Not connected yet.</strong> No AI has read this. {where}{' '}
