@@ -34,11 +34,12 @@ import research from '../../schemas/research.stocks.schema.json'
 import insidersCompanies from '../../schemas/market.insiders.companies.schema.json'
 import insidersPoliticians from '../../schemas/market.insiders.politicians.schema.json'
 import insidersState from '../../schemas/market.insiders.state.schema.json'
+import portfolioWidgets from '../../schemas/portfolio.widgets.schema.json'
 import type { Validator } from './github'
 
 const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true })
 addFormats(ajv)
-for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, scoresDay, mapLayer, mapMeta, widget, quotes, fx, history, top20, alertSettings, alertState, alertBreaking, morningBrief, morningLatest, terms, remindersQueue, research, insidersCompanies, insidersPoliticians, insidersState]) ajv.addSchema(s)
+for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, scoresDay, mapLayer, mapMeta, widget, quotes, fx, history, top20, alertSettings, alertState, alertBreaking, morningBrief, morningLatest, terms, remindersQueue, research, insidersCompanies, insidersPoliticians, insidersState, portfolioWidgets]) ajv.addSchema(s)
 
 const BY_PATH: Record<string, string> = {
   'todos/items.json': 'todos.items',
@@ -47,6 +48,7 @@ const BY_PATH: Record<string, string> = {
   'habits/log.json': 'habits.log',
   'schedule/blocks.json': 'schedule.blocks',
   'holdings/lots.json': 'holdings.lots',
+  'portfolio/widgets.json': 'portfolio.widgets',
   'watchlist.json': 'watchlist',
   'news/outlets.json': 'news.outlets',
   'news/stories.json': 'news.stories',

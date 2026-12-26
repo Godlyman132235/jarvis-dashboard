@@ -1,0 +1,569 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "portfolio.widgets",
+  "title": "portfolio/widgets.json: pinned widgets and their history (rules also in app/src/finance/widgets/core.ts)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "widgets",
+    "history"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "widgets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "ticker",
+          "kind",
+          "title",
+          "settings",
+          "size",
+          "order",
+          "by",
+          "created",
+          "updated",
+          "placed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{3,40}$"
+          },
+          "ticker": {
+            "description": "null = the Portfolio page; a ticker = that stock's page",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/ticker"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "note",
+              "research",
+              "line",
+              "columns",
+              "table",
+              "figure"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          },
+          "settings": {
+            "type": "object",
+            "description": "what to draw, never a price; one shape per kind (below)"
+          },
+          "size": {
+            "enum": [
+              "s",
+              "m",
+              "l"
+            ]
+          },
+          "order": {
+            "type": "number",
+            "description": "place on its page, smallest first"
+          },
+          "by": {
+            "enum": [
+              "app",
+              "jarvis"
+            ]
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time",
+            "description": "last change of title or settings"
+          },
+          "placed": {
+            "type": "string",
+            "format": "date-time",
+            "description": "last move or resize"
+          },
+          "removed": {
+            "type": "boolean",
+            "description": "hidden, kept so it can be put back"
+          },
+          "removedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "last time it was removed or put back"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "note"
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "settings": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "text"
+                  ],
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000,
+                      "pattern": "\\S"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "research"
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "settings": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "text",
+                    "sources"
+                  ],
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 8000,
+                      "pattern": "\\S"
+                    },
+                    "sources": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 20,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "name",
+                          "url",
+                          "accessed"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "pattern": "\\S"
+                          },
+                          "url": {
+                            "type": "string",
+                            "pattern": "^https?://[^\\s]+$",
+                            "maxLength": 2000
+                          },
+                          "accessed": {
+                            "type": "string",
+                            "format": "date"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "line"
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "settings": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "symbols",
+                    "range",
+                    "show"
+                  ],
+                  "properties": {
+                    "symbols": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 5,
+                      "uniqueItems": true,
+                      "items": {
+                        "$ref": "#/definitions/ticker"
+                      }
+                    },
+                    "range": {
+                      "enum": [
+                        "1D",
+                        "5D",
+                        "1M",
+                        "6M",
+                        "1Y",
+                        "5Y"
+                      ]
+                    },
+                    "show": {
+                      "enum": [
+                        "percent",
+                        "price"
+                      ]
+                    }
+                  },
+                  "if": {
+                    "type": "object",
+                    "properties": {
+                      "show": {
+                        "const": "price"
+                      }
+                    }
+                  },
+                  "then": {
+                    "type": "object",
+                    "properties": {
+                      "symbols": {
+                        "type": "array",
+                        "maxItems": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "columns"
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "settings": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "symbols",
+                    "metric"
+                  ],
+                  "properties": {
+                    "symbols": {
+                      "oneOf": [
+                        {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "uniqueItems": true,
+                          "items": {
+                            "$ref": "#/definitions/ticker"
+                          }
+                        },
+                        {
+                          "const": "holdings"
+                        }
+                      ]
+                    },
+                    "metric": {
+                      "enum": [
+                        "day",
+                        "move1m",
+                        "move6m",
+                        "move1y",
+                        "move5y",
+                        "fromHigh",
+                        "volume",
+                        "marketCap",
+                        "pe",
+                        "ps",
+                        "netMargin",
+                        "debtToEquity",
+                        "currentRatio",
+                        "weight",
+                        "gain",
+                        "value"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "table"
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "settings": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "symbols",
+                    "metrics"
+                  ],
+                  "properties": {
+                    "symbols": {
+                      "oneOf": [
+                        {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "uniqueItems": true,
+                          "items": {
+                            "$ref": "#/definitions/ticker"
+                          }
+                        },
+                        {
+                          "const": "holdings"
+                        }
+                      ]
+                    },
+                    "metrics": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "uniqueItems": true,
+                      "items": {
+                        "enum": [
+                          "price",
+                          "day",
+                          "move1m",
+                          "move6m",
+                          "move1y",
+                          "move5y",
+                          "high52",
+                          "low52",
+                          "fromHigh",
+                          "volume",
+                          "marketCap",
+                          "pe",
+                          "ps",
+                          "netMargin",
+                          "debtToEquity",
+                          "currentRatio",
+                          "weight",
+                          "gain",
+                          "value"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "figure"
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "settings": {
+                  "type": "object",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "symbol",
+                        "metric"
+                      ],
+                      "properties": {
+                        "symbol": {
+                          "$ref": "#/definitions/ticker"
+                        },
+                        "metric": {
+                          "enum": [
+                            "price",
+                            "day",
+                            "move1m",
+                            "move6m",
+                            "move1y",
+                            "move5y",
+                            "high52",
+                            "low52",
+                            "fromHigh",
+                            "volume",
+                            "marketCap",
+                            "pe",
+                            "ps",
+                            "netMargin",
+                            "debtToEquity",
+                            "currentRatio",
+                            "weight",
+                            "gain",
+                            "value"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "symbol",
+                        "metric"
+                      ],
+                      "properties": {
+                        "symbol": {
+                          "const": "PORTFOLIO"
+                        },
+                        "metric": {
+                          "enum": [
+                            "day",
+                            "gain",
+                            "value"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "history": {
+      "type": "array",
+      "maxItems": 300,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "widget",
+          "at",
+          "by",
+          "action",
+          "part",
+          "before"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "widget": {
+            "type": "string",
+            "minLength": 1
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by": {
+            "enum": [
+              "app",
+              "jarvis"
+            ]
+          },
+          "action": {
+            "enum": [
+              "add",
+              "change",
+              "move",
+              "resize",
+              "remove",
+              "undo"
+            ]
+          },
+          "part": {
+            "enum": [
+              "content",
+              "place",
+              "shown"
+            ]
+          },
+          "before": {
+            "type": "object",
+            "description": "that part of the widget as it was before this change"
+          },
+          "undoes": {
+            "type": "string",
+            "description": "for an undo: the change it took back"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "ticker": {
+      "type": "string",
+      "pattern": "^(?!PORTFOLIO$)[A-Z0-9.^=-]{1,12}$"
+    }
+  }
+}
