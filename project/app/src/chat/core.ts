@@ -121,7 +121,7 @@ const FOLDER = /^[a-z0-9][a-z0-9-]{0,39}$/
 type Obj = Record<string, unknown>
 const obj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x)
 const str = (x: unknown, min: number, max: number) => typeof x === 'string' && x.length >= min && x.length <= max
-const time = (x: unknown) => typeof x === 'string' && TIME.test(x) && !Number.isNaN(Date.parse(x))
+export const time = (x: unknown) => typeof x === 'string' && TIME.test(x) && !Number.isNaN(Date.parse(x))
 const is = (re: RegExp, x: unknown) => typeof x === 'string' && re.test(x)
 const list = (x: unknown, max: number, ok: (v: unknown) => boolean) => Array.isArray(x) && x.length <= max && x.every(ok)
 

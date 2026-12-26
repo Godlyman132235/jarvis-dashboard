@@ -225,12 +225,13 @@ export interface NewTask {
 }
 
 /**
- * Create a task from the New task section (the only place tasks are created).
- * Shortcuts typed in the title ("fri 5pm", "p1", "#School") fill any field left empty.
+ * Create a task from the New task section (or from a chat's OK button, chat/proposals.ts).
+ * Shortcuts typed in the title ("fri 5pm", "p1", "#School") fill any field left empty; `exact` keeps the title as it is.
  */
-export function createTodo(input: NewTask): Todo | null {
+export function createTodo(input: NewTask, { exact = false } = {}): Todo | null {
   const today = todayPerth()
-  const q = parseQuickAdd(input.title, today, state.settings.categories.map((c) => c.name))
+  const q = parseQuickAdd(exact ? '' : input.title, today, state.settings.categories.map((c) => c.name))
+  if (exact) q.title = input.title.trim()
   if (!q.title) return null
   const repeat = input.repeat ?? q.repeat
   let due = input.due ?? q.due

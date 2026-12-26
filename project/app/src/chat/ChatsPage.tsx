@@ -8,14 +8,14 @@ import {
   type ChatIndex, type ChatMeta,
 } from './core'
 import { MessageView } from './MessageView'
-import { ChatStatus, LoadNote, Middle, MoveSelect, useLoadChat, useStickToEnd } from './shared'
+import { ChatStatus, LoadNote, Middle, MoveSelect, useDoorNote, useLoadChat, useStickToEnd } from './shared'
 import {
   addProject, ARCHIVED, drafts, getChats, NEW, restoreChat, sendQuestion, setView, updateChat, updateProject, useChats, useHasBrain, viewChat,
 } from './store'
 
 // The Chats page: projects, the chats in the chosen one, and the open chat. Three columns on a wide window;
 // on a phone the lists are one screen and the open chat the next.
-// On the website the online AI answers (phone.ts, J05). In the Mac app nothing does until step J04: a question is saved and the page says so.
+// On the website the online AI answers (phone.ts), in the Mac app the AI Assistant (mac.ts). With neither, a question is saved and the page says so.
 // The bar's quick chat (QuickChat.tsx) shows the same chats; shared.tsx has what both use.
 
 const coarse = () => matchMedia('(pointer: coarse)').matches
@@ -209,6 +209,8 @@ function OpenChat({ place, id }: { place: string; id: string | null }) {
   const load = useLoadChat(meta ? meta.id : null)
   const scroller = useStickToEnd(id, messages?.length ?? 0)
   const brain = useHasBrain()
+  const mac = useChats((c) => c.door === 'ready')
+  const closed = useDoorNote()
 
   if (!meta && place === ARCHIVED) return <Middle><p className="empty m-0">Pick an archived chat to read it.</p></Middle>
   const archived = !!meta && isArchived(index, meta)
@@ -221,7 +223,12 @@ function OpenChat({ place, id }: { place: string; id: string | null }) {
           <Middle>
             <Core size={64} />
             <p className="m-0 mt-5 text-[17px] font-medium text-ink">{place === QUICK ? 'Ask anything' : `New chat in ${placeName(index, place)}`}</p>
-            <p className="empty m-0 mt-1.5 max-w-[44ch]">{brain ? 'A free online AI answers here, also when your Mac is off. It gets percentages, prices and names. Dollar amounts and share counts are taken out first, also from what you type.' : 'No AI is connected to this page yet, so nothing will answer. What you write is saved as a chat, ready for when one is.'}</p>
+            <p className="empty m-0 mt-1.5 max-w-[44ch]">
+              {mac ? 'The AI Assistant on this Mac answers. It can suggest changes to your lists, and nothing changes until you tap OK.'
+                : closed ? `${closed} You can still write: your question is saved as a chat.`
+                : brain ? 'A free online AI answers here, also when your Mac is off. It gets percentages, prices and names. Dollar amounts and share counts are taken out first, also from what you type.'
+                : 'No AI is connected to this page yet, so nothing will answer. What you write is saved as a chat, ready for when one is.'}
+            </p>
           </Middle>
         ) : messages ? (
           <>
