@@ -142,7 +142,7 @@ const CASES = {
   'portfolio.widgets': {
     good: widgetFile(WIDGETS.good, [WC, { ...WC, id: 'c2', action: 'undo', before: { removed: true }, undoes: 'c1' }]),
     bad: widgetFile([], [{ ...WC, action: 'run' }]),
-    more: [...WIDGETS.bad.map((w) => widgetFile([w])), { widgets: [], history: [] }, []],
+    more: [...WIDGETS.bad.map((w) => widgetFile([w])), { v: 2, widgets: [] }, []],
   },
   'watchlist': {
     good: [{ id: 'w-openai', ticker: null, name: 'OpenAI', industry: 'ai-tech', listed: false, tier: 'emerging', note: null, source: 'Company press release', ipo: 'No IPO filed (news-only row)' }],

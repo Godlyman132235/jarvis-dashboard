@@ -4,11 +4,6 @@
   "title": "portfolio/widgets.json: pinned widgets and their history (rules also in app/src/finance/widgets/core.ts)",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "v",
-    "widgets",
-    "history"
-  ],
   "properties": {
     "v": {
       "const": 1
