@@ -26,7 +26,7 @@ const MEANS: Record<ValueMeasure, string> = {
 }
 
 const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-const percent = (fraction: number, dp = 1) => pct(fraction * 100, dp).replace('+', '')
+const percent = (fraction: number, dp = 1) => pct(fraction * 100, dp).replace('+', '').replace(/^−(?=[0.]+%$)/, '')
 /** "2.97", "11,024": as many places as the figure needs. */
 export const plain = (x: number, dp = Math.abs(x) >= 1000 ? 0 : Math.abs(x) >= 10 ? 1 : 3) => x.toLocaleString('en-AU', { maximumFractionDigits: dp }).replace('-', '−')
 const shown = (i: Input) => plain(i.value, VALUE_INPUTS[i.key].unit === 'fx' ? 5 : VALUE_INPUTS[i.key].unit === 'price' ? 4 : VALUE_INPUTS[i.key].unit === '%' ? 2 : undefined)
@@ -333,7 +333,6 @@ export function ValueView({ id, s, a }: { id: string; s: Settings; a: ValueAnswe
     ...(s.measure === 'multiples'
       ? [
           'All on the last full year of accounts. Its past = that year’s accounts at that day’s price.',
-          ...(c.accounts.past ? [] : ['[NO DATA: its past prices didn’t load, so its past multiples are missing for now]']),
           ...(s.rivals?.length ? [] : ['No rivals yet: add 3 or 4 above.']),
         ]
       : ['For a miner, energy company or property trust these years may not be typical: give its multiples more weight.',

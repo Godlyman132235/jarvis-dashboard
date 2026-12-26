@@ -27,6 +27,9 @@ export interface AccountYear {
   /** profit and EBITDA without one-offs, as Yahoo works them out */
   steadyProfit?: number
   steadyEbitda?: number
+  /** Yahoo's own price ÷ net assets and price ÷ sales for that year end */
+  yahooPb?: number
+  yahooPs?: number
   /** the share price that day, and what one unit of the reporting currency was worth in the price's */
   close: number | null
   fx: number | null
@@ -37,8 +40,6 @@ export interface Accounts {
   years: AccountYear[]
   /** share splits after the last accounts */
   splits: { date: string; ratio: number }[]
-  /** false = the past prices or rates didn't load */
-  past: boolean
   source: string
   asOf: string
 }
@@ -155,7 +156,8 @@ export function inputsOf(s: Settings, a: Accounts, live: Live, fx: number | null
     fx,
   }
   return inputsFor(s.measure)
-    .filter((k) => k !== 'fx' || a.currency !== live.currency) // one currency: there is no rate to show
+    // only what the sums use: no rate within one currency, and debt says nothing about a bank's multiples
+    .filter((k) => (k !== 'fx' || a.currency !== live.currency) && !(s.measure === 'multiples' && bankish(last) && (k === 'netDebt' || k === 'ebitda')))
     .flatMap((key) => {
       const own = s[key]
       const value = own ?? usual[key]
@@ -340,10 +342,24 @@ export function rivalsMiddle(rivals: Compared[]): Record<Multiple, { n: number; 
   ) as Record<Multiple, { n: number; middle: number } | null>
 }
 
+/**
+ * Does the share count belong to this price? One TSM share on the US market is five real ones, ten RMD.AX are one, and
+ * Berkshire's accounts count its A shares: price × shares is then many times out. Yahoo's own multiples at the year ends
+ * give it away. (Middle of the years, by net assets first: Yahoo's sales are sometimes in another currency.)
+ */
+export function shareCheck(a: Accounts): string | null {
+  const off = (theirs: 'yahooPb' | 'yahooPs', per: 'equity' | 'sales') =>
+    median(a.years.flatMap((y) => (y.close && y.fx && y.shares && (y[per] ?? 0) > 0 && (y[theirs] ?? 0) > 0 ? [((y.close / y.fx) * y.shares) / y[per]! / y[theirs]!] : [])))
+  const ratio = off('yahooPb', 'equity') ?? off('yahooPs', 'sales')
+  const name = displayTicker(a.symbol)
+  if (ratio === null) return `nothing shows whether ${a.symbol}’s share count fits its price (common for a US listing of a foreign company). Try its home listing, like BHP.AX for BHP`
+  return ratio > 0.6 && ratio < 1.6 ? null : `one ${name} share at this price isn’t one share in its accounts (a foreign listing or a second kind of share), so any value would be far out. Try its main listing, like RMD for RMD.AX`
+}
+
 /** Can this price and these accounts be put together at all? */
 export function mismatch(a: Accounts, live: Live): string | null {
   const name = displayTicker(a.symbol)
   // pence, cents and so on would need another step: only whole currencies are handled, as in the assistant's calculator
   if (!WHOLE_CURRENCY.test(live.currency ?? '')) return `${name} is priced in ${live.currency ?? 'an unknown currency'}, which this can’t convert`
-  return a.currency ? null : `${name}’s accounts don’t say which currency they are in`
+  return a.currency ? shareCheck(a) : `${name}’s accounts don’t say which currency they are in`
 }

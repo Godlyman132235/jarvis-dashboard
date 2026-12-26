@@ -777,7 +777,7 @@
   },
   {
    "id": "wval011",
-   "ticker": "BHP.AX",
+   "ticker": null,
    "kind": "value",
    "title": "Value",
    "settings": {
@@ -793,7 +793,7 @@
   },
   {
    "id": "wval012",
-   "ticker": "BHP.AX",
+   "ticker": null,
    "kind": "value",
    "title": "Value",
    "settings": {
@@ -809,7 +809,7 @@
   },
   {
    "id": "wval013",
-   "ticker": "BHP.AX",
+   "ticker": null,
    "kind": "value",
    "title": "Value",
    "settings": {
@@ -828,7 +828,7 @@
   },
   {
    "id": "wval014",
-   "ticker": "BHP.AX",
+   "ticker": null,
    "kind": "value",
    "title": "Value",
    "settings": {
@@ -845,7 +845,7 @@
   },
   {
    "id": "wval015",
-   "ticker": "BHP.AX",
+   "ticker": null,
    "kind": "value",
    "title": "Value",
    "settings": {
@@ -862,7 +862,7 @@
   },
   {
    "id": "wval016",
-   "ticker": "BHP.AX",
+   "ticker": null,
    "kind": "value",
    "title": "Value",
    "settings": {
@@ -879,7 +879,7 @@
   },
   {
    "id": "wval017",
-   "ticker": "BHP.AX",
+   "ticker": null,
    "kind": "value",
    "title": "Value",
    "settings": {
@@ -903,7 +903,7 @@
   },
   {
    "id": "wval018",
-   "ticker": "BHP.AX",
+   "ticker": null,
    "kind": "value",
    "title": "Value",
    "settings": {
@@ -920,7 +920,7 @@
   },
   {
    "id": "wval019",
-   "ticker": "BHP.AX",
+   "ticker": null,
    "kind": "value",
    "title": "Value",
    "settings": {

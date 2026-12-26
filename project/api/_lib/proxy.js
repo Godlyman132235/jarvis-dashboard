@@ -276,8 +276,9 @@ const ACCOUNT_FIELDS = {
   stockPay: ['StockBasedCompensation'], shares: ['OrdinarySharesNumber'],
 }
 const ACCOUNT_TYPES = [...new Set(Object.values(ACCOUNT_FIELDS).flat())]
-// ours only: profit without one-offs, as Yahoo works it out. Left out of the currency check, so that stays the assistant's.
-const EXTRA_FIELDS = { steadyProfit: 'NormalizedIncome', steadyEbitda: 'NormalizedEBITDA' }
+// ours only, left out of the currency check so that stays the assistant's: profit without one-offs, as Yahoo works it out,
+// and Yahoo's own multiples, which show when the share count doesn't belong to this price (value.ts shareCheck)
+const EXTRA_FIELDS = { steadyProfit: 'NormalizedIncome', steadyEbitda: 'NormalizedEBITDA', yahooPb: 'PbRatio', yahooPs: 'PsRatio' }
 // what the widgets use; the others are only asked for so the currency check sees the same figures
 const SENT_FIELDS = ['sales', 'cogs', 'ebit', 'netIncome', 'currentAssets', 'equity', 'totalDebt', 'cash', 'depreciation', 'freeCashFlow', 'shares']
 
@@ -333,14 +334,14 @@ async function accounts(symbol) {
     const types = [...ACCOUNT_TYPES, ...Object.values(EXTRA_FIELDS)].map((n) => `annual${n}`).join(',')
     return normaliseAccounts(await getJson(`${YAHOO_ACCOUNTS}${encodeURIComponent(symbol)}?symbol=${encodeURIComponent(symbol)}&type=${types}&period1=1400000000&period2=${Math.floor(Date.now() / 1000)}`), symbol)
   })
-  // the accounts are still good without the past prices: those say why they are missing
-  const past = await fiveYears(symbol).catch(() => null)
+  // needed, not extra: without the price at each year end nothing shows whether the share count fits the price
+  const past = await fiveYears(symbol)
   const r = past?.chart?.result?.[0]
   const priced = r?.meta?.currency ?? null
   const days = a.years.map((y) => y.year)
   const closes = closesOn(past, days)
   const same = priced === a.currency
-  const rates = same || !/^[A-Z]{3}$/.test(priced ?? '') || !a.currency ? null : await fiveYears(`${a.currency}${priced}=X`).catch(() => null)
+  const rates = same || !/^[A-Z]{3}$/.test(priced ?? '') || !a.currency ? null : await fiveYears(`${a.currency}${priced}=X`)
   const fx = closesOn(rates, days)
   const last = days.at(-1)
   return {
@@ -352,7 +353,6 @@ async function accounts(symbol) {
       .filter((s) => typeof s?.date === 'number' && s.numerator > 0 && s.denominator > 0)
       .map((s) => ({ date: new Date(s.date * 1000).toISOString().slice(0, 10), ratio: s.numerator / s.denominator }))
       .filter((s) => s.date > last),
-    past: !!r && (same || !!rates),
     source: 'Yahoo Finance yearly accounts',
     asOf: new Date().toISOString(),
   }
@@ -597,8 +597,7 @@ export async function handle(request) {
     if (path === '/accounts') {
       const s = p('s')
       if (!SYMBOL.test(s)) return json({ error: 'bad symbol' }, 400)
-      const a = await accounts(s)
-      return json(a, 200, a.past ? 3600 : 60)
+      return json(await accounts(s), 200, 3600)
     }
     if (path === '/search') {
       const q = p('q').trim()
