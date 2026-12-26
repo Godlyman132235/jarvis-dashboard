@@ -16,7 +16,7 @@ const SPAN: Record<Size, string> = { s: 'col-span-1', m: 'col-span-2', l: 'col-s
 const SIZE_NAME: Record<Size, string> = { s: 'Small', m: 'Medium', l: 'Wide' }
 const span = (w: AnyWidget) => {
   const size = SIZES.includes(w.size as Size) ? (w.size as Size) : 'm'
-  return size === 's' && w.kind !== 'figure' && w.kind !== 'note' ? 'col-span-2 lg:col-span-1' : SPAN[size]
+  return size === 's' && w.kind !== 'figure' && w.kind !== 'note' && w.kind !== 'risk' ? 'col-span-2 lg:col-span-1' : SPAN[size]
 }
 
 const undo = (id: string | null) => ({ label: 'Undo', run: () => { if (id) editWidgets((f, who) => undoChange(f, id, who)) } })

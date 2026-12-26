@@ -25,6 +25,8 @@ export const MAP = [
   { file: 'schedule/marks.json',      schema: 'schedule.marks', optional: true },
   { file: 'holdings/lots.json',       schema: 'holdings.lots' },
   { file: 'portfolio/widgets.json',   schema: 'portfolio.widgets', optional: true }, // pinned widgets: made by the first one
+  { file: 'portfolio/limits.json',    schema: 'portfolio.limits', optional: true }, // his own limits, once he sets them
+  { file: 'research/investors.json',  schema: 'research.investors', optional: true }, // written by jobs/investors.ts
   { file: 'watchlist.json',           schema: 'watchlist' },
   { file: 'market/quotes.json',       schema: 'market.quotes' },
   { file: 'market/top20.json',        schema: 'market.top20', optional: true },    // researched every 3 months (Phase 7)

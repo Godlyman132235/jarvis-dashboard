@@ -9,7 +9,7 @@ import { RESEARCH } from './src/finance/research'
 import type { WherePlace } from './src/news/where'
 import wherePlaces from '../jobs/where-places.json'
 import manifestBase from './manifest.json'
-import { appNameOf, editionOf } from './src/editionCore'
+import { appNameOf, editionOf, featuresOf } from './src/editionCore'
 
 /** The home-screen manifest, in dev and in the build. Every phone shows "Dashboard" under the icon (manifest.json), Sahaj's too. */
 function appManifest(): Plugin {
@@ -24,6 +24,20 @@ function appManifest(): Plugin {
     },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: body })
+    },
+  }
+}
+
+/**
+ * The friend's build never contains the view (00-core B1.1): with `view` off in editionCore.ts, the folder
+ * src/finance/view/ is swapped for empty parts, so not even its text is in his files.
+ */
+function ownCopyOnly(on: boolean): Plugin {
+  return {
+    name: 'own-copy-only',
+    enforce: 'pre',
+    load(id) {
+      if (!on && /\/src\/finance\/view\/index\.tsx(\?|$)/.test(id)) return 'export const StockEnd = () => null\nexport const LimitsEditor = () => null\n'
     },
   }
 }
@@ -138,7 +152,7 @@ export default defineConfig(({ mode }) => {
   const edition = editionOf(loadEnv(mode, new URL('.', import.meta.url).pathname, 'VITE_').VITE_EDITION)
   const name = appNameOf(edition)
   return {
-    plugins: [react(), tailwindcss(), appManifest(), devSeed(), liveNews(), devMap(), priceProxy()],
+    plugins: [ownCopyOnly(featuresOf(edition).view), react(), tailwindcss(), appManifest(), devSeed(), liveNews(), devMap(), priceProxy()],
     // index.html uses %VITE_APP_NAME% for the tab title
     // edition.ts reads __APP_EDITION__ (Jarvis or Dashboard)
     define: { 'import.meta.env.VITE_APP_NAME': JSON.stringify(name), __APP_EDITION__: JSON.stringify(edition) },
