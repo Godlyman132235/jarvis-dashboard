@@ -1,7 +1,7 @@
 // The phone chat's server side (api/_lib/chat.js) against a pretend OpenRouter. All data is made up.
 import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { clearChatMemory, freeModels, handleChat, PAID_MOST, paidOffer } from '../api/_lib/chat.js'
+import { clearChatMemory, freeModels, handleChat, PAID_MOST, paidOffer, safeDetail } from '../api/_lib/chat.js'
 import { cleanTool, GENERAL_TOOLS, HIDDEN, hideAmounts, isGeneral } from '../api/_lib/chatPrivacy.js'
 import { COOKIE, makeToken } from '../api/_lib/lock.js'
 import middleware from '../middleware.js'
@@ -146,6 +146,15 @@ test('refuses without the password, the key, from another site, or with a broken
   assert.equal(asked.length, 1)
 })
 
+test('says why the models refused, without a key or an address in it', async () => {
+  const { fetchImpl } = openRouter(() => error(404, `No endpoints found for ${KEY} matching your data policy. See https://openrouter.ai/settings/privacy`))
+  const { events, text } = await post(ask(PRIVATE), { fetchImpl })
+  assert.match(events.at(-1).message, /Reason given: .+: 404 No endpoints found for … matching your data policy\. See$/)
+  assert.ok(!text.includes(KEY) && !events.at(-1).message.includes('http'))
+  assert.equal(safeDetail(500, 'x'.repeat(900)).length, 144)
+  assert.equal(safeDetail(undefined, { odd: true }), '')
+})
+
 test('nothing is ever logged', async (t) => {
   const spies = ['log', 'error', 'warn', 'info', 'debug'].map((k) => t.mock.method(console, k, () => {}))
   const { fetchImpl } = openRouter(() => error(500, KEY))
@@ -159,7 +168,7 @@ test('all free models failing sends no paid request; one tap then sends exactly 
     const { fetchImpl, asked } = openRouter((b) => (b.model.endsWith(':free') || !paidWorks ? error(503, 'busy') : says('Paid words')))
     const paidAsked = () => asked.filter((a) => !a.model.endsWith(':free'))
     const { events } = await post(ask(PRIVATE), { fetchImpl })
-    assert.match(events.at(-1).message, /^Free models are used up/)
+    assert.match(events.at(-1).message, /^No free private model could answer right now\..* Reason given: .*503 busy$/)
     assert.equal(paidAsked().length, 0)
     assert.ok(asked.every((a) => a.provider.max_price.prompt === 0 && a.provider.max_price.completion === 0))
     const { offer } = events.at(-1)
