@@ -9,6 +9,7 @@ import { toast } from '../../ui/Toast'
 import { Box, Head } from '../ui'
 import { historyOf, moveWidget, okWidget, problem, removeWidget, resizeWidget, SIZES, titleOf, undoChange, widgetsOn, type Action, type AnyWidget, type Size } from './core'
 import { Draw } from './draw'
+import { ExportTitle } from './export'
 import { editWidgets } from './store'
 
 // two columns on a phone, four on a computer; a chart, table or long note is never squeezed into half a phone
@@ -121,7 +122,7 @@ export function Widgets({ ticker, onOpen }: { ticker: string | null; onOpen: (t:
               className={`flex min-w-0 flex-col overflow-hidden rounded-[10px] border bg-[#08111a] ${span(w)} ${over && over === w.id && dragged.current !== w.id ? 'border-arc' : 'border-rule'} ${dragged.current === w.id ? 'opacity-60' : ''}`}>
               {arrange && <Controls w={w} index={i} count={list.length} onDrag={drag(w.id)} />}
               <h4 className="m-0 px-3 pt-2.5 text-[13px] leading-snug font-semibold wrap-anywhere text-ink">{titleOf(w)}</h4>
-              {okWidget(w) ? <ErrorBoundary compact label="This widget" key={String(w.updated)}><Draw w={w} onOpen={onOpen} /></ErrorBoundary> : <Broken w={w} />}
+              {okWidget(w) ? <ErrorBoundary compact label="This widget" key={String(w.updated)}><ExportTitle.Provider value={titleOf(w)}><Draw w={w} onOpen={onOpen} /></ExportTitle.Provider></ErrorBoundary> : <Broken w={w} />}
             </section>
           ))}
         </div>

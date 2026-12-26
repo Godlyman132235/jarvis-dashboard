@@ -476,3 +476,33 @@ test('exchange rates can stop at an end date', async () => {
     globalThis.fetch = real
   }
 })
+
+test('results days: only 8-K item 2.02, in New York time, one per quarter', async () => {
+  const { resultsReports } = await import('../api/_lib/proxy.js')
+  const filings = {
+    form: ['8-K', '8-K', '10-Q', '8-K', '8-K/A', '8-K'],
+    items: ['2.02,9.01', '5.02', '', '12.02', '2.02', '2.02'],
+    acceptanceDateTime: ['2026-07-30T20:30:28.000Z', '2026-07-01T12:00:00.000Z', '2026-07-31T10:00:00.000Z', '2026-05-01T10:00:00.000Z', '2026-04-02T10:00:00.000Z', '2026-01-29T12:05:00.000Z'],
+  }
+  assert.deepEqual(resultsReports(filings), [{ date: '2026-07-30', time: '16:30' }, { date: '2026-01-29', time: '07:05' }])
+})
+
+test('/sec/results reads older pages until it has enough, and keeps one report per results', async (t) => {
+  const page = (times) => ({ form: times.map(() => '8-K'), items: times.map(() => '2.02'), acceptanceDateTime: times })
+  const asked = []
+  const real = globalThis.fetch
+  t.after(() => (globalThis.fetch = real))
+  globalThis.fetch = async (url) => {
+    asked.push(String(url).split('/').at(-1))
+    const body = String(url).endsWith('submissions-001.json')
+      ? page(['2025-10-30T20:30:00.000Z'])
+      : { filings: { recent: page(['2026-04-30T20:30:00.000Z', '2026-05-02T20:30:00.000Z', '2026-01-29T21:30:00.000Z']), files: [{ name: 'CIK0000320193-submissions-001.json', filingTo: '2025-12-31' }, { name: '../evil.json', filingTo: '2026' }] } }
+    return new Response(JSON.stringify(body), { status: 200 })
+  }
+  const r = await handle(new Request('http://x/api/sec/results?ticker=AAPL'))
+  const j = await r.json()
+  assert.equal(r.status, 200)
+  assert.deepEqual(j.reports.map((x) => x.date), ['2026-04-30', '2026-01-29', '2025-10-30'])
+  assert.deepEqual(asked, ['CIK0000320193.json', 'CIK0000320193-submissions-001.json'])
+  assert.equal((await handle(new Request('http://x/api/sec/results?ticker=1;2'))).status, 400)
+})

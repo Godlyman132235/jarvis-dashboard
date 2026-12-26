@@ -52,7 +52,8 @@
               "figure",
               "risk",
               "value",
-              "business"
+              "business",
+              "trend"
             ]
           },
           "title": {
@@ -842,6 +843,44 @@
                       }
                     }
                   ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "trend"
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "settings": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "measure",
+                    "symbol"
+                  ],
+                  "properties": {
+                    "measure": {
+                      "enum": [
+                        "averages",
+                        "rsi",
+                        "results"
+                      ]
+                    },
+                    "symbol": {
+                      "$ref": "#/definitions/ticker"
+                    }
+                  }
                 }
               }
             }

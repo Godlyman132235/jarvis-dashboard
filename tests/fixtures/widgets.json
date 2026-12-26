@@ -362,8 +362,11 @@
    "created": "2026-12-26T01:00:00Z",
    "updated": "2026-12-26T01:00:00Z",
    "placed": "2026-12-26T01:00:00Z"
-  }
- ],
+  },
+    {"id": "wtre001", "ticker": null, "kind": "trend", "title": "Trend", "settings": {"measure": "averages", "symbol": "BHP.AX"}, "size": "m", "order": 1, "by": "jarvis", "created": "2026-12-25T01:00:00Z", "updated": "2026-12-25T01:00:00Z", "placed": "2026-12-25T01:00:00Z"},
+    {"id": "wtre002", "ticker": null, "kind": "trend", "title": "Trend", "settings": {"measure": "rsi", "symbol": "AAPL"}, "size": "m", "order": 1, "by": "jarvis", "created": "2026-12-25T01:00:00Z", "updated": "2026-12-25T01:00:00Z", "placed": "2026-12-25T01:00:00Z"},
+    {"id": "wtre003", "ticker": null, "kind": "trend", "title": "Trend", "settings": {"measure": "results", "symbol": "AAPL"}, "size": "m", "order": 1, "by": "jarvis", "created": "2026-12-25T01:00:00Z", "updated": "2026-12-25T01:00:00Z", "placed": "2026-12-25T01:00:00Z"}
+  ],
  "bad": [
   {
    "id": "wbad001",
@@ -1162,6 +1165,10 @@
    "created": "2026-12-26T01:00:00Z",
    "updated": "2026-12-26T01:00:00Z",
    "placed": "2026-12-26T01:00:00Z"
-  }
- ]
+  },
+    {"id": "wbtr001", "ticker": null, "kind": "trend", "title": "Trend", "settings": {"measure": "macd", "symbol": "AAPL"}, "size": "m", "order": 1, "by": "jarvis", "created": "2026-12-25T01:00:00Z", "updated": "2026-12-25T01:00:00Z", "placed": "2026-12-25T01:00:00Z"},
+    {"id": "wbtr002", "ticker": null, "kind": "trend", "title": "Trend", "settings": {"measure": "rsi", "symbol": "PORTFOLIO"}, "size": "m", "order": 1, "by": "jarvis", "created": "2026-12-25T01:00:00Z", "updated": "2026-12-25T01:00:00Z", "placed": "2026-12-25T01:00:00Z"},
+    {"id": "wbtr003", "ticker": null, "kind": "trend", "title": "Trend", "settings": {"measure": "rsi"}, "size": "m", "order": 1, "by": "jarvis", "created": "2026-12-25T01:00:00Z", "updated": "2026-12-25T01:00:00Z", "placed": "2026-12-25T01:00:00Z"},
+    {"id": "wbtr004", "ticker": null, "kind": "trend", "title": "Trend", "settings": {"measure": "rsi", "symbol": "AAPL", "days": 7}, "size": "m", "order": 1, "by": "jarvis", "created": "2026-12-25T01:00:00Z", "updated": "2026-12-25T01:00:00Z", "placed": "2026-12-25T01:00:00Z"}
+  ]
 }

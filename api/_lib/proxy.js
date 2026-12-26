@@ -518,6 +518,46 @@ async function company(ticker) {
   })
 }
 
+// ---------- past results days (SEC 8-K, item 2.02 "results of operations") ----------
+const EASTERN = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+/** The results reports in one list of SEC filings, with the New York day and time the SEC got each one. */
+export function resultsReports(filings) {
+  const out = []
+  ;(filings?.form ?? []).forEach((form, i) => {
+    const at = Date.parse(filings.acceptanceDateTime?.[i])
+    if (form !== '8-K' || !String(filings.items?.[i] ?? '').split(',').includes('2.02') || Number.isNaN(at)) return
+    const p = Object.fromEntries(EASTERN.formatToParts(at).map((x) => [x.type, x.value]))
+    out.push({ date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` })
+  })
+  return out
+}
+/** Newest first; a second report within a few days (a correction, a late exhibit) is the same results. */
+const oncePerResults = (all) => {
+  const out = []
+  for (const r of [...all].sort((a, b) => (`${a.date}${a.time}` < `${b.date}${b.time}` ? -1 : 1)))
+    if (!out.length || Date.parse(r.date) - Date.parse(out.at(-1).date) > 5 * 86400_000) out.push(r)
+  return out.reverse()
+}
+/** Enough for the eight the app shows, plus any too new to have a price after them. */
+const RESULTS_WANTED = 10
+
+async function results(ticker) {
+  return cached(`sec:results:${ticker}`, 6 * 3600, async () => {
+    const id = await cikFor(ticker)
+    if (!id) throw new Upstream('not an SEC filer (non-US companies are not in EDGAR)', 404)
+    const sub = await getJson(`${SEC_DATA}submissions/CIK${id.cik}.json`, { ua: SEC_UA, ttl: 3600 })
+    let found = resultsReports(sub?.filings?.recent)
+    // a bank files so much that its recent list covers only weeks: read a few older pages too
+    const older = [...(sub?.filings?.files ?? [])].filter((f) => /^CIK\d{10}-submissions-\d+\.json$/.test(f?.name)).sort((a, b) => String(b.filingTo).localeCompare(String(a.filingTo)))
+    for (const f of older.slice(0, 3)) {
+      if (oncePerResults(found).length >= RESULTS_WANTED) break
+      found = found.concat(resultsReports(await getJson(`${SEC_DATA}submissions/${f.name}`, { ua: SEC_UA, ttl: 6 * 3600 })))
+    }
+    return { ticker: ticker.toUpperCase(), reports: oncePerResults(found).slice(0, RESULTS_WANTED), asOf: new Date().toISOString(), source: 'SEC EDGAR 8-K results reports' }
+  })
+}
+
 /** The company's last 15 Form 4 filings, 5 at a time. Filings SEC would not hand over are counted, not hidden. */
 async function insiders(ticker) {
   const key = `sec:ins:${ticker}`
@@ -652,6 +692,11 @@ export async function handle(request) {
       const q = p('q').trim()
       if (!SEARCH_TEXT.test(q) || q.length < 3) return json({ error: 'bad company name' }, 400)
       return json(await formD(q), 200, 6 * 3600)
+    }
+    if (path === '/sec/results') {
+      const t = p('ticker')
+      if (!/^[A-Za-z.-]{1,10}$/.test(t)) return json({ error: 'bad ticker' }, 400)
+      return json(await results(t), 200, 3600)
     }
     if (path === '/sec/insiders') {
       const t = p('ticker')
