@@ -1,6 +1,7 @@
 // Sends Morning reads (step J051): one Discord message each morning. The heavy half is done before it runs: the news job on
 // GitHub makes morning/brief.json, and his own Claude saves morning/latest.json. This only reads small files, checks them
-// and posts once a Perth day, in his free time (quiet hours). The quote at the end comes from a list in the code (no web). Needs the secret DISCORD_WEBHOOK_URL_MORNING; without it nothing happens.
+// and posts once a Perth day, in his free time (quiet hours). The quote at the end comes from a list in the code (no web).
+// Needs the secret DISCORD_WEBHOOK_URL_MORNING; without it nothing happens.
 // Notes go to the Worker logs: never an email's sender or topic, the webhook address or a token.
 import quotes from '../../jobs/quotes.json'
 import { isSnoozed, type AlertSettings } from '../../app/src/lib/alerts'

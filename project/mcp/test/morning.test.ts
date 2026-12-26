@@ -307,6 +307,8 @@ describe('quote of the day', () => {
       expect(q.url).not.toMatch(/wikiquote|brainyquote|goodreads|quotefancy|azquotes/i)
       expect(q.checked).toMatch(/^\d{4}-\d{2}-\d{2}$/)
       expect(q.text.length).toBeLessThan(200)
+      // no counts in the label: they go out of date, and only the quote itself is checked at a source
+      expect(q.knownFor).not.toMatch(/\d/)
       // shown exactly as saved: nothing Discord would read as formatting or a ping
       expect(`${q.text}${q.name}${q.knownFor}${q.source}`).not.toMatch(/[*_~`|<>@[\]\n]/)
     }
