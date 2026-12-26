@@ -75,6 +75,12 @@ schedule/pins.json    [{id,name,icon,color,note}]  custom pins; blocks carry pin
 schedule/routine.json [{id,kind:"sleep|school|muaythai|work",weekday,from,startMin,endMin,updated}]  routine changed by dragging: from `from` on, that weekday's block uses these minutes after its own midnight (newest change wins)
 holdings/lots.json    [{id,ticker,exchange,date,units,price,fees,currency,source:"manual|cmc-email"}]
 watchlist.json        [{ticker|null,name,industry,listed:bool,tier:"major|emerging",note}]
+portfolio/widgets.json {v:1,widgets:[{id,ticker|null(null = Portfolio page),kind:"note|research|line|columns|table|figure",title,settings{},size:"s|m|l",order,
+                       by:"app|jarvis",created,updated(title/settings),placed(size/order),removed?,removedAt?}],
+                       history:[{id,widget,at,by,action,part:"content|place|shown",before{},undoes?}]}
+                      Pinned widgets (J06, 26 Dec 2026). Settings only, never a price: the app draws them from live data. Two devices join part by
+                      part (newest updated / placed / removedAt), so a move, a change and a removal all survive. Removing only hides; undo is
+                      itself a history line. Keeps the last 300 changes and 100 removed widgets, 40 on the pages. Jarvis only until J16
 market/quotes.json, market/history/{ticker}.json, market/fx.json
 market/companies/{ticker}.json  {statements,earnings,estimates,ownership,insiders,supplyChain,filings,asOf,sources} (B8)
 news/outlets.json     [{name,url,feed,country,lean:-1.0..1.0|null,rater,raterLabel,checked}]  -1 far left, +1 far right (B8)

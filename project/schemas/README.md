@@ -61,3 +61,8 @@ change all three together.
 dollar values) and `morning.latest` (`morning/latest.json`, his own Claude's morning routine: sender and topic only). The schema
 holds the shape; the stricter text rules (no email text, amounts, codes, links) are in `jobs/morning-rules.mjs`, used by the
 routine's checker and again by the timer before it sends. Change the schema, those rules and `jobs/morning-prompt.md` together.
+
+**Pinned widgets (step J06, written by the app and jarvis-mcp):** `portfolio.widgets` (`portfolio/widgets.json`): settings
+records and their history, one settings shape per kind. The same rules in plain words are in
+`app/src/finance/widgets/core.ts` (`problem`); `tests/fixtures/widgets.json` is tried on both, so change all three together.
+A wrong record is kept and shown as a small error, and never blocks the others.

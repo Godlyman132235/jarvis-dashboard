@@ -78,6 +78,21 @@ describe('widget tools', () => {
     await j.widgets.update({ widget: 'One', text: 'b' })
     expect(live()[0]).toMatchObject({ size: 'l', settings: { text: 'b' } })
   })
+  it('a save that landed but lost its answer is not made twice', async () => {
+    let drop = true
+    const flaky = (async (url: string, init?: RequestInit) => {
+      const res = await gh.fetch(url, init)
+      if (init?.method === 'PUT' && drop) {
+        drop = false
+        throw new TypeError('fetch failed')
+      }
+      return res
+    }) as typeof fetch
+    j = new Jarvis(new DataClient({ token: 'test', fetch: flaky, netPauseMs: 0 }), () => new Date((clock += 60_000)), api)
+    await j.widgets.add({ kind: 'note', title: 'Once', text: 'a' })
+    expect(file().widgets).toHaveLength(1)
+    expect(file().history).toHaveLength(1)
+  })
   it('one damaged record blocks nothing, and is listed with the reason', async () => {
     gh.set(PATH, { v: 1, widgets: [{ id: 'w-broken', ticker: null, kind: 'line', title: 'Broken' } as AnyWidget], history: [] })
     await j.widgets.add({ kind: 'note', title: 'Fine', text: 'a' })

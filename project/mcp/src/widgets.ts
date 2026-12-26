@@ -60,6 +60,7 @@ export class Widgets {
     return this.data.update<WidgetFile>(PATH, EMPTY, (cur) => {
       try {
         const was = this.sound(cur)
+        if (was.history.some((c) => c.id === id)) return was // the first try did land, only its answer was lost
         const next = fn(was, { by: 'jarvis', now: this.now().toISOString(), id })
         if (next === was) throw new DataError('It already looks like that, so nothing was changed.')
         return next

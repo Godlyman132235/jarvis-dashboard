@@ -38,6 +38,7 @@ Inside this repo:
 | A page | `app/src/` + `finance/`, `news/`, `map/`, `schedule/`, `todo/`, `habits/`, `settings/`, `status/` (status board, Glance), `ask/` (Ask Jarvis bar, its quick chat) |
 | Chats page: file shapes and merging, this device's copy, our own text formatter | `app/src/chat/` (`core.ts`, `store.ts` = also sending, `connectBrain` and the quick chat's state, `format.tsx`, `shared.tsx`); panel above the bar `app/src/ask/QuickChat.tsx`; syncing in `lib/sync.ts` (`syncChats`) |
 | Chat answers when the Mac is off | `app/src/chat/phone.ts` (runs the reading tools on the phone) → `api/chat.js`, `api/_lib/chat.js` (OpenRouter: free models, the one paid answer); what may be sent to an AI: `api/_lib/chatPrivacy.js` |
+| Pinned widgets ("My widgets" on the Portfolio and stock pages) | `app/src/finance/widgets/`: `core.ts` (record shapes, checks, history, undo, merging; also used by jarvis-mcp), `figures.ts` + `useFigures.ts` (the live figures), `lastGood.ts` (last value when a fetch fails), `draw.tsx` (the six kinds), `Widgets.tsx` (the section); tools `mcp/src/widgets.ts`; syncing `syncWidgets` in `lib/sync.ts`. New kind: `core.ts`, the schema, `tests/fixtures/widgets.json`, `draw.tsx`, `mcp/src/index.ts` |
 | Shared look and motion | `app/src/ui/` |
 | Data, sync, dates, reminders logic + tests | `app/src/lib/` (`store.ts`, `sync.ts`, `api.ts`) |
 | Jarvis vs friend's "Dashboard" | `app/src/edition.ts`, `editionCore.ts`; `docs/friend-edition.md`, `docs/archive/friend-setup.md` |
