@@ -2,7 +2,7 @@
 // This file knows their shapes; wire.ts carries them and mac.ts holds the conversation.
 // The assistant reads web pages, so what it sends is checked here field by field: anything that isn't
 // exactly one of these messages is refused.
-import { MAX_ANSWER, time, type Source } from './core'
+import { MAX_ANSWER, MAX_MODEL, time, type Source } from './core'
 
 /** Same number in tauri/proxy/chat.mjs (a test checks). */
 export const PROTOCOL = 1
@@ -69,7 +69,7 @@ const inside = (name: string): Check => (x) => shape(x, FIELDS[name])
 
 /** Every field of every message, and what it may hold. The table in docs/chat-protocol.md lists the same (protocol.test.mjs checks). */
 export const FIELDS: Record<string, Record<string, Check>> = {
-  model: { name: str(1, 80) },
+  model: { name: str(1, MAX_MODEL) },
   words: { text: str(1, MAX_ANSWER), 'part?': oneOf('full') },
   source: { name: str(1, 200), 'url?': web, at: time },
   error: { code: match(/^[a-z-]{1,40}$/), text: str(1, 300) },

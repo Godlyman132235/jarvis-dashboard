@@ -69,7 +69,7 @@ Each has `n`: 1, 2, 3… with no gaps, counted per answer, the same when sent ag
 
 - `words` are joined as they are, so send the spaces and new lines. Send small pieces, as they come. The formatting Jarvis
   shows: bold, lists, tables, links, headings, code. Limits: see "Every field and its limit".
-- `model`: Jarvis adds ", on your Mac" to a name ending in `via OpenRouter`. That ending is kept for the phone's online AI and
+- `model`: Jarvis adds ", on your Mac" to a name ending in `via OpenRouter` (and cuts the name so it still fits 80). That ending is kept for the phone's online AI and
   means "written without his amounts", which an answer from the Mac is not.
 - `source`: `url` may be left out, `at` may not. No time means no source: say `[NO DATA: reason]` in the words.
 - `error`: `text` (up to 300 characters) is shown to him, so plain English. Codes, lower case: `version`, `unknown-answer`,

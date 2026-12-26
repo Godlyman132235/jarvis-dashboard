@@ -209,6 +209,32 @@ describe('an answer', () => {
     expect(isOnline(model)).toBe(false) // so phone.ts takes the amounts out before it sends this answer along
   })
 
+  it('the longest names and texts the protocol allows still make a chat that can be read back', async () => {
+    const end = ' via OpenRouter'
+    const name = 'x'.repeat(80 - end.length) + end
+    const url = `https://example.com/${'u'.repeat(1980)}`
+    await open((say) => {
+      say({ type: 'model', name })
+      for (let i = 0; i < 100; i++) say({ type: 'source', name: 's'.repeat(200), url, at })
+      say({ type: 'words', text: 'w'.repeat(100_000) })
+      say({ type: 'words', part: 'full', text: 'f'.repeat(100_000) })
+      say({ type: 'done' })
+    })
+    const a = await app()
+    const { chatOk, isOnline } = await import('./core')
+    await a.checkDoor()
+    a.sendQuestion(null, 'quick', 'Q')
+    await until(() => !a.getChats().answering.length)
+    const { file } = a.getChats().files[a.chat()]
+    expect(file.messages).toHaveLength(2)
+    expect(file.messages[1].model).toHaveLength(80)
+    expect(isOnline(file.messages[1].model)).toBe(false)
+    expect(chatOk(file)).toBe(true)
+    // and it is still there after the app is closed and opened
+    const again = await app()
+    expect(again.getChats().files[file.id].file.messages[1].model).toBe(file.messages[1].model)
+  })
+
   it('two chats at once keep to themselves', async () => {
     const says = {}
     await open((say, a) => (says[a.message.messages[0].text] = say))

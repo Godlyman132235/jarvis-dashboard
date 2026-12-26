@@ -1,6 +1,6 @@
 // The brain on the Mac: the AI Assistant, reached through the app's helper. Asks, gathers the answer line by
 // line, picks up again when the connection drops, and stops it. Messages: docs/chat-protocol.md.
-import { isOnline, projectOf, type ChatFile } from './core'
+import { isOnline, MAX_MODEL, projectOf, type ChatFile } from './core'
 import { addProposal } from './proposals'
 import { readLine } from './protocol'
 import { connectBrain, getChats, NoAnswer, retry, setDoor, type Brain, type Finished } from './store'
@@ -48,6 +48,10 @@ async function sendStop(answer: string) {
   for (let i = 0; i < 3; i++) if (await tell({ type: 'stop', answer })) return
 }
 
+const HERE = ', on your Mac'
+/** A name ending like the online AI's would say his amounts were left out (core.ts isOnline). Always short enough to be saved. */
+const macName = (name: string) => (isOnline(name) ? `${name.slice(0, MAX_MODEL - HERE.length)}${HERE}` : name)
+
 export const macBrain: Brain = async (file, { answer, signal, show }) => {
   const meta = getChats().index.chats.find((c) => c.id === file.id)
   const p = meta && projectOf(getChats().index, meta.project)
@@ -94,7 +98,7 @@ export const macBrain: Brain = async (file, { answer, signal, show }) => {
           last = m.n
           tries = 0
           if (m.type === 'done') return finished()
-          if (m.type === 'model') a.model = isOnline(m.name) ? `${m.name}, on your Mac` : m.name // that ending would say his amounts were left out (core.ts)
+          if (m.type === 'model') a.model = macName(m.name)
           else if (m.type === 'words') a[m.part ?? 'text'] += m.text
           else if (m.type === 'source') a.sources = [...a.sources, { name: m.name, at: m.at, ...(m.url ? { url: m.url } : {}) }]
           else if (!addProposal(answer, m.id, m.change)) throw new NoAnswer(WRONG)

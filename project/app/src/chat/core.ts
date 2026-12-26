@@ -96,6 +96,8 @@ export const MAX_QUESTION = 20_000
 export const MAX_ANSWER = 100_000
 export const MAX_NAME = 60
 export const MAX_TITLE = 120
+/** Characters in a model's name; schemas/chats.chat.schema.json and docs/chat-protocol.md say the same. */
+export const MAX_MODEL = 80
 
 /** The four starter projects. Same ids and an old `updated` on every device, so any real edit wins. */
 export const STARTERS: Project[] = [
@@ -137,7 +139,7 @@ const sourceOk = (s: unknown) => obj(s) && str(s.name, 1, 200) && time(s.at) && 
 const messageOk = (m: unknown) =>
   obj(m) && is(MESSAGE_ID, m.id) && time(m.at) &&
   (m.role === 'user' ? str(m.text, 1, MAX_QUESTION) && str(m.device, 1, 40) && (m.asked === undefined || m.asked === true)
-  : m.role === 'assistant' ? str(m.text, 1, MAX_ANSWER) && (m.full === undefined || str(m.full, 1, MAX_ANSWER)) && str(m.model, 1, 80) && list(m.sources, 100, sourceOk)
+  : m.role === 'assistant' ? str(m.text, 1, MAX_ANSWER) && (m.full === undefined || str(m.full, 1, MAX_ANSWER)) && str(m.model, 1, MAX_MODEL) && list(m.sources, 100, sourceOk)
   : false)
 
 export const indexOk = (x: unknown): x is ChatIndex =>
