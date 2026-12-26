@@ -1,7 +1,8 @@
 // The five reading tools for chats: news, company figures, research, trades, portfolio (J03).
-// Used by jarvis-mcp now and by the phone chat's Vercel function (J05), so it has no Node, no GitHub
-// and no MCP in it: the caller hands in how to read a jarvis-data file and how to ask the price service.
-// The Vercel function can't import TypeScript, so `npm run build` in mcp/ bundles this file into
+// Used by jarvis-mcp and by the phone chat (app/src/chat/phone.ts, J05: it runs on the phone, so the GitHub token
+// stays there), so it has no Node, no GitHub and no MCP in it: the caller hands in how to read a jarvis-data file
+// and how to ask the price service.
+// A Vercel function can't import TypeScript, so `npm run build` in mcp/ also bundles this file into
 // api/_lib/reading.js (committed; test/reading.test.ts fails when it is out of date).
 //
 // Each tool reads what the matching page reads and uses the page's own code. Read-only. Every figure

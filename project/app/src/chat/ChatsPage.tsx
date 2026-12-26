@@ -8,14 +8,14 @@ import {
   type ChatIndex, type ChatMeta,
 } from './core'
 import { MessageView } from './MessageView'
-import { ChatStatus, LoadNote, Middle, MoveSelect, useLoadChat } from './shared'
+import { ChatStatus, LoadNote, Middle, MoveSelect, useLoadChat, useStickToEnd } from './shared'
 import {
-  addProject, ARCHIVED, drafts, getChats, NEW, restoreChat, sendQuestion, setView, updateChat, updateProject, useChats, viewChat,
+  addProject, ARCHIVED, drafts, getChats, NEW, restoreChat, sendQuestion, setView, updateChat, updateProject, useChats, useHasBrain, viewChat,
 } from './store'
 
 // The Chats page: projects, the chats in the chosen one, and the open chat. Three columns on a wide window;
 // on a phone the lists are one screen and the open chat the next.
-// No AI answers here yet (steps J04 and J05 connect one). Until then a question is saved and the page says so.
+// On the website the online AI answers (phone.ts, J05). In the Mac app nothing does until step J04: a question is saved and the page says so.
 // The bar's quick chat (QuickChat.tsx) shows the same chats; shared.tsx has what both use.
 
 const coarse = () => matchMedia('(pointer: coarse)').matches
@@ -207,16 +207,11 @@ function OpenChat({ place, id }: { place: string; id: string | null }) {
   const meta = id ? index.chats.find((c) => c.id === id) : undefined
   const messages = useChats((c) => (id ? c.files[id]?.file.messages : undefined))
   const load = useLoadChat(meta ? meta.id : null)
-  const answering = useChats((c) => !!id && c.answering.includes(id))
-  const scroller = useRef<HTMLDivElement>(null)
-  const count = messages?.length ?? 0
-  useLayoutEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
-  }, [id, count, answering])
+  const scroller = useStickToEnd(id, messages?.length ?? 0)
+  const brain = useHasBrain()
 
   if (!meta && place === ARCHIVED) return <Middle><p className="empty m-0">Pick an archived chat to read it.</p></Middle>
   const archived = !!meta && isArchived(index, meta)
-  const last = messages?.[count - 1]
 
   return (
     <>
@@ -226,14 +221,14 @@ function OpenChat({ place, id }: { place: string; id: string | null }) {
           <Middle>
             <Core size={64} />
             <p className="m-0 mt-5 text-[17px] font-medium text-ink">{place === QUICK ? 'Ask anything' : `New chat in ${placeName(index, place)}`}</p>
-            <p className="empty m-0 mt-1.5 max-w-[44ch]">No AI is connected to this page yet, so nothing will answer. What you write is saved as a chat, ready for when one is.</p>
+            <p className="empty m-0 mt-1.5 max-w-[44ch]">{brain ? 'A free online AI answers here, also when your Mac is off. It gets percentages, prices and names. Dollar amounts and share counts are taken out first, also from what you type.' : 'No AI is connected to this page yet, so nothing will answer. What you write is saved as a chat, ready for when one is.'}</p>
           </Middle>
         ) : messages ? (
           <>
             <ol className="m-0 mx-auto max-w-[680px] space-y-6 px-0 py-5 text-[15px] leading-relaxed">
               {messages.map((m) => <MessageView key={m.id} m={m} />)}
             </ol>
-            {last?.role === 'user' && !archived && <ChatStatus id={meta.id} className="mx-auto mb-5 max-w-[680px]" />}
+            {!archived && <ChatStatus id={meta.id} className="mx-auto mb-5 max-w-[680px]" />}
           </>
         ) : (
           <Middle><LoadNote load={load} /></Middle>

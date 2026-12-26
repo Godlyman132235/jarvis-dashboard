@@ -1,8 +1,7 @@
 // The quick chat: one chat in a small panel above the Ask Jarvis bar. It is an ordinary chat (chat/store.ts),
 // so it is saved as it goes, and closing the panel or opening the Chats page loses nothing.
-import { useLayoutEffect, useRef } from 'react'
 import { MessageView } from '../chat/MessageView'
-import { ChatStatus, LoadNote, MoveSelect, useLoadChat } from '../chat/shared'
+import { ChatStatus, LoadNote, MoveSelect, useLoadChat, useStickToEnd } from '../chat/shared'
 import { updateChat, useChats } from '../chat/store'
 import { Close } from '../ui/icons'
 
@@ -10,13 +9,8 @@ export function QuickChat({ id, onClose, onOpenTab }: { id: string; onClose: () 
   const index = useChats((c) => c.index)
   const meta = index.chats.find((c) => c.id === id)
   const messages = useChats((c) => c.files[id]?.file.messages)
-  const answering = useChats((c) => c.answering.includes(id))
   const load = useLoadChat(meta ? id : null)
-  const scroller = useRef<HTMLDivElement>(null)
-  const count = messages?.length ?? 0
-  useLayoutEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
-  }, [id, count, answering])
+  const scroller = useStickToEnd(id, messages?.length ?? 0)
 
   return (
     <>
@@ -38,7 +32,7 @@ export function QuickChat({ id, onClose, onOpenTab }: { id: string; onClose: () 
             <ol className="m-0 space-y-4 p-0 text-[14.5px] leading-relaxed">
               {messages.map((m) => <MessageView key={m.id} m={m} />)}
             </ol>
-            {messages.at(-1)?.role === 'user' && <ChatStatus id={id} className="mt-3" />}
+            <ChatStatus id={id} className="mt-3" />
           </>
         ) : (
           <LoadNote load={load} />

@@ -15,6 +15,7 @@ import type { Term } from './quiet'
 import { chatOk, chatPath, indexOk, mergeChat, mergeIndex, type ChatFile, type ChatIndex } from '../chat/core'
 import { adoptChat, adoptIndex, getChats, sendable, unsavedChats } from '../chat/store'
 import { FEATURES, IS_JARVIS } from '../edition'
+import { fileOk, mergeFile, type WidgetFile } from '../finance/widgets/core'
 
 const EPOCH = new Date(0).toISOString()
 /** Old files had categories without id/updated: give them stable ones so they merge item by item. */
@@ -282,6 +283,17 @@ async function syncChats(): Promise<void> {
   if (failed) throw failed
 }
 
+// ---------- pinned widgets: one file, joined record by record and part by part (finance/widgets/core.ts) ----------
+
+async function syncWidgets(): Promise<void> {
+  const file = await syncFile<WidgetFile>('portfolio/widgets.json', (r) => {
+    const remote = sound('portfolio/widgets.json', r, fileOk)
+    const mine = getState().widgets // read here, not before: a retry must include what he moved meanwhile
+    return remote || mine.widgets.length ? mergeFile(mine, remote) : null // no widgets yet: don't make the file
+  })
+  if (file) setState((s) => ({ widgets: keep(s.widgets, mergeFile(s.widgets, file)) }), false)
+}
+
 // ---------- the sync loop ----------
 
 /** The old value when the new one has the same content (same JSON), else the new one. */
@@ -372,8 +384,12 @@ export function syncNow(): Promise<void> {
       // a routine change made on another device moves the routine blocks saved here too
       syncRoutineEdits()
       // asks to Jarvis after the main data, so a problem there never holds back everything else
+      // (and a widgets problem never holds back the asks and chats: it is reported after them)
+      let widgetsFailed: unknown = null
+      if (FEATURES.pinned) await syncWidgets().catch((e: unknown) => (widgetsFailed = e))
       if (FEATURES.ask) await syncRequests()
       if (FEATURES.chat) await syncChats()
+      if (widgetsFailed) throw widgetsFailed
       setStatus({ kind: 'synced', at })
     } catch (e) {
       setStatus(navigator.onLine ? { kind: 'error', message: (e as Error).message } : { kind: 'offline' })

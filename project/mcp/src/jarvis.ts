@@ -51,6 +51,7 @@ import { DataClient, DataError } from './github'
 import { validate } from './validate'
 import { Finance, localApi, type Api } from './finance'
 import { MapTools } from './map'
+import { Widgets } from './widgets'
 import type { ReadingSource } from './reading'
 import { writeWidget } from '../../jobs/widget-write'
 import { writeQueue } from '../../jobs/reminders-write'
@@ -143,6 +144,7 @@ export interface Request {
 export class Jarvis {
   readonly finance: Finance
   readonly map: MapTools
+  readonly widgets: Widgets
   /** what the five reading tools read through (reading.ts) */
   readonly reading: ReadingSource
   constructor(
@@ -152,6 +154,7 @@ export class Jarvis {
   ) {
     this.finance = new Finance(data, api, now)
     this.map = new MapTools(data, now)
+    this.widgets = new Widgets(data, this.finance, now)
     this.reading = { read: async (path) => (await data.readJson(path)).data, api, now }
   }
 
@@ -735,8 +738,8 @@ ${uniq.join('\n')}`
   // ---------- snapshot ----------
 
   async snapshot(): Promise<string> {
-    const [todos, habits, log, requests, blocks, portfolio, news, world] = await Promise.all([this.todos(), this.habits(), this.log(), this.requests(), this.blocksAround(this.today(), 2), this.finance.portfolioLines(), this.newsLines(), this.map.snapshotLines()])
-    return buildSnapshot({ todos, habits, log, requests: requests as RequestLite[], blocks, portfolio, news, world }, this.now())
+    const [todos, habits, log, requests, blocks, portfolio, news, world, companies] = await Promise.all([this.todos(), this.habits(), this.log(), this.requests(), this.blocksAround(this.today(), 2), this.finance.portfolioLines(), this.newsLines(), this.map.snapshotLines(), this.finance.companies()])
+    return buildSnapshot({ todos, habits, log, requests: requests as RequestLite[], blocks, portfolio, news, world, companies }, this.now())
   }
 
   /** Top 5 world and top 3 finance stories, with how many outlets and their badges. */

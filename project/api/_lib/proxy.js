@@ -203,6 +203,47 @@ async function dividends(symbol) {
   )
 }
 
+// ---------- daily history for finance maths (Yahoo, adjusted for dividends and splits) ----------
+/**
+ * Five years of daily closes, adjusted for dividends and splits, plus the splits themselves so the maths can check
+ * the adjusting was done. A day with no close stays out. Today's bar is left out until half an hour after the close
+ * (ASX prices are ~20 min late): before that it is a live price.
+ */
+export function normaliseHistory(raw, symbol, now = Date.now()) {
+  const r = raw?.chart?.result?.[0]
+  const closes = r?.indicators?.adjclose?.[0]?.adjclose
+  if (!r?.meta || !Array.isArray(r.timestamp) || !Array.isArray(closes)) throw new Upstream(`no daily price history for ${symbol}`, 404)
+  const m = r.meta
+  const local = new Intl.DateTimeFormat('en-CA', { timeZone: m.exchangeTimezoneName ?? 'UTC' })
+  const day = (t) => local.format(new Date(t * 1000))
+  const session = m.currentTradingPeriod?.regular
+  const live = session && now / 1000 < session.end + 1800 ? session.start : Infinity
+  // a currency's next day starts before Yahoo moves the session on: that newer bar is a live price too
+  const lastDay = session ? day(session.end) : '9999'
+  const days = []
+  r.timestamp.forEach((t, i) => {
+    const c = closes[i]
+    if (typeof c === 'number' && c > 0 && t < live && day(t) <= lastDay) days.push([day(t), round(c, 6)])
+  })
+  return {
+    symbol: m.symbol ?? symbol,
+    name: m.longName ?? m.shortName ?? null,
+    currency: m.currency ?? null,
+    days,
+    splits: Object.values(r.events?.splits ?? {})
+      .filter((s) => typeof s?.date === 'number' && s.numerator > 0 && s.denominator > 0)
+      .map((s) => ({ date: day(s.date), ratio: s.numerator / s.denominator })),
+    source: 'Yahoo Finance daily closes, adjusted for dividends and splits',
+    asOf: new Date(now).toISOString(),
+  }
+}
+
+async function history(symbol) {
+  return cached(`history:${symbol}`, 3600, async () =>
+    normaliseHistory(await getJson(`${YAHOO}${encodeURIComponent(symbol)}?range=5y&interval=1d&events=div%2Csplit&includePrePost=false`), symbol),
+  )
+}
+
 // ---------- private companies: SEC Form D (money raised without a stock-market listing) ----------
 // forms=D already returns D and D/A (amendments); "D,D/A" narrows it to amendments only (checked 10 Dec 2026)
 const VEHICLE = /\b(series|llc|l\.l\.c|fund|spv|vc|capital|partners|lp|l\.p|ventures|investors|holdings|opportunit(y|ies)|a series of)\b/i
@@ -429,6 +470,11 @@ export async function handle(request) {
       const s = p('s')
       if (!SYMBOL.test(s)) return json({ error: 'bad symbol' }, 400)
       return json(await dividends(s), 200, 6 * 3600)
+    }
+    if (path === '/history') {
+      const s = p('s')
+      if (!SYMBOL.test(s)) return json({ error: 'bad symbol' }, 400)
+      return json(await history(s), 200, 3600)
     }
     if (path === '/search') {
       const q = p('q').trim()

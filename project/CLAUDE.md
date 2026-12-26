@@ -37,14 +37,18 @@ Inside this repo:
 | App shell, styles | `app/src/App.tsx`, `index.css`, `main.tsx` |
 | A page | `app/src/` + `finance/`, `news/`, `map/`, `schedule/`, `todo/`, `habits/`, `settings/`, `status/` (status board, Glance), `ask/` (Ask Jarvis bar, its quick chat) |
 | Chats page: file shapes and merging, this device's copy, our own text formatter | `app/src/chat/` (`core.ts`, `store.ts` = also sending, `connectBrain` and the quick chat's state, `format.tsx`, `shared.tsx`); panel above the bar `app/src/ask/QuickChat.tsx`; syncing in `lib/sync.ts` (`syncChats`) |
+| Chat answers when the Mac is off | `app/src/chat/phone.ts` (runs the reading tools on the phone) → `api/chat.js`, `api/_lib/chat.js` (OpenRouter: free models, the one paid answer); what may be sent to an AI: `api/_lib/chatPrivacy.js` |
+| Pinned widgets ("My widgets" on the Portfolio and stock pages) | `app/src/finance/widgets/`: `core.ts` (record shapes, checks, history, undo, merging; also used by jarvis-mcp), `figures.ts` + `useFigures.ts` (the live figures), `lastGood.ts` (last value when a fetch fails), `draw.tsx` (the six kinds), `Widgets.tsx` (the section); tools `mcp/src/widgets.ts`; syncing `syncWidgets` in `lib/sync.ts`. New kind: `core.ts`, the schema, `tests/fixtures/widgets.json`, `draw.tsx`, `mcp/src/index.ts` |
+| Finance maths (Monte Carlo, spreads, currency) | `app/src/finance/maths.ts`: plain functions, also used by jarvis-mcp (`get_what_ifs`); same settings as the assistant's `sahaj-finance-calc.mjs`. Stock-page fan: `WhatIfs.tsx` + `whatIfs.worker.ts` (sums run off the page); prices from `/api/history` in `api/_lib/proxy.js` |
 | Shared look and motion | `app/src/ui/` |
 | Data, sync, dates, reminders logic + tests | `app/src/lib/` (`store.ts`, `sync.ts`, `api.ts`) |
 | Jarvis vs friend's "Dashboard" | `app/src/edition.ts`, `editionCore.ts`; `docs/friend-edition.md`, `docs/archive/friend-setup.md` |
 | Server functions, password lock, hosting | `api/` (`_lib/` = lock + proxy), `middleware.js`, `vercel.json` |
 | Scheduled jobs (prices, news, map, research, insider trades) | `jobs/`, run by `.github/workflows/` |
+| Morning reads (one Discord message a morning) | `jobs/morning-prompt.md` (his Claude's routine: emails, school site), `jobs/morning-rules.mjs` + `check-morning.mjs` (what may be saved), `jobs/morning-write.ts` (his day, news), `app/src/lib/morning.ts` (message, time), `worker-cron/src/morning.ts` (sends it); set-up `docs/morning-reads.md` |
 | Discord reminders timer | `worker-cron/` (has a stray `.git`: run git from the repo root) |
 | jarvis-mcp tools | `mcp/src/` |
-| Chats' reading tools (news, figures, research, trades, portfolio) | `mcp/src/reading.ts`; plain copy for Vercel `api/_lib/reading.js` (after changing it or app code it uses: `npm run bundle:reading --prefix mcp`) |
+| Chats' reading tools (news, figures, research, trades, portfolio) | `mcp/src/reading.ts`; plain copy for Vercel `api/_lib/reading.js`, not used by a function yet (after changing it or app code it uses: `npm run bundle:reading --prefix mcp`) |
 | Mac app / iPhone widget | `tauri/` / `widgets/jarvis.js` |
 | Hooks: delete guard, NOW.md check, GitHub backup | `scripts/` |
 | The two-window loop (builds step cards by itself) | `docs/loop.md`, `scripts/loop/`; cards in `~/Developer/roamies-jarvis/docs/sahaj/plan/steps/` |

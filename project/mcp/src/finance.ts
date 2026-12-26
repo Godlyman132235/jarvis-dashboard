@@ -3,8 +3,10 @@
 // (api/_lib/proxy.js), so Jarvis and the app always agree. Research only, never advice.
 import { handle } from '../../api/_lib/proxy.js'
 import { todayPerth } from '../../app/src/lib/dates'
-import { asOfLabel, compact, currencyOf, exchangeOf, lotResult, money, pct, totals, type Lot, type Quote } from '../../app/src/lib/market'
+import { asOfLabel, compact, currencyOf, exchangeOf, lotResult, money, pct, price, totals, type FxDay, type Lot, type Quote } from '../../app/src/lib/market'
 import { stats, type Company } from '../../app/src/finance/fundamentals'
+import { mainCurrency, RUNS, SEED, whatIfs, type HistoryAnswer, type Way } from '../../app/src/finance/maths'
+import { RESEARCH } from '../../app/src/finance/research'
 import { INDUSTRIES, watchId, type WatchItem } from '../../app/src/lib/watchlist'
 import { newId } from '../../app/src/lib/todo'
 import { DataClient, DataError } from './github'
@@ -86,6 +88,32 @@ export class Finance {
     return [...out, FOOT].join('\n')
   }
 
+  /** The stock page's what-if fan in words: the same sums and settings (app/src/finance/maths.ts), so the figures match. */
+  async getWhatIfs(i: { ticker: string; way?: Way; years?: number; aud?: boolean }): Promise<string> {
+    const t = norm(i.ticker)
+    if (!TICKER.test(t)) throw new DataError(`Not a ticker: ${i.ticker}.`)
+    const { way = 'smooth', years = 1 } = i
+    const h = await this.api<HistoryAnswer>(`/api/history?s=${encodeURIComponent(t)}`)
+    const own = h.currency ? mainCurrency(h.currency).code : null
+    let fx: { rates: FxDay[]; source: string } | null = null
+    if (i.aud && own && own !== 'AUD' && h.days.length) {
+      const from = new Date(Date.parse(h.days[0][0]) - 7 * 86_400_000).toISOString().slice(0, 10)
+      fx = await this.api<{ rates: FxDay[]; source: string }>(`/api/fxseries?base=${own}&to=AUD&from=${from}`)
+    }
+    const r = whatIfs(h, { way, years, fx: fx?.rates })
+    if ('why' in r) return [`${t}: [NO DATA: ${r.why}]`, FOOT].join('\n')
+    const end = r.bands.map((b) => `${price(b.at(-1)!, r.currency)} (${pct((b.at(-1)! / r.start.price - 1) * 100, 0)})`)
+    const past = way === 'smooth' ? 'random daily steps with the growth and swings of its real past' : 'random 21-day stretches of its real past, crashes included'
+    const ccy = own === 'AUD' ? '' : fx ? ' In A$, past currency moves included.' : ` In ${r.currency}, moves against the A$ not included.`
+    return [
+      `${t}: ${RUNS.toLocaleString('en-AU')} what-ifs over ${years} year${years === 1 ? '' : 's'}, a range and NOT a forecast. Start ${price(r.start.price, r.currency)}, close of ${r.start.date}.`,
+      `1 in 20 ended below ${end[0]}, 1 in 4 below ${end[1]}, the middle one ${end[2]}, 1 in 4 above ${end[3]}, 1 in 20 above ${end[4]}. ${Math.round(r.below * 100)} in 100 ended below the start.`,
+      `Assumes ${past}: ${pct(r.growth * 100, 0)} a year, swings ±${Math.round(r.swings * 100)}% a year, ${r.from} to ${r.start.date} (${r.moves} daily moves, ${r.perYear} counted as a year). If that past was unusually good or bad, so is this. Dividends count as put back in; no fees or tax.${ccy}${r.pauses ? ` Trading stopped for over 10 days ${r.pauses} time(s).` : ''} Seed ${SEED}.`,
+      `Source: ${h.source}${fx ? `; ${fx.source}` : ''}, fetched ${asOfLabel(h.asOf, this.now())}.`,
+      FOOT,
+    ].join('\n')
+  }
+
   async watchTicker(i: { ticker?: string; name?: string; industry: string; tier: 'major' | 'emerging'; source: string; note?: string }): Promise<string> {
     const ind = INDUSTRIES.find((x) => x.id === i.industry || x.label.toLowerCase() === i.industry.toLowerCase())
     if (!ind) throw new DataError(`Industry must be one of: ${INDUSTRIES.map((x) => x.id).join(', ')}.`)
@@ -160,7 +188,20 @@ export class Finance {
     return portfolioFrom(t, fx.USD, asOf, false, lotsKey(lots)) ?? undefined
   }
 
-  /** Snapshot lines: value, today's move and since-bought, plus each holding's day move. */
+  /** Every company he holds or watches: the snapshot looks for them in his own words. A holding's name comes from its
+   *  quote, else from the app's starter list; without either its ticker still counts. */
+  async companies(): Promise<{ ticker: string | null; name: string | null }[]> {
+    const [lots, watch] = await Promise.all([this.data.readJson<Lot[]>(LOTS), this.data.readJson<WatchItem[]>(WATCH)])
+    const held = [...new Set((lots.data ?? []).map((l) => l.ticker.toUpperCase()))]
+    const quotes = held.length ? await this.quotes(held).catch(() => null) : null
+    return [
+      ...held.map((ticker) => ({ ticker, name: quotes?.[ticker]?.name ?? RESEARCH.find((r) => r.ticker === ticker)?.name ?? null })),
+      ...(watch.data ?? []).map((w) => ({ ticker: w.ticker, name: w.name })),
+    ]
+  }
+
+  /** Snapshot lines: today's move and since-bought in percent, plus each holding's price and day move. No holding value,
+   *  cost, dollar gain or share count: the snapshot may be read by an AI that is not his own Claude (his choice, 25 Dec 2026). */
   async portfolioLines(): Promise<string[]> {
     const lots = (await this.data.readJson<Lot[]>(LOTS)).data ?? []
     if (!lots.length) return []
@@ -175,7 +216,7 @@ export class Finance {
       for (const l of lots) rows.push(lotResult(l, q[l.ticker.toUpperCase()]?.error ? undefined : q[l.ticker.toUpperCase()], await fxBuy(l), fxNow[l.currency] ?? null))
       const t = totals(rows)
       const out = [
-        `Value ${money(t.valueAud, 'AUD')} · today ${money(t.dayAud, 'AUD', true)} (${pct(t.dayPct)}) · since bought ${money(t.gainAud, 'AUD', true)} (${pct(t.pctAud)}), AUD incl. currency moves`,
+        `Today ${t.dayPct === null ? '[NO DATA: no previous close]' : pct(t.dayPct)} · since bought ${t.pctAud === null ? '[NO DATA: no price or exchange rate]' : pct(t.pctAud)}, in AUD incl. currency moves (dollar amounts are only in the app)`,
         ...tickers.map((tk) => `- ${tk}: ${q[tk]?.error ? `[NO DATA: ${q[tk].error}]` : `${q[tk].price} ${q[tk].currency}, ${pct(q[tk].changePct)} today`}`),
       ]
       if (t.dayMissing.length) out.push(`[NO DATA: day change for ${t.dayMissing.join(', ')} (no previous close); today's figure leaves them out]`)

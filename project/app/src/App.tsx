@@ -8,6 +8,8 @@ import { Habits } from './habits/Habits'
 import { clock12Perth, longDatePerth } from './lib/dates'
 import { useStore } from './lib/store'
 import { startSync, useSyncStatus } from './lib/sync'
+import { apiBase } from './lib/api'
+import { connectBrain } from './chat/store'
 import { startReminderSync } from './lib/remindersync'
 import { LinkThread } from './sections/Placeholders'
 const MapPage = lazy(() => import('./map/MapPage'))
@@ -195,6 +197,12 @@ export default function App() {
     document.documentElement.dataset.glow = glow
   }, [glow])
   useEffect(() => startSync(), [])
+  // Chats: the online AI answers on the website (phone or browser). The Mac app gets the AI Assistant in step J04.
+  useEffect(() => {
+    if (!FEATURES.chat || apiBase()) return
+    connectBrain((file, help) => import('./chat/phone').then((m) => m.phoneBrain(file, help)))
+    return () => connectBrain(null)
+  }, [])
   // Discord reminders and the routine are Sahaj's only (edition.ts)
   useEffect(() => (FEATURES.discord ? startReminderSync() : undefined), [])
   useEffect(() => { if (FEATURES.routine) topUpRoutine(todayPerth()) }, [])

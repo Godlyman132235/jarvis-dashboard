@@ -28,6 +28,7 @@ import type { AlertSettings } from './alerts'
 import type { Term } from './quiet'
 import { DEFAULT_HABIT_TIME } from './reminders'
 import type { WatchItem } from './watchlist'
+import { EMPTY as NO_WIDGETS, type WidgetFile } from '../finance/widgets/core'
 import {
   DEFAULT_SETTINGS,
   firstDue,
@@ -93,6 +94,8 @@ export interface State {
   alertSettings: AlertSettings
   /** schedule/terms.json: school term dates */
   terms: Term[]
+  /** portfolio/widgets.json: pinned widgets and their history (finance/widgets/) */
+  widgets: WidgetFile
 }
 
 const KEY = 'jarvis.v1'
@@ -134,6 +137,7 @@ function initial(): State {
     watch: [],
     alertSettings: { updated: new Date(0).toISOString() },
     terms: [],
+    widgets: NO_WIDGETS,
   }
 }
 
@@ -170,7 +174,7 @@ export function setState(fn: (s: State) => Partial<State>, data = true): void {
 }
 
 /** Caches that may be dropped to make room for your own data (they refill from the network). */
-export const CACHES = ['jarvis.api.v1', 'jarvis.quotes.v1', 'jarvis.news.v1', 'jarvis.summaries.v1', 'jarvis.scores.v1', 'jarvis.house.v1']
+export const CACHES = ['jarvis.api.v1', 'jarvis.quotes.v1', 'jarvis.news.v1', 'jarvis.summaries.v1', 'jarvis.scores.v1', 'jarvis.house.v1', 'jarvis.widgets.v1']
 let warned = false
 function saveState() {
   if (typeof localStorage === 'undefined') return
@@ -199,7 +203,8 @@ export function subscribe(l: () => void): () => void {
 }
 
 export function useStore<T>(select: (s: State) => T): T {
-  return useSyncExternalStore(subscribe, () => select(state))
+  const get = () => select(state)
+  return useSyncExternalStore(subscribe, get, get) // the last one: tests render to plain HTML
 }
 
 const now = () => new Date().toISOString()
@@ -446,10 +451,13 @@ export function deviceName(): string {
   return 'Browser'
 }
 
-export function addRequest(text: string): Req | null {
+/** `id`: a fixed id, so the same ask is filed once however often it is sent (chat/store.ts sendToMac). */
+export function addRequest(text: string, id = newId('r')): Req | null {
   const t = text.trim().slice(0, 2000)
   if (!t) return null
-  const r: Req = { id: newId('r'), text: t, created: now(), device: deviceName(), status: 'pending', doneAt: null, result: null, synced: false }
+  const old = state.requests.find((r) => r.id === id)
+  if (old) return old
+  const r: Req = { id, text: t, created: now(), device: deviceName(), status: 'pending', doneAt: null, result: null, synced: false }
   setState((s) => ({ requests: [...s.requests, r] }))
   return r
 }

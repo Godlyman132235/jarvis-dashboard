@@ -75,6 +75,10 @@ Nothing to do. Merging into `main` publishes a new version within a couple of mi
   rules live there).
   - 200 answers get `Vercel-CDN-Cache-Control` with the answer's own max-age. The middleware
     runs before Vercel's cache, so nothing is served unlocked.
+- `api/chat.js` (J05, `maxDuration` 300 s, streams) is the chat's online AI for when the Mac is off. It needs the
+  variable `OPENROUTER_API_KEY`; without it the chat says so. It checks the lock itself as well and accepts only the
+  page's own requests. Free models only (IDs ending in `:free`, price ceiling 0); it pays only for a request that
+  carries his tap: one request, with a ceiling on price and length. What may be sent: `api/_lib/chatPrivacy.js`.
 - Files in `api/_lib/` start with `_`, so Vercel doesn't turn them into functions.
 - Hobby limits that matter:
   - Function responses: 4.5 MB at most. The House disclosure ZIP passes through
