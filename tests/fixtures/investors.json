@@ -1,0 +1,91 @@
+{
+  "built": "2026-12-25T22:40:00.000Z",
+  "set": "https://www.sec.gov/files/example_form13f.zip",
+  "period": "2026-09-30",
+  "note": null,
+  "read": {
+    "https://news.example/a": "2026-12-25"
+  },
+  "names": {
+    "MSFT": {
+      "holders": [
+        {
+          "cik": "1",
+          "name": "Example Value Partners",
+          "kind": "value",
+          "shares": 12000000,
+          "value": 6100000000,
+          "weight": 11.4,
+          "companies": 38,
+          "change": {
+            "kind": "same",
+            "pct": 0
+          },
+          "filed": "2026-11-13",
+          "url": "https://www.sec.gov/Archives/edgar/data/1/000100000026000001/0001000000-26-000001-index.htm"
+        },
+        {
+          "cik": "2",
+          "name": "Example Growth Management",
+          "kind": "growth",
+          "shares": 8000000,
+          "value": 4000000000,
+          "weight": 9.8,
+          "companies": 52,
+          "change": {
+            "kind": "added",
+            "pct": 12.5
+          },
+          "filed": "2026-11-14",
+          "url": "https://www.sec.gov/Archives/edgar/data/2/000100000026000001/0001000000-26-000001-index.htm"
+        },
+        {
+          "cik": "3",
+          "name": "Example Hedge Fund LP",
+          "kind": "hedge",
+          "shares": 3500000,
+          "value": 1780000000,
+          "weight": 14.1,
+          "companies": 17,
+          "change": {
+            "kind": "new",
+            "pct": null
+          },
+          "filed": "2026-11-14",
+          "url": "https://www.sec.gov/Archives/edgar/data/3/000100000026000001/0001000000-26-000001-index.htm"
+        },
+        {
+          "cik": "4",
+          "name": "Example Sydney Funds Ltd",
+          "kind": "australian",
+          "shares": 400000,
+          "value": 203000000,
+          "weight": 6.2,
+          "companies": 44,
+          "change": {
+            "kind": "cut",
+            "pct": -8.3
+          },
+          "filed": "2026-11-10",
+          "url": "https://www.sec.gov/Archives/edgar/data/4/000100000026000001/0001000000-26-000001-index.htm"
+        }
+      ],
+      "why": null,
+      "quotes": [
+        {
+          "text": "The tech companies are in a race to build capacity for AI in the form of GPU chips and data centres. Whether this arms race produces adequate profits and returns for the amounts expended remains an open question.",
+          "who": "Fundsmith",
+          "role": "fund manager run by Terry Smith (long-term, quality companies)",
+          "source": "Fundsmith Equity Fund annual letter for 2025",
+          "url": "https://www.fundsmith.co.uk/media/4hcfd1pg/2025-fef-annual-letter-web.pdf",
+          "published": "2026-01"
+        }
+      ]
+    },
+    "BHP.AX": {
+      "holders": [],
+      "why": "only US-listed shares are in these reports; Australian fund managers don’t have to publish what they hold on the ASX anywhere free",
+      "quotes": []
+    }
+  }
+}

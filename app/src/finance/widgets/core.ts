@@ -2,7 +2,7 @@
 // only (no storage, network or React), shared by the app and jarvis-mcp, so both follow the same rules.
 //
 // A widget is a short settings record: which kind, which tickers, which figures. It never holds a price; the
-// app draws it from live data. Only the kinds listed here can be drawn, and nothing in a record is ever run.
+// app draws it from live data (the one exception: a figure he types over in a "value" widget, marked as his). Only the kinds listed here can be drawn, and nothing in a record is ever run.
 //
 // A record has three parts, each with its own time stamp, so a move on the phone, a change by the assistant
 // on the Mac and a removal never undo each other when two devices are joined:
@@ -16,7 +16,7 @@
 // The same rules are in schemas/portfolio.widgets.schema.json; tests/fixtures/widgets.json is tried on both.
 import { stampAfter } from '../../chat/core'
 
-export const KINDS = ['note', 'research', 'line', 'columns', 'table', 'figure', 'risk'] as const
+export const KINDS = ['note', 'research', 'line', 'columns', 'table', 'figure', 'risk', 'value'] as const
 export type Kind = (typeof KINDS)[number]
 export const SIZES = ['s', 'm', 'l'] as const
 export type Size = (typeof SIZES)[number]
@@ -28,6 +28,39 @@ export const PORTFOLIO = 'PORTFOLIO'
 /** The "risk" widgets (finance/risk.ts has the sums). `together` compares his holdings, so it is portfolio-only. */
 export const MEASURES = ['volatility', 'drawdown', 'var', 'stress', 'together'] as const
 export type Measure = (typeof MEASURES)[number]
+
+/** The "value" widgets (finance/value.ts has the sums): one share, never the portfolio. */
+export const VALUES = ['cashflow', 'assumes', 'multiples', 'margin'] as const
+export type ValueMeasure = (typeof VALUES)[number]
+const CASH: ValueMeasure[] = ['cashflow', 'assumes', 'margin']
+const RANGE: ValueMeasure[] = ['cashflow', 'margin']
+const MULT: ValueMeasure[] = ['multiples']
+/**
+ * Every figure that goes into a value widget. Left out of the record = the usual one (the assistant's calculator's
+ * setting, or the live figure); in the record = his own. Company amounts are in millions of the currency it reports in.
+ */
+export const VALUE_INPUTS = {
+  discount: { label: 'Discount rate', unit: '%', min: 1, max: 50, in: CASH },
+  terminal: { label: 'Long-run growth', unit: '%', min: -10, max: 10, in: CASH },
+  growth: { label: 'Growth, middle', unit: '%', min: -30, max: 50, in: RANGE },
+  spread: { label: 'Low and high are ±', unit: 'points', min: 0.5, max: 10, in: RANGE },
+  years: { label: 'Years of forecast', unit: 'years', min: 3, max: 10, in: CASH },
+  freeCashFlow: { label: 'Free cash flow', unit: 'reported', min: 0.001, max: 1e8, in: CASH },
+  profit: { label: 'Profit', unit: 'reported', min: -1e8, max: 1e8, in: MULT },
+  ebitda: { label: 'EBITDA', unit: 'reported', min: -1e8, max: 1e8, in: MULT },
+  sales: { label: 'Sales', unit: 'reported', min: 0.001, max: 1e8, in: MULT },
+  equity: { label: 'Net assets', unit: 'reported', min: -1e8, max: 1e8, in: MULT },
+  netDebt: { label: 'Net debt', unit: 'reported', min: -1e8, max: 1e8, in: [...CASH, ...MULT] },
+  shares: { label: 'Shares', unit: 'million', min: 0.001, max: 1e7, in: [...CASH, ...MULT] },
+  price: { label: 'Price', unit: 'price', min: 0.0001, max: 1e7, in: [...CASH, ...MULT] },
+  fx: { label: 'Exchange rate', unit: 'fx', min: 0.000001, max: 1e6, in: [...CASH, ...MULT] },
+} as const satisfies Record<string, { label: string; unit: string; min: number; max: number; in: ValueMeasure[] }>
+export type ValueInput = keyof typeof VALUE_INPUTS
+export const VALUE_INPUT_IDS = Object.keys(VALUE_INPUTS) as ValueInput[]
+/** The assistant's calculator uses these every time (Roamies, sahaj-finance-accounts.mjs, stock-valuation skill). */
+export const USUAL = { discount: 9, terminal: 2.5, spread: 3, years: 5, yearsAssumed: 10 } as const
+export const MAX_RIVALS = 5
+export const inputsFor = (m: ValueMeasure): ValueInput[] => VALUE_INPUT_IDS.filter((k) => (VALUE_INPUTS[k].in as readonly ValueMeasure[]).includes(m))
 
 /** Instead of a list of tickers: whatever he holds at the time. */
 export const HOLDINGS = 'holdings'
@@ -75,6 +108,7 @@ export interface SettingsOf {
   table: { symbols: string[] | typeof HOLDINGS; metrics: Metric[] }
   figure: { symbol: string; metric: Metric }
   risk: { measure: Measure; symbol: string }
+  value: { measure: ValueMeasure; symbol: string; rivals?: string[] } & { [K in ValueInput]?: number }
 }
 export type By = 'app' | 'jarvis'
 
@@ -207,6 +241,29 @@ const SETTINGS: Record<Kind, { keys: string[]; check: (s: Record<string, unknown
       if (!MEASURES.includes(s.measure as Measure)) return `its measure must be one of ${MEASURES.join(', ')}`
       if (!isTicker(s.symbol)) return 'it needs one ticker (symbol), or PORTFOLIO'
       return s.measure === 'together' && s.symbol !== PORTFOLIO ? 'together compares his holdings, so its symbol must be PORTFOLIO' : null
+    },
+  },
+  value: {
+    keys: ['measure', 'symbol', 'rivals', ...VALUE_INPUT_IDS],
+    check: (s) => {
+      const m = s.measure as ValueMeasure
+      if (!VALUES.includes(m)) return `its measure must be one of ${VALUES.join(', ')}`
+      if (!isTicker(s.symbol) || s.symbol === PORTFOLIO) return 'it needs one ticker (symbol): a value is for one share'
+      if (s.rivals !== undefined) {
+        if (m !== 'multiples') return 'only multiples compares with rivals'
+        const bad = badSymbols(s.rivals, MAX_RIVALS, false)
+        if (bad) return `rivals: ${bad}`
+        if ((s.rivals as string[]).includes(s.symbol)) return 'a share can’t be its own rival'
+      }
+      for (const k of VALUE_INPUT_IDS) {
+        const v = s[k]
+        if (v === undefined) continue
+        const i = VALUE_INPUTS[k]
+        if (!inputsFor(m).includes(k)) return `"${k}" isn’t used in ${m} (it uses ${inputsFor(m).join(', ')})`
+        if (typeof v !== 'number' || !Number.isFinite(v) || v < i.min || v > i.max || (k === 'years' && !Number.isInteger(v))) return `${i.label.toLowerCase()} must be a ${k === 'years' ? 'whole ' : ''}number from ${i.min.toLocaleString('en-AU', { maximumFractionDigits: 6 })} to ${i.max.toLocaleString('en-AU')}`
+      }
+      // money growing faster for ever than it is discounted would be worth an endless amount
+      return m !== 'multiples' && ((s.discount as number) ?? USUAL.discount) <= ((s.terminal as number) ?? USUAL.terminal) ? 'the discount rate must be higher than the long-run growth' : null
     },
   },
 }

@@ -17,6 +17,8 @@ export interface BullBearInput {
   price: Fact | null
   /** revenue change vs the same quarter a year ago, % */
   revenueGrowth: Fact | null
+  /** what growth is measured against; left out = "the same quarter a year ago" */
+  growthOver?: string
   /** earnings (EPS or profit) change vs the same quarter a year ago, % */
   earningsGrowth: Fact | null
   /** trailing P/E now and its 5-year median */
@@ -73,13 +75,14 @@ export function bullBear(i: BullBearInput): { bull: Point[]; bear: Point[]; skip
   }
 
   // growth
+  const over = i.growthOver ?? 'the same quarter a year ago'
   if (need('revenue growth', i.revenueGrowth)) {
     const g = i.revenueGrowth!.value
-    add('revenue', g >= 5 ? 'bull' : g <= -5 ? 'bear' : null, `Revenue ${p1(g)} on the same quarter a year ago`, i.revenueGrowth)
+    add('revenue', g >= 5 ? 'bull' : g <= -5 ? 'bear' : null, `Revenue ${p1(g)} on ${over}`, i.revenueGrowth)
   }
   if (need('earnings growth', i.earningsGrowth)) {
     const g = i.earningsGrowth!.value
-    add('earnings', g >= 5 ? 'bull' : g <= -5 ? 'bear' : null, `Earnings ${p1(g)} on the same quarter a year ago`, i.earningsGrowth)
+    add('earnings', g >= 5 ? 'bull' : g <= -5 ? 'bear' : null, `Earnings ${p1(g)} on ${over}`, i.earningsGrowth)
   }
   // valuation against its own history
   if (need('P/E vs its 5-year median', i.pe, i.peMedian5y) && i.pe!.value > 0 && i.peMedian5y!.value > 0) {

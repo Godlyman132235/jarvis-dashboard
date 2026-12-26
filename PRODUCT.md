@@ -20,7 +20,8 @@ daily news summaries. It works when he can see where he stands at a glance and a
 ## Positioning
 It's built for one person's real day: Perth time, his quiet hours, his holdings and watchlist,
 his school and Muay Thai schedule, and his India, Australia and USA news regions. An assistant
-named Jarvis lives inside it. It's research, never advice.
+named Jarvis lives inside it. It's research, not orders: his own copy may end a stock page with a view,
+and friends' copies are research-only.
 
 ## Operating Context
 - The Mac app is open all day beside other work, so motion at rest has to stay calm and cheap.
@@ -42,6 +43,9 @@ named Jarvis lives inside it. It's research, never advice.
   `[NO DATA: reason]`. A failed fetch keeps the last value and marks it "stale".
 - Finance screens say "Research only. Not financial advice." There's no buy, sell or hold
   language anywhere.
+- In Sahaj's own copy a stock page ends with a view (26 Dec 2026): a lean with how sure it is, the
+  main reason and what would change its mind, after both cases and a check of his own limits. Never
+  an order, never a score. Friends' copies are research-only: the view isn't in their build at all.
 - No model-written code runs in the app. Claude's work arrives as data cards.
 - Jarvis never handles passwords. It asks for a one-tap OK before any payment and before any
   message or email is sent to someone.

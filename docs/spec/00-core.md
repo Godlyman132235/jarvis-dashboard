@@ -15,8 +15,14 @@ round 3 answers (22 Nov 2026, B7) folded in. This file plus the current
 - Ask technical questions only with a plain-English explanation and a recommendation.
 
 ## B1. Product rules
-1. Research, never advice (no buy/sell/hold, targets, sizing). "Research only. Not
-   financial advice." on every finance screen.
+1. Research, not orders: no buy/sell/hold, no targets or sizing of our own. "Research only. Not
+   financial advice." on every finance screen. **Changed 26 Dec 2026 (Sahaj, J10):** his own copy
+   ends a stock page with a **view**: a lean ("Leans positive, medium confidence"), the main reason
+   and "what would change its mind". Always last: after both cases, what big investors think, and a
+   check of his own limits. Never Buy/Hold/Avoid, never a score, and with "General information, not
+   personal advice". **Friends' copies stay research-only:** no view, and none of its text in their
+   build (one switch: `view` in `app/src/editionCore.ts`, tested on a real build). A quote is word for
+   word with who, date and link; none found means it says so.
 2. Never invent a number: every figure has source + timestamp; missing →
    `[NO DATA: reason]`; failed fetch → last value + "stale".
 3. Free only; flag anything paid before using it.
@@ -75,14 +81,20 @@ schedule/pins.json    [{id,name,icon,color,note}]  custom pins; blocks carry pin
 schedule/routine.json [{id,kind:"sleep|school|muaythai|work",weekday,from,startMin,endMin,updated}]  routine changed by dragging: from `from` on, that weekday's block uses these minutes after its own midnight (newest change wins)
 holdings/lots.json    [{id,ticker,exchange,date,units,price,fees,currency,source:"manual|cmc-email"}]
 watchlist.json        [{ticker|null,name,industry,listed:bool,tier:"major|emerging",note}]
-portfolio/widgets.json {v:1,widgets:[{id,ticker|null(null = Portfolio page),kind:"note|research|line|columns|table|figure|risk",title,settings{},size:"s|m|l",order,
+portfolio/widgets.json {v:1,widgets:[{id,ticker|null(null = Portfolio page),kind:"note|research|line|columns|table|figure|risk|value",title,settings{},size:"s|m|l",order,
                        by:"app|jarvis",created,updated(title/settings),placed(size/order),removed?,removedAt?}],
                        history:[{id,widget,at,by,action,part:"content|place|shown",before{},unset?[],undoes?}]}
-                      Pinned widgets (J06, 26 Dec 2026). Settings only, never a price: the app draws them from live data. Two devices join part by
+                      Pinned widgets (J06, 26 Dec 2026). Settings only, never a price (except a figure he typed over in a value widget): the app draws them from live data. Two devices join part by
                       part (newest updated / placed / removedAt), so a move, a change and a removal all survive. Removing only hides; undo is
                       itself a history line. before = only the fields that change altered (unset = those that didn't exist), so an older line
                       can be undone without losing later changes; the same field changed twice is undone newest first. Keeps the last 300 changes and 100 removed widgets, 40 on the pages. Jarvis only until J16
                       Risk (J08): kind "risk", settings {measure:"volatility|drawdown|var|stress|together", symbol: ticker or PORTFOLIO (together: PORTFOLIO only)}. Sums: app/src/finance/risk.ts.
+                      Value (J09): kind "value", settings {measure:"cashflow|assumes|multiples|margin", symbol: ticker, rivals?[] (multiples), and any input he
+                      typed over: discount, terminal, growth, spread, years, freeCashFlow, profit, ebitda, sales, equity, netDebt, shares, price, fx}. An input
+                      left out = the usual or live one; company amounts in millions of the currency it reports in. Sums: app/src/finance/value.ts.
+portfolio/limits.json {company|null,us|null,updated}  his own limits in % of everything he holds: the most in one company (any country) and in
+                      all US-listed shares together (funds and crypto not counted as US shares). null = not set; no file until he sets one. Settings →
+                      Holdings. Sums: app/src/finance/limits.ts. Jarvis only (J10, 26 Dec 2026)
 market/quotes.json, market/history/{ticker}.json, market/fx.json
 market/companies/{ticker}.json  {statements,earnings,estimates,ownership,insiders,supplyChain,filings,asOf,sources} (B8)
 news/outlets.json     [{name,url,feed,country,lean:-1.0..1.0|null,rater,raterLabel,checked}]  -1 far left, +1 far right (B8)
@@ -96,6 +108,10 @@ news/text.json       {built,items:{articleUrl:{text}}}  opening + ending of up t
 research/stocks.json  {built,avDate,avCalls,note,names:{TICKER:{overview?{fetched,source,sector,industry,eps,peTrailing,peForward,peg,beta,
                        dividendPerShare,dividendYield,targetPrice,ratings,…},earnings?{reportDate,estimate,…}|null}}}  daily, Alpha Vantage free
                        tier, US names only (Step 6, jobs/research.ts; schema schemas/research.stocks.schema.json)
+research/investors.json {built,set,period,note,read{articleUrl:day},names:{TICKER:{holders[{cik,name,kind:"value|growth|hedge|australian|other",shares,value,
+                       weight,companies,change{kind,pct}|null,filed,url}],why|null,quotes[{text,who,role,source,url,published}]}}}  jobs/investors.ts, by hand
+                       until Sahaj approves its daily timer: who really holds each share (SEC 13F: held on `period`, reported on `filed`) and what investors said, word for word
+                       (news articles + jobs/investor-letters.json). Never shared with the friend (J10, 26 Dec 2026)
 morning/latest.json   {v,day,written,gmail{status,important[{sender,topic,reply,link}],skipped},outlook{same},reconnect{status,items[{kind,className,title}]}}
                       Saved by his own Claude's morning routine (jobs/morning-prompt.md). Sender and topic only, never what an email
                       says, an amount or a code: jobs/morning-rules.mjs refuses the whole file otherwise (J051, 25 Dec 2026)

@@ -179,8 +179,8 @@ const inflight = new Map<string, Promise<void>>()
 const apiListeners = new Set<() => void>()
 const EMPTY: ApiState<never> = { data: null, error: null, loading: false, at: null, stale: false }
 
-/** Which answers survive a reload: rates for past dates and company filings (they change slowly). */
-const keep = (url: string) => /^\/api\/(fx\?.*date=\d|sec\/)/.test(url)
+/** Which answers survive a reload: rates for past dates, company filings and yearly accounts (they change slowly). */
+const keep = (url: string) => /^\/api\/(fx\?.*date=\d|sec\/|accounts\?)/.test(url)
 
 let apiVersion = 0
 function setApi(url: string, s: ApiState<unknown>) {

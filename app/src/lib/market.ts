@@ -31,6 +31,8 @@ export interface Quote {
   high52: number | null
   low52: number | null
   tz: string | null
+  /** Yahoo's kind: EQUITY, ETF, MUTUALFUND, CRYPTOCURRENCY, INDEX, … */
+  type?: string | null
   asOf: string
   fetched: string
   source: string
