@@ -208,9 +208,9 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
       bank,
     })
   }, [quote?.price, quote?.asOf, ov, st, peMed, move1y, benchMove, divChange, toneNow, ins.data, qtrs, bank, yearly])
-  const arrived = (a: { data: unknown; error: string | null }, url: unknown = true) => !url || a.data !== null || a.error !== null
+  const arrived = (a: { data: unknown; error: string | null }, asked = true) => !asked || a.data !== null || a.error !== null
   const settled = (quote !== null || !!error) && (research.file !== null || !!research.error) && [year, benchYear, div].every((a) => arrived(a)) &&
-    [co, ins, fiveYear].every((a) => arrived(a, isUS(symbol))) && arrived(out0, outside[0]) && arrived(out1, outside[1]) && arrived(acc, accountsUrl)
+    [co, ins, fiveYear].every((a) => arrived(a, isUS(symbol))) && arrived(out0, outside.length > 0) && arrived(out1, outside.length > 1) && arrived(acc, !!accountsUrl)
 
   return (
     <div className="flex flex-col gap-3">
