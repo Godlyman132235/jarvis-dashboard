@@ -1,6 +1,6 @@
 // The brain on the Mac: the AI Assistant, reached through the app's helper. Asks, gathers the answer line by
 // line, picks up again when the connection drops, and stops it. Messages: docs/chat-protocol.md.
-import { isOnline, MAX_MODEL, projectOf, type ChatFile } from './core'
+import { isOnline, MAX_MODEL, projectOf, sentText, type ChatFile } from './core'
 import { addProposal } from './proposals'
 import { readLine } from './protocol'
 import { connectBrain, getChats, NoAnswer, retry, setDoor, type Brain, type Finished } from './store'
@@ -24,9 +24,11 @@ function historyOf(file: ChatFile) {
   let size = 0
   for (const m of [...file.messages].reverse()) {
     const full = m.role === 'assistant' ? m.full : undefined
-    size += m.text.length + (full?.length ?? 0)
+    // what was attached to a question goes along in its words (no new field, so the protocol stays as it is)
+    const text = m.role === 'user' ? sentText(m) : m.text
+    size += text.length + (full?.length ?? 0)
     if (out.length && size > HISTORY) break
-    out.unshift({ role: m.role, text: m.text, ...(full ? { full } : {}), at: m.at })
+    out.unshift({ role: m.role, text, ...(full ? { full } : {}), at: m.at })
   }
   return out
 }

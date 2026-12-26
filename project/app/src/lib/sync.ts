@@ -15,6 +15,7 @@ import type { Term } from './quiet'
 import { chatOk, chatPath, indexOk, mergeChat, mergeIndex, type ChatFile, type ChatIndex } from '../chat/core'
 import { adoptChat, adoptIndex, getChats, sendable, unsavedChats } from '../chat/store'
 import { FEATURES, IS_JARVIS } from '../edition'
+import { decisionsOk, mergeDecisions, type Decision } from '../finance/decisions'
 import { limitsOk, mergeLimits, type Limits } from '../finance/limits'
 import { fileOk, mergeFile, type WidgetFile } from '../finance/widgets/core'
 
@@ -311,6 +312,17 @@ async function syncLimits(): Promise<void> {
   if (file) setState((s) => ({ limits: keep(s.limits, mergeLimits(s.limits, file) ?? s.limits) }), false)
 }
 
+// ---------- the decision journal: joined record by record (finance/decisions.ts) ----------
+
+async function syncDecisions(): Promise<void> {
+  const file = await syncFile<Decision[]>('portfolio/decisions.json', (r) => {
+    const remote = sound('portfolio/decisions.json', r, decisionsOk)
+    const mine = getState().decisions
+    return remote || mine.length ? mergeDecisions(mine, remote) : null // none yet: don't make the file
+  })
+  if (file) setState((s) => ({ decisions: keep(s.decisions, mergeDecisions(s.decisions, file)) }), false)
+}
+
 // ---------- the sync loop ----------
 
 /** The old value when the new one has the same content (same JSON), else the new one. */
@@ -404,6 +416,7 @@ export function syncNow(): Promise<void> {
       // (and a widgets problem never holds back the asks and chats: it is reported after them)
       let widgetsFailed: unknown = null
       if (FEATURES.pinned) await syncWidgets().catch((e: unknown) => (widgetsFailed = e))
+      if (FEATURES.pinned) await syncDecisions().catch((e: unknown) => (widgetsFailed ??= e))
       if (FEATURES.view) await syncLimits().catch((e: unknown) => (widgetsFailed ??= e))
       if (FEATURES.ask) await syncRequests()
       if (FEATURES.chat) await syncChats()

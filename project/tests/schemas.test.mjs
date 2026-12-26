@@ -43,6 +43,11 @@ const CASES = {
       oneName({ holders: [{ ...INVESTORS.names.MSFT.holders[0], kind: 'famous' }] }),
     ],
   },
+  'portfolio.decisions': {
+    good: [[{ id: 'd1', ticker: 'NVDA', action: 'buy', day: '2026-12-27', reason: 'Made up', price: { value: 100, currency: 'USD', at: T }, later: '', created: T, updated: T }]][0],
+    bad: [{ id: 'd1', ticker: 'NVDA', action: 'short', day: '2026-12-27', reason: 'Made up', price: null, later: '', created: T, updated: T }],
+    more: [[{ id: 'd1', ticker: 'NVDA', action: 'buy', day: '2026-12-27', reason: '', price: null, later: '', created: T, updated: T }]],
+  },
   'portfolio.limits': {
     good: { company: 15, us: null, updated: T },
     bad: { company: 0, us: 30, updated: T },
