@@ -1,6 +1,7 @@
 // Phase 4 Jarvis tools against a fake GitHub and a fake price service (no live calls).
 import { beforeEach, describe, expect, it } from 'vitest'
 import { lotResult, totals, type Lot, type Quote } from '../../app/src/lib/market'
+import { whatIfs, type HistoryAnswer } from '../../app/src/finance/maths'
 import type { WatchItem } from '../../app/src/lib/watchlist'
 import type { Block } from '../../app/src/lib/schedule'
 import type { Todo } from '../../app/src/lib/todo'
@@ -18,8 +19,16 @@ const quote = (symbol: string, price: number, prevClose: number, currency: strin
   changePct: ((price - prevClose) / prevClose) * 100, asOf: '2026-11-25T21:00:00Z', source: 'Yahoo Finance', delayed: symbol.endsWith('.AX'), suspect: false,
 })
 const QUOTES: Record<string, unknown> = { AAPL: quote('AAPL', 150, 148, 'USD'), 'BHP.AX': quote('BHP.AX', 54, 52, 'AUD') }
+/** Made-up closes up to the day before NOW: 700 weekdays, but only 50 for XNEW; every day of the week for BTC-USD. */
+const history = (symbol: string): HistoryAnswer => ({
+  symbol, name: symbol, currency: 'USD', splits: [], source: 'Yahoo Finance daily closes, adjusted for dividends and splits', asOf: NOW.toISOString(),
+  days: Array.from({ length: 1200 }, (_, i): [string, number] => [new Date(Date.UTC(2026, 10, 25 - i)).toISOString().slice(0, 10), 100 + 5 * Math.sin(i)])
+    .filter(([d]) => symbol === 'BTC-USD' || new Date(d).getUTCDay() % 6).slice(0, symbol === 'XNEW' ? 50 : 700).reverse(),
+})
 const fakeApi: Api = async <T>(path: string) => {
   const u = new URL(`http://x${path}`)
+  if (u.pathname === '/api/history') return history(u.searchParams.get('s')!) as T
+  if (u.pathname === '/api/fxseries') return { rates: history('X').days.map(([date]) => ({ date, rate: 1.5 })), source: 'Frankfurter (ECB reference rates)' } as T
   if (u.pathname === '/api/quotes') {
     const out: Record<string, unknown> = {}
     for (const s of u.searchParams.get('s')!.split(',')) out[s] = QUOTES[s] ?? { error: 'not found' }
@@ -45,6 +54,22 @@ describe('finance tools', () => {
     expect(out).toMatch(/AAPL 150 USD \+1\.35% today \(previous close 148\) · Yahoo Finance, last trade 5:00am AWST/)
     expect(out).toMatch(/ZZZZ: \[NO DATA: not found\]/)
     expect(out).toMatch(/Research only\. Not financial advice\./)
+  })
+
+  it('get_what_ifs: the app’s own figures, what they assume, and never called a forecast', async () => {
+    const out = await j.finance.getWhatIfs({ ticker: 'aapl', way: 'replay', years: 5 })
+    const r = whatIfs(history('AAPL'), { way: 'replay', years: 5 })
+    if ('why' in r) throw new Error(r.why)
+    expect(out).toContain(`the middle one US$${r.bands[2].at(-1)!.toFixed(2)}`)
+    expect(out).toMatch(/NOT a forecast\. Start US\$100\.00, close of 2026-11-25/)
+    expect(out).toMatch(/Assumes random 21-day stretches of its real past, crashes included: .*\(699 daily moves, 252 counted as a year\)/)
+    expect(await j.finance.getWhatIfs({ ticker: 'BTC-USD' })).toContain('(699 daily moves, 365 counted as a year)')
+    expect(out).toMatch(/moves against the A\$ not included/)
+    expect(out).toMatch(/Source: Yahoo Finance daily closes.*\nResearch only\. Not financial advice\.$/)
+    const aud = await j.finance.getWhatIfs({ ticker: 'AAPL', aud: true })
+    expect(aud).toContain('Start A$150.00')
+    expect(aud).toMatch(/past currency moves included[^]*Frankfurter/)
+    expect(await j.finance.getWhatIfs({ ticker: 'XNEW' })).toMatch(/^XNEW: \[NO DATA: only 49 daily moves/)
   })
 
   it('add_lot: saves a valid lot and shows the cost maths', async () => {

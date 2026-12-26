@@ -365,6 +365,23 @@ export function createServer(jarvis: Jarvis): McpServer {
   )
 
   server.registerTool(
+    'get_what_ifs',
+    {
+      title: 'What-if fan',
+      description:
+        "The stock page's what-if fan (Monte Carlo) in words, with the same figures: where 10,000 made-up price paths ended, built from up to 5 years of real daily closes. way: smooth = random steps with the share's own growth and swings; replay = random stretches of its real past, crashes included. Always say it is a range of what-ifs, never a forecast, and what it assumes. Read-only. Research only, not financial advice.",
+      inputSchema: z.object({
+        ticker,
+        way: z.enum(['smooth', 'replay']).default('smooth'),
+        years: z.union([z.literal(1), z.literal(5)]).default(1),
+        aud: z.boolean().default(false).describe('true = in A$, with past currency moves included'),
+      }),
+      annotations: NET,
+    },
+    wrap((a) => jarvis.finance.getWhatIfs(a)),
+  )
+
+  server.registerTool(
     'watch_ticker',
     {
       title: 'Add to the watchlist',
