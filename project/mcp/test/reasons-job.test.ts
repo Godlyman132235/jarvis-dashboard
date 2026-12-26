@@ -1,8 +1,9 @@
 // Possible reasons behind insider and politician trades, with a fake SEC, House Clerk and data repo (no live calls).
 import { describe, expect, it } from 'vitest'
 import type { Store } from '../../jobs/insiders'
-import { committeeReason, filingReasons, parseMembers, pickTrades, runReasons } from '../../jobs/reasons'
+import { committeeReason, filingReasons, houseNoteReasons, parseMembers, pickTrades, runReasons } from '../../jobs/reasons'
 import { companyRows, politicianRows, type CompanyTrade, type PoliticianReport } from '../../app/src/finance/insiders'
+import type { PtrAnswer } from '../../app/src/finance/houseTrades'
 import { REASONS, type ReasonsFile } from '../../app/src/finance/reasons'
 import { validate } from '../src/validate'
 
@@ -35,7 +36,7 @@ const submissions = (filed: Filed[], sic = '3721') => ({
 /** nothing near the trade, and the list reaches far enough back to say so */
 const QUIET: Filed[] = [{ form: '8-K', date: '2026-01-05', items: '8.01' }]
 
-function world(o: { companies?: CompanyTrade[]; reports?: PoliticianReport[]; files?: Record<string, unknown>; subs?: Record<number, ReturnType<typeof submissions>>; xml?: Record<number, string>; fail?: (url: string) => number | null }) {
+function world(o: { companies?: CompanyTrade[]; reports?: PoliticianReport[]; files?: Record<string, unknown>; subs?: Record<number, ReturnType<typeof submissions>>; xml?: Record<number, string>; fail?: (url: string) => number | null; note?: { description?: string; comments?: string; assetType?: string }; pdfDown?: () => boolean }) {
   const files = new Map<string, string>(Object.entries({
     'market/insiders/companies.json': { trades: o.companies ?? [] },
     'market/insiders/politicians.json': { reports: o.reports ?? [] },
@@ -58,8 +59,13 @@ function world(o: { companies?: CompanyTrade[]; reports?: PoliticianReport[]; fi
     const path = /data\/(\d+)\//.exec(url)!
     return new Response(o.xml?.[Number(path[1])] ?? form4())
   }) as typeof fetch
+  const readReport = async (year: number, doc: string): Promise<PtrAnswer> => {
+    if (o.pdfDown?.()) throw new Error('House Clerk answered 503')
+    const lines = o.reports!.find((r) => r.doc === doc)!.trades.map((t) => ({ date: t.date, assetType: o.note?.assetType ?? t.kind, description: o.note?.description ?? null, comments: o.note?.comments ?? null }))
+    return { doc, year, trades: lines as PtrAnswer['trades'], scanned: false, source: 'https://x', fetched: NOW.toISOString() }
+  }
   const run = async (extra = {}) => {
-    await runReasons(store, { now: NOW, fetch: f, env: { SEC_CONTACT: CONTACT }, log: (s) => logs.push(s), secGapMs: 0, ...extra })
+    await runReasons(store, { now: NOW, fetch: f, env: { SEC_CONTACT: CONTACT }, log: (s) => logs.push(s), secGapMs: 0, houseGapMs: 0, readReport, ...extra })
     const file = JSON.parse(files.get(REASONS)!) as ReasonsFile
     expect(validate(REASONS, file)).toBeNull()
     for (const r of Object.values(file.trades).flat()) expect(r).toMatchObject({ url: expect.stringMatching(/^https:\/\//), date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) })
@@ -86,19 +92,20 @@ describe('possible reasons job', () => {
   })
 
   it('results, committee seat and news from before the trade, each dated and linked; nothing from the same day or later', async () => {
+    const recent = report({ filed: '2026-12-18', trades: [{ ...report().trades[0], date: '2026-12-17' }] }) // stories.json holds 48 hours
     const stories = [{ tickers: ['AERO'], articles: [
-      { outlet: 'bbc', headline: 'Aero wins order', url: 'https://example.com/a', time: '2026-11-28T15:00:00Z' },
-    ] }, { tickers: ['AERO'], articles: [{ outlet: 'bbc', headline: 'Later news', url: 'https://example.com/b', time: '2026-12-02T15:00:00Z' }] }]
+      { outlet: 'bbc', headline: 'Aero wins order', url: 'https://example.com/a', time: '2026-12-16T15:00:00Z' },
+    ] }, { tickers: ['AERO'], articles: [{ outlet: 'bbc', headline: 'Later news', url: 'https://example.com/b', time: '2026-12-17T15:00:00Z' }] }]
     const w = world({
-      reports: [report()],
-      subs: { 900: submissions([{ form: '8-K', date: '2026-12-01', items: '5.02' }, { form: '8-K', date: '2026-11-20', items: '2.02,9.01' }, ...QUIET]) },
+      reports: [recent],
+      subs: { 900: submissions([{ form: '8-K', date: '2026-12-17', items: '5.02' }, { form: '8-K', date: '2026-11-20', items: '2.02,9.01' }, ...QUIET]) },
       files: { 'news/stories.json': stories, 'news/outlets.json': [{ id: 'bbc', name: 'BBC' }], 'watchlist.json': [{ ticker: 'AERO' }] },
     })
     const list = (await w.run()).trades['20034567|0']
     expect(list.map((r) => [r.text, r.date])).toEqual([
       ['Recent results: the company announced results shortly before this trade', '2026-11-20'],
-      ['Committee seat: sits on the House Committee on Armed Services, whose work covers this company’s industry (Aircraft)', '2026-12-03'],
-      ['In the news: “Aero wins order” (BBC)', '2026-11-28'],
+      ['Committee seat (as listed on the date shown): sits on the House Committee on Armed Services, whose work covers this company’s industry (Aircraft)', '2026-12-03'],
+      ['In the news: “Aero wins order” (BBC)', '2026-12-16'],
     ])
     expect(list[1].url).toBe('https://clerk.house.gov/members/D000001')
   })
@@ -111,6 +118,46 @@ describe('possible reasons job', () => {
     expect(first.note).toMatch(/500/)
     down = false
     expect(Object.keys((await w.run()).trades)).toEqual([key(1), '20034567|0'])
+  })
+
+  it('labels a planned House sale from the report’s own note, filed after the trade', async () => {
+    const sale = report({ trades: [{ ...report().trades[0], type: 'sell' }] })
+    const file = await world({ reports: [sale], note: { comments: 'Sold under a pre-arranged trading plan.' } }).run()
+    expect(file.trades['20034567|0'][0]).toEqual({
+      text: 'Planned sale: the report’s own note says “Sold under a pre-arranged trading plan.”',
+      url: 'https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/2026/20034567.pdf', date: '2026-12-10',
+    })
+  })
+
+  it('quotes any House note, and names the kind only when the note says it', () => {
+    const at = { url: 'https://x', date: '2026-12-10' }
+    const read = (comments: string | null, assetType = 'ST', description: string | null = null) => houseNoteReasons({ comments, assetType, description }, 'sell', at).map((r) => r.text.split(/[:“]/)[0].trim())
+    expect(read('Shares sold to pay taxes.')).toEqual(['Tax'])
+    expect(read('Trade made by my financial advisor without my input.')).toEqual(['Adviser or managed account'])
+    expect(read('Automatic dividend reinvestment.')).toEqual(['Dividend reinvestment'])
+    expect(read('Sold to buy a house.')).toEqual(['The report’s own note says'])
+    expect(read('This was not part of a trading plan.')).toEqual(['The report’s own note says'])
+    expect(read(null)).toEqual([])
+    expect(read(null, 'OP', '50 call options, strike $120')).toEqual([])
+  })
+
+  it('never says "nothing found" for a House trade whose report or committee seat could not be checked', async () => {
+    let down = true
+    const w = world({ reports: [report()], subs: { 900: submissions(QUIET, '5812') }, pdfDown: () => down }) // restaurants: no seat applies
+    expect((await w.run()).trades).toEqual({})
+    down = false
+    expect((await w.run()).trades).toEqual({ '20034567|0': [] })
+    expect((await world({ reports: [report({ name: 'Hon. Someone Else' })] }).run()).trades).toEqual({})
+  })
+
+  it('adds a company announcement from the two weeks before', async () => {
+    const file = await world({ companies: [company(1)], subs: { 101: submissions([{ form: '8-K', date: '2026-12-10', items: '5.02' }, ...QUIET]) } }).run()
+    expect(file.trades[key(1)].map((r) => [r.text, r.date])).toEqual([['Company news: it announced a change of directors or top managers', '2026-12-10']])
+  })
+
+  it('quotes a purpose written on a Form 4', () => {
+    const [r] = filingReasons(form4({ note: 'Sold for diversification purposes.' }), 'sell', '2026-12-15', { url: 'https://x', date: '2026-12-17' })
+    expect(r.text).toBe('The report’s own note: “Sold for diversification purposes.”')
   })
 
   it('does not say "nothing found" when the SEC list does not reach back far enough', async () => {

@@ -20,6 +20,8 @@ describe('possible reasons under a trade', () => {
     const text = show([row({ key: 'a' }), row({ key: 'b' }), row({ key: 'c' })])
     expect(text.match(/Possible reasons, not known/g)).toHaveLength(2) // nothing under the trade not looked up
     expect(text.match(/no public reason found/g)).toHaveLength(1)
+    expect(text).toContain('no public reason found in the report’s notes or company filings<') // says what was looked in, not news
+    expect(show([row({ key: 'b', group: 'politician' })])).toContain('in the report’s notes, company filings or committee seats')
     expect(text).toContain('Planned sale: under a plan')
     expect(text).toMatch(/href="https:\/\/www\.sec\.gov\/plan"[^>]*>2026-12-17/)
   })

@@ -6,7 +6,7 @@ import { filterRows, GROUPS, groupCounts, groupOne, shortAmount, type Filter, ty
 import { Box, Head, NoData } from './ui'
 import { stockNext } from './data'
 import { useInsiders, useMyTickers, useReasons } from './useInsiders'
-import { LABEL, NONE_FOUND, reasonKey, type Reason, type ReasonsFile } from './reasons'
+import { LABEL, noneFound, reasonKey, type Reason, type ReasonsFile } from './reasons'
 import Congress from './Congress'
 
 type Tab = Group | 'all'
@@ -114,7 +114,7 @@ export function InsiderTable({ rows, onOpen, held = false }: { rows: Row[]; onOp
                 <td colSpan={cols} className="p-0">
                   {/* stays in view while a narrow screen scrolls the table sideways */}
                   <div className="sticky left-0 w-[100cqw] max-w-[760px] px-3 pb-1.5 font-sans text-[11px] normal-nums tracking-normal text-mute">
-                    <span className="text-faint">{LABEL}{why.get(r.key)!.length ? '' : `: ${NONE_FOUND}`}</span>
+                    <span className="text-faint">{LABEL}{why.get(r.key)!.length ? '' : `: ${noneFound(r.group)}`}</span>
                     <ReasonList list={why.get(r.key)!} />
                   </div>
                 </td>
@@ -124,7 +124,7 @@ export function InsiderTable({ rows, onOpen, held = false }: { rows: Row[]; onOp
           ))}
         </tbody>
       </table>
-      {why.size > 0 && <p className="sticky left-0 m-0 w-[100cqw] px-3 py-1.5 font-sans text-[11px] normal-nums tracking-normal text-faint">Reasons are public facts from before the trade (the report’s notes, company filings, committee seats, news), looked up for stocks you hold or watch and the largest other trades. A trade with no reasons line was not looked up.</p>}
+      {why.size > 0 && <p className="sticky left-0 m-0 w-[100cqw] px-3 py-1.5 font-sans text-[11px] normal-nums tracking-normal text-faint">Public facts, not known motives. Notes (a trading plan, tax, the filer’s own words) are from the trade report itself, filed after the trade. Company results (up to 30 days) and announcements (up to 14 days) are from before it. A committee seat is as listed on the date shown, which can be after the trade. News is mostly not checked: a headline shows only if the app still had one from before the trade, and it keeps about two days. Looked up for stocks you hold or watch and the largest other trades; no reasons line means not looked up.</p>}
     </div>
   )
 }
@@ -237,7 +237,7 @@ export function InsiderList({ picked, onOpen }: { picked: string | null; onOpen:
                <summary className="cursor-pointer text-faint hover:text-ink pointer-coarse:py-1">{LABEL} ({why.get(r.key)!.length})</summary>
                <ReasonList list={why.get(r.key)!} />
              </details>
-           ) : <p className="m-0 pl-12 text-[11px] text-faint">{LABEL}: {NONE_FOUND}</p>)}
+           ) : <p className="m-0 pl-12 text-[11px] text-faint">{LABEL}: {noneFound(r.group)}</p>)}
           </li>
         ))}
         {!list.length && <li className="empty list-none py-4">{s.loading && !s.all.length ? 'Loading insider trades…' : picked ? `No insider trades in ${picked} on file.` : 'No insider trades to show yet.'}</li>}

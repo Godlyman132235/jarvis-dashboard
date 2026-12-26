@@ -9,6 +9,10 @@ export const LABEL = 'Possible reasons, not known'
 export const NONE_FOUND = 'no public reason found'
 export const MAX_REASONS = 3
 
+/** Says what was looked in. News is left out on purpose: the feed only holds about two days, so it mostly was not checked. */
+export const noneFound = (group: Row['group']) =>
+  `${NONE_FOUND} in the report’s notes${group === 'politician' ? ', company filings or committee seats' : ' or company filings'}`
+
 export interface Reason {
   text: string
   url: string

@@ -1,15 +1,18 @@
 // Possible reasons behind insider and politician trades → market/insiders/reasons.json. Plain code, no model,
 // free official sources, run by the insiders job (jobs/insiders.ts) after the trade lists are saved:
-//   the report's own notes   a trading plan set up in advance (Rule 10b5-1), shares sold to pay tax (SEC Form 4)
+//   the report's own notes   Form 4: a trading plan (Rule 10b5-1), tax, a stated purpose; House PDF: any note on the line
 //   the company              results and announcements filed before the trade (SEC submissions, 8-K)
 //   the member               a House committee seat whose work covers the company's industry (House Clerk)
-//   the news feed            a headline from before the trade (only stories.json's tagged tickers)
+//   the news feed            a headline from before the trade, if stories.json still has one. It holds about 48 hours, so
+//                            for most trades news is NOT checked: the screen never says it was (noneFound, footer)
 // Not every trade: companies he holds or watches first, then the largest others, a limited number per run.
 // A trade gets an entry only when every source for it answered, so "no public reason found" is never said of
 // a trade that wasn't checked. The log never names a ticker (it would say what he holds).
 import { secUserAgent } from '../api/_lib/form4.js'
+import { handlePtr } from '../api/_lib/ptr.js'
 import SEC_TICKERS from '../api/_lib/sec-tickers.js'
 import { cleanTicker, companyRows, newestFirst, politicianRows, secUrl, type CompanyFile, type PoliticianFile, type Row, type Side } from '../app/src/finance/insiders'
+import { ptrPath, readPtrAnswer, type PtrAnswer, type PtrTrade } from '../app/src/finance/houseTrades'
 import { MAX_REASONS, REASONS, type Reason, type ReasonsFile } from '../app/src/finance/reasons'
 import type { Lot } from '../app/src/lib/market'
 import type { WatchItem } from '../app/src/lib/watchlist'
@@ -27,6 +30,7 @@ const TOP_HOUSE = 40
 /** New SEC requests in one run; the rest wait for the next one. */
 const MAX_COMPANIES = 150
 const MAX_FILINGS = 200
+const MAX_REPORTS = 100
 /** Days before a trade in which a public fact still counts. */
 const RESULTS_DAYS = 30
 const NEWS_DAYS = 14
@@ -39,6 +43,17 @@ export interface ReasonOptions {
   secGapMs?: number
   maxCompanies?: number
   maxFilings?: number
+  houseGapMs?: number
+  /** one House report's trade lines, read from its PDF */
+  readReport?: (year: number, doc: string) => Promise<PtrAnswer>
+}
+
+/** The same reader as the stock page's "Show trades" (a report read earlier in this run is not downloaded again). */
+async function readHouseReport(year: number, doc: string): Promise<PtrAnswer> {
+  const res = await handlePtr(new Request(`http://job${ptrPath(year, doc)}`))
+  const body: unknown = await res.json()
+  if (!res.ok) throw new Error((body as { error?: string }).error ?? `House report reader answered ${res.status}`)
+  return readPtrAnswer(body)
 }
 
 const minusDays = (day: string, n: number) => new Date(Date.parse(day) - n * 86_400_000).toISOString().slice(0, 10)
@@ -65,7 +80,14 @@ export function pickTrades(company: Row[], house: Row[], mine: Mine): Row[] {
 
 const PLAN = /10b5\s*[-‐‑–]\s*1/i
 const NOT_PLAN = /\bnot\b[^.]{0,60}10b5/i
-const TAX = /\b(?:cover|satisfy|pay|fund)\w*\b[^.]{0,80}\btax|\btax\w*[- ]withholding\b/i
+const TAX = /\b(?:cover|satisfy|pay|fund)\w*\b[^.]{0,80}\btax|\btax\w*[- ](?:withholding|loss)/i
+/** a purpose the filer wrote down themselves (Form 4 footnotes are otherwise mostly about prices and ownership) */
+const PURPOSE = /diversif|estate[- ]planning|charitab|personal (?:financial|liquidity)|liquidity (?:purposes|needs)|\bto fund\b/i
+const HOUSE_PLAN = /10b5\s*[-‐‑–]\s*1|\bpre-?(?:arranged|planned|scheduled)\b|\b(?:trading|selling|sales?) plan\b/i
+const NOT_HOUSE_PLAN = /\b(?:not|no)\b[^.]{0,60}(?:10b5|pre-?(?:arranged|planned|scheduled)|(?:trading|selling|sales?) plan)/i
+const ADVISER = /advis[eo]r|\bdiscretionary\b|\bmanaged account\b|\bblind trust\b|\bmoney manager\b/i
+const DIVIDEND = /dividend re-?invest/i
+const quote = (s: string) => `“${s.length > 200 ? `${s.slice(0, 199)}…` : s}”`
 const value = (src: string, name: string) => new RegExp(`<${name}(?:\\s[^>]*)?>\\s*(?:<value>)?\\s*([^<]*?)\\s*<`, 'i').exec(src)?.[1] ?? null
 
 /** What one Form 4 says itself about the lines of this side and day. */
@@ -87,7 +109,25 @@ export function filingReasons(xml: string, side: Side, date: string, at: { url: 
     out.push({ ...at, text: `${word}: the report says it was made under a trading plan set up in advance (Rule 10b5-1)${adopted ? `, adopted ${adopted}` : ''}` })
   } else if (ticked) out.push({ ...at, text: `${word}: the report is ticked as made under a trading plan set up in advance (Rule 10b5-1)` })
   if (side === 'sell' && mine.some((n) => TAX.test(n))) out.push({ ...at, text: 'Tax: the report’s note says shares were sold to pay tax' })
+  const purpose = mine.find((n) => PURPOSE.test(n) && !isPlan(n) && !TAX.test(n))
+  if (purpose) out.push({ ...at, text: `The report’s own note: ${quote(purpose)}` })
   return out
+}
+
+/**
+ * What a House report says about one of its lines. Any note is quoted word for word (so a line with a note is never
+ * "nothing found"); the word in front only says what kind it is. Options: the description is the contract itself,
+ * already on the trade's row, so it only counts when it says one of those kinds.
+ */
+export function houseNoteReasons(t: Pick<PtrTrade, 'description' | 'comments' | 'assetType'>, side: Side, at: { url: string; date: string }): Reason[] {
+  const all = [t.description, t.comments].filter(Boolean).join(' · ')
+  const kind = HOUSE_PLAN.test(all) && !NOT_HOUSE_PLAN.test(all) ? (side === 'buy' ? 'Planned buy' : 'Planned sale')
+    : TAX.test(all) ? 'Tax'
+    : ADVISER.test(all) ? 'Adviser or managed account'
+    : DIVIDEND.test(all) ? 'Dividend reinvestment'
+    : null
+  const note = kind || t.assetType !== 'OP' ? all : t.comments
+  return note ? [{ ...at, text: `${kind ? `${kind}: the` : 'The'} report’s own note says ${quote(note)}` }] : []
 }
 
 // ---------- the company's own filings ----------
@@ -173,14 +213,21 @@ export function parseMembers(xml: string): Members {
   return { date: `${d![3]}-${String(month).padStart(2, '0')}-${d![2].padStart(2, '0')}`, since: `${1789 + (congress - 1) * 2}-01-03`, names, seats }
 }
 
-export function committeeReason(m: Members, who: { district: string; name: string; date: string }, sub: Pick<Submissions, 'sic' | 'sicDescription'>): Reason | null {
+type Who = { district: string; name: string; date: string }
+
+/** The member's seats, when this list can speak for them: a district can change hands, and seats change with each new Congress. */
+export function seatOf(m: Members, who: Who) {
   const seat = m.seats.get(who.district)
+  return seat && who.date >= m.since && ` ${plain(who.name)} `.includes(` ${seat.last} `) ? seat : null
+}
+
+export function committeeReason(m: Members, who: Who, sub: Pick<Submissions, 'sic' | 'sicDescription'>): Reason | null {
+  const seat = seatOf(m, who)
   const sic = Number(sub.sic)
-  // the same district can change hands, and seats change with each new Congress
-  if (!seat || !sic || who.date < m.since || !` ${plain(who.name)} `.includes(` ${seat.last} `)) return null
+  if (!seat || !sic) return null
   const code = seat.committees.find((c) => m.names.has(c) && COVERS[c]?.some(([a, b]) => sic >= a && sic <= b))
   if (!code) return null
-  return { text: `Committee seat: sits on the House ${m.names.get(code)}, whose work covers this company’s industry${sub.sicDescription ? ` (${sub.sicDescription})` : ''}`, url: `https://clerk.house.gov/members/${seat.id}`, date: m.date }
+  return { text: `Committee seat (as listed on the date shown): sits on the House ${m.names.get(code)}, whose work covers this company’s industry${sub.sicDescription ? ` (${sub.sicDescription})` : ''}`, url: `https://clerk.house.gov/members/${seat.id}`, date: m.date }
 }
 
 // ---------- news ----------
@@ -283,7 +330,14 @@ export async function runReasons(store: Store, o: ReasonOptions = {}): Promise<R
 
   const stories = (await store.readJson<Story[]>('news/stories.json')).data ?? []
   const outlets = new Map(((await store.readJson<Outlet[]>('news/outlets.json')).data ?? []).map((x) => [x.id, x.name]))
-  const district = new Map((houseFile?.reports ?? []).map((r) => [r.doc, r.district]))
+  const reports = new Map((houseFile?.reports ?? []).map((r) => [r.doc, r]))
+  let nextReport = 0
+  const report = once(MAX_REPORTS, async (doc) => {
+    const wait = nextReport - Date.now()
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+    nextReport = Date.now() + (o.houseGapMs ?? 200)
+    return (o.readReport ?? readHouseReport)(reports.get(doc)!.year, doc)
+  })
 
   for (const r of todo) {
     try {
@@ -292,10 +346,18 @@ export async function runReasons(store: Store, o: ReasonOptions = {}): Promise<R
       const date = r.date!
       const own: Reason[] = []
       let committee: Reason | null = null
+      let seatChecked = true
       if (r.group === 'politician') {
+        const [doc, line] = r.key.split('|')
         const list = await members('list')
-        if (!list) continue
-        committee = committeeReason(list, { district: district.get(r.key.split('|')[0]) ?? '', name: r.who ?? '', date }, sub)
+        const pdf = list && (await report(doc))
+        if (!list || !pdf) continue
+        const t = pdf.trades[Number(line)]
+        if (!t || t.date !== r.date) throw new Error('a House report no longer matches its saved lines')
+        own.push(...houseNoteReasons(t, r.side, { url: r.url, date: r.filed }))
+        const who = { district: reports.get(doc)!.district, name: r.who ?? '', date }
+        committee = committeeReason(list, who, sub)
+        seatChecked = !!Number(sub.sic) && !!seatOf(list, who)
       } else {
         const acc = r.key.split('|')[0]
         const xml = await filing(`${r.cik}/${acc.replace(/-/g, '')}/${acc}`)
@@ -305,7 +367,7 @@ export async function runReasons(store: Store, o: ReasonOptions = {}): Promise<R
       const c = companyReasons(sub, r.cik!, date)
       const news = r.ticker ? newsReason(stories, outlets, r.ticker, date) : null
       const list = [...own, c.results, c.event, committee, news].filter((x): x is Reason => !!x).slice(0, MAX_REASONS)
-      if (!list.length && !c.whole) continue
+      if (!list.length && (!c.whole || !seatChecked)) continue
       trades[r.key] = list
       found++
     } catch (e) {
