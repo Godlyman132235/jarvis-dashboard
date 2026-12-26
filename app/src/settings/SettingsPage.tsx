@@ -336,7 +336,7 @@ function Data() {
           className="btn"
           onClick={() => {
             const s = getState()
-            const blob = new Blob([JSON.stringify({ todos: s.todos, settings: s.settings, habits: s.habits, log: s.log, blocks: s.blocks, schedCats: s.schedCats, pins: s.pins, marks: s.marks, template: s.template, lots: s.lots, watch: s.watch, requests: s.requests, ...chatsBackup() }, null, 2)], { type: 'application/json' })
+            const blob = new Blob([JSON.stringify({ todos: s.todos, settings: s.settings, habits: s.habits, log: s.log, blocks: s.blocks, schedCats: s.schedCats, pins: s.pins, marks: s.marks, template: s.template, lots: s.lots, watch: s.watch, widgets: s.widgets, requests: s.requests, ...chatsBackup() }, null, 2)], { type: 'application/json' })
             const a = document.createElement('a')
             a.href = URL.createObjectURL(blob)
             a.download = `${APP_NAME.toLowerCase()}-backup-${todayPerth()}.json`
@@ -350,7 +350,7 @@ function Data() {
           className="btn btn-quiet ml-2"
           onClick={async () => {
             const s = getState()
-            const text = JSON.stringify({ todos: s.todos, settings: s.settings, habits: s.habits, log: s.log, blocks: s.blocks, schedCats: s.schedCats, pins: s.pins, marks: s.marks, template: s.template, lots: s.lots, watch: s.watch, requests: s.requests, ...chatsBackup() }, null, 2)
+            const text = JSON.stringify({ todos: s.todos, settings: s.settings, habits: s.habits, log: s.log, blocks: s.blocks, schedCats: s.schedCats, pins: s.pins, marks: s.marks, template: s.template, lots: s.lots, watch: s.watch, widgets: s.widgets, requests: s.requests, ...chatsBackup() }, null, 2)
             try {
               await navigator.clipboard.writeText(text)
               toast('Backup copied. Paste it into a note or a text file to keep it.')

@@ -31,6 +31,9 @@ image: gallery/2026-11-20-msft.png   # only for kind: image
 Body in Markdown. Ends with "What would change this view" and "Not financial advice."
 ```
 
+> A card is a finished piece of work with its own saved numbers. To keep a live chart, table or figure on the Portfolio
+> or a stock's page, the assistant pins a **widget** instead (`add_widget`; `portfolio/widgets.json` in 00-core B3).
+
 ## Rules
 - `kind`, `panel`, `author` must be one of the listed values; `title` and a body are required.
 - `analysis`, `chart`, `brief` need at least one source with `name`, `url` (http/https) and `accessed` (YYYY-MM-DD).

@@ -9,6 +9,9 @@ import { buildAjv, schemaIds, validateDataDir, MAP, DATA_DIR } from './validate.
 const T = '2026-11-23T01:00:00Z'
 // shared with the app's own checks (app/src/chat/core.test.ts)
 const CHATS = JSON.parse(readFileSync(new URL('./fixtures/chats.json', import.meta.url), 'utf8'))
+const WIDGETS = JSON.parse(readFileSync(new URL('./fixtures/widgets.json', import.meta.url), 'utf8')) // shared with app/src/finance/widgets/core.test.ts
+const widgetFile = (widgets, history = []) => ({ v: 1, widgets, history })
+const WC = { id: 'c1', widget: 'wnote01', at: T, by: 'app', action: 'remove', part: 'shown', before: { removed: false } }
 const chatCase = (id) => ({ good: CHATS[id].good[0], bad: CHATS[id].bad[0], more: CHATS[id].bad.slice(1) })
 // a minimal valid to-do; reminder cases spread it and change only `remind`
 const R = { id: 'r0', title: 'Laundry', priority: 4, categories: [], due: '2026-11-30', done: false, created: T, updated: T }
@@ -135,6 +138,11 @@ const CASES = {
   'holdings.lots': {
     good: [{ id: 'l1', ticker: 'VAS', exchange: 'ASX', date: '2026-10-01', units: 10, price: 98.5, fees: 5, currency: 'AUD', source: 'manual' }],
     bad:  [{ id: 'l1', ticker: 'VAS', exchange: 'ASX', date: '2026-10-01', units: 10, price: 98.5, fees: 5, currency: 'AUD', source: 'typed-it-in' }],
+  },
+  'portfolio.widgets': {
+    good: widgetFile(WIDGETS.good, [WC, { ...WC, id: 'c2', action: 'undo', before: { removed: true }, undoes: 'c1' }, { ...WC, id: 'c3', action: 'change', part: 'content', before: { settings: { range: '1Y' } }, unset: ['settings.show'] }]),
+    bad: widgetFile([], [{ ...WC, action: 'run' }]),
+    more: [widgetFile([], [{ ...WC, before: { script: 'x' } }]), widgetFile([], [{ ...WC, unset: ['id'] }]), ...WIDGETS.bad.map((w) => widgetFile([w])), { v: 2, widgets: [] }, []],
   },
   'watchlist': {
     good: [{ id: 'w-openai', ticker: null, name: 'OpenAI', industry: 'ai-tech', listed: false, tier: 'emerging', note: null, source: 'Company press release', ipo: 'No IPO filed (news-only row)' }],

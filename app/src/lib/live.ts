@@ -66,9 +66,14 @@ export async function refreshQuotes(symbols = [...wanted.keys()]): Promise<void>
   const me = ++callSeq
   const got: typeof quotes = {}
   try {
-    const res = await fetch(apiUrl(`/api/quotes?s=${symbols.map(encodeURIComponent).join(',')}`), { cache: 'no-store' })
-    if (!res.ok) throw new Error(`price service ${res.status}`)
-    const body = (await res.json()) as Record<string, Quote & { error?: string }>
+    // the price service answers 40 symbols at a time (api/_lib/proxy.js); pinned widgets can take a page past that
+    const parts = Array.from({ length: Math.ceil(symbols.length / 40) }, (_, i) => symbols.slice(i * 40, i * 40 + 40))
+    const bodies = await Promise.all(parts.map(async (part) => {
+      const res = await fetch(apiUrl(`/api/quotes?s=${part.map(encodeURIComponent).join(',')}`), { cache: 'no-store' })
+      if (!res.ok) throw new Error(`price service ${res.status}`)
+      return (await res.json()) as Record<string, Quote & { error?: string }>
+    }))
+    const body: Record<string, Quote & { error?: string }> = Object.assign({}, ...bodies)
     for (const s of symbols) {
       const r = body[s]
       if (r && !r.error && !r.suspect) got[s] = { quote: { ...r, stale: false }, error: null }

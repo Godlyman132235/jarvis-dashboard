@@ -23,6 +23,7 @@ import { ShowAllButton, useShowAll } from './ShowAll'
 import { filterRows, stockRows, type Group, type LiveRow } from './insiders'
 import { GroupTabs, InsiderGaps, InsiderTable } from './InsiderTrades'
 import { useInsiders } from './useInsiders'
+import { Widgets } from './widgets/Widgets'
 
 const isUS = (s: string) => !/\.[A-Z]{1,3}$/.test(s) && !s.startsWith('^') && !s.includes('=')
 const usd = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `US$${compact(v)}`)
@@ -240,6 +241,8 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
           </div>
         </Box>
       </div>
+
+      <Widgets ticker={symbol} onOpen={onOpen} />
 
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <ResearchNumbers symbol={symbol} r={rn} why={avWhy} div={div} price={quote?.price ?? null} currency={quote?.currency ?? null} />

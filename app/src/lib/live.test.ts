@@ -21,6 +21,19 @@ describe('quotes when the price service fails', () => {
     expect(q.error).toMatch(/fetch/)
   })
 
+  it('asks for more than 40 symbols in parts, so none is left without an answer', async () => {
+    const asked: string[][] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const list = new URL(url, 'http://x').searchParams.get('s')!.split(',')
+      asked.push(list)
+      return new Response(JSON.stringify(Object.fromEntries(list.map((s) => [s, good]))), { status: 200 })
+    }))
+    const many = Array.from({ length: 90 }, (_, i) => `T${i}`)
+    await refreshQuotes(many)
+    expect(asked.map((a) => a.length)).toEqual([40, 40, 10])
+    expect(many.every((s) => peekQuote(s)?.quote)).toBe(true)
+  })
+
   it('a quote that moved over 60% is held back, not shown', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ZZZ: { ...good, symbol: 'ZZZ', suspect: true } }), { status: 200 })))
     await refreshQuotes(['ZZZ'])

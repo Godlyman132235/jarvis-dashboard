@@ -81,6 +81,7 @@ export function Chart({
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(false)
+  const zoomed = useRef(false) // the same, for the size handler
   const chart = useRef<IChartApi | null>(null)
   const series = useRef(new Map<string, ISeriesApi<'Line'>[]>()) // per line: one series per unbroken run (a line without gaps is one run)
   const vol = useRef<ISeriesApi<'Histogram'> | null>(null)
@@ -135,10 +136,17 @@ export function Chart({
       }
     }
     c.subscribeCrosshairMove(move)
+    // a chart that gets its data while its box is still opening (saved prices, a page sliding in) fitted it to a sliver
+    // and then showed only the last part: fit again whenever the size changes, unless he has zoomed in himself
+    const resized = () => {
+      if (!zoomed.current) c.timeScale().fitContent()
+    }
+    c.timeScale().subscribeSizeChange(resized)
     const s = series.current
     const m = marks.current
     return () => {
       c.unsubscribeCrosshairMove(move)
+      c.timeScale().unsubscribeSizeChange(resized)
       c.remove()
       guides.current.clear()
       labels.current.clear()
@@ -152,6 +160,7 @@ export function Chart({
   const toggleZoom = () => {
     const on = !zoom
     setZoom(on)
+    zoomed.current = on
     chart.current?.applyOptions({ handleScroll: on, handleScale: on })
     if (!on) chart.current?.timeScale().fitContent()
   }

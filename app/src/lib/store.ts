@@ -28,6 +28,7 @@ import type { AlertSettings } from './alerts'
 import type { Term } from './quiet'
 import { DEFAULT_HABIT_TIME } from './reminders'
 import type { WatchItem } from './watchlist'
+import { EMPTY as NO_WIDGETS, type WidgetFile } from '../finance/widgets/core'
 import {
   DEFAULT_SETTINGS,
   firstDue,
@@ -93,6 +94,8 @@ export interface State {
   alertSettings: AlertSettings
   /** schedule/terms.json: school term dates */
   terms: Term[]
+  /** portfolio/widgets.json: pinned widgets and their history (finance/widgets/) */
+  widgets: WidgetFile
 }
 
 const KEY = 'jarvis.v1'
@@ -134,6 +137,7 @@ function initial(): State {
     watch: [],
     alertSettings: { updated: new Date(0).toISOString() },
     terms: [],
+    widgets: NO_WIDGETS,
   }
 }
 
@@ -170,7 +174,7 @@ export function setState(fn: (s: State) => Partial<State>, data = true): void {
 }
 
 /** Caches that may be dropped to make room for your own data (they refill from the network). */
-export const CACHES = ['jarvis.api.v1', 'jarvis.quotes.v1', 'jarvis.news.v1', 'jarvis.summaries.v1', 'jarvis.scores.v1', 'jarvis.house.v1']
+export const CACHES = ['jarvis.api.v1', 'jarvis.quotes.v1', 'jarvis.news.v1', 'jarvis.summaries.v1', 'jarvis.scores.v1', 'jarvis.house.v1', 'jarvis.widgets.v1']
 let warned = false
 function saveState() {
   if (typeof localStorage === 'undefined') return

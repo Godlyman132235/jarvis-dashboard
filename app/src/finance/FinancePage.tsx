@@ -14,6 +14,7 @@ import { TickerTape } from './TickerTape'
 import { Box, DelayedPill, ExtLine, ExtPill, Footer, Head, LivePrice, Move, StalePill } from './ui'
 import { Watchlist } from './Watchlist'
 import { usePopupOpen } from '../ui/popup'
+import { Widgets } from './widgets/Widgets'
 const StockPage = lazy(() => import('./StockPage'))
 const PrivatePage = lazy(() => import('./PrivatePage'))
 const InsiderTrades = lazy(() => import('./InsiderTrades'))
@@ -321,6 +322,7 @@ export default function FinancePage({ onSettings }: { onSettings: () => void }) 
             </Box>
             <Holdings onOpen={setStock} onEdit={editHoldings} />
           </div>
+          <Widgets ticker={null} onOpen={setStock} />
           <Watchlist onOpen={setStock} />
           <Suspense fallback={null}>
             <InsiderTrades onOpen={setStock} />
