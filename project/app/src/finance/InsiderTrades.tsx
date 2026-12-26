@@ -1,11 +1,12 @@
 // Who bought and sold: politicians and company insiders in one list, sorted into groups. Used in three
 // places with the same rows (insiders.ts): the Portfolio page, the home card (compact) and each stock page.
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useId, useMemo, useState, type ReactNode } from 'react'
 import { asOfLabel, compact, full, num } from '../lib/market'
 import { filterRows, GROUPS, groupCounts, groupOne, shortAmount, type Filter, type Group, type Row } from './insiders'
 import { Box, Head, NoData } from './ui'
 import { stockNext } from './data'
-import { useInsiders, useMyTickers } from './useInsiders'
+import { useInsiders, useMyTickers, useReasons } from './useInsiders'
+import { LABEL, NONE_FOUND, reasonKey, type Reason, type ReasonsFile } from './reasons'
 import Congress from './Congress'
 
 type Tab = Group | 'all'
@@ -41,11 +42,36 @@ function Size({ r, short = false }: { r: Row; short?: boolean }) {
   return short ? <span className="text-faint">{r.shares !== null ? `${compact(r.shares)} shares` : '—'}</span> : <span className="text-faint" title="The report gives no price for this line">—</span>
 }
 
+/** What was found for a trade: public facts, each with its date and link. No entry = not looked up, so nothing is said. */
+function ReasonList({ list }: { list: Reason[] }) {
+  return (
+    <ul className="m-0 space-y-0.5 p-0">
+      {list.map((x) => (
+        <li key={x.url + x.text} className="list-none break-words">
+          {x.text} <a className="num whitespace-nowrap text-arc-hot hover:underline" href={x.url} target="_blank" rel="noreferrer" title="Open the public source">{x.date} ↗</a>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** The rows that carry a reasons line: one per trade, under its last line (a stock page lists a report line by line). */
+function reasonLines(rows: Row[], file: ReasonsFile | null): Map<string, Reason[]> {
+  const last = new Map<string, string>()
+  for (const r of rows) {
+    const k = reasonKey(r)
+    if (k && file?.trades[k]) last.set(k, r.key)
+  }
+  return new Map([...last].map(([k, row]) => [row, file!.trades[k]]))
+}
+
 /** One table for every place. `onOpen` makes tickers tappable; a stock's own page leaves the ticker out. */
 export function InsiderTable({ rows, onOpen, held = false }: { rows: Row[]; onOpen?: (ticker: string) => void; held?: boolean }) {
   const th = 'px-2 py-1.5 font-medium'
+  const why = reasonLines(rows, useReasons())
+  const cols = 6 + (onOpen ? 1 : 0) + (held ? 1 : 0)
   return (
-    <div className="scroll-quiet overflow-x-auto">
+    <div className="scroll-quiet overflow-x-auto [container-type:inline-size]">
       <table className={`num w-full border-collapse text-[12px] ${onOpen ? 'min-w-[720px]' : 'min-w-[620px]'}`}>
         <thead className="bg-[#08111a]">
           <tr className="border-b border-rule text-[10.5px] text-faint">
@@ -61,7 +87,8 @@ export function InsiderTable({ rows, onOpen, held = false }: { rows: Row[]; onOp
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.key} className="border-b border-rule/50 align-top hover:bg-white/[0.03]">
+            <Fragment key={r.key}>
+            <tr className={`align-top hover:bg-white/[0.03] ${why.has(r.key) ? '' : 'border-b border-rule/50'}`}>
               <td className="py-1 pl-3 text-left whitespace-nowrap"><a href={r.url} target="_blank" rel="noreferrer" className="text-mute underline-offset-2 hover:text-arc-hot hover:underline" title="Open the official report">{r.filed}</a></td>
               {onOpen && (
                 <td className="max-w-[200px] px-2 text-left">
@@ -82,9 +109,22 @@ export function InsiderTable({ rows, onOpen, held = false }: { rows: Row[]; onOp
               <td className="px-2 text-right whitespace-nowrap text-mute">{r.group === 'politician' ? <span className="text-faint" title="Politicians report only a dollar range">range only</span> : `${r.shares !== null ? full(Math.round(r.shares)) : '—'}${r.price !== null && r.price > 0 ? ` × ${num(r.price)}` : ''}`}</td>
               {held && <td className="pr-3 pl-2 text-right text-mute">{r.after !== null ? compact(r.after) : '—'}</td>}
             </tr>
+            {why.has(r.key) && (
+              <tr className="border-b border-rule/50">
+                <td colSpan={cols} className="p-0">
+                  {/* stays in view while a narrow screen scrolls the table sideways */}
+                  <div className="sticky left-0 w-[100cqw] max-w-[760px] px-3 pb-1.5 font-sans text-[11px] normal-nums tracking-normal text-mute">
+                    <span className="text-faint">{LABEL}{why.get(r.key)!.length ? '' : `: ${NONE_FOUND}`}</span>
+                    <ReasonList list={why.get(r.key)!} />
+                  </div>
+                </td>
+              </tr>
+            )}
+            </Fragment>
           ))}
         </tbody>
       </table>
+      {why.size > 0 && <p className="sticky left-0 m-0 w-[100cqw] px-3 py-1.5 font-sans text-[11px] normal-nums tracking-normal text-faint">Reasons are public facts from before the trade (the report’s notes, company filings, committee seats, news), looked up for stocks you hold or watch and the largest other trades. A trade with no reasons line was not looked up.</p>}
     </div>
   )
 }
@@ -98,6 +138,8 @@ export function InsiderGaps({ s, group = 'all' }: { s: ReturnType<typeof useInsi
     if (c.file?.note) out.push(`company insiders: ${c.file.note}`)
     if (c.file?.unread) out.push(`${full(c.file.unread)} company reports could not be read in the last run`)
   }
+  if (s.reasonsError) out.push(`possible reasons: ${s.reasonsError}`)
+  else if (s.reasons?.note) out.push(`possible reasons: ${s.reasons.note}`)
   if (group === 'all' || group === 'politician') {
     if (p.error) out.push(`politicians: ${p.error}`)
     if (p.file?.note) out.push(`politicians: ${p.file.note}`)
@@ -174,12 +216,14 @@ export function InsiderList({ picked, onOpen }: { picked: string | null; onOpen:
   const id = useId()
   const base = useMemo(() => (picked ? filterRows(s.all, { group: 'all', side: 'all', q: '', only: new Set([picked.replace(/\./g, '-')]) }) : s.all), [s.all, picked])
   const list = useMemo(() => filterRows(base, { group, side: 'all', q: '', only: null }).slice(0, 30), [base, group])
+  const why = reasonLines(list, useReasons())
   return (
     <>
       <div className="pb-1"><GroupTabs rows={base} value={group} onChange={setGroup} /></div>
       <ul aria-labelledby={id} className="scroll-quiet m-0 min-h-0 flex-1 divide-y divide-rule/70 overflow-y-auto p-0">
         {list.map((r) => (
-          <li key={r.key} className="flex list-none items-baseline gap-2 py-1.5 text-[12.5px]">
+          <li key={r.key} className="list-none py-1.5">
+           <div className="flex items-baseline gap-2 text-[12.5px]">
             <span className={`w-10 shrink-0 text-[11.5px] ${TONE[r.side]}`}>{r.side === 'other' ? '■' : ARROW[r.side]}{r.side === 'buy' ? 'Buy' : r.side === 'sell' ? 'Sale' : ''}</span>
             {r.ticker
               ? <button className="num w-14 shrink-0 text-left text-arc-hot hover:underline" onClick={() => { stockNext(r.ticker!); onOpen() }} title={r.company ?? undefined}>{r.ticker}</button>
@@ -187,6 +231,13 @@ export function InsiderList({ picked, onOpen }: { picked: string | null; onOpen:
             <span className="min-w-0 flex-1 truncate text-ink" title={`${r.who ?? ''}${r.role ? `, ${r.role}` : ''}`}>{r.who}<span className="text-faint"> · {r.group === 'politician' ? 'Politician' : r.role ?? groupOne(r.group)}</span></span>
             <span className="num shrink-0 text-right text-[11.5px] text-mute"><Size r={r} short /></span>
             <a className="num hidden shrink-0 text-[11px] text-faint hover:text-arc-hot sm:inline" href={r.url} target="_blank" rel="noreferrer" title="Open the official report">{r.filed.slice(5)}</a>
+           </div>
+           {why.has(r.key) && (why.get(r.key)!.length ? (
+             <details className="pl-12 text-[11px] text-mute">
+               <summary className="cursor-pointer text-faint hover:text-ink pointer-coarse:py-1">{LABEL} ({why.get(r.key)!.length})</summary>
+               <ReasonList list={why.get(r.key)!} />
+             </details>
+           ) : <p className="m-0 pl-12 text-[11px] text-faint">{LABEL}: {NONE_FOUND}</p>)}
           </li>
         ))}
         {!list.length && <li className="empty list-none py-4">{s.loading && !s.all.length ? 'Loading insider trades…' : picked ? `No insider trades in ${picked} on file.` : 'No insider trades to show yet.'}</li>}
