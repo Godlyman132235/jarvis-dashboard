@@ -218,10 +218,12 @@ export function normaliseHistory(raw, symbol, now = Date.now()) {
   const day = (t) => local.format(new Date(t * 1000))
   const session = m.currentTradingPeriod?.regular
   const live = session && now / 1000 < session.end + 1800 ? session.start : Infinity
+  // a currency's next day starts before Yahoo moves the session on: that newer bar is a live price too
+  const lastDay = session ? day(session.end) : '9999'
   const days = []
   r.timestamp.forEach((t, i) => {
     const c = closes[i]
-    if (typeof c === 'number' && c > 0 && t < live) days.push([day(t), round(c, 6)])
+    if (typeof c === 'number' && c > 0 && t < live && day(t) <= lastDay) days.push([day(t), round(c, 6)])
   })
   return {
     symbol: m.symbol ?? symbol,

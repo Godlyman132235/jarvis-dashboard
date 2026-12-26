@@ -169,7 +169,7 @@ export function Readout({ r }: { r: Result }) {
           {' '}If the past was unusually good or bad, so is this fan.
         </p>
         <p className="m-0">
-          Past used: {dayOf(r.from)} to {dayOf(r.start.date)} ({r.moves.toLocaleString('en-AU')} daily moves).
+          Past used: {dayOf(r.from)} to {dayOf(r.start.date)} ({r.moves.toLocaleString('en-AU')} daily moves{r.perYear === 365 ? '; it trades every day, so a year is 365 of them' : ''}).
           {' '}Dividends count as put back in; fees and tax are left out.
         </p>
       </div>

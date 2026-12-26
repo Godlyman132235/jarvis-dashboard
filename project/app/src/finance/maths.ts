@@ -8,12 +8,11 @@
 // dividends and splits, 21-day stretches, 10,000 runs, seed 1, the same random numbers. A replay ends on the same figures.
 import type { FxDay } from '../lib/market'
 
+/** Closes in a year for shares, indexes and funds. Not for everything: see closesAYear. */
 export const TRADING_DAYS = 252
 export const BLOCK = 21
 export const RUNS = 10_000
 export const SEED = 1
-/** Fewer daily moves than this (a year of trading) say too little to draw a fan; a long fan needs half its own length. */
-export const MIN_MOVES = 252
 export const LEVELS = [5, 25, 50, 75, 95] as const
 /** points along the fan */
 const STEPS = 60
@@ -77,6 +76,16 @@ export function cleanDays(raw: [string, number][], splits: { date: string; ratio
   return { days, pauses, why }
 }
 
+/**
+ * How many closes this series has in a year: 365 when it trades every day (crypto; read from the dates, so no list of
+ * symbols can miss one), 260 for currencies (every weekday), else 252, as the assistant's calculator. Counting crypto as 252 made "1 year" eight months
+ * long and its swings too small.
+ */
+export function closesAYear(symbol: string, days: Day[]): number {
+  if (days.length > 1 && ((days.length - 1) / apart(days[0].date, days.at(-1)!.date)) * 365.25 > 300) return 365
+  return /=X$/i.test(symbol) ? 260 : TRADING_DAYS
+}
+
 /** Yahoo quotes some markets in hundredths: pence, not pounds. */
 const MINOR: Record<string, string> = { GBp: 'GBP', GBX: 'GBP', ZAc: 'ZAR', ILA: 'ILS' }
 export const mainCurrency = (c: string): { code: string; per: number } => (MINOR[c] ? { code: MINOR[c], per: 100 } : { code: c, per: 1 })
@@ -124,7 +133,7 @@ export function normalAt(p: number): number {
 
 export type Way = 'smooth' | 'replay'
 export interface Fan {
-  /** trading days from the start, one per point; the first is 0 */
+  /** closes from the start, one per point; the first is 0 */
   at: number[]
   /** bands[i][k] = LEVELS[i] percentile at point k, as a multiple of the start (1 = no change) */
   bands: number[][]
@@ -188,6 +197,8 @@ export interface WhatIfs {
   /** first day of the past used, and how many daily moves it gave */
   from: string
   moves: number
+  /** closes counted as one year: 252 for shares, 365 for crypto */
+  perYear: number
   /** the past, a year at its own pace: growth and swings (fractions) */
   growth: number
   swings: number
@@ -211,14 +222,16 @@ export function whatIfs(h: HistoryAnswer, o: { way: Way; years: number; fx?: FxD
   // an exchange rate missing for the newest close would quietly start the fan on an older day
   if (o.fx && days.at(-1)?.date !== own.at(-1)?.date) return { why: 'no recent exchange rate into A$' }
   const moves = logMoves(days)
-  const ahead = Math.round(o.years * TRADING_DAYS)
-  const need = Math.max(MIN_MOVES, Math.round(ahead / 2))
-  if (moves.length < need) return { why: `only ${moves.length} daily moves of price history; a ${o.years}-year fan needs at least ${need} (about ${+(need / TRADING_DAYS).toFixed(1)} years)`.replace('about 1 years', 'about a year') }
+  const perYear = closesAYear(h.symbol, days)
+  const ahead = Math.round(o.years * perYear)
+  // under a year of past says too little; a long fan needs half its own length
+  const need = Math.max(perYear, Math.round(ahead / 2))
+  if (moves.length < need) return { why: `only ${moves.length} daily moves of price history; a ${o.years}-year fan needs at least ${need} (about ${+(need / perYear).toFixed(1)} years)`.replace('about 1 years', 'about a year') }
   const fan = simulate(moves, { way: o.way, days: ahead, runs: o.runs, seed: o.seed })
   const start = days.at(-1)!
   return {
-    way: o.way, years: o.years, currency: o.fx ? 'AUD' : code, start, from: days[0].date, moves: moves.length,
-    growth: Math.expm1(mean(moves) * TRADING_DAYS), swings: stdev(moves)! * Math.sqrt(TRADING_DAYS), pauses,
+    way: o.way, years: o.years, currency: o.fx ? 'AUD' : code, start, from: days[0].date, moves: moves.length, perYear,
+    growth: Math.expm1(mean(moves) * perYear), swings: stdev(moves)! * Math.sqrt(perYear), pauses,
     at: fan.at, bands: fan.bands.map((b) => b.map((x) => x * start.price)), below: fan.below,
     past: days.slice(-Math.round(ahead / 2) - 1),
   }

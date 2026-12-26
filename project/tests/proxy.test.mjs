@@ -269,6 +269,9 @@ test('daily history: adjusted closes on exchange days, gaps kept, splits listed,
   // a currency pair is stamped at London midnight: summer time must not move it to the day before
   const fx = { chart: { result: [{ meta: { currency: 'USD', exchangeTimezoneName: 'Europe/London' }, timestamp: [t('2026-06-30T23:00Z')], indicators: { adjclose: [{ adjclose: [0.7] }] } }] } }
   assert.deepEqual(normaliseHistory(fx, 'AUDUSD=X').days, [['2026-07-01', 0.7]])
+  // just after London midnight on 26 Dec 2026: the session is still the 25th's, the newest bar is a live price
+  const night = { chart: { result: [{ meta: { currency: 'USD', exchangeTimezoneName: 'Europe/London', currentTradingPeriod: { regular: { start: t('2026-12-25T00:00Z'), end: t('2026-12-25T23:59Z') } } }, timestamp: ['2026-12-24T00:00Z', '2026-12-25T00:00Z', '2026-12-26T00:28Z'].map(t), indicators: { adjclose: [{ adjclose: [0.6503, null, 0.6526] }] } }] } }
+  assert.deepEqual(normaliseHistory(night, 'AUDUSD=X', Date.parse('2026-12-26T00:41Z')).days, [['2026-12-24', 0.6503]])
   // unadjusted closes are never used instead
   assert.throws(() => normaliseHistory({ chart: { result: [{ meta: {}, timestamp: times, indicators: { quote: [{ close: [1] }] } }] } }, 'X'), /no daily price history/)
 })

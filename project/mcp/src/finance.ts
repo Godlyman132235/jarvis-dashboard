@@ -108,7 +108,7 @@ export class Finance {
     return [
       `${t}: ${RUNS.toLocaleString('en-AU')} what-ifs over ${years} year${years === 1 ? '' : 's'}, a range and NOT a forecast. Start ${price(r.start.price, r.currency)}, close of ${r.start.date}.`,
       `1 in 20 ended below ${end[0]}, 1 in 4 below ${end[1]}, the middle one ${end[2]}, 1 in 4 above ${end[3]}, 1 in 20 above ${end[4]}. ${Math.round(r.below * 100)} in 100 ended below the start.`,
-      `Assumes ${past}: ${pct(r.growth * 100, 0)} a year, swings ±${Math.round(r.swings * 100)}% a year, ${r.from} to ${r.start.date} (${r.moves} daily moves). If that past was unusually good or bad, so is this. Dividends count as put back in; no fees or tax.${ccy}${r.pauses ? ` Trading stopped for over 10 days ${r.pauses} time(s).` : ''} Seed ${SEED}.`,
+      `Assumes ${past}: ${pct(r.growth * 100, 0)} a year, swings ±${Math.round(r.swings * 100)}% a year, ${r.from} to ${r.start.date} (${r.moves} daily moves, ${r.perYear} counted as a year). If that past was unusually good or bad, so is this. Dividends count as put back in; no fees or tax.${ccy}${r.pauses ? ` Trading stopped for over 10 days ${r.pauses} time(s).` : ''} Seed ${SEED}.`,
       `Source: ${h.source}${fx ? `; ${fx.source}` : ''}, fetched ${asOfLabel(h.asOf, this.now())}.`,
       FOOT,
     ].join('\n')

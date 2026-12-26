@@ -1,6 +1,6 @@
 // The maths engine against answers worked out another way: formulas, hand sums, and the assistant's own calculator.
 import { describe, expect, it } from 'vitest'
-import { cleanDays, convertDays, LEVELS, logMoves, mean, mulberry32, normalAt, percentileSorted, simulate, stdev, whatIfs, type HistoryAnswer } from './maths'
+import { cleanDays, closesAYear, convertDays, LEVELS, logMoves, mean, mulberry32, normalAt, percentileSorted, simulate, stdev, whatIfs, type HistoryAnswer } from './maths'
 
 /** 13 months of made-up weekdays, priced from daily moves. */
 const dayAt = (i: number) => new Date(Date.UTC(2025, 0, 6 + Math.floor(i / 5) * 7 + (i % 5))).toISOString().slice(0, 10)
@@ -128,6 +128,34 @@ describe('gaps, splits, too little history', () => {
     // 5 years ahead from one year of past would be mostly luck
     expect(whatIfs(answer({ days: series(630, wavy) }), { way: 'replay', years: 5 })).toEqual({ why: 'only 629 daily moves of price history; a 5-year fan needs at least 630 (about 2.5 years)' })
     drawn(whatIfs(answer({ days: series(631, wavy) }), { way: 'replay', years: 5 }))
+  })
+})
+
+describe('a year is a year, however many days it trades', () => {
+  /** every day of the week, like Bitcoin */
+  const daily = (n: number) => { let p = 100; return Array.from({ length: n }, (_, i): [string, number] => [new Date(Date.UTC(2022, 0, 1 + i)).toISOString().slice(0, 10), i ? (p *= 1 + wavy(i)) : p]) }
+  it('crypto: the fan, the growth and the swings all count 365 closes a year', () => {
+    const h = answer({ symbol: 'BTC-USD', days: daily(1825) })
+    const moves = logMoves(cleanDays(h.days).days)
+    for (const years of [1, 5]) {
+      const r = drawn(whatIfs(h, { way: 'smooth', years }))
+      expect([r.perYear, r.at.at(-1)]).toEqual([365, 365 * years])
+      expect(r.growth).toBeCloseTo(Math.exp(mean(moves) * 365) - 1, 12)
+      expect(r.swings).toBeCloseTo(stdev(moves)! * Math.sqrt(365), 12)
+      // the drawn spread is the printed swings over that many years
+      expect(Math.log(r.bands[4].at(-1)! / r.bands[0].at(-1)!) / (Z[4] - Z[0]) / (r.swings * Math.sqrt(years))).toBeCloseTo(1, 2)
+    }
+    expect(drawn(whatIfs(h, { way: 'replay', years: 1 })).at.at(-1)).toBe(365)
+    // still so in A$, with rates on weekdays only
+    const fx = h.days.filter(([d]) => new Date(d).getUTCDay() % 6).map(([date]) => ({ date, rate: 1.5 }))
+    expect(drawn(whatIfs(h, { way: 'smooth', years: 1, fx: [{ date: '2021-12-31', rate: 1.5 }, ...fx] })).perYear).toBe(365)
+    expect(whatIfs(answer({ days: daily(300) }), { way: 'smooth', years: 1 })).toMatchObject({ why: expect.stringContaining('at least 365 (about a year)') })
+  })
+  it('shares stay at 252 whatever their holidays, new or long listed; currencies count weekdays', () => {
+    const weekdays = (years: number, holidays: number) => cleanDays(Array.from({ length: Math.round(years * 365.25) }, (_, i): [string, number] => [new Date(Date.UTC(2021, 11, 27 + i)).toISOString().slice(0, 10), 100])
+      .filter(([d]) => new Date(d).getUTCDay() % 6).filter((_, i) => !holidays || i % Math.floor(261 / holidays) !== 7)).days
+    for (const holidays of [0, 8, 9, 12]) for (const years of [1.1, 5]) expect(closesAYear('BHP.AX', weekdays(years, holidays))).toBe(252)
+    expect(closesAYear('AUDUSD=X', weekdays(5, 0))).toBe(260)
   })
 })
 
