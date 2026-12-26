@@ -263,6 +263,101 @@ async function history(symbol, window) {
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const isDay = (d) => DAY.test(d) && !Number.isNaN(Date.parse(d))
 
+// ---------- yearly accounts for the value widgets (Yahoo) ----------
+// The same figures, names and rules as the assistant's calculator (Roamies, sahaj-finance-accounts.mjs yearlyAccounts),
+// so both work from the same numbers: ours → Yahoo's names, first one that has data wins.
+const YAHOO_ACCOUNTS = 'https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/'
+const ACCOUNT_FIELDS = {
+  sales: ['OperatingRevenue'], cogs: ['CostOfRevenue'], sga: ['SellingGeneralAndAdministration'], ebit: ['EBIT'], netIncome: ['NetIncomeCommonStockholders', 'NetIncome'],
+  receivables: ['AccountsReceivable', 'Receivables'], inventory: ['Inventory'], currentAssets: ['CurrentAssets'], ppe: ['NetPPE'], securities: ['InvestmentsAndAdvances'],
+  totalAssets: ['TotalAssets'], currentLiabilities: ['CurrentLiabilities'], longTermDebt: ['LongTermDebt'], totalLiabilities: ['TotalLiabilitiesNetMinorityInterest'],
+  retainedEarnings: ['RetainedEarnings'], equity: ['StockholdersEquity'], totalDebt: ['TotalDebt'], cash: ['CashCashEquivalentsAndShortTermInvestments', 'CashAndCashEquivalents'],
+  depreciation: ['ReconciledDepreciation', 'DepreciationAndAmortization'], freeCashFlow: ['FreeCashFlow'], capex: ['CapitalExpenditure'], operatingCashFlow: ['OperatingCashFlow'],
+  stockPay: ['StockBasedCompensation'], shares: ['OrdinarySharesNumber'],
+}
+const ACCOUNT_TYPES = [...new Set(Object.values(ACCOUNT_FIELDS).flat())]
+// ours only, left out of the currency check so that stays the assistant's: profit without one-offs, as Yahoo works it out,
+// and Yahoo's own multiples, which show when the share count doesn't belong to this price (value.ts shareCheck)
+const EXTRA_FIELDS = { steadyProfit: 'NormalizedIncome', steadyEbitda: 'NormalizedEBITDA', yahooPb: 'PbRatio', yahooPs: 'PsRatio' }
+// what the widgets use; the others are only asked for so the currency check sees the same figures
+const SENT_FIELDS = ['sales', 'cogs', 'ebit', 'netIncome', 'currentAssets', 'equity', 'totalDebt', 'cash', 'depreciation', 'freeCashFlow', 'shares']
+
+/** The last four yearly accounts, oldest first, in the currency the company reports in. A figure Yahoo doesn't have is left out. */
+export function normaliseAccounts(raw, symbol) {
+  const rows = raw?.timeseries?.result ?? []
+  const typeOf = (row) => String(row?.meta?.type?.[0] ?? '')
+  const extras = new Set(Object.values(EXTRA_FIELDS).map((t) => `annual${t}`))
+  // the odd figure comes labelled in another currency: only the main currency's are used
+  const count = {}
+  for (const row of rows) if (!extras.has(typeOf(row))) for (const v of row?.[typeOf(row)] ?? []) if (v?.currencyCode) count[v.currencyCode] = (count[v.currencyCode] ?? 0) + 1
+  const currency = Object.entries(count).sort((x, y) => y[1] - x[1])[0]?.[0] ?? null
+  const got = new Map()
+  for (const row of rows)
+    for (const v of row?.[typeOf(row)] ?? [])
+      if (Number.isFinite(v?.reportedValue?.raw) && DAY.test(v.asOfDate) && (!v.currencyCode || v.currencyCode === currency)) {
+        if (!got.has(v.asOfDate)) got.set(v.asOfDate, {})
+        got.get(v.asOfDate)[typeOf(row).slice(6)] = v.reportedValue.raw
+      }
+  const years = [...got]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .filter(([, r]) => r.TotalAssets !== undefined || r.OperatingRevenue !== undefined)
+    .map(([year, r]) => {
+      const y = { year }
+      for (const ours of SENT_FIELDS) {
+        const n = ACCOUNT_FIELDS[ours].find((t) => r[t] !== undefined)
+        if (n) y[ours] = r[n]
+      }
+      for (const [ours, t] of Object.entries(EXTRA_FIELDS)) if (r[t] !== undefined) y[ours] = r[t]
+      return y
+    })
+  if (!years.length) throw new Upstream(`no yearly accounts for ${symbol}`, 404)
+  if (Object.entries(count).some(([c, n]) => c !== currency && n > count[currency] / 4)) throw new Upstream(`the accounts of ${symbol} mix currencies, so they can't be used safely`, 404)
+  return { currency, years: years.slice(-4) }
+}
+
+/** The close (not adjusted for dividends) on a day, or the last one in the week before it; null when there is none. */
+export function closesOn(raw, days) {
+  const r = raw?.chart?.result?.[0]
+  const local = new Intl.DateTimeFormat('en-CA', { timeZone: r?.meta?.exchangeTimezoneName ?? 'UTC' })
+  const all = (r?.timestamp ?? []).map((t, i) => [local.format(new Date(t * 1000)), r.indicators?.quote?.[0]?.close?.[i]]).filter(([, c]) => typeof c === 'number' && c > 0)
+  return days.map((d) => {
+    const at = all.findLast(([x]) => x <= d)
+    return at && Date.parse(d) - Date.parse(at[0]) <= 7 * 86400_000 ? round(at[1], 6) : null
+  })
+}
+
+const fiveYears = (symbol) => cached(`years:${symbol}`, 3600, () => getJson(`${YAHOO}${encodeURIComponent(symbol)}?range=5y&interval=1d&events=div%2Csplit&includePrePost=false`))
+
+/** Yearly accounts, with the share price and exchange rate at each year end so past multiples can be worked out. */
+async function accounts(symbol) {
+  const a = await cached(`accounts:${symbol}`, 6 * 3600, async () => {
+    const types = [...ACCOUNT_TYPES, ...Object.values(EXTRA_FIELDS)].map((n) => `annual${n}`).join(',')
+    return normaliseAccounts(await getJson(`${YAHOO_ACCOUNTS}${encodeURIComponent(symbol)}?symbol=${encodeURIComponent(symbol)}&type=${types}&period1=1400000000&period2=${Math.floor(Date.now() / 1000)}`), symbol)
+  })
+  // needed, not extra: without the price at each year end nothing shows whether the share count fits the price
+  const past = await fiveYears(symbol)
+  const r = past?.chart?.result?.[0]
+  const priced = r?.meta?.currency ?? null
+  const days = a.years.map((y) => y.year)
+  const closes = closesOn(past, days)
+  const same = priced === a.currency
+  const rates = same || !/^[A-Z]{3}$/.test(priced ?? '') || !a.currency ? null : await fiveYears(`${a.currency}${priced}=X`)
+  const fx = closesOn(rates, days)
+  const last = days.at(-1)
+  return {
+    symbol,
+    currency: a.currency,
+    years: a.years.map((y, i) => ({ ...y, close: closes[i], fx: same ? 1 : fx[i] })),
+    // a split after the accounts would make their share count wrong for today's price
+    splits: Object.values(r?.events?.splits ?? {})
+      .filter((s) => typeof s?.date === 'number' && s.numerator > 0 && s.denominator > 0)
+      .map((s) => ({ date: new Date(s.date * 1000).toISOString().slice(0, 10), ratio: s.numerator / s.denominator }))
+      .filter((s) => s.date > last),
+    source: 'Yahoo Finance yearly accounts',
+    asOf: new Date().toISOString(),
+  }
+}
+
 // ---------- private companies: SEC Form D (money raised without a stock-market listing) ----------
 // forms=D already returns D and D/A (amendments); "D,D/A" narrows it to amendments only (checked 10 Dec 2026)
 const VEHICLE = /\b(series|llc|l\.l\.c|fund|spv|vc|capital|partners|lp|l\.p|ventures|investors|holdings|opportunit(y|ies)|a series of)\b/i
@@ -498,6 +593,11 @@ export async function handle(request) {
       const dated = from || to
       if (dated && !(isDay(from) && isDay(to) && from >= '1990-01-01' && to > from && Date.parse(to) - Date.parse(from) <= 1100 * 86400_000)) return json({ error: 'bad dates' }, 400)
       return json(await history(s, dated ? { from, to } : null), 200, 3600)
+    }
+    if (path === '/accounts') {
+      const s = p('s')
+      if (!SYMBOL.test(s)) return json({ error: 'bad symbol' }, 400)
+      return json(await accounts(s), 200, 3600)
     }
     if (path === '/search') {
       const q = p('q').trim()
