@@ -35,7 +35,7 @@ export function BigInvestors({ symbol, file, error, loading }: { symbol: string;
   const mine = file?.names[symbol]
   const holders = mine?.holders ?? []
   const rows = useShowAll(holders, 4, symbol)
-  const why = !file ? (loading ? 'loading' : error ?? 'the big investors job has not run yet') : !mine ? 'the big investors job has not reached this share yet: it reads your holdings and watchlist once a day' : null
+  const why = !file ? (loading ? 'loading' : error ?? 'the big investors job has not run yet') : !mine ? 'the big investors job has not reached this share yet: it reads your holdings and watchlist each time it runs' : null
   const gap = holders.length ? kindGap(holders) : null
   return (
     <Box label="What big investors think">

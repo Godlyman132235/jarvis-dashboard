@@ -109,8 +109,8 @@ research/stocks.json  {built,avDate,avCalls,note,names:{TICKER:{overview?{fetche
                        dividendPerShare,dividendYield,targetPrice,ratings,…},earnings?{reportDate,estimate,…}|null}}}  daily, Alpha Vantage free
                        tier, US names only (Step 6, jobs/research.ts; schema schemas/research.stocks.schema.json)
 research/investors.json {built,set,period,note,read{articleUrl:day},names:{TICKER:{holders[{cik,name,kind:"value|growth|hedge|australian|other",shares,value,
-                       weight,companies,change{kind,pct}|null,filed,url}],why|null,quotes[{text,who,role,source,url,published}]}}}  jobs/investors.ts, daily
-                       after research: who really holds each share (SEC 13F: held on `period`, reported on `filed`) and what investors said, word for word
+                       weight,companies,change{kind,pct}|null,filed,url}],why|null,quotes[{text,who,role,source,url,published}]}}}  jobs/investors.ts, by hand
+                       until Sahaj approves its daily timer: who really holds each share (SEC 13F: held on `period`, reported on `filed`) and what investors said, word for word
                        (news articles + jobs/investor-letters.json). Never shared with the friend (J10, 26 Dec 2026)
 morning/latest.json   {v,day,written,gmail{status,important[{sender,topic,reply,link}],skipped},outlook{same},reconnect{status,items[{kind,className,title}]}}
                       Saved by his own Claude's morning routine (jobs/morning-prompt.md). Sender and topic only, never what an email

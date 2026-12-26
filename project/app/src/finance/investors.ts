@@ -1,6 +1,6 @@
 // "What big investors think" (J10): who really holds a share, from their own 13F reports to the SEC, and what
 // they have said about it, word for word, with a link. Shapes and rules only: jobs/investors.ts gathers it into
-// research/investors.json once a day and BigInvestors.tsx shows it. Plain code, no model.
+// research/investors.json and BigInvestors.tsx shows it. Plain code, no model.
 //
 // Picked per share, never from a fixed list of people: every manager that filed is looked at, and only those who
 // really hold it can be shown. KNOWN below only puts a style label on names people know. A quote is copied from a

@@ -1,4 +1,4 @@
-// The app's copy of research/investors.json (written daily by jobs/investors.ts).
+// The app's copy of research/investors.json (written by jobs/investors.ts).
 import { feedFile } from '../feedFile'
 import type { InvestorFile } from '../investors'
 

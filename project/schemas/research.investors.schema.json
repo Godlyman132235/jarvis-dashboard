@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "research.investors",
-  "title": "research/investors.json: who really holds each share (SEC 13F) and what investors said about it, word for word (J10, written daily by jobs/investors.ts)",
+  "title": "research/investors.json: who really holds each share (SEC 13F) and what investors said about it, word for word (J10, written by jobs/investors.ts)",
   "type": "object",
   "additionalProperties": false,
   "required": [

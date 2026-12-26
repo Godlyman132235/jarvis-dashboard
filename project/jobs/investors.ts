@@ -2,7 +2,14 @@
 //   holdings  the SEC's quarterly 13F file, read once a quarter (or when a share is added): jobs/holdings13f.ts
 //   quotes    word for word, out of free news articles about his shares (each opened once), plus investors' own letters
 //             in jobs/investor-letters.json, each checked against the original by jobs/check-letters.mjs
-// Runs after the research job, once a day. SEC rules: say who you are (SEC_CONTACT); without it holdings are not read.
+// SEC rules: say who you are (SEC_CONTACT); without it holdings are not read.
+// NOT ON A TIMER YET: until Sahaj approves it, it only runs by hand (npm run investors). Made to run once a day, as the
+// last step of .github/workflows/research.yml (and timeout-minutes there from 10 to 20: a new quarter is about 200 MB):
+//       - run: npm run investors
+//         if: ${{ !cancelled() }}
+//         env:
+//           JARVIS_GITHUB_TOKEN: ${{ secrets.JARVIS_GITHUB_TOKEN }}
+//           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
 // Holds his tickers, so it is never one of the friend's shared feeds (api/_lib/feeds.js).
 import { secUserAgent } from '../api/_lib/form4.js'
 import type { Lot } from '../app/src/lib/market'
