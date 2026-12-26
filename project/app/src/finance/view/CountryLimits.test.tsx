@@ -28,17 +28,17 @@ describe('the country box', () => {
     expect(html).toMatch(/Mutual funds <span class="num text-ink">40\.0%<\/span><span[^>]*> · aim <span class="num">20%/)
     expect(html).toMatch(/JPN <a[^>]*href="https:\/\/example\.com\/f"[^>]*>Fund company<\/a> 24 Dec 2026/)
   })
-  it('an unknown fund is named with a country to pick, and a limit it could still push over says “so far”', () => {
+  it('an unknown fund is named with a country to pick, and a limit it could still push over says so', () => {
     const html = box([etf('IVV.AX', 40), etf('X.AX', 60)], { 'IVV.AX': split([['US', 100]]), 'X.AX': { why: 'no figures' } })
     expect(html).toMatch(/X<\/strong> X\.AX name, .*its country isn’t known.*no figures/)
     expect(html).toContain('Country X.AX invests in')
-    expect(html).toContain('so far')
+    expect(html).toContain('before counting X<')
     expect(box([etf('X.AX', 60)])).toContain('Checking which countries X invests in')
   })
   it('a missing price stops the percentages; prices on their way just wait', () => {
     const gone = [{ ...etf('IVV.AX', 1), valueAud: null }]
     expect(box(gone)).toContain('[NO DATA: no price or exchange rate for IVV.AX')
-    expect(box(gone, {}, limits, true)).toContain('Waiting for prices')
+    expect(box(gone, {}, limits, true)).toContain('Waiting for the prices')
   })
   it('tiny countries share one line, but one over its limit never hides', () => {
     const l = (code: string, pct: number, over = false) => ({ code, name: code, pct, etfs: pct, shares: 0, limit: null, aim: null, over })

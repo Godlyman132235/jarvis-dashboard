@@ -19,6 +19,7 @@ function Lines({ s }: { s: Spread }) {
   const { shown, small } = splitLines(s.lines)
   const top = Math.max(1, ...shown.flatMap((l) => [l.pct, l.limit ?? 0])) * 1.05
   const pending = s.unknown.reduce((t, u) => t + u.pct, 0)
+  const without = s.unknown.length > 1 ? `${s.unknown.length} holdings` : displayTicker(s.unknown[0]?.ticker ?? '')
   return (
     <ul className="m-0 flex flex-col gap-2.5 p-0" aria-label="Share in each country">
       {shown.map((l) => (
@@ -28,7 +29,7 @@ function Lines({ s }: { s: Spread }) {
             <P x={l.pct} />
             {l.shares > 0 && l.etfs > 0 && <span className="text-[11px] text-faint">ETFs {l.etfs.toFixed(1)}%, single shares {l.shares.toFixed(1)}%</span>}
             <span className="ml-auto text-right text-[11.5px] text-mute">
-              {l.limit === null ? <span className="text-faint">no limit set</span> : l.over ? <strong className="font-semibold text-warn">over your limit of <span className="num">{l.limit}%</span></strong> : <>limit <span className="num">{l.limit}%</span>{l.pct + pending > l.limit && <span className="text-faint"> · so far</span>}</>}
+              {l.limit === null ? <span className="text-faint">no limit set</span> : l.over ? <strong className="font-semibold text-warn">over your limit of <span className="num">{l.limit}%</span></strong> : <>limit <span className="num">{l.limit}%</span>{l.pct + pending > l.limit && <span className="text-faint"> before counting {without}</span>}</>}
               {l.aim !== null && <span className="text-faint"> · aim <span className="num">{l.aim}%</span></span>}
             </span>
           </div>
@@ -60,27 +61,27 @@ export function CountryLimitsView({ spread, limits, waiting, onEdit }: { spread:
         <button className="text-[11.5px] text-arc-hot hover:underline" onClick={onEdit}>{some ? 'Change your limits' : 'Set your limits'}</button>
       </Head>
       {!s ? (
-        <div className="max-w-[60ch] space-y-1.5 px-3 py-4 text-[13px] leading-relaxed text-mute">
+        <div className="flex max-w-[60ch] flex-col gap-1.5 px-3 py-4 text-[13px] leading-relaxed text-mute">
           {spread.why === 'no holdings yet' ? (
             <>
               <p className="m-0 text-[14px] font-medium text-ink">Nothing to measure yet</p>
               <p className="m-0">Once you add holdings, this shows how much of your money is in each country, next to the most you want there.</p>
               <p className="m-0">{some ? `Your limits so far: ${and(set)}.` : 'You haven’t set any limits yet. They can wait, and you can change them any time.'}</p>
             </>
-          ) : waiting ? <p className="m-0">Waiting for prices…</p> : <NoData reason={spread.why!} />}
+          ) : waiting ? <p className="m-0">Waiting for the prices of what you hold…</p> : <NoData reason={spread.why!} />}
         </div>
       ) : (
-        <div className="space-y-3 px-3 py-3">
+        <div className="flex flex-col gap-3 px-3 py-3">
           <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-mute">
             {aims.map(([label, pct, aim]) => <span key={label}>{label} <P x={pct} />{aim !== null && <span className="text-faint"> · aim <span className="num">{aim}%</span></span>}</span>)}
             {s.shares > 0 && <span>Single shares <P x={s.shares} /></span>}
             {s.other > 0 && <span>Crypto and other <P x={s.other} /></span>}
           </p>
-          {over.length > 0 && <p className="m-0 rounded-md border border-warn/40 bg-warn/[0.07] px-2.5 py-1.5 text-[12.5px] text-ink">{and(over.map((l) => l.name))} {over.length > 1 ? 'are' : 'is'} over the most you set. It’s your own number: nothing has to happen today, and you can change it.</p>}
+          {over.length > 0 && <p className="m-0 rounded-md border border-warn/40 bg-warn/[0.07] px-2.5 py-1.5 text-[12.5px] text-ink">{and(over.map((l) => (l.code === 'US' ? 'The United States' : l.name)))} {over.length > 1 ? 'are' : 'is'} over the most you set. It’s your own number: nothing has to happen today, and you can change it.</p>}
           {s.lines.length > 0 ? <Lines s={s} /> : <p className="m-0 text-[12.5px] text-mute">Nothing counts towards a country yet.</p>}
           {asked.map((u) => (
             <div key={u.ticker} className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-rule pt-2.5 text-[12.5px] text-mute">
-              <span className="min-w-0 flex-1 basis-64"><strong className="font-semibold text-ink">{displayTicker(u.ticker)}</strong>{u.name && ` ${u.name}`}, <P x={u.pct} />: its country isn’t known, so it is in no line above. <span className="text-faint">({u.why}.)</span></span>
+              <span className="min-w-0 flex-1 basis-64"><strong className="font-semibold text-ink">{displayTicker(u.ticker)}</strong>{u.name && ` ${u.name}`}, <P x={u.pct} />: its country isn’t known, so it is in no line above. <span className="text-faint">({u.why})</span></span>
               <PickCountry ticker={u.ticker} value={null} />
             </div>
           ))}
