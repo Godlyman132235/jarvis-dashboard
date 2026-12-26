@@ -1,7 +1,7 @@
 // Price/filings proxy: fixed fixtures, no live calls.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { normaliseChart, normaliseDividends, normaliseFormD, normaliseHistory, parseForm4, slimFilings, handle, clearCache } from '../api/_lib/proxy.js'
+import { closesOn, normaliseAccounts, normaliseChart, normaliseDividends, normaliseFormD, normaliseHistory, parseForm4, slimFilings, handle, clearCache } from '../api/_lib/proxy.js'
 
 const chart = (meta, close = [10, null, 11], ts = [1, 2, 3]) => ({
   chart: { result: [{ meta, timestamp: ts, indicators: { quote: [{ close, open: close, high: close, low: close, volume: [5, 6, 7] }] } }] },
@@ -280,6 +280,58 @@ test('history route: a bad symbol is refused before anything is fetched', async 
   assert.equal((await handle(new Request('http://x/api/history?s=a%20b'))).status, 400)
 })
 
+// ---------- yearly accounts (value widgets) ----------
+const accountRows = (fields, { currency = 'USD', years = ['2024-06-30', '2025-06-30', '2026-06-30'] } = {}) => ({
+  timeseries: { result: Object.entries(fields).map(([k, vs]) => ({ meta: { type: [`annual${k}`] }, [`annual${k}`]: vs.map((v, i) => (v === null ? null : { asOfDate: years[i], currencyCode: k === 'EBIT' ? 'EUR' : currency, reportedValue: { raw: v } })) })) },
+})
+const FIGURES = { TotalAssets: [9, 9, 9], OperatingRevenue: [1, 2, 3], NetIncome: [5, 5, 5], NetIncomeCommonStockholders: [4, null, 4], FreeCashFlow: [7, 8, null], EBIT: [1, 1, 1] }
+
+test('accounts: oldest first, best name wins, a missing figure stays missing, a stray currency is dropped', () => {
+  const a = normaliseAccounts(accountRows(FIGURES), 'X')
+  assert.equal(a.currency, 'USD')
+  assert.deepEqual(a.years.map((y) => [y.year, y.sales, y.netIncome, y.freeCashFlow]), [['2024-06-30', 1, 4, 7], ['2025-06-30', 2, 5, 8], ['2026-06-30', 3, 4, undefined]])
+  assert.ok(a.years.every((y) => !('ebit' in y)))
+  assert.throws(() => normaliseAccounts({ timeseries: { result: [{ meta: { type: ['annualEBIT'] } }] } }, 'X'), /no yearly accounts for X/)
+  assert.throws(() => normaliseAccounts(accountRows({ OperatingRevenue: [1, 2, 3], EBIT: [1, 1, 1] }), 'X'), /mix currencies/)
+})
+
+test('accounts: the close at a year end is the last one before it, not adjusted, and never more than a week old', () => {
+  const t = (d) => Date.parse(`${d}T01:00:00Z`) / 1000
+  const raw = { chart: { result: [{ meta: { exchangeTimezoneName: 'Australia/Sydney' }, timestamp: ['2025-06-27', '2025-07-01', '2026-06-30'].map(t), indicators: { quote: [{ close: [36.75, 37, null] }], adjclose: [{ adjclose: [30, 31, 32] }] } }] } }
+  assert.deepEqual(closesOn(raw, ['2024-06-30', '2025-06-30', '2026-06-30']), [null, 36.75, null])
+  assert.deepEqual(closesOn(null, ['2025-06-30']), [null])
+})
+
+test('accounts route: prices and rates at each year end; without them there is no answer to keep', async () => {
+  const real = globalThis.fetch
+  const t = Date.parse('2026-06-30T01:00:00Z') / 1000
+  const chartOf = (currency, close, splits = {}) => ({ chart: { result: [{ meta: { currency, exchangeTimezoneName: 'UTC' }, timestamp: [t], events: { splits }, indicators: { quote: [{ close: [close] }] } }] } })
+  let down = false
+  globalThis.fetch = async (u) => {
+    const url = String(u)
+    if (url.includes('/timeseries/')) return new Response(JSON.stringify(accountRows(FIGURES)))
+    if (down) return new Response('no', { status: 500 })
+    return new Response(JSON.stringify(url.includes('USDAUD') ? chartOf('AUD', 1.5) : chartOf('AUD', 20, { a: { date: t + 86400 * 30, numerator: 2, denominator: 1 }, b: { date: t - 86400 * 30, numerator: 3, denominator: 1 } })))
+  }
+  const ask = async () => { const r = await handle(new Request('http://x/api/accounts?s=TST.AX')); return { body: await r.json(), age: r.headers.get('cache-control') } }
+  try {
+    clearCache()
+    const { body, age } = await ask()
+    assert.deepEqual(body.years.map((y) => [y.close, y.fx]), [[null, null], [null, null], [20, 1.5]])
+    assert.deepEqual(body.splits, [{ date: '2026-07-30', ratio: 2 }], 'only the split after the last accounts')
+    assert.match(age, /max-age=3600/)
+    clearCache()
+    down = true
+    const bare = await ask()
+    assert.match(bare.body.error, /upstream 500/)
+    assert.equal(bare.age, 'no-store')
+    assert.equal((await handle(new Request('http://x/api/accounts?s=a%20b'))).status, 400)
+  } finally {
+    globalThis.fetch = real
+    clearCache()
+  }
+})
+
 test('Form D: newest first, link built from the accession number, funds named after the company marked', () => {
   const raw = { hits: { total: { value: 2 }, hits: [
     { _id: '0001878888-21-000001:primary_doc.xml', _source: { display_names: ['MWSI VC Anduril Industries-I, LLC  (CIK 0001878888)'], ciks: ['0001878888'], file_date: '2021-08-18', form: 'D', biz_locations: ['Los Angeles, CA'] } },
@@ -377,4 +429,50 @@ test('quote.ext is part of the proxy answer: it survives the JSON the app receiv
   const json = JSON.parse(JSON.stringify(nvdaQuote()))
   assert.deepEqual(json.ext, { price: 127.22, change: 3.94, changePct: 3.196 })
   assert.equal('ext' in JSON.parse(JSON.stringify(nvdaQuote({ fulldayPrice: 123.28 }))), false)
+})
+
+test('history inside set dates: the dates go to Yahoo, and "not listed yet" is an empty answer, not an error', async () => {
+  const real = globalThis.fetch
+  const asked = []
+  clearCache()
+  globalThis.fetch = async (url) => {
+    asked.push(String(url))
+    if (String(url).includes('PLTR')) return Response.json({ chart: { result: null, error: { code: 'Bad Request', description: "Data doesn't exist for startDate = 1, endDate = 2" } } }, { status: 400 })
+    if (String(url).includes('FAIL')) return new Response('oops', { status: 400 })
+    return Response.json({ chart: { result: [{ meta: { symbol: 'BHP.AX', currency: 'AUD', exchangeTimezoneName: 'Australia/Sydney' }, timestamp: [1582070400], indicators: { adjclose: [{ adjclose: [30.5] }] } }] } })
+  }
+  const get = async (q) => {
+    const res = await handle(new Request(`http://x/api/${q}`))
+    return { status: res.status, body: await res.json() }
+  }
+  try {
+    const dates = 'from=2020-02-19&to=2020-03-23'
+    const full = await get(`history?s=BHP.AX&${dates}`)
+    assert.deepEqual(full.body.days, [['2020-02-19', 30.5]])
+    assert.deepEqual(full.body.window, { from: '2020-02-19', to: '2020-03-23' })
+    assert.match(asked[0], /period1=1581206400&period2=1585008000&interval=1d/)
+    const young = await get(`history?s=PLTR&${dates}`)
+    assert.equal(young.status, 200)
+    assert.deepEqual([young.body.days, young.body.currency], [[], null])
+    assert.equal((await get(`history?s=FAIL&${dates}`)).status, 502)
+    for (const bad of ['from=2020-02-19', 'to=2020-03-23', 'from=2020-03-23&to=2020-02-19', 'from=1980-01-01&to=1981-01-01', 'from=2007-01-01&to=2026-01-01', 'from=x&to=y']) assert.equal((await get(`history?s=BHP.AX&${bad}`)).status, 400, bad)
+    assert.equal(asked.length, 3)
+  } finally {
+    globalThis.fetch = real
+  }
+})
+
+test('exchange rates can stop at an end date', async () => {
+  const real = globalThis.fetch
+  let url
+  clearCache()
+  globalThis.fetch = async (u) => ((url = String(u)), Response.json({ rates: { '2020-02-19': { AUD: 1.5 } } }))
+  try {
+    const res = await handle(new Request('http://x/api/fxseries?base=USD&to=AUD&from=2020-01-30&end=2020-03-23'))
+    assert.equal(res.status, 200)
+    assert.match(url, /2020-01-30\.\.2020-03-23\?base=USD&symbols=AUD/)
+    assert.equal((await handle(new Request('http://x/api/fxseries?base=USD&to=AUD&from=2020-01-30&end=soon'))).status, 400)
+  } finally {
+    globalThis.fetch = real
+  }
 })

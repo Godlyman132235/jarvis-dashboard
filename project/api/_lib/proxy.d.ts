@@ -7,3 +7,4 @@ export { parseForm4 } from './form4.js'
 export function slimFilings(sub: unknown, cik: string): unknown[]
 export function slimFacts(raw: unknown): unknown
 export const CONCEPTS: Record<string, string[]>
+export function normaliseAccounts(raw: unknown, symbol: string): { currency: string | null; years: ({ year: string } & Record<string, unknown>)[] }

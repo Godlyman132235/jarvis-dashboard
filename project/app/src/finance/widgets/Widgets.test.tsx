@@ -50,3 +50,13 @@ describe('My widgets', () => {
     expect(show(file(samples.good))).toBe('')
   })
 })
+
+describe('risk widgets', () => {
+  const risk = (measure: string) => ({ ...samples.good[0], id: `wr-${measure}`, kind: 'risk', title: measure, settings: { measure, symbol: 'PORTFOLIO' } })
+  it('each has its one-line meaning, and an empty portfolio says so', () => {
+    const html = show(file(['volatility', 'drawdown', 'var', 'stress', 'together'].map(risk)))
+    expect(html.match(/\[NO DATA: no holdings yet\]/g)).toHaveLength(5)
+    for (const words of ['bumpier ride', 'worst moment', '1 trading day in 20', 'three past crashes', 'rise and fall as one']) expect(html).toContain(words)
+    expect(html.match(/Research only\. Not financial advice\./g)).toHaveLength(5)
+  })
+})

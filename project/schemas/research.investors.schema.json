@@ -1,0 +1,228 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "research.investors",
+  "title": "research/investors.json: who really holds each share (SEC 13F) and what investors said about it, word for word (J10, written by jobs/investors.ts)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "built",
+    "set",
+    "period",
+    "note",
+    "read",
+    "names"
+  ],
+  "definitions": {
+    "url": {
+      "type": "string",
+      "pattern": "^https://",
+      "maxLength": 1000
+    },
+    "holder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cik",
+        "name",
+        "kind",
+        "shares",
+        "value",
+        "weight",
+        "companies",
+        "change",
+        "filed",
+        "url"
+      ],
+      "properties": {
+        "cik": {
+          "type": "string",
+          "pattern": "^[0-9]{1,10}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "kind": {
+          "enum": [
+            "value",
+            "growth",
+            "hedge",
+            "australian",
+            "other"
+          ]
+        },
+        "shares": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "US$ on the report's date"
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "% of that manager's whole report"
+        },
+        "companies": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "change": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "pct"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "new",
+                    "added",
+                    "cut",
+                    "same"
+                  ]
+                },
+                "pct": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "filed": {
+          "type": "string",
+          "format": "date"
+        },
+        "url": {
+          "$ref": "#/definitions/url"
+        }
+      }
+    },
+    "quote": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "who",
+        "role",
+        "source",
+        "url",
+        "published"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 400
+        },
+        "who": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "url": {
+          "$ref": "#/definitions/url"
+        },
+        "published": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$"
+        }
+      }
+    }
+  },
+  "properties": {
+    "built": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "set": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "the SEC's quarterly file the holdings came from"
+    },
+    "period": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date",
+      "description": "the day the holdings describe; each holder's `filed` is the day it was reported"
+    },
+    "note": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "read": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "format": "date"
+      },
+      "description": "articles already opened, so each is asked for once"
+    },
+    "names": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Z0-9][A-Z0-9.^=-]{0,19}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "holders",
+          "why",
+          "quotes"
+        ],
+        "properties": {
+          "holders": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/definitions/holder"
+            }
+          },
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quotes": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/definitions/quote"
+            }
+          }
+        }
+      }
+    }
+  }
+}

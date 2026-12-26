@@ -7,7 +7,7 @@ Every push to main rebuilds both, so the friend gets every change.
 What the setting does (app/src/edition.ts, app/src/editionCore.ts):
 - Name: header, tab title (index.html `%VITE_APP_NAME%`), error messages, backup file name.
   The home-screen name is "Dashboard" on every phone, Sahaj's too (app/manifest.json, index.html).
-- Off in Dashboard (`featuresOf`): Ask bar and asks sync; the Chats page and chats sync (`chat`); "My widgets", their sync and the what-if fan on stock pages (`pinned`, until step J16); "Ask Jarvis" buttons; the widget writer;
+- Off in Dashboard (`featuresOf`): Ask bar and asks sync; the Chats page and chats sync (`chat`); "My widgets", their sync and the what-if fan on stock pages (`pinned`, until step J16); the view at the end of a stock page with "What big investors think" and "Your limits" (`view`: he stays research-only, 00-core B1.1); "Ask Jarvis" buttons; the widget writer;
   Settings → Status; the built-in routine (Sahaj's sleep, school, Muay Thai, work). Todoist import banner too.
 - Discord pings (since 18 Dec 2026): his own Discord, sent by Sahaj's timers (docs/friend-pings.md). His
   Settings → Alerts has the setup guide, his own quiet hours and switches; reminder fields show once he ticks
@@ -16,7 +16,9 @@ What the setting does (app/src/edition.ts, app/src/editionCore.ts):
 - Starter to-do categories are general ones (no AI, no Muay Thai).
 
 Rule for new work: a new feature is Jarvis-only unless `featuresOf()` turns it on for Dashboard.
-Hidden parts still ship in his code bundle (never shown); only visible text is renamed.
+Hidden parts still ship in his code bundle (never shown); only visible text is renamed. One exception: the view.
+With `view` off, `app/vite.config.ts` swaps `app/src/finance/view/` for empty parts, so its text isn't in his files
+(`app/src/finance/view/friendBuild.test.ts` builds both copies and searches them). Never turn `view` on for a friend.
 
 Shared feeds (news, map layers, insider trades): Dashboard reads them from its own site at
 `/api/feeds?path=...` (api/_lib/feeds.js). That function holds FEEDS_TOKEN (fine-grained, Contents
@@ -26,7 +28,7 @@ map/layers/<id>.geojson, market/insiders/companies.json and market/insiders/poli
 insider files cover the whole US market (SEC Form 4 and House reports), are never filtered by Sahaj's
 holdings, and go out as written. market/insiders/state.json (the job's own list of reports already
 opened) is NOT shared. Everything else is refused (tests/feeds.test.mjs tries every synced file).
-Claude's summaries are never served or requested. One exception to know: a story's place on the map (`geo`) may have been picked by Claude's read; only the place is shared, looked up in our own list. research/stocks.json is NOT shared: it lists
+Claude's summaries are never served or requested. One exception to know: a story's place on the map (`geo`) may have been picked by Claude's read; only the place is shared, looked up in our own list. research/investors.json is NOT shared either (it has his tickers). research/stocks.json is NOT shared: it lists
 every stock Sahaj holds or watches (his stock pages say research is not part of the app), and the
 story ticker tags come from the same lists, so his app re-tags stories from his own holdings and
 watchlist (news/data.ts ownTickers). Without FEEDS_TOKEN it answers 503 (Sahaj's site).

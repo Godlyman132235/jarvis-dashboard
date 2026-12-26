@@ -121,3 +121,34 @@ describe('widget tools', () => {
     expect(gh.writes).toBe(0)
   })
 })
+
+describe('risk widgets', () => {
+  it('pins each measure; the Portfolio page means the whole portfolio, a stock page that stock', async () => {
+    for (const measure of ['volatility', 'drawdown', 'var', 'stress', 'together']) await j.widgets.add({ kind: 'risk', title: measure, measure })
+    await j.widgets.add({ kind: 'risk', title: 'BHP swings', measure: 'volatility', ticker: 'bhp.ax' })
+    expect(validate(PATH, file())).toBeNull()
+    expect(live().map((w) => [w.settings, w.size])).toEqual(['volatility', 'drawdown', 'var', 'stress', 'together'].map((measure) => [{ measure, symbol: 'PORTFOLIO' }, measure === 'together' ? 'l' : 'm']))
+    expect(live('BHP.AX')[0].settings).toEqual({ measure: 'volatility', symbol: 'BHP.AX' })
+    await expect(j.widgets.add({ kind: 'risk', title: 'x', measure: 'together', symbol: 'NVDA' })).rejects.toThrow(/PORTFOLIO/)
+    await expect(j.widgets.add({ kind: 'risk', title: 'x', measure: 'sharpe' })).rejects.toThrow(/measure must be one of/)
+  })
+})
+
+describe('value widgets', () => {
+  it('pins each one on the stock’s page, takes his own figures and gives them back', async () => {
+    for (const measure of ['cashflow', 'assumes', 'margin']) await j.widgets.add({ kind: 'value', title: measure, measure, ticker: 'bhp.ax' })
+    await j.widgets.add({ kind: 'value', title: 'multiples', measure: 'multiples', ticker: 'BHP.AX', rivals: ['nvda'] })
+    expect(validate(PATH, file())).toBeNull()
+    expect(live('BHP.AX').map((w) => w.settings)).toEqual([...['cashflow', 'assumes', 'margin'].map((measure) => ({ measure, symbol: 'BHP.AX' })), { measure: 'multiples', symbol: 'BHP.AX', rivals: ['NVDA'] }])
+    await j.widgets.update({ widget: 'cashflow', discount: 11, growth: 6 })
+    expect(live('BHP.AX')[0].settings).toEqual({ measure: 'cashflow', symbol: 'BHP.AX', discount: 11, growth: 6 })
+    await j.widgets.update({ widget: 'cashflow', discount: null })
+    expect(live('BHP.AX')[0].settings).toEqual({ measure: 'cashflow', symbol: 'BHP.AX', growth: 6 })
+    expect(validate(PATH, file())).toBeNull()
+  })
+  it('refuses the whole portfolio, a rival that doesn’t exist and settings that make no sense', async () => {
+    await expect(j.widgets.add({ kind: 'value', title: 'x', measure: 'cashflow' })).rejects.toThrow(/one ticker/)
+    await expect(j.widgets.add({ kind: 'value', title: 'x', measure: 'multiples', ticker: 'BHP.AX', rivals: ['ZZZZ'] })).rejects.toThrow(/Couldn't find ZZZZ/)
+    await expect(j.widgets.add({ kind: 'value', title: 'x', measure: 'cashflow', ticker: 'BHP.AX', discount: 2 })).rejects.toThrow(/higher than the long-run growth/)
+  })
+})

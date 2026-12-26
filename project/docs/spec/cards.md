@@ -1,7 +1,7 @@
 # Cards — how Claude puts work into the app
 
 Copied from vault note "01 Features and layout" (card format, the contract) at Phase 2.
-Checked by `mcp/src/cards.ts`; `add_card` refuses a card that breaks these rules and says why.
+Checked by `app/src/lib/cards.ts` (jarvis-mcp and the chats' OK button both use it); `add_card` refuses a card that breaks these rules and says why.
 
 Every piece of Claude's work is one Markdown file in `jarvis-data/cards/<id>.md`. The header
 tells the app where and how to show it; the body is normal Markdown.
