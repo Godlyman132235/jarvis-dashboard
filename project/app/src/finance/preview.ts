@@ -165,7 +165,7 @@ export function usPreview(o: UsInput): Preview {
   const target = coming?.fiscalDateEnding ?? (latest ? addDays(latest, 91) : null)
   const same = target ? addDays(target, -365) : null
   type Q = Period & { derived?: boolean }
-  const sec = (p: Q) => ({ source: `SEC ${p.form}, filed${p.derived ? ' (worked out as the full year less three quarters)' : ''}`, date: p.filed })
+  const sec = (p: Q) => ({ source: `SEC ${p.form}${p.derived ? ' (worked out as the full year less three quarters)' : ''}, filed`, date: p.filed })
   const lastYear = (s: Q[]) => (same ? near(s, same) : undefined)
   const fig = (label: string, s: Q[], write: (v: number) => string): Figure => {
     const p = lastYear(s)
@@ -212,7 +212,7 @@ export function usPreview(o: UsInput): Preview {
         growthCell(p?.val, p0?.val),
         vs && vs.estimate !== null ? `${perShare(e?.currency ?? null, vs.eps)} vs ${perShare(e?.currency ?? null, vs.estimate)} expected` : null,
       ],
-      source: `SEC ${src.form}, filed${vs && vs.estimate !== null ? `; expected: ${history!.source}, fetched ${day(history!.fetched)}` : ''}`,
+      source: `${vs && vs.estimate !== null ? `Expected: ${history!.source}, fetched ${day(history!.fetched)}. Results: ` : ''}SEC ${src.form}, filed`,
       date: src.filed,
     }
   })
@@ -358,7 +358,8 @@ export function asxPreview(o: AsxInput): Preview {
     `Results days from the companies’ own releases (saved ${day(ASX_SAVED.checked)}) + Yahoo Finance daily closes`,
     'no free list of past ASX results dates, and none saved for this company yet')
 
-  const h = halves[0]
+  // a saved half older than the latest full year's own first half is old news: the yearly accounts say more
+  const h = halves.find((x) => !lastYear || x.end > yearBefore(lastYear.year))
   const hFrom = h ? { source: 'Company’s own half-year report, published', date: h.published } : null
   const prevYear = years.at(-2)
   const yearWatch = (title: string, noun: string, now?: number, before?: number): Watch | null =>
@@ -378,5 +379,5 @@ export function asxPreview(o: AsxInput): Preview {
     sinceResults(o.days, move, o.pricesTo),
   ])
 
-  return { market: 'asx', due, expected, compare, watch, past: { columns: ['Sales', 'vs a year before', 'Net profit', 'vs a year before'], rows, why: rows.length ? null : o.accountsWhy }, move }
+  return { market: 'asx', due, expected, compare, watch, past: { columns: ['Sales or income', 'vs a year before', 'Net profit', 'vs a year before'], rows, why: rows.length ? null : o.accountsWhy }, move }
 }

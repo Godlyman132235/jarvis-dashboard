@@ -128,6 +128,11 @@ describe('earnings preview: an ASX company', () => {
     expect(other.move.why).toContain('none saved')
     expect(other.watch.map((w) => w.title).slice(0, 2)).toEqual(['Profit', 'Sales'])
   })
+  it('stops leading with a saved half once it is over a year old', () => {
+    const later = asxPreview({ ...asx, today: '2027-12-01', accounts: { ...accounts, years: [...accounts.years, { year: '2027-06-30', sales: 6e10, netIncome: 1e10 }] } })
+    expect(later.watch[0].text).toContain('in the year to 30 June 2027')
+    expect(later.compare.why).toContain('has not been copied')
+  })
   it('compares a full-year report with the full year before', () => {
     const wds = asxPreview({ ...asx, company: undefined, accounts: { ...accounts, years: [{ year: '2024-12-31', sales: 1e9, netIncome: 2e8 }, { year: '2025-12-31', sales: 2e9, netIncome: -1e8 }] } as unknown as Accounts })
     sourced(wds)
