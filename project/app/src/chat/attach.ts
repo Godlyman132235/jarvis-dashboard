@@ -149,7 +149,6 @@ async function compare(symbols: string[], priced: Record<string, Priced>, c: Col
     '',
     ...notes.map((n) => `- ${n}`),
   ].join('\n')
-  for (const s of symbols) if (!noSec(s)) c.add(`SEC EDGAR filings (${s})`, new Date().toISOString(), `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(s)}`)
   const held = await holding(c, symbols)
   return {
     label: `Comparison: ${symbols.map(displayTicker).join(', ')}`,

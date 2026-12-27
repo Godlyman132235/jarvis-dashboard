@@ -19,6 +19,7 @@ const FILES: Record<string, unknown> = {
   'market/insiders/politicians.json': { built: AT, from: '2026-11-25', unread: 0, note: null, reports: [] },
 }
 
+let secDown = false
 const env = { SITE_PASSWORD: 'pw', SESSION_KEY: 'k'.repeat(64), OPENROUTER_API_KEY: 'not-a-secret' }
 const MODEL = { id: 'z-ai/glm-5.3:free', name: 'Z.ai: GLM 5.3 (free)', context_length: 200_000, pricing: { prompt: '0', completion: '0' }, supported_parameters: ['tools', 'max_tokens'] }
 let toModel: string[]
@@ -39,6 +40,7 @@ async function outside(url: string, init: RequestInit = {}): Promise<Response> {
     return Response.json(Object.fromEntries(u.searchParams.get('s')!.split(',').map((s) => [s, QUOTES[s] ?? { error: 'No data found' }])))
   }
   if (u.pathname === '/api/fx') return Response.json({ rate: 1.5, date: '2026-12-24', source: 'Frankfurter (ECB)' })
+  if (u.pathname === '/api/sec/company' && secDown) return Response.json({ error: 'EDGAR is down' }, { status: 502 })
   if (u.pathname === '/api/sec/company') return Response.json({ cik: '1', name: 'Made-up Co', sic: 'Chips', asOf: AT, facts: {}, filings: [] })
   if (u.hostname !== 'api.github.com') throw new Error(`unexpected address ${url}`)
   const path = url.split('/contents/')[1]
@@ -80,6 +82,7 @@ beforeEach(() => {
   clearChatMemory()
   toModel = []
   servicesDown = false
+  secDown = false
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -127,6 +130,21 @@ describe('$CODE', () => {
     expect(table).toContain('| Price | 181 USD | 214 USD |')
     expect(table).toContain('[NO DATA]') // the pretend accounts are empty
     expect(table).toMatch(/NVDA: price Yahoo Finance, last trade .+accounts SEC EDGAR, fetched/)
+  })
+})
+
+describe('a comparison’s sources', () => {
+  it('names SEC only for accounts that were really read, at the time they were fetched', async () => {
+    const { gatherCodes } = await app()
+    const [read] = await gatherCodes(['NVDA', 'AMD'])
+    expect(read.sources.filter((s) => s.name.startsWith('SEC')).map((s) => [s.name, s.at])).toEqual([
+      ['SEC EDGAR filings (NVDA)', '2026-12-24T21:00:00.000Z'],
+      ['SEC EDGAR filings (AMD)', '2026-12-24T21:00:00.000Z'],
+    ])
+    secDown = true
+    const [failed] = await gatherCodes(['NVDA', 'AMD'])
+    expect(failed.parts[0].text).toContain('accounts [NO DATA: EDGAR is down]')
+    expect(failed.sources.filter((s) => s.name.startsWith('SEC'))).toEqual([])
   })
 })
 
@@ -211,11 +229,22 @@ describe('pin an answer', () => {
 })
 
 describe('only what is shown is sent', () => {
-  it('takes whole attachments until the question is full, and names the rest', async () => {
-    const { fitAttached } = await import('./core')
-    const one = (label: string) => ({ label, parts: [{ text: 'x'.repeat(12_000) }], sources: [] })
-    const { fits, over } = fitAttached([one('a'), one('b'), one('c')])
-    expect([fits.map((a) => a.label), over.map((a) => a.label)]).toEqual([['a', 'b'], ['c']])
+  it('takes whole attachments while they fit beside the question, and names the rest', async () => {
+    const { fitAttached, sentText, MAX_SENT } = await import('./core')
+    const one = (label: string) => ({ label, parts: [{ text: 'x'.repeat(9000) }], sources: [] })
+    const split = (question: string) => Object.values(fitAttached([one('a'), one('b'), one('c')], question)).map((l) => l.map((a) => a.label))
+    expect(split('why?')).toEqual([['a', 'b'], ['c']])
+    expect(split('q'.repeat(12_000))).toEqual([[], ['a', 'b', 'c']])
+    const q: Question = { id: 'mabc1234', role: 'user', text: 'why?', at: AT, device: 'Mac', attached: [one('a'), one('b'), one('c')] }
+    expect(sentText(q).length).toBeLessThanOrEqual(MAX_SENT)
+  })
+
+  it('what did not fit is not saved as sent', async () => {
+    const t = await app()
+    const one = (label: string) => ({ label, parts: [{ tool: 'get_news', text: 'x'.repeat(12_000) }], sources: [] })
+    t.quickSend('what now?', [one('a'), one('b')])
+    const file = await t.answered(t.getChats().quick!)
+    expect((file.messages[0] as Question).attached?.map((a) => a.label)).toEqual(['a'])
   })
 
   it('three attached things all reach the online AI', async () => {

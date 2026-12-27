@@ -2,6 +2,7 @@
 // words stream, Stop stops, a dropped connection picks up, and a suggestion does nothing until OK.
 import http from 'node:http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { messageOk } from '../../../tauri/proxy/chat.mjs'
 import { APP_ORIGIN, HOST, PORT, serve } from '../../../tauri/proxy/server.mjs'
 import { canUseSocketFiles, pretendAssistant, socketPath } from '../../../tests/fixtures/pretend-assistant.mjs'
 
@@ -107,6 +108,26 @@ describe('an answer', () => {
       v: 2, type: 'start', answer: answer.id, chat: a.chat(), project: { name: 'My portfolio', instructions: '', tickers: [] },
       messages: [{ role: 'user', text: 'What moved?', at: question.at }],
     })
+  })
+
+  it('a long question with a lot attached still gets through the door, and so does the next one', async () => {
+    await open((say) => {
+      say({ type: 'model', name: 'test-model' })
+      say({ type: 'words', text: 'Read.' })
+      say({ type: 'done' })
+    })
+    const a = await app()
+    await a.checkDoor()
+    const attached = [1, 2, 3, 4, 5, 6].map((n) => ({ label: `Thing ${n}`, sources: [], parts: [{ tool: 'get_news', text: `thing-${n} `.repeat(1600) }] }))
+    a.sendQuestion(null, 'quick', 'q'.repeat(5000), { attached })
+    await until(() => !a.getChats().answering.length)
+    a.sendQuestion(a.chat(), 'quick', 'and why?')
+    await until(() => !a.getChats().answering.length)
+    const starts = calls.filter((m) => m.type === 'start')
+    expect(starts).toHaveLength(2)
+    for (const m of starts) expect(messageOk(m)).toBe(true)
+    expect(starts[1].messages[0].text).toContain('## Thing 1')
+    expect(said(a).filter((t) => t === 'Read.')).toHaveLength(2)
   })
 
   it('Stop stops the assistant, and keeps what had arrived, marked as cut short', async () => {

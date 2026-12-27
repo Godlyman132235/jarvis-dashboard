@@ -8,7 +8,7 @@ import { newId } from '../lib/todo'
 import { addRequest, CACHES, deviceName, getState, setState, subscribe as onAppChange } from '../lib/store'
 import { FEATURES } from '../edition'
 import {
-  chatOk, indexOk, isArchived, MAX_ANSWER, MAX_ATTACHED, MAX_NAME, MAX_QUESTION, MAX_TITLE, mergeChat, mergeIndex, projectOf, QUICK, stampAfter, STARTERS, titleFrom,
+  chatOk, fitAttached, indexOk, isArchived, MAX_ANSWER, MAX_NAME, MAX_QUESTION, MAX_TITLE, mergeChat, mergeIndex, projectOf, QUICK, stampAfter, STARTERS, titleFrom,
   type Answer, type Attached, type ChatFile, type ChatIndex, type ChatMeta, type Message, type Project, type Source,
 } from './core'
 
@@ -261,7 +261,8 @@ export interface AskOptions {
  */
 export function ask(id: string, text: string, { hold = false, asked = false, attached = [] }: AskOptions = {}): string | null {
   if (!questionFits(text) || !metaOf(id)) return null
-  const m: Message = { id: newId('m'), role: 'user', text: text.trim(), at: nextAt(id), device: deviceName(), ...(asked ? { asked: true as const } : {}), ...(attached.length ? { attached: attached.slice(0, MAX_ATTACHED) } : {}) }
+  const goes = fitAttached(attached, text.trim()).fits // the same cut as the preview made
+  const m: Message = { id: newId('m'), role: 'user', text: text.trim(), at: nextAt(id), device: deviceName(), ...(asked ? { asked: true as const } : {}), ...(goes.length ? { attached: goes } : {}) }
   if (hold) held.add(m.id)
   append(id, m)
   if (!hold) queueSync()

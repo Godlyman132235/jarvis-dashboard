@@ -4,7 +4,7 @@ import { hideAmounts } from '../../../api/_lib/chatPrivacy.js'
 import { Close } from '../ui/icons'
 import { fitAttached, type Attached, type Part } from './core'
 import { Formatted } from './format'
-import { clearStaged, unstage, useStaged } from './staged'
+import { unstage, useStaged } from './staged'
 import { useChats, useHasBrain } from './store'
 
 /** Same test as attach.ts codesIn, which is only loaded once there is a $ and a letter. */
@@ -56,7 +56,7 @@ export function useAttachments(key: string, text: string) {
   const auto = codes && found.for === codes ? found.list : []
   const typed = auto.filter((a) => !dropped.includes(a.label) && !manual.list.some((m) => m.label === a.label))
   // exactly what will be sent: the preview never shows more than goes
-  const { fits: list, over } = fitAttached([...manual.list, ...typed])
+  const { fits: list, over } = fitAttached([...manual.list, ...typed], text.trim())
   // not ready while something it would send is still on its way, so nothing goes unseen
   const busy = manual.loading > 0 || (maybe && read.text !== text) || (!!codes && found.for !== codes)
   return {
@@ -67,7 +67,8 @@ export function useAttachments(key: string, text: string) {
       unstage(key, label)
       setDropped((d) => [...d, label])
     },
-    sent: () => clearStaged(key),
+    // what didn't fit stays attached, for the next question
+    sent: () => list.forEach((a) => unstage(key, a.label)),
   }
 }
 
@@ -102,7 +103,7 @@ export function AttachPreview({ list, over, busy, onRemove, className = '' }: { 
       <p className="m-0 text-[11.5px] text-faint" role="status">
         {busy ? 'Looking it up… you can send once it is shown here.' : `Sent with your question${online ? '. Dollar amounts and share counts are taken out first' : ''}:`}
       </p>
-      {over.length > 0 && <p className="m-0 mt-1 text-[11.5px] text-warn">Too much for one question, so not sent: {over.join('; ')}. Remove one above, or ask about it next.</p>}
+      {over.length > 0 && <p className="m-0 mt-1 text-[11.5px] text-warn">Too much for one question, so not sent: {over.join('; ')}. Remove one above, shorten your question, or ask about it next.</p>}
       {list.map((a) => (
         <div key={a.label} className="mt-1 flex items-start gap-1">
           <details open className="min-w-0 flex-1">

@@ -29,7 +29,7 @@ export function stage(key: string, a: Attached): void {
   set(key, (w) => ({ ...w, list: [...w.list.filter((x) => x.label !== a.label), a].slice(-MAX_ATTACHED) }))
 }
 export const unstage = (key: string, label: string): void => set(key, (w) => ({ ...w, list: w.list.filter((x) => x.label !== label) }))
-export const clearStaged = (key: string): void => set(key, (w) => ({ ...w, list: [] }))
+const clearStaged = (key: string): void => set(key, (w) => ({ ...w, list: [] }))
 /** When the bar gives way to the Chats page, what was attached there goes to the page's box. */
 export function moveStaged(from: string, to: string): void {
   const list = staged(from).list
