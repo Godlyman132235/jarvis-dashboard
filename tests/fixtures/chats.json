@@ -505,7 +505,8 @@
       "full": "Made-up long explanation"
      }
     ]
-   }
+   },
+      {"id": "cattach001", "created": "2026-12-27T01:00:00.000Z", "messages": [{"id": "mattach01", "role": "user", "text": "what is this?", "at": "2026-12-27T01:00:00.000Z", "device": "Mac", "attached": [{"label": "Comparison: AAA, BBB", "table": true, "symbols": ["AAA", "BBB"], "parts": [{"tool": "get_company_figures", "text": "| Figure | AAA | BBB |"}, {"text": "a note"}], "sources": [{"name": "Made up", "at": "2026-12-27T01:00:00.000Z", "url": "https://example.com"}]}]}]}
   ],
   "bad": [
    {
@@ -772,7 +773,9 @@
       "asked": false
      }
     ]
-   }
+   },
+      {"id": "cattach002", "created": "2026-12-27T01:00:00.000Z", "messages": [{"id": "mattach01", "role": "user", "text": "what is this?", "at": "2026-12-27T01:00:00.000Z", "device": "Mac", "attached": [{"label": "x", "parts": [{"text": ""}], "sources": []}]}]},
+      {"id": "cattach003", "created": "2026-12-27T01:00:00.000Z", "messages": [{"id": "mattach01", "role": "user", "text": "what is this?", "at": "2026-12-27T01:00:00.000Z", "device": "Mac", "attached": [{"label": "x", "sources": []}]}]}
   ]
  }
 }

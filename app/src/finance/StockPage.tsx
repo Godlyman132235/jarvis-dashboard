@@ -29,6 +29,8 @@ import { GroupTabs, InsiderGaps, InsiderTable } from './InsiderTrades'
 import { useInsiders } from './useInsiders'
 import { WhatIfs } from './WhatIfs'
 import { Widgets } from './widgets/Widgets'
+import { AskButton } from '../chat/AskButton'
+import { Decisions } from './DecisionJournal'
 
 const isUS = (s: string) => !/\.[A-Z]{1,3}$/.test(s) && !s.startsWith('^') && !s.includes('=')
 const usd = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `US$${compact(v)}`)
@@ -217,6 +219,7 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
       {/* header */}
       <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
         <button className="btn btn-quiet min-h-8! text-[12.5px]" onClick={onBack} title="Esc">← Portfolio</button>
+        <AskButton make={(a) => a.aboutShare(symbol)} about={displayTicker(symbol)} />
         <div className="min-w-0">
           <div className="flex items-baseline gap-2">
             <h3 className="m-0 font-sans text-[24px] leading-none font-semibold tracking-[-0.02em]">{displayTicker(symbol)}</h3>
@@ -276,6 +279,7 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
       </div>
 
       <Widgets ticker={symbol} onOpen={onOpen} />
+      {FEATURES.pinned && <Decisions key={`decisions ${symbol}`} ticker={symbol} quote={quote} />}
       <WhatIfs key={symbol} symbol={symbol} />
 
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">

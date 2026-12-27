@@ -59,7 +59,7 @@ const NAMED: Record<string, string> = {
 const EDGAR = 'https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK='
 
 /** The files and price service the tools read, noting where each figure came from and when it was true. */
-function readingSource(general: boolean, note: (s: Source) => void): ReadingSource {
+export function readingSource(general: boolean, note: (s: Source) => void): ReadingSource {
   const add = (name: string, at: unknown, url?: string) => {
     const t = typeof at === 'string' ? Date.parse(at) : NaN
     if (Number.isFinite(t)) note({ name, at: new Date(t).toISOString(), ...(url ? { url } : {}) })
@@ -184,9 +184,16 @@ export async function phoneBrain(file: ChatFile, help: AnswerHelp): Promise<Fini
   const index = getChats().index
   const project = index.projects.find((p) => p.id === index.chats.find((c) => c.id === file.id)?.project)
   const about = hideAmounts([project?.instructions, project?.tickers.length ? `Tickers: ${project.tickers.join(', ')}` : ''].filter(Boolean).join('\n')).slice(0, 9000)
-  const priv = project?.id === 'portfolio' || !!about
-  const messages = file.messages.slice(Math.max(0, last - 12), last + 1).map((m) => {
-    if (m.role === 'user') return { role: 'user', text: hideAmounts(m.text) }
+  const recent = file.messages.slice(Math.max(0, last - 12), last + 1)
+  const attached = recent.flatMap((m) => (m.role === 'user' ? (m.attached ?? []) : [])).reverse() // newest first
+  // what is attached says what he is looking at, so only private models get it
+  const priv = project?.id === 'portfolio' || !!about || attached.length > 0
+  const messages = recent.map((m) => {
+    if (m.role === 'user') {
+      // public figures go as looked-up data (below); any other attached words go with the question, amounts hidden
+      const notes = (m.attached ?? []).flatMap((a) => a.parts.filter((p) => !p.tool).map((p) => `${a.label}: ${p.text}`))
+      return { role: 'user', text: hideAmounts([m.text, ...notes].join('\n\n')) }
+    }
     // an answer from the Mac may hold his amounts; one from here was written without them
     const online = isOnline(m.model)
     const words = (m.full ?? m.text).slice(0, 4000)
@@ -203,6 +210,18 @@ export async function phoneBrain(file: ChatFile, help: AnswerHelp): Promise<Fini
     help.show('', `${[...new Set(calls.map((c) => TOOLS[c.name]?.doing ?? 'Looking that up'))].join(', ')}…`)
     steps.push({ calls, results: await Promise.all(calls.map((c) => runTool(c, open, note))) })
   }
+  // one result per tool, however many things are attached (the server takes 8 results of 20,000 characters)
+  const found = new Map<string, string[]>()
+  for (const p of attached.flatMap((a) => a.parts)) if (p.tool) found.set(p.tool, [...(found.get(p.tool) ?? []), p.text])
+  if (found.size) {
+    const tools = [...found].slice(0, 8)
+    steps.push({
+      calls: tools.map(([name], i) => ({ id: `attached_${i}`, name, args: '{"attached":true}' })),
+      results: tools.map(([name, texts]) => cleanTool(name, texts.join('\n\n')).slice(0, 20_000)),
+    })
+    if (found.get('get_portfolio')?.some((t) => t.includes('weight'))) note({ name: PORTFOLIO_SOURCE, at: new Date().toISOString() })
+  }
+  attached.flatMap((a) => a.sources).forEach(note)
   const paid = help.paid ? { tap: newId('t'), model: help.paid.model, most: help.paid.most } : undefined
   if (paid) await lookUp(lookUpFor(question, general), general)
 
