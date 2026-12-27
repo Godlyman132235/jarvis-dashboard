@@ -62,6 +62,9 @@ dollar values) and `morning.latest` (`morning/latest.json`, his own Claude's mor
 holds the shape; the stricter text rules (no email text, amounts, codes, links) are in `jobs/morning-rules.mjs`, used by the
 routine's checker and again by the timer before it sends. Change the schema, those rules and `jobs/morning-prompt.md` together.
 
+**Decision journal (step J15):** `portfolio.decisions` (`portfolio/decisions.json`): what he decided about a share and why.
+Removing only marks a record. Rules in code: `app/src/finance/decisions.ts`.
+
 **Pinned widgets (step J06, written by the app and jarvis-mcp):** `portfolio.widgets` (`portfolio/widgets.json`): settings
 records and their history, one settings shape per kind. The same rules in plain words are in
 `app/src/finance/widgets/core.ts` (`problem`); `tests/fixtures/widgets.json` is tried on both, so change all three together.

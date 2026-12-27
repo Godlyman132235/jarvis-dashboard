@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "alerts.digest",
+  "title": "alerts/digest.json — written only by the news job (jobs/digest.ts): the week's stories about his names, and the Sunday last posted",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "sent": { "type": ["string", "null"], "format": "date", "description": "the Sunday (Perth) the last digest was posted for" },
+    "news": {
+      "type": "object",
+      "description": "Yahoo symbol -> stories of the last 8 days (news/stories.json only covers 48 hours)",
+      "propertyNames": { "pattern": "^[A-Z0-9.^=-]{1,20}$" },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["day", "title", "outlet", "urls"],
+          "properties": {
+            "day": { "type": "string", "format": "date" },
+            "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+            "outlet": { "type": "string", "minLength": 1, "maxLength": 40 },
+            "urls": { "type": "array", "minItems": 1, "maxItems": 4, "items": { "type": "string", "format": "uri" } }
+          }
+        }
+      }
+    },
+    "updated": { "type": "string", "format": "date-time" }
+  }
+}

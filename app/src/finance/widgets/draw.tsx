@@ -1,32 +1,45 @@
-// How each kind of pinned widget is drawn ("risk" is in risk.tsx, "value" in value.tsx). Eight kinds, all built here: a record only fills in their settings.
+// How each kind of pinned widget is drawn ("risk" is in risk.tsx, "value" in value.tsx, "business" in business.tsx,
+// "trend" in trend.tsx). Each view with a table has an "Export" button (export.tsx).
+// Ten kinds, all built here: a record only fills in their settings.
 import { arrow, asOfLabel, displayTicker, pct, tone } from '../../lib/market'
 import { Formatted, SafeLink } from '../../chat/format'
 import { Chart } from '../Chart'
 import { Move, StalePill } from '../ui'
+import type { Cell } from './export'
 import { METRICS, PORTFOLIO, type Metric, type SettingsOf, type Widget } from './core'
 import { gaps, provenance, write, type Fig } from './figures'
+import { BusinessWidget } from './business'
 import { RiskWidget } from './risk'
 import { ValueWidget } from './value'
+import { ExportButton, textTables } from './export'
+import { TrendWidget } from './trend'
 import { useFigures, useLines, useSymbols } from './useFigures'
 
 const name = (s: string) => (s === PORTFOLIO ? 'My portfolio' : displayTicker(s))
 const signed = (m: Metric) => METRICS[m].unit === 'move'
 const dayOf = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+const UNIT: Record<string, string> = { move: ' (%)', percent: ' (%)', price: ' (own currency)', usd: ' (US$)', aud: ' (A$)', ratio: '', count: '' }
+/** A column name that says what the bare number under it is. */
+const heading = (m: Metric) => `${METRICS[m].label.replace(' (AUD)', '')}${UNIT[METRICS[m].unit]}`
+/** The Perth day of a price, for a spreadsheet. */
+const when = (iso: string | null) => (iso ? new Date(Date.parse(iso) + 8 * 3600_000).toISOString().slice(0, 10) : '')
 const about = (f: Fig) => [f.source, f.detail, f.asOf && asOfLabel(f.asOf), f.stale && 'last good value: it could not be refreshed'].filter(Boolean).join(' · ')
 
 /** Small print under a widget: source and time, then why anything is missing. */
-function Foot({ source, stale, notes = [] }: { source: string; stale?: string | null; notes?: string[] }) {
+function Foot({ source, stale, notes = [], rows }: { source: string; stale?: string | null; notes?: string[]; rows?: () => Cell[][] }) {
   return (
     <div className="mt-auto space-y-0.5 px-3 pt-2 pb-2.5 text-[10.5px] leading-[15px] text-faint">
       {(source || stale) && <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-0.5">{source && <span>{source}</span>}{stale && <StalePill at={stale} />}</p>}
       {notes.map((n) => <p key={n} className="m-0">{n}</p>)}
+      {rows && <ExportButton rows={rows} about={[source, stale && `Stale: last good value from ${asOfLabel(stale)}`, ...notes]} />}
     </div>
   )
 }
 const Prose = ({ text }: { text: string }) => <div className="px-3 pt-2.5 pb-1 text-[13.5px] leading-relaxed wrap-anywhere text-ink"><Formatted text={text} /></div>
 
 function Note({ s }: { s: SettingsOf['note'] }) {
-  return <div className="pb-2.5"><Prose text={s.text} /></div>
+  const tables = textTables(s.text)
+  return <div className="pb-2.5"><Prose text={s.text} />{tables.length > 0 && <div className="px-3"><ExportButton rows={() => tables} /></div>}</div>
 }
 
 function Research({ s }: { s: SettingsOf['research'] }) {
@@ -39,7 +52,7 @@ function Research({ s }: { s: SettingsOf['research'] }) {
           {s.sources.map((x, i) => <li key={i}><SafeLink url={x.url}>{x.name}</SafeLink> · read {dayOf(x.accessed)}</li>)}
         </ol>
       </div>
-      <Foot source="Research only. Not financial advice." />
+      <Foot source="Research only. Not financial advice." rows={textTables(s.text).length ? () => [...textTables(s.text), [], ['Source', 'Web address', 'Read'], ...s.sources.map((x) => [x.name, x.url, x.accessed])] : undefined} />
     </>
   )
 }
@@ -57,7 +70,7 @@ function FigureView({ s }: { s: SettingsOf['figure'] }) {
           : waiting ? <span className="ghost block h-8 w-28" aria-label="Loading" /> : <p className="num m-0 text-[12px] text-faint">[NO DATA: {f.why}]</p>}
         <p className="m-0 mt-1.5 text-[12px] text-mute">{name(s.symbol)} · {METRICS[s.metric].label.toLowerCase().replace('p/e', 'P/E').replace('aud', 'AUD')}{f.detail ? ` · ${f.detail}` : ''}</p>
       </div>
-      <Foot source={provenance([f]).text} stale={f.stale ? f.asOf : null} />
+      <Foot source={provenance([f]).text} stale={f.stale ? f.asOf : null} rows={f.value === null ? undefined : () => [['Share', 'Figure', 'Value', 'As at', 'Source', 'Detail'], [name(s.symbol), heading(s.metric), f.value, when(f.asOf), f.source, f.detail]]} />
     </>
   )
 }
@@ -103,7 +116,8 @@ function Columns({ s, onOpen }: { s: SettingsOf['columns']; onOpen: (t: string) 
           })}
         </ul>
       </div>
-      <Foot source={p.text} stale={p.stale ? p.oldest : null} notes={[...gaps(rows).map((g) => `[NO DATA: ${g}]`), ...cutNote(more)]} />
+      <Foot source={p.text} stale={p.stale ? p.oldest : null} notes={[...gaps(rows).map((g) => `[NO DATA: ${g}]`), ...cutNote(more)]}
+        rows={() => [['Share', heading(s.metric), 'As at', 'Note'], ...rows.map(({ symbol, fig }) => [displayTicker(symbol), fig.value ?? `[NO DATA: ${fig.why}]`, when(fig.asOf), fig.stale ? 'stale' : ''])]} />
     </>
   )
 }
@@ -144,9 +158,24 @@ function TableView({ s, onOpen }: { s: SettingsOf['table']; onOpen: (t: string) 
           </tbody>
         </table>
       </div>
-      <Foot source={p.text} stale={p.stale ? p.oldest : null} notes={[...gaps(cells).map((g) => `[NO DATA: ${g}]`), ...cutNote(more)]} />
+      <Foot source={p.text} stale={p.stale ? p.oldest : null} notes={[...gaps(cells).map((g) => `[NO DATA: ${g}]`), ...cutNote(more)]}
+        rows={() => [['Share', ...s.metrics.map(heading)], ...symbols.map((t) => [displayTicker(t), ...s.metrics.map((m) => { const f = read(t, m); return f.value ?? `[NO DATA: ${f.why}]` })])]} />
     </>
   )
+}
+
+/** One row for each day (or time, for 1D and 5D) any line has a price; dates and times are Perth's. */
+export function lineRows(lines: { label: string; data: { time: number; value: number }[] }[], { range, show }: Pick<SettingsOf['line'], 'range' | 'show'>): Cell[][] {
+  const intraday = range === '1D' || range === '5D'
+  const stamp = (t: number) => {
+    const local = new Date((t + 8 * 3600) * 1000).toISOString()
+    return intraday ? `${local.slice(0, 10)} ${local.slice(11, 16)}` : local.slice(0, 10)
+  }
+  const by = lines.map((l) => new Map(l.data.map((p) => [stamp(p.time), p.value])))
+  return [
+    [intraday ? 'Date (Perth)' : 'Date', ...(intraday ? ['Time (Perth)'] : []), ...lines.map((l) => `${l.label} (${show === 'percent' ? '% change' : 'price'})`)],
+    ...[...new Set(by.flatMap((m) => [...m.keys()]))].sort().map((k) => [...k.split(' '), ...by.map((m) => m.get(k))]),
+  ]
 }
 
 function LineView({ s }: { s: SettingsOf['line'] }) {
@@ -175,6 +204,7 @@ function LineView({ s }: { s: SettingsOf['line'] }) {
       <Foot
         source={[`${s.range === '1D' ? 'Today' : s.range} · ${s.show === 'percent' ? '% change' : `price${d.lines[0]?.ccy ? `, ${d.lines[0].ccy}` : ''}`}`, d.source, d.oldest && `${d.lines.length > 1 ? 'oldest ' : ''}${asOfLabel(d.oldest)}`].filter(Boolean).join(' · ')}
         stale={stale}
+        rows={d.lines.length ? () => lineRows(d.lines, s) : undefined}
         notes={[
           ...d.missing.map((m) => `[NO DATA: ${m.symbol}: ${m.why}]`),
           ...d.late.map((l) => `${displayTicker(l.symbol)} starts ${day(l.from)}: no earlier prices.`),
@@ -194,6 +224,8 @@ export function Draw({ w, onOpen }: { w: Widget; onOpen: (t: string) => void }) 
     case 'line': return <LineView s={w.settings} />
     case 'risk': return <RiskWidget s={w.settings} />
     case 'value': return <ValueWidget id={w.id} s={w.settings} />
+    case 'business': return <BusinessWidget id={w.id} s={w.settings} />
+    case 'trend': return <TrendWidget s={w.settings} />
   }
 }
 

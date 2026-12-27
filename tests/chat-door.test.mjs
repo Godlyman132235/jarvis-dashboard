@@ -15,7 +15,7 @@ const needsFile = { skip: files ? false : 'socket files are not allowed here (sa
 const place = () => (files ? socketPath() : null)
 
 const at = '2026-12-25T01:00:00.000Z'
-const START = { v: 1, type: 'start', answer: 'manswer01', chat: 'cchat001', project: null, messages: [{ role: 'user', text: 'What moved?', at }] }
+const START = { v: 2, type: 'start', answer: 'manswer01', chat: 'cchat001', project: null, messages: [{ role: 'user', text: 'What moved?', at }] }
 const ok = { method: 'POST', host: `${HOST}:${PORT}`, origin: APP_ORIGIN, url: '/chat' }
 
 test('only the Jarvis window may post to /chat, and nothing else may be posted', () => {
@@ -33,17 +33,17 @@ test('only the Jarvis window may post to /chat, and nothing else may be posted',
 
 test('a message must be exactly one from the protocol', () => {
   const good = [
-    { v: 1, type: 'hello' }, START,
+    { v: 2, type: 'hello' }, START,
     { ...START, project: { name: 'P', instructions: '', tickers: ['BHP.AX'] }, messages: [START.messages[0], { role: 'assistant', text: 'a', full: 'b', at }, START.messages[0]] },
-    { v: 1, type: 'resume', answer: 'manswer01', after: 0 }, { v: 1, type: 'stop', answer: 'manswer01' },
-    { v: 1, type: 'ok', answer: 'manswer01', proposal: 'p1', result: 'done' },
+    { v: 2, type: 'resume', answer: 'manswer01', after: 0 }, { v: 2, type: 'stop', answer: 'manswer01' },
+    { v: 2, type: 'ok', answer: 'manswer01', proposal: 'p1', result: 'done' },
   ]
   for (const m of good) assert.equal(messageOk(m), true, JSON.stringify(m))
   const bad = [
-    null, [], 'hello', {}, { v: 1 }, { type: 'hello' }, { v: 1, type: 'run', command: 'ls' }, { v: 1, type: 'constructor' }, { v: 1, type: 'hello', extra: 1 },
+    null, [], 'hello', {}, { v: 2 }, { type: 'hello' }, { v: 2, type: 'run', command: 'ls' }, { v: 2, type: 'constructor' }, { v: 2, type: 'hello', extra: 1 },
     { ...START, tools: ['bash'] }, { ...START, messages: [] }, { ...START, answer: '../../x' }, { ...START, chat: 'C1' }, { ...START, project: undefined },
     { ...START, messages: [{ role: 'system', text: 'x', at }] }, { ...START, messages: [{ role: 'assistant', text: 'x', at }] },
-    { v: 1, type: 'resume', answer: 'manswer01', after: -1 }, { v: 1, type: 'ok', answer: 'manswer01', proposal: 'p1', result: 'yes' },
+    { v: 2, type: 'resume', answer: 'manswer01', after: -1 }, { v: 2, type: 'ok', answer: 'manswer01', proposal: 'p1', result: 'yes' },
   ]
   for (const m of bad) assert.equal(messageOk(m), false, JSON.stringify(m))
 })
@@ -123,12 +123,12 @@ test('words stream through as they come; refused pages and wrong messages never 
       assert.equal(site.headers['access-control-allow-origin'], undefined)
       assert.equal((await send(START, { headers: { Host: 'attacker.example:47321' } })).status, 403)
       assert.equal((await send(START, { headers: { 'Content-Type': 'text/plain' } })).status, 415)
-      for (const bad of ['{', '"hello"', { v: 1, type: 'run', command: 'ls' }]) {
+      for (const bad of ['{', '"hello"', { v: 2, type: 'run', command: 'ls' }]) {
         const no = await send(bad)
         assert.equal(no.status, 400)
         assert.equal(no.lines[0].code, 'wrong-message')
       }
-      const old = await send({ v: 2, type: 'hello' })
+      const old = await send({ v: 1, type: 'hello' })
       assert.deepEqual([old.status, old.lines[0].code], [409, 'version'])
       assert.equal((await send('x'.repeat(MAX_BODY + 1)).catch(() => ({ status: 413 }))).status, 413)
       assert.equal(a.got.length, 1)
@@ -146,14 +146,14 @@ test('words stream through as they come; refused pages and wrong messages never 
 test('no assistant, or a socket file others can open: says so', needsFile, async () => {
   const file = socketPath()
   await withDoor({ socket: file }, async (send) => {
-    const none = await send({ v: 1, type: 'hello' })
+    const none = await send({ v: 2, type: 'hello' })
     assert.deepEqual([none.status, none.lines[0].code], [503, 'not-running'])
     const a = await pretendAssistant(file, () => {})
-    assert.deepEqual((await send({ v: 1, type: 'hello' })).lines, [{ v: 1, type: 'hello' }])
+    assert.deepEqual((await send({ v: 2, type: 'hello' })).lines, [{ v: 2, type: 'hello' }])
     chmodSync(file, 0o666)
-    assert.equal((await send({ v: 1, type: 'hello' })).lines[0].code, 'not-private')
+    assert.equal((await send({ v: 2, type: 'hello' })).lines[0].code, 'not-private')
     await a.close()
-    assert.equal((await send({ v: 1, type: 'hello' })).lines[0].code, 'not-running')
+    assert.equal((await send({ v: 2, type: 'hello' })).lines[0].code, 'not-running')
   })
 })
 
@@ -166,7 +166,7 @@ test('the window going away hangs up without stopping the answer; silence is fil
       assert.ok(first === null || first.text === '\n\n')
       say({ type: 'words', text: 'Later' })
       say({ type: 'done' })
-      const again = await send({ v: 1, type: 'resume', answer: START.answer, after: 0 })
+      const again = await send({ v: 2, type: 'resume', answer: START.answer, after: 0 })
       assert.deepEqual(again.lines.map((l) => l.type), ['words', 'done'])
     }, { quietMs: 20 })
   } finally {
@@ -177,15 +177,15 @@ test('the window going away hangs up without stopping the answer; silence is fil
 test('a message the assistant is halfway through never gets an empty line inside it', async () => {
   const server = net.createServer((sock) => {
     sock.resume()
-    sock.write('{"v":1,')
+    sock.write('{"v":2,')
     setTimeout(() => sock.end('"type":"hello"}\n'), 100)
   })
   await new Promise((done) => server.listen(0, HOST, done))
   const door = { socket: { host: HOST, port: server.address().port }, check: () => 'ok' }
-  await withDoor(door, async (send) => assert.equal((await send({ v: 1, type: 'hello' })).text, '{"v":1,"type":"hello"}\n'), { quietMs: 10 })
+  await withDoor(door, async (send) => assert.equal((await send({ v: 2, type: 'hello' })).text, '{"v":2,"type":"hello"}\n'), { quietMs: 10 })
   await new Promise((done) => server.close(done))
   // nobody listens there any more, as when the assistant was killed and left its socket file behind
-  await withDoor(door, async (send) => assert.equal((await send({ v: 1, type: 'hello' })).lines[0].code, 'not-running'))
+  await withDoor(door, async (send) => assert.equal((await send({ v: 2, type: 'hello' })).lines[0].code, 'not-running'))
 })
 
 test('the version number is the same in the helper, the window and the protocol page', () => {

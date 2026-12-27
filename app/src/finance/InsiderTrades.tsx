@@ -7,6 +7,8 @@ import { Box, Head, NoData } from './ui'
 import { stockNext } from './data'
 import { useInsiders, useMyTickers } from './useInsiders'
 import Congress from './Congress'
+import { AskButton } from '../chat/AskButton'
+import { FEATURES } from '../edition'
 
 type Tab = Group | 'all'
 const TONE = { buy: 'text-up', sell: 'text-down', other: 'text-mute' }
@@ -57,6 +59,7 @@ export function InsiderTable({ rows, onOpen, held = false }: { rows: Row[]; onOp
             <th scope="col" className={`${th} text-right`}>Amount</th>
             <th scope="col" className={`${th} text-right`}>Shares × price</th>
             {held && <th scope="col" className={`${th} pr-3 text-right`}>Held after</th>}
+            {FEATURES.chat && <th scope="col" className={`${th} pr-3 text-right`}><span className="sr-only">Ask</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -81,6 +84,7 @@ export function InsiderTable({ rows, onOpen, held = false }: { rows: Row[]; onOp
               <td className="px-2 text-right whitespace-nowrap text-ink"><Size r={r} /></td>
               <td className="px-2 text-right whitespace-nowrap text-mute">{r.group === 'politician' ? <span className="text-faint" title="Politicians report only a dollar range">range only</span> : `${r.shares !== null ? full(Math.round(r.shares)) : '—'}${r.price !== null && r.price > 0 ? ` × ${num(r.price)}` : ''}`}</td>
               {held && <td className="pr-3 pl-2 text-right text-mute">{r.after !== null ? compact(r.after) : '—'}</td>}
+              {FEATURES.chat && <td className="pr-3 pl-1 text-right"><AskButton make={(a) => a.aboutTrade(r)} label="Ask" about={`this trade by ${r.who ?? 'an unreadable name'}`} className="text-[11.5px] text-arc-hot hover:underline pointer-coarse:min-h-10" /></td>}
             </tr>
           ))}
         </tbody>
@@ -187,6 +191,7 @@ export function InsiderList({ picked, onOpen }: { picked: string | null; onOpen:
             <span className="min-w-0 flex-1 truncate text-ink" title={`${r.who ?? ''}${r.role ? `, ${r.role}` : ''}`}>{r.who}<span className="text-faint"> · {r.group === 'politician' ? 'Politician' : r.role ?? groupOne(r.group)}</span></span>
             <span className="num shrink-0 text-right text-[11.5px] text-mute"><Size r={r} short /></span>
             <a className="num hidden shrink-0 text-[11px] text-faint hover:text-arc-hot sm:inline" href={r.url} target="_blank" rel="noreferrer" title="Open the official report">{r.filed.slice(5)}</a>
+            <AskButton make={(a) => a.aboutTrade(r)} label="Ask" about={`this trade by ${r.who ?? 'an unreadable name'}`} className="shrink-0 text-[11px] text-arc-hot hover:underline pointer-coarse:min-h-10" />
           </li>
         ))}
         {!list.length && <li className="empty list-none py-4">{s.loading && !s.all.length ? 'Loading insider trades…' : picked ? `No insider trades in ${picked} on file.` : 'No insider trades to show yet.'}</li>}

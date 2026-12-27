@@ -12,6 +12,7 @@ import { shortName, storiesFor } from './headlines'
 import { ShowAllButton, useShowAll } from './ShowAll'
 import { Box, Head, NoData } from './ui'
 import { APP_NAME } from '../edition'
+import { AskButton } from '../chat/AskButton'
 
 interface FormD {
   rows: { name: string; cik: string; date: string; form: string | null; location: string | null; url: string | null; vehicle: boolean }[]
@@ -47,6 +48,7 @@ export default function PrivatePage({ id, onBack, onOpen }: { id: string; onBack
             <h3 className="m-0 font-sans text-[24px] leading-none font-semibold tracking-[-0.02em]">{w.name}</h3>
             <span className="rounded-[4px] border border-rule-2 px-1 text-[10px] text-faint">private</span>
           </div>
+          <AskButton make={(a) => a.aboutPrivate(w)} about={w.name} className="btn mt-1.5 min-h-8! text-[12.5px]" />
           <div className="mt-1 text-[11.5px] text-faint">{INDUSTRIES.find((i) => i.id === w.industry)?.label} · {w.tier} · no stock-market listing, so no live price</div>
         </div>
       </div>

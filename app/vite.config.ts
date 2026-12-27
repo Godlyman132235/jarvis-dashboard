@@ -37,7 +37,7 @@ function ownCopyOnly(on: boolean): Plugin {
     name: 'own-copy-only',
     enforce: 'pre',
     load(id) {
-      if (!on && /\/src\/finance\/view\/index\.tsx(\?|$)/.test(id)) return 'export const StockEnd = () => null\nexport const LimitsEditor = () => null\n'
+      if (!on && /\/src\/finance\/view\/index\.tsx(\?|$)/.test(id)) return 'export const StockEnd = () => null\nexport const LimitsEditor = () => null\nexport const useInvestors = () => ({ file: null, error: "the big investors list is not part of this app", loading: false })\n'
     },
   }
 }

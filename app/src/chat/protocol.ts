@@ -5,7 +5,7 @@
 import { MAX_ANSWER, MAX_MODEL, time, type Source } from './core'
 
 /** Same number in tauri/proxy/chat.mjs (a test checks). */
-export const PROTOCOL = 1
+export const PROTOCOL = 2
 
 /** A change the assistant suggests. Nothing happens until OK is tapped; then our own code does it (proposals.ts). */
 export type Change =
@@ -13,7 +13,7 @@ export type Change =
   | { kind: 'todo'; title: string; desc?: string; due?: string; dueTime?: string; priority?: 1 | 2 | 3 | 4; categories?: string[] }
   | { kind: 'block'; title: string; category: string; start: string; end: string; note?: string }
   | { kind: 'card'; card: CardDraft }
-  | { kind: 'delete'; item: 'todo' | 'block' | 'watchlist'; id: string }
+  | { kind: 'delete'; item: 'todo' | 'habit' | 'block' | 'watchlist'; id: string }
 export interface CardDraft {
   kind: 'analysis' | 'chart' | 'list' | 'note' | 'brief'
   panel: 'todo' | 'schedule' | 'finance' | 'news' | 'map'
@@ -91,7 +91,7 @@ export const FIELDS: Record<string, Record<string, Check>> = {
     'categories?': list(10, str(1, 40)),
   },
   block: { title: str(1, 120), category: str(1, 40), start: dateTime, end: dateTime, 'note?': str(1, 2000) },
-  delete: { item: oneOf('todo', 'block', 'watchlist'), id: str(1, 120) },
+  delete: { item: oneOf('todo', 'habit', 'block', 'watchlist'), id: str(1, 120) },
   card: {
     kind: oneOf('analysis', 'chart', 'list', 'note', 'brief'),
     panel: oneOf('todo', 'schedule', 'finance', 'news', 'map'),

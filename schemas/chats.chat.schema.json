@@ -4,6 +4,18 @@
   "title": "chats/<folder>/<chat>.json (one file per chat; a message is never edited after it is made)",
   "type": "object",
   "additionalProperties": false,
+  "definitions": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "at"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "url": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "at": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
   "required": ["id", "created", "messages"],
   "properties": {
     "id": { "type": "string", "pattern": "^c[0-9a-z]{6,40}$" },
@@ -22,7 +34,36 @@
               "text": { "type": "string", "minLength": 1, "maxLength": 20000 },
               "at": { "type": "string", "format": "date-time" },
               "device": { "type": "string", "minLength": 1, "maxLength": 40 },
-              "asked": { "const": true, "description": "also filed in requests/ when it was sent from the Ask bar" }
+              "asked": { "const": true, "description": "also filed in requests/ when it was sent from the Ask bar" },
+              "attached": {
+                "type": "array",
+                "maxItems": 6,
+                "description": "sent with the question and shown to him first (Ask about this, $CODE)",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["label", "parts", "sources"],
+                  "properties": {
+                    "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+                    "parts": {
+                      "type": "array",
+                      "maxItems": 12,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["text"],
+                        "properties": {
+                          "text": { "type": "string", "minLength": 1, "maxLength": 14000 },
+                          "tool": { "type": "string", "minLength": 1, "maxLength": 40, "description": "public figures from this reading tool; left out = other words, amounts hidden from the online AI" }
+                        }
+                      }
+                    },
+                    "sources": { "type": "array", "maxItems": 100, "items": { "$ref": "#/definitions/source" } },
+                    "symbols": { "type": "array", "maxItems": 12, "items": { "type": "string", "minLength": 1, "maxLength": 20 } },
+                    "table": { "const": true }
+                  }
+                }
+              }
             }
           },
           {
@@ -36,20 +77,7 @@
               "full": { "type": "string", "minLength": 1, "maxLength": 100000, "description": "the full explanation, shown after a tap on More" },
               "at": { "type": "string", "format": "date-time" },
               "model": { "type": "string", "minLength": 1, "maxLength": 80 },
-              "sources": {
-                "type": "array",
-                "maxItems": 100,
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": ["name", "at"],
-                  "properties": {
-                    "name": { "type": "string", "minLength": 1, "maxLength": 200 },
-                    "url": { "type": "string", "minLength": 1, "maxLength": 2000 },
-                    "at": { "type": "string", "format": "date-time" }
-                  }
-                }
-              }
+              "sources": { "type": "array", "maxItems": 100, "items": { "$ref": "#/definitions/source" } }
             }
           }
         ]

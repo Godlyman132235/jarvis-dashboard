@@ -27,5 +27,8 @@ Snapshot script v1 (to-dos + habits) → `snapshot.md`.
   validated against `schemas/` and re-reads before writing. Snapshot: `jobs/snapshot.ts`; write
   tools refresh `snapshot.md`.
 - Cards: `docs/spec/cards.md`, validator `mcp/src/cards.ts`.
+- Deleting (J102, his answer 26 Dec): `delete_todo`, `delete_habit`, `delete_block` take two calls. The first
+  changes nothing and names what would go; the second carries the `ok` from that answer, after his yes. One item
+  each time. In Jarvis chats a delete is a proposal with its own two taps (`docs/chat-protocol.md`, version 2).
 - Roamies picks up requests when told "Jarvis, check my requests" (skill
   `~/AI-Assistant/Skills/jarvis-requests`). Automatic pickup at start needs the Phase 9 fork.
