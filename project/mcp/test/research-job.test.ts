@@ -67,6 +67,8 @@ const CSV = [
   'ZZZZ,Not ours,2027-01-02,2026-12-31,0.1,USD,',
 ].join('\n')
 
+const HISTORY = { quarterlyEarnings: [{ fiscalDateEnding: '2026-09-30', reportedDate: '2026-10-29', reportedEPS: '1.85', estimatedEPS: '1.77' }] }
+
 type Body = string | Response | Error | Record<string, unknown>
 interface AvCall {
   fn: string
@@ -75,7 +77,7 @@ interface AvCall {
 }
 
 /** Fake Alpha Vantage: EARNINGS_CALENDAR answers `calendar`, OVERVIEW answers `overview(symbol, nth overview)`. */
-function fakeAv(o: { calendar?: Body; overview?: (symbol: string, n: number) => Body } = {}) {
+function fakeAv(o: { calendar?: Body; overview?: (symbol: string, n: number) => Body; history?: Body } = {}) {
   const calls: AvCall[] = []
   let nth = 0
   const reply = (b: Body) => {
@@ -89,6 +91,7 @@ function fakeAv(o: { calendar?: Body; overview?: (symbol: string, n: number) => 
     const symbol = u.searchParams.get('symbol')
     calls.push({ fn, symbol, url: String(url) })
     if (fn === 'EARNINGS_CALENDAR') return reply(o.calendar ?? CSV)
+    if (fn === 'EARNINGS') return reply(o.history ?? HISTORY)
     if (fn === 'OVERVIEW') return reply(o.overview ? o.overview(symbol!, ++nth) : overviewJson(symbol!))
     return new Response('unknown function', { status: 400 })
   }) as unknown as typeof fetch
@@ -141,12 +144,14 @@ describe('research job', () => {
     // the file passes the same schema check the job ran before writing
     expect(validate(PATH, file)).toBeNull()
 
-    // 1 earnings call + 3 US overviews (held NVDA first, then the watchlist alphabetically)
+    // 1 calendar call + AAPL's history (it reports in 12 days) + 3 US overviews (held NVDA first, then the watchlist alphabetically)
     expect(av.calendars()).toBe(1)
     expect(av.calls[0].fn).toBe('EARNINGS_CALENDAR')
     expect(av.overviews()).toEqual(['NVDA', 'AAPL', 'MSFT'])
-    expect(file.avCalls).toBe(4)
+    expect(file.avCalls).toBe(5)
     expect(file.avCalls).toBe(av.calls.length)
+    expect(av.calls.filter((c) => c.fn === 'EARNINGS').map((c) => c.symbol)).toEqual(['AAPL'])
+    expect(file.names.AAPL.past).toEqual({ fetched: NOW.toISOString(), source: 'Alpha Vantage earnings history', for: '2026-12-22', quarters: [{ end: '2026-09-30', reported: '2026-10-29', eps: 1.85, estimate: 1.77 }] })
 
     // ASX / unlisted / private names never reach Alpha Vantage, and never become names in the file
     expect(av.calls.some((c) => /CBA|\.AX|XYZ|OpenAI|OPENAI/.test(c.url))).toBe(false)
@@ -209,7 +214,7 @@ describe('research job', () => {
     // next Perth day it runs again; every overview is >20 h old by then
     const nextDay = new Date(NOW.getTime() + 24 * 3600_000)
     await go(data, av, { now: nextDay })
-    expect(av.calls.length).toBe(callsAfterFirst * 2)
+    expect(av.calls.length).toBe(callsAfterFirst * 2 - 1) // AAPL's history is fetched once for this report, not again
     expect(gh.json<ResearchFile>(PATH).avDate).toBe('2026-12-11')
   })
 
@@ -246,9 +251,9 @@ describe('research job', () => {
 
       // NVDA (held) ok, AAPL refused -> MSFT and TSLA never asked
       expect(av.overviews()).toEqual(['NVDA', 'AAPL'])
-      expect(av.calls).toHaveLength(3)
+      expect(av.calls).toHaveLength(4) // the calendar, AAPL's history (reports in 12 days), 2 overviews
       const file = gh.json<ResearchFile>(PATH)
-      expect(file.avCalls).toBe(3)
+      expect(file.avCalls).toBe(4)
       expect(file.note).toMatch(/^overview AAPL: /)
       expect(file.note).toContain(String(Object.values(refusal)[0]).slice(0, 40))
       // the good answer is kept; the refused one has no overview but still has its earnings entry
@@ -259,7 +264,7 @@ describe('research job', () => {
 
       // and it is not retried later the same day
       await go(data, av, { now: new Date(NOW.getTime() + 3600_000) })
-      expect(av.calls).toHaveLength(3)
+      expect(av.calls).toHaveLength(4)
     })
 
     it('a limit on the very first overview still saves the earnings dates', async () => {
@@ -297,7 +302,7 @@ describe('research job', () => {
       expect(av.overviews()).toEqual(['AAPL', 'MSFT', 'TSLA'])
       const file = gh.json<ResearchFile>(PATH)
       expect(file.note).toBeNull()
-      expect(file.avCalls).toBe(4)
+      expect(file.avCalls).toBe(5)
       expect(Object.keys(file.names).sort()).toEqual(['AAPL', 'MSFT', 'TSLA'])
       expect(file.names.AAPL.overview).toBeUndefined()
       expect(file.names.MSFT.overview).toBeUndefined()
@@ -418,7 +423,7 @@ describe('research job', () => {
       const { data } = setup([lot('NVDA')], [watch('AAPL')])
       const av = fakeAv()
       await go(data, av)
-      expect(av.calls).toHaveLength(3)
+      expect(av.calls).toHaveLength(4) // the calendar, AAPL's history, 2 overviews
     })
 
     it('a portfolio with no US names makes no overview calls and still writes a valid file', async () => {

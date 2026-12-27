@@ -1,0 +1,51 @@
+{
+  "_note": "Copied by hand from each company's own documents. No free data source carries ASX half-year figures or past results dates. Money in millions of the company's currency; earnings per share in cents. Every pair is [that half, the same half a year before], both from the later report. 'results' = days results were released before the market opened. 'next' = a date the company itself published. Never guess a row: see jobs/asx-results.md.",
+  "checked": "2026-12-27",
+  "companies": {
+    "BHP.AX": {
+      "results": [
+        { "date": "2025-02-18", "url": "https://announcements.asx.com.au/asxpdf/20250218/pdf/06fm7gv8hfhf2y.pdf" },
+        { "date": "2025-08-19", "url": "https://announcements.asx.com.au/asxpdf/20250819/pdf/06n0rljcxbmtqy.pdf" },
+        { "date": "2026-02-17", "url": "https://announcements.asx.com.au/asxpdf/20260217/pdf/06wd01vd90vn4f.pdf" },
+        { "date": "2026-08-18", "url": "https://announcements.asx.com.au/asxpdf/20260818/pdf/072vy7txhdhwj4.pdf" }
+      ],
+      "halves": [
+        { "end": "2025-12-31", "published": "2026-02-17", "url": "https://announcements.asx.com.au/asxpdf/20260217/pdf/06wd01vd90vn4f.pdf", "currency": "USD", "salesName": "Revenue", "sales": [27902, 25176], "profit": [5640, 4416], "eps": [111.1, 87.1] }
+      ]
+    },
+    "CBA.AX": {
+      "next": { "date": "2027-02-10", "published": "2026-08-12", "url": "https://www.commbank.com.au/content/dam/commbank-assets/investors/2026/CBA-2026-Full-Year-Results-Profit-Announcement.pdf" },
+      "results": [
+        { "date": "2025-02-12", "url": "https://www.mi-3.com.au/12-02-2025/cba-reports-over-5bn-net-profits-amid-economic-challenges" },
+        { "date": "2025-08-13", "url": "https://announcements.asx.com.au/asxpdf/20250813/pdf/06mtf6tkl9cqdw.pdf" },
+        { "date": "2026-02-11", "url": "https://www.commbank.com.au/content/dam/commbank-assets/investors/2026/CBA%202026%20Half%20Year%20Results%20Profit%20Announcement.pdf" },
+        { "date": "2026-08-12", "url": "https://www.commbank.com.au/content/dam/commbank-assets/investors/2026/CBA-2026-Full-Year-Results-ASX-Announcement.pdf" }
+      ],
+      "halves": [
+        { "end": "2025-12-31", "published": "2026-02-11", "url": "https://www.commbank.com.au/content/dam/commbank-assets/investors/2026/CBA%202026%20Half%20Year%20Results%20Profit%20Announcement.pdf", "currency": "AUD", "salesName": "Operating income", "sales": [15000, 14098], "profit": [5412, 5142], "eps": [323.7, 307.5], "note": "Statutory figures, continuing operations." }
+      ]
+    },
+    "CSL.AX": {
+      "results": [
+        { "date": "2025-02-11", "url": "https://announcements.asx.com.au/asxpdf/20250211/pdf/06fcwyntz8ysvl.pdf" },
+        { "date": "2025-08-19", "url": "https://announcements.asx.com.au/asxpdf/20250819/pdf/06n0jk4w16g110.pdf" },
+        { "date": "2026-02-11", "url": "https://announcements.asx.com.au/asxpdf/20260211/pdf/06w5hnnghg3wtg.pdf" },
+        { "date": "2026-08-18", "url": "https://announcements.asx.com.au/asxpdf/20260818/pdf/072vq7zfyd3zhp.pdf" }
+      ],
+      "halves": [
+        { "end": "2025-12-31", "published": "2026-02-11", "url": "https://announcements.asx.com.au/asxpdf/20260211/pdf/06w5hnnghg3wtg.pdf", "currency": "USD", "salesName": "Revenue", "sales": [8332, 8483], "profit": [401, 2007], "eps": [83, 415], "note": "Profit to CSL shareholders. The half to December 2025 carries US$2,060M of restructuring and impairment costs." }
+      ]
+    },
+    "WTC.AX": {
+      "results": [
+        { "date": "2025-02-26", "url": "https://wisetechglobal.com/media/ukqnj0zx/wtc-1h25-market-release.pdf" },
+        { "date": "2025-08-27", "url": "https://announcements.asx.com.au/asxpdf/20250827/pdf/06ndpn37kw6m4p.pdf" },
+        { "date": "2026-02-25", "url": "https://announcements.asx.com.au/asxpdf/20260225/pdf/06wqgzrkhnhd00.pdf" },
+        { "date": "2026-08-26", "url": "https://announcements.asx.com.au/asxpdf/20260826/pdf/07379lj9h8npgj.pdf" }
+      ],
+      "halves": [
+        { "end": "2025-12-31", "published": "2026-02-25", "url": "https://announcements.asx.com.au/asxpdf/20260225/pdf/06wqgzrkhnhd00.pdf", "currency": "USD", "salesName": "Revenue", "sales": [672.0, 381.0], "profit": [68.1, 106.4], "eps": [20.4, 32.0], "note": "Statutory figures. Includes e2open from 4 August 2025." }
+      ]
+    }
+  }
+}

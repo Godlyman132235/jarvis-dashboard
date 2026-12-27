@@ -45,6 +45,9 @@ function Row({ e, today, onOpen }: { e: CalEvent; today: string; onOpen: (s: str
           {e.expected && <span className="num rounded-[4px] border border-rule-2 px-1 text-[10px] leading-[15px] text-faint">expected</span>}
         </div>
         <div className="text-[11.5px] text-mute">{e.when}</div>
+        {e.kind === 'results' && e.ticker && (
+          <button className="text-left text-[11.5px] text-arc-hot hover:underline pointer-coarse:min-h-11" onClick={() => onOpen(`preview:${e.ticker}`)} aria-label={`Earnings preview for ${e.title}`}>Earnings preview →</button>
+        )}
         {e.note && <div className="text-[11.5px] text-warn">{e.note}</div>}
         <div className="text-[10.5px] text-faint">{e.source} · checked {dayLabel(e.checked)}</div>
       </div>

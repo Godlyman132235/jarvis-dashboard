@@ -220,6 +220,9 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
       <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
         <button className="btn btn-quiet min-h-8! text-[12.5px]" onClick={onBack} title="Esc">← Portfolio</button>
         <AskButton make={(a) => a.aboutShare(symbol)} about={displayTicker(symbol)} />
+        {(isUSListing(symbol) || symbol.endsWith('.AX')) && (!quote || quote.type === 'EQUITY') && (
+          <button className="btn min-h-8! text-[12.5px]" onClick={() => onOpen(`preview:${symbol}`)}>Earnings preview</button>
+        )}
         <div className="min-w-0">
           <div className="flex items-baseline gap-2">
             <h3 className="m-0 font-sans text-[24px] leading-none font-semibold tracking-[-0.02em]">{displayTicker(symbol)}</h3>

@@ -1,12 +1,12 @@
 // Daily research job (Step 6, stock pages): Alpha Vantage free tier → research/stocks.json.
 // Budget: the free key allows about 25 calls a day; the news job uses up to 6 (3 topics, twice a day). This job uses at most
-// 1 earnings-calendar call + MAX_OVERVIEWS overview calls, once a Perth day, and stops at the
-// first "limit reached" answer. Plain code, no model.
+// 1 earnings-calendar call + MAX_OVERVIEWS others, once a Perth day, and stops at the first "limit reached" answer.
+// The others are company overviews, less up to 3 earnings histories for names about to report (J19 preview page). Plain code, no model.
 // Run in GitHub Actions (JARVIS_GITHUB_TOKEN + ALPHAVANTAGE_API_KEY) or on the Mac: `npm run research`.
 import type { Lot } from '../app/src/lib/market'
 import type { WatchItem } from '../app/src/lib/watchlist'
 import { todayPerth } from '../app/src/lib/dates'
-import { avRefusal, isUSListing, parseEarningsCsv, parseOverview, pickOverviewTargets, prune, type ResearchFile } from '../app/src/finance/stockResearch'
+import { avRefusal, isUSListing, MAX_HISTORIES, parseEarningsCsv, parseEarningsHistory, parseOverview, pickHistoryTargets, pickOverviewTargets, prune, type ResearchFile } from '../app/src/finance/stockResearch'
 import { DataClient, noTokenHelp, readToken } from '../mcp/src/github'
 import { validate } from '../mcp/src/validate'
 
@@ -57,8 +57,26 @@ export async function runResearch(data: DataClient, o: { avKey: string | null; n
     note = `earnings calendar: ${(e as Error).message}`
   }
 
-  // 2. company overviews, oldest first, holdings first
-  const targets = note ? [] : pickOverviewTargets(us, held, names, now, MAX_OVERVIEWS)
+  // 2. for names about to report: how past quarters went against expectations, once per report
+  const histories = note ? [] : pickHistoryTargets(us, held, names, today, MAX_HISTORIES)
+  let asked = 0
+  for (const t of histories) {
+    await pause()
+    asked++
+    try {
+      const j = JSON.parse(await call(`function=EARNINGS&symbol=${encodeURIComponent(t)}`)) as Record<string, unknown>
+      const refused = avRefusal(j)
+      if (refused) { note = `earnings history ${t}: ${refused}`; break }
+      const past = parseEarningsHistory(j, stamp, names[t].earnings!.reportDate)
+      if (past) names[t] = { ...names[t], past }
+      else log(`earnings history ${t}: no data from Alpha Vantage`)
+    } catch (e) {
+      log(`earnings history ${t}: ${(e as Error).message}`)
+    }
+  }
+
+  // 3. company overviews, oldest first, holdings first
+  const targets = note ? [] : pickOverviewTargets(us, held, names, now, MAX_OVERVIEWS - asked)
   let fresh = 0
   for (const t of targets) {
     await pause()

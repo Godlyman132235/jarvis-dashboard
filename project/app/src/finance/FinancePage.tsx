@@ -19,6 +19,7 @@ import { FEATURES } from '../edition'
 import { Decisions } from './DecisionJournal'
 import { ComingUp } from './Calendar'
 const StockPage = lazy(() => import('./StockPage'))
+const EarningsPreview = lazy(() => import('./EarningsPreview'))
 const PrivatePage = lazy(() => import('./PrivatePage'))
 const InsiderTrades = lazy(() => import('./InsiderTrades'))
 
@@ -303,7 +304,7 @@ export default function FinancePage({ onSettings }: { onSettings: () => void }) 
       if (e.key === '/') { e.preventDefault(); search.current?.focus() }
       const r = RANGES.find((x) => x.key === e.key)
       if (r && !stock) setRange(r.id)
-      if (e.key === 'Escape' && stock) { e.stopPropagation(); setStock(null) }
+      if (e.key === 'Escape' && stock) { e.stopPropagation(); setStock(stock.startsWith('preview:') ? stock.slice(8) : null) }
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -315,7 +316,9 @@ export default function FinancePage({ onSettings }: { onSettings: () => void }) 
       <CommandBar onOpen={setStock} inputRef={search} />
       {stock ? (
         <Suspense fallback={<div className="h-[60vh] animate-pulse rounded-[10px] bg-white/[0.02]" aria-label="Loading the stock page" />}>
-          {stock.startsWith('private:') ? <PrivatePage id={stock.slice(8)} onBack={() => setStock(null)} onOpen={setStock} /> : <StockPage symbol={stock} onBack={() => setStock(null)} onOpen={setStock} />}
+          {stock.startsWith('private:') ? <PrivatePage id={stock.slice(8)} onBack={() => setStock(null)} onOpen={setStock} />
+            : stock.startsWith('preview:') ? <EarningsPreview key={stock} symbol={stock.slice(8)} onBack={() => setStock(stock.slice(8))} />
+            : <StockPage symbol={stock} onBack={() => setStock(null)} onOpen={setStock} />}
         </Suspense>
       ) : (
         <>
