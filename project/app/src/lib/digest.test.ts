@@ -82,6 +82,35 @@ describe('his reason', () => {
 })
 
 describe('the message', () => {
+  const link = (i: number) => `https://news.google.com/rss/articles/${String(i).repeat(450)}`.slice(0, 450)
+  const long = (s: string): Row => ({
+    name: { symbol: s, aliases: [s] }, move: watchMove(closes, 'USD', SUN), decision: note({ reason: `${'Customers stay. '.repeat(12)}END-OF-NOTE` }),
+    news: [1, 2].map((i) => ({ day: '2026-12-29', title: `Headline ${i} ${'x'.repeat(140)}`, outlet: 'Reuters', urls: [link(i)] })),
+    verdict: { label: 'Something this week cuts against it', why: 'Orders fell, per the company.', url: link(3) },
+  })
+  const text = (rows: Row[]) => digestMessage(rows, { owned: false, sunday: SUN }).embeds!.map((e) => e.description).join('\n\n')
+  /** every link that was started is one of the whole addresses */
+  const whole = (t: string) => expect([...t.matchAll(/\]\(/g)].length).toBe([1, 2, 3].reduce((n, i) => n + t.split(`](${link(i)})`).length - 1, 0))
+
+  it('keeps his note, the check and its source when the news links are very long', () => {
+    const t = text([long('NVDA')])
+    expect(t).toContain('END-OF-NOTE')
+    expect(t).toContain(`Something this week cuts against it: Orders fell, per the company. [source](${link(3)})`)
+    expect(t).toContain(`](${link(1)})`)
+    whole(t)
+  })
+  it('shows less news before it leaves a name out', () => {
+    const rows = ['A', 'B', 'C', 'D', 'E'].map(long)
+    const m = digestMessage(rows, { owned: false, sunday: SUN })
+    const t = text(rows)
+    expect(t).not.toMatch(/and \d+ more/)
+    expect(t.match(/END-OF-NOTE/g)).toHaveLength(5)
+    expect(t.match(/\[source\]/g)).toHaveLength(5)
+    expect(t.match(/News pointing the same way/g)).toHaveLength(5)
+    expect(m.embeds!.reduce((n, e) => n + e.description!.length + (e.footer?.text.length ?? 0), 0)).toBeLessThanOrEqual(6000)
+    expect(m.embeds!.every((e) => e.description!.length <= 4096)).toBe(true)
+    whole(t)
+  })
   it('never shows a total of A$0 when there is no figure at all', () => {
     const rows: Row[] = [{ name: names[0], move: { ok: false, missing: 'no closing price this week' }, news: [], decision: null, verdict: null }]
     const m = digestMessage(rows, { owned: true, sunday: SUN })

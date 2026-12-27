@@ -238,7 +238,10 @@ export interface Row {
 
 const arrowOf = (x: number) => (x > 0 ? '▲' : x < 0 ? '▼' : '■')
 
-function block(r: Row, owned: boolean): string {
+/** How much of the news a block shows: two linked headlines, one, or one headline without its link. */
+type Detail = 0 | 1 | 2
+
+function block(r: Row, owned: boolean, detail: Detail): string {
   const m = r.move
   const t = displayTicker(r.name.symbol)
   const lines: string[] = []
@@ -248,7 +251,7 @@ function block(r: Row, owned: boolean): string {
     lines.push(`**${t} ${arrowOf(m.pct)} ${size}**${m.bought ? ' · bought this week, counted from what you paid' : ''} · to ${dayLabel(m.endDay)}`)
     if (Math.abs(m.pct) < SMALL) lines.push('Barely moved (under 1%).')
     else if (!r.news.length) lines.push('No clear reason found.')
-    else for (const n of r.news) lines.push(`News pointing the same way: [${n.title}](${n.urls[0]}) · ${n.outlet}, ${dayLabel(n.day)}`)
+    else for (const n of r.news.slice(0, detail ? 1 : 2)) lines.push(`News pointing the same way: ${detail === 2 ? n.title : `[${n.title}](${n.urls[0]})`} · ${n.outlet}, ${dayLabel(n.day)}`)
   }
   const d = r.decision
   if (!d) lines.push('No reason written down (stock page → My decisions).')
@@ -268,15 +271,25 @@ export function digestMessage(rows: Row[], o: { owned: boolean; sunday: string }
   const { from } = weekOf(o.sunday)
   const size = (r: Row) => (r.move.ok ? Math.abs(o.owned ? r.move.aud! : r.move.pct) : -1)
   const sorted = [...rows].sort((a, b) => size(b) - size(a) || a.name.symbol.localeCompare(b.name.symbol))
+  // Too long (some news links are hundreds of characters): show less news, smallest moves first, before leaving a
+  // name out. A block is never cut, so his note, the check and every link stay whole.
+  const blocks = sorted.map((r) => block(r, o.owned, 0))
+  let used = blocks.reduce((n, b) => n + b.length + 2, 0)
+  for (const detail of [1, 2] as const) {
+    for (let i = blocks.length - 1; i >= 0 && used > ALL_ROOM; i--) {
+      const less = block(sorted[i], o.owned, detail)
+      used += less.length - blocks[i].length
+      blocks[i] = less
+    }
+  }
   const parts: string[] = []
-  let used = 0
   let shown = 0
-  for (const r of sorted) {
-    const text = block(r, o.owned).slice(0, 1200)
-    if (used + text.length > ALL_ROOM) break
+  let total = 0
+  for (const text of blocks) {
+    total += text.length + 2
+    if (total > ALL_ROOM) break
     if (parts.length && parts.at(-1)!.length + 2 + text.length <= EMBED_ROOM) parts[parts.length - 1] += `\n\n${text}`
     else parts.push(text)
-    used += text.length + 2
     shown++
   }
   const rest = sorted.length - shown
