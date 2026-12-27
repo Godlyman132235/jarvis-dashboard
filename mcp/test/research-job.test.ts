@@ -163,6 +163,7 @@ describe('research job', () => {
       fiscalDateEnding: '2027-01-31',
       estimate: 0.85,
       currency: 'USD',
+      time: 'after-close',
     })
     expect(file.names.AAPL.earnings).toMatchObject({ reportDate: '2026-12-22', estimate: null })
     expect(file.names.MSFT.earnings).toBeNull()

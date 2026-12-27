@@ -11,6 +11,7 @@ import { DataClient, noTokenHelp, readToken } from '../mcp/src/github'
 import { validate } from '../mcp/src/validate'
 import holidayFile from './market-holidays.json'
 import { loadUniverse } from './universe'
+import { runCalendarPings } from './calendar'
 import { runFriendAlerts, runFriendTest } from './friend'
 import { localApi } from './prices'
 
@@ -73,6 +74,9 @@ export async function runAlerts(
   const problem = validate('alerts/state.json', next)
   if (problem) throw new Error(`Not saved: ${problem}`)
   await data.writeText('alerts/state.json', JSON.stringify(next, null, 2) + '\n', 'alerts: state')
+  // the day-before message for results, dividend and central bank dates (J17), same #alerts channel. Best effort:
+  // a problem there never fails the price alerts.
+  await runCalendarPings(data, { now: o.now, webhook: o.webhook, fetch: o.fetch, sleep: o.sleep, log }).catch((e) => log(redact((e as Error).message)))
   return { posted, sent: d.post?.fresh.length ?? 0, released: d.post?.away.length ?? 0, held: d.held.length, skipped: found.skipped, report: d.report }
 }
 

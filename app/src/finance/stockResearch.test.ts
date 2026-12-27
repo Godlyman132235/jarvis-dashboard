@@ -291,6 +291,7 @@ describe('parseEarningsCsv', () => {
       fiscalDateEnding: '2027-01-31',
       estimate: 0.85,
       currency: 'USD',
+      time: 'after-close',
     })
   })
 

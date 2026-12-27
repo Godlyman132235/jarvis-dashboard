@@ -1,7 +1,7 @@
 // Which tickers the prices and alerts jobs care about: holdings, watchlist, top-20 (Phase 7).
 // Shared by jobs/prices.ts and jobs/alerts.ts so both always agree.
 import type { Universe } from '../app/src/lib/alerts'
-import type { Lot } from '../app/src/lib/market'
+import { symbolOfLot, type Lot } from '../app/src/lib/market'
 import type { WatchItem } from '../app/src/lib/watchlist'
 import type { DataClient } from '../mcp/src/github'
 
@@ -15,11 +15,7 @@ export interface Top20Row {
   asOf: string
 }
 
-/** A lot's Yahoo symbol: ASX tickers end in .AX (a lot may store "VAS" with exchange "ASX"). */
-export function symbolOfLot(l: Pick<Lot, 'ticker' | 'exchange'>): string {
-  const t = l.ticker.trim().toUpperCase()
-  return l.exchange?.toUpperCase() === 'ASX' && !t.endsWith('.AX') ? `${t}.AX` : t
-}
+export { symbolOfLot }
 
 export function universeOf(lots: Lot[] | null, watchlist: WatchItem[] | null, top20: Top20Row[] | null): Universe {
   return {

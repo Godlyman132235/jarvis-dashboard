@@ -320,3 +320,9 @@ export function asOfLabel(iso: string, now: Date = new Date()): string {
   const sameDay = day.format(d) === day.format(now)
   return `${sameDay ? '' : `${day.format(d)}, `}${time} AWST`
 }
+
+/** A lot's Yahoo symbol: ASX tickers end in .AX (a lot may store "VAS" with exchange "ASX"). */
+export function symbolOfLot(l: { ticker: string; exchange?: string | null }): string {
+  const t = l.ticker.trim().toUpperCase()
+  return l.exchange?.toUpperCase() === 'ASX' && !t.endsWith('.AX') ? `${t}.AX` : t
+}

@@ -201,6 +201,11 @@ const CASES = {
     good: { lastRun: T, sent: { 'NVDA|up|5|2026-11-26': T }, held: [{ key: 'BHP.AX|down|5|2026-11-27', ticker: 'BHP.AX', name: 'BHP Group', dir: 'down', tier: 5, tradingDate: '2026-11-27', pct: -5.27, price: 43.1, prevClose: 45.5, currency: 'AUD', asOf: T, market: 'ASX', delayed: true, source: 'Yahoo Finance', relation: 'holding', index: null, wake: false, heldAt: T, heldFor: 'quiet' }], updated: T },
     bad:  { sent: { 'nvda up 5': T }, held: [{ key: 'x', ticker: 'NVDA' }] },
   },
+  'alerts.calendar': {
+    good: { sent: { 'results|NVDA|2027-01-31': ['2027-02-24'], 'exdiv|BRK.B': ['2027-03-03'], 'bank|RBA|2027-02': ['2027-02-09'] }, updated: T },
+    bad:  { sent: { 'results|nvda|': ['2027-02-24'] }, updated: T },
+    more: [{ sent: { 'exdiv|NVDA': ['soon'] } }, { sent: { 'exdiv|NVDA': '2027-02-24' } }],
+  },
   'alerts.breaking': {
     good: { sent: { s1abc: T }, seen: { s1abc: 4, s2def: 1 }, held: ['s2def'], day: '2026-12-18', today: 1, updated: T },
     bad:  { sent: { s1abc: 'yesterday' }, seen: { s1abc: -1 }, held: 's2def', day: '18 Dec', today: 1, updated: T },

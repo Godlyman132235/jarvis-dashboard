@@ -1,0 +1,58 @@
+{
+  "_note": "Central bank decision days, copied from each bank's own page. date = the last day of the meeting, on the bank's own calendar. time = local announcement time, only where the bank's page states one. Never guess a date: add the next year from the same pages when it is published (RBI's 2027-28 list comes about March 2027).",
+  "checked": "2026-12-27",
+  "banks": {
+    "RBA": {
+      "name": "Reserve Bank of Australia",
+      "place": "Australia",
+      "tz": "Australia/Sydney",
+      "time": "14:30",
+      "source": "RBA board meeting schedule",
+      "url": "https://www.rba.gov.au/schedules-events/board-meeting-schedules.html"
+    },
+    "Fed": {
+      "name": "US Federal Reserve",
+      "place": "the US",
+      "tz": "America/New_York",
+      "time": "14:00",
+      "source": "Federal Reserve FOMC calendar (tentative until confirmed at the meeting before)",
+      "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+    },
+    "RBI": {
+      "name": "Reserve Bank of India",
+      "place": "India",
+      "tz": "Asia/Kolkata",
+      "time": null,
+      "source": "RBI meeting schedule of the Monetary Policy Committee, 23 March 2026",
+      "url": "https://www.rbi.org.in/scripts/annualpolicy.aspx"
+    }
+  },
+  "meetings": [
+    { "bank": "RBI", "date": "2027-02-05" },
+    { "bank": "RBA", "date": "2027-02-09" },
+    { "bank": "RBA", "date": "2027-03-23" },
+    { "bank": "RBA", "date": "2027-05-04" },
+    { "bank": "RBA", "date": "2027-06-22" },
+    { "bank": "RBA", "date": "2027-08-10" },
+    { "bank": "RBA", "date": "2027-09-28" },
+    { "bank": "RBA", "date": "2027-11-02" },
+    { "bank": "RBA", "date": "2027-12-14" },
+    { "bank": "RBA", "date": "2028-02-08" },
+    { "bank": "RBA", "date": "2028-03-28" },
+    { "bank": "RBA", "date": "2028-05-02" },
+    { "bank": "RBA", "date": "2028-06-20" },
+    { "bank": "RBA", "date": "2028-08-01" },
+    { "bank": "RBA", "date": "2028-09-19" },
+    { "bank": "RBA", "date": "2028-11-07" },
+    { "bank": "RBA", "date": "2028-12-12" },
+    { "bank": "Fed", "date": "2027-01-27", "expected": true },
+    { "bank": "Fed", "date": "2027-03-17", "expected": true },
+    { "bank": "Fed", "date": "2027-04-28", "expected": true },
+    { "bank": "Fed", "date": "2027-06-09", "expected": true },
+    { "bank": "Fed", "date": "2027-07-28", "expected": true },
+    { "bank": "Fed", "date": "2027-09-15", "expected": true },
+    { "bank": "Fed", "date": "2027-10-27", "expected": true, "note": "The Fed's page labels this one a Monetary Policy Strategy Meeting" },
+    { "bank": "Fed", "date": "2027-11-17", "expected": true, "note": "The Fed's 2025 announcement said 7–8 December instead; its newer calendar page says 16–17 November" },
+    { "bank": "Fed", "date": "2028-01-26", "expected": true }
+  ]
+}
