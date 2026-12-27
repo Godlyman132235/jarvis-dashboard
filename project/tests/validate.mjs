@@ -34,7 +34,7 @@ export const MAP = [
   { file: 'alerts/settings.json',     schema: 'alerts.settings', optional: true }, // app creates on first sync
   { file: 'alerts/state.json',        schema: 'alerts.state', optional: true },    // written by the alerts job
   { file: 'alerts/breaking.json',     schema: 'alerts.breaking', optional: true }, // written by the news job (breaking-news pings)
-  { file: 'alerts/calendar.json',     schema: 'alerts.calendar', optional: true }, // written by the news job (coming-date pings)
+  { file: 'alerts/calendar.json',     schema: 'alerts.calendar', optional: true }, // written by the alerts job (coming-date pings)
   { file: 'friend/alerts-state.json', schema: 'alerts.state', optional: true },    // the friend's price alerts sent (jobs/friend.ts)
   { file: 'friend/breaking.json',     schema: 'alerts.breaking', optional: true }, // the friend's breaking news sent (jobs/friend.ts)
   { file: 'morning/brief.json',       schema: 'morning.brief', optional: true },   // his day and the news, for the morning message (jobs/morning-write.ts)

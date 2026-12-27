@@ -1,5 +1,6 @@
 // The day-before ping end to end: fake GitHub, fake Discord (no live calls, no real webhook).
 import { describe, expect, it, vi } from 'vitest'
+import { runAlerts } from '../../jobs/alerts'
 import { runCalendarPings } from '../../jobs/calendar'
 import { DataClient } from '../src/github'
 import { FakeGithub } from './fakeGithub'
@@ -44,6 +45,13 @@ describe('coming-date pings', () => {
     expect(posts[0].embeds[0].description).not.toContain('AAPL')
     expect(posts[0].allowed_mentions).toEqual({ parse: [] })
     expect(gh.json<{ sent: object }>('alerts/calendar.json').sent).toEqual({ 'results|NVDA|2027-01-31': ['2027-02-25'] })
+  })
+
+  it('goes out from the alerts job, which has the #alerts address', async () => {
+    const { data, posts, fetch } = setup()
+    // no banks override here: the real list, with nothing due on 25 Feb
+    await runAlerts(data, { now: at('2027-02-24T15:07:00'), webhook: WEBHOOK, fetch, log: () => {} })
+    expect(posts.map((p) => p.content)).toEqual(['Tomorrow, Thu 25 Feb (Perth): 1 date'])
   })
 
   it('a moved date replaces the old one', async () => {

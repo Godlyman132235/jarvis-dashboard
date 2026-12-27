@@ -80,10 +80,19 @@ describe('one ping per event, the day before', () => {
     const state = markSent(null, due.map((d) => d.event), new Date('2027-02-24T03:00:00Z'))
     expect(duePings(events('2027-02-24'), state, '2027-02-24')).toHaveLength(0)
   })
+  it('sends Monday’s date on Saturday, because nothing runs on a Sunday, and not again', () => {
+    // US Sunday 28 Feb does not report; a before-open report on Monday 1 Mar is Monday in Perth
+    const monday = calendarEvents({ tickers: ['NVDA'], research: research('2027-03-01', 'before-open'), today: '2027-02-27', banks: NO_BANKS })
+    expect(duePings(monday, null, '2027-02-26')).toHaveLength(0) // Friday: not yet
+    const due = duePings(monday, null, '2027-02-27') // Saturday
+    expect(due).toHaveLength(1)
+    expect(calendarMessage(due, '2027-02-27').content).toBe('Mon 1 Mar (Perth): 1 date')
+    expect(duePings(monday, markSent(null, [due[0].event], new Date('2027-02-27T05:07:00Z')), '2027-02-28')).toHaveLength(0)
+  })
   it('a date moved after its ping is pinged for the new date, saying it moved; next quarter is not "moved"', () => {
     const state = { sent: { 'results|NVDA|2027-01-31': ['2027-02-25'] } }
     expect(duePings(events('2027-03-03'), state, '2027-03-03')).toMatchObject([{ movedFrom: '2027-02-25' }])
-    const msg = calendarMessage(duePings(events('2027-03-03'), state, '2027-03-03'))
+    const msg = calendarMessage(duePings(events('2027-03-03'), state, '2027-03-03'), '2027-03-03')
     expect(msg.content).toBe('Tomorrow, Thu 4 Mar (Perth): 1 date')
     expect(msg.embeds![0].description).toContain('Moved: it was Thu 25 Feb')
     expect(msg.embeds![0].description).toContain('(expected)')

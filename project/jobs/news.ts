@@ -13,7 +13,6 @@ import { todayPerth } from '../app/src/lib/dates'
 import type { WherePlace } from '../app/src/news/where'
 import { runMap } from './map'
 import { runBreaking } from './breaking'
-import { runCalendarPings } from './calendar'
 import { collectText, textDue } from './article-text'
 import { runFriendBreaking } from './friend'
 import { redact } from '../app/src/lib/discord'
@@ -129,8 +128,6 @@ export async function runNews(data: DataClient, o: { avKey?: string | null; now?
     // the map's green dots are these stories: refresh them now, not at the map job's next 6-hourly run (best effort)
     await runMap(data, { now, log, only: ['economic'] }).catch((e) => log(`map dots: not refreshed (${(e as Error).message})`))
   }
-  // the day-before ping for results, dividends and central bank days (best effort; outside the feed guard on purpose)
-  await runCalendarPings(data, { now, fetch: o.fetch, log }).catch((e) => log(redact((e as Error).message)))
   // 5. meta: only when feed health changes, the AV day changes, or every 2 hours (the app calls news stale after 3 h)
   const failing = bad.map((b) => b.outlet).sort().join(',')
   const prevFailing = (prevMeta?.feeds ?? []).filter((f) => !f.ok).map((f) => f.outlet).sort().join(',')

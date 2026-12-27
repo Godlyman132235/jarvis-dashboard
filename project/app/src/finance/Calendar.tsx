@@ -83,7 +83,7 @@ export function ComingUp({ onOpen }: { onOpen: (s: string) => void }) {
         {c.loading ? <NoData reason="company dates still loading" /> : c.error ? <NoData reason={`company dates: ${c.error}`} /> : c.missing.map((m) => (
           <div key={m.reason + m.what}><NoData reason={`${m.what}: ${m.reason}`} /></div>
         ))}
-        <p className="m-0 text-[10.5px] text-faint">Discord #alerts gets one message the day before, outside quiet hours.</p>
+        <p className="m-0 text-[10.5px] text-faint">Discord #alerts gets one message the day before, outside quiet hours (Monday’s dates come on Saturday).</p>
       </div>
     </Box>
   )

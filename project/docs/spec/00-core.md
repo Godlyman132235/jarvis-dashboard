@@ -96,7 +96,8 @@ portfolio/limits.json {company|null,us|null,updated}  his own limits in % of eve
                       all US-listed shares together (funds and crypto not counted as US shares). null = not set; no file until he sets one. Settings →
                       Holdings. Sums: app/src/finance/limits.ts. Jarvis only (J10, 26 Dec 2026)
 market/quotes.json, market/history/{ticker}.json, market/fx.json
-alerts/calendar.json  {sent:{eventId:[Perth dates]},updated}  which coming dates were pinged the day before (J17, news job, Discord #alerts).
+alerts/calendar.json  {sent:{eventId:[Perth dates]},updated}  which coming dates were pinged the day before (J17, alerts job, Discord #alerts).
+                      That job never runs on a Perth Sunday, so Monday's dates are sent on Saturday.
                       Ids carry no date, so a moved date replaces the old one (lib/calendar.ts)
 market/companies/{ticker}.json  {statements,earnings,estimates,ownership,insiders,supplyChain,filings,asOf,sources} (B8)
 news/outlets.json     [{name,url,feed,country,lean:-1.0..1.0|null,rater,raterLabel,checked}]  -1 far left, +1 far right (B8)

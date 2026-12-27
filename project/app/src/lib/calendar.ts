@@ -153,10 +153,11 @@ const KEEP_DAYS = 120
 /** A second date this close to an already pinged one is the same event, moved; further off is the next quarter's. */
 const MOVED_DAYS = 45
 
-/** Events happening tomorrow (Perth) that have not been pinged for that date. */
+/** Events happening tomorrow (Perth) that have not been pinged for that date. On a Saturday, Monday's too: the job
+ *  that sends them does not run on a Sunday. */
 export function duePings(events: CalEvent[], state: CalState | null | undefined, today: string): { event: CalEvent; movedFrom: string | null }[] {
-  const tomorrow = addDays(today, 1)
-  return events.filter((e) => e.perth === tomorrow && !state?.sent?.[e.id]?.includes(e.perth)).map((event) => {
+  const days = [addDays(today, 1), ...(weekday(today) === 6 ? [addDays(today, 2)] : [])]
+  return events.filter((e) => days.includes(e.perth) && !state?.sent?.[e.id]?.includes(e.perth)).map((event) => {
     const before = state?.sent?.[event.id]?.at(-1) ?? null
     const near = before !== null && Math.abs(Date.parse(event.perth) - Date.parse(before)) <= MOVED_DAYS * 86400_000
     return { event, movedFrom: near ? before : null }
@@ -171,16 +172,18 @@ export function markSent(state: CalState | null | undefined, events: CalEvent[],
   return { sent, updated: now.toISOString() }
 }
 
-export function calendarMessage(due: { event: CalEvent; movedFrom: string | null }[]): WebhookMessage {
+export function calendarMessage(due: { event: CalEvent; movedFrom: string | null }[], today: string): WebhookMessage {
+  const label = (date: string) => (date === addDays(today, 1) ? `Tomorrow, ${dayLabel(date)}` : dayLabel(date))
+  const days = [...new Set(due.map((d) => d.event.perth))]
   const line = ({ event: e, movedFrom }: (typeof due)[number]) =>
     [
-      `**${cleanText(e.title, 80)}**${e.expected ? ' (expected)' : ''}`,
+      `**${cleanText(e.title, 80)}**${e.expected ? ' (expected)' : ''}${days.length > 1 ? ` · ${dayLabel(e.perth)}` : ''}`,
       cleanText(e.when.replace(/\(/g, '· ').replace(/\)/g, ''), 200),
       movedFrom ? `Moved: it was ${dayLabel(movedFrom)}` : '',
       `Source: ${cleanText(e.source.replace(/\(.*\)/, ''), 90)}, checked ${dayLabel(e.checked)}`,
     ].filter(Boolean).join('\n')
   return {
-    content: `Tomorrow, ${dayLabel(due[0].event.perth)} (Perth): ${due.length} date${due.length > 1 ? 's' : ''}`,
+    content: `${days.map(label).join(' and ')} (Perth): ${due.length} date${due.length > 1 ? 's' : ''}`,
     embeds: [{ description: due.map(line).join('\n\n'), footer: { text: FOOTER } }],
   }
 }
