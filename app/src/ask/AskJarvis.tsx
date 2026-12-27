@@ -1,7 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { placeName, recentChats, whenPerth } from '../chat/core'
-import { LIST, openInTab, quickSend, setQuick, useChats } from '../chat/store'
+import { AttachPreview, useAttachments } from '../chat/Attachments'
+import { ASK_EVENT, BAR, moveStaged } from '../chat/staged'
+import { drafts, getChats, LIST, NEW, openInTab, quickSend, setQuick, useChats } from '../chat/store'
 import { FEATURES } from '../edition'
 import { addRequest, markAnswersSeen, useStore, type Req } from '../lib/store'
 import { getToken, useSyncStatus } from '../lib/sync'
@@ -109,6 +111,8 @@ export function AskJarvis({ hidden, onChats }: { hidden: boolean; onChats: () =>
   const list = quick === LIST
   const chat = list ? null : quick
   const busy = useChats((c) => !!chat && c.answering.includes(chat))
+  // "Ask about this" and $CODEs: what will go with the question, shown above the box
+  const attach = useAttachments(BAR, text)
   const [focus, setFocus] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -140,6 +144,13 @@ export function AskJarvis({ hidden, onChats }: { hidden: boolean; onChats: () =>
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  useEffect(() => {
+    // after the tap that asked has finished: on a phone the keyboard only comes up with a tap on the box itself
+    const focusBox = () => window.setTimeout(() => input.current?.focus(), 50)
+    window.addEventListener(ASK_EVENT, focusBox)
+    return () => window.removeEventListener(ASK_EVENT, focusBox)
+  }, [])
+
   usePopupOpen(open)
   useEffect(() => {
     if (list) markAnswersSeen()
@@ -165,14 +176,30 @@ export function AskJarvis({ hidden, onChats }: { hidden: boolean; onChats: () =>
   }, [open])
 
   const openChats = () => {
+    const shown = quick && quick !== LIST ? quick : null
     if (openInTab(text)) setText('')
+    else if (!shown && attach.list.length) {
+      // no chat on the panel: the words and what is attached go to the page's box
+      const { place, chat: open } = getChats().view
+      const key = open && open !== NEW ? open : place
+      if (text.trim()) drafts.set(key, [drafts.get(key), text].filter(Boolean).join(' '))
+      setText('')
+    }
+    if (attach.list.length) {
+      const { view } = getChats()
+      moveStaged(BAR, shown ?? (view.chat && view.chat !== NEW ? view.chat : view.place))
+    }
     onChats()
   }
 
   const send = () => {
     if (FEATURES.chat) {
       // nothing saved (still answering), so the text stays in the bar
-      if (quickSend(text)) setText('')
+      if (attach.busy) return // what goes with it must be shown first
+      if (quickSend(text, attach.list)) {
+        setText('')
+        attach.sent()
+      }
       return
     }
     const r = addRequest(text)
@@ -239,6 +266,8 @@ export function AskJarvis({ hidden, onChats }: { hidden: boolean; onChats: () =>
             </motion.section>
           )}
         </AnimatePresence>
+
+        {FEATURES.chat && <AttachPreview list={attach.list} over={attach.over} busy={attach.busy} onRemove={attach.remove} className="mb-2" />}
 
         <form
           aria-label="Ask Jarvis"
@@ -310,7 +339,7 @@ export function AskJarvis({ hidden, onChats }: { hidden: boolean; onChats: () =>
           </button>
           <button
             type="submit"
-            disabled={!text.trim() || busy}
+            disabled={!text.trim() || busy || attach.busy}
             aria-label="Send to Jarvis"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-arc text-[#021016] transition-[opacity,background-color] hover:bg-arc-hot disabled:opacity-30 pointer-coarse:h-11 pointer-coarse:w-11"
           >

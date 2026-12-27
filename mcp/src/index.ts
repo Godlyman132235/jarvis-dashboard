@@ -7,7 +7,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import * as z from 'zod/v4'
 import { DataClient, DataError, readToken } from './github'
 import { Jarvis } from './jarvis'
-import { KINDS, MAX_RIVALS, MEASURES, METRIC_IDS, VALUE_INPUT_IDS, VALUE_INPUTS, VALUES, type ValueInput } from '../../app/src/finance/widgets/core'
+import { BUSINESS, KINDS, MAX_RIVALS, MEASURES, METRIC_IDS, TRENDS, VALUE_INPUT_IDS, VALUE_INPUTS, VALUES, type ValueInput } from '../../app/src/finance/widgets/core'
 import { getCompanyFigures, getNews, getPortfolio, getResearch, getTrades } from './reading'
 
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
@@ -39,6 +39,11 @@ const remindFields = {
   remind_none: z.boolean().optional().describe('true = no reminder at all'),
   repeat_every_min: z.number().optional().describe('15, 30 or 60: ping again every N min until the task is done. Only with a reminder'),
 }
+
+// The delete tools: jarvis.ts refuses to delete without the ok that the first call gives.
+const ASK_FIRST =
+  'It asks him first, every time: call without ok, which deletes NOTHING and returns the exact name of what would go and an ok code. Tell him that name and ask. Only after he says yes to it (his first "delete …" is not that yes), call again with its id and that ok. One item per yes; there is no delete-all.'
+const okCode = z.string().max(20).optional().describe('Leave out the first time. The code from that answer, only after he said yes.')
 
 const dayOrDate = z
   .string()
@@ -239,6 +244,29 @@ export function createServer(jarvis: Jarvis): McpServer {
     wrap((a) => jarvis.addCard(a)),
   )
 
+  // ---------- deleting to-dos and habits: always two calls, with his yes in between ----------
+  server.registerTool(
+    'delete_todo',
+    {
+      title: 'Delete a to-do',
+      description: 'Delete one task (for a task he has finished, use complete_todo). ' + ASK_FIRST + ' todo = id (best) or title; the second call takes the id. A repeating task goes with all its future dates.',
+      inputSchema: z.object({ todo: z.string().min(1).max(200), ok: okCode }),
+      annotations: { ...WRITE, destructiveHint: true },
+    },
+    wrap((a) => jarvis.deleteTodo(a)),
+  )
+
+  server.registerTool(
+    'delete_habit',
+    {
+      title: 'Delete a habit',
+      description: 'Delete one habit. ' + ASK_FIRST + ' habit = id (best) or name; the second call takes the id.',
+      inputSchema: z.object({ habit: z.string().min(1).max(80), ok: okCode }),
+      annotations: { ...WRITE, destructiveHint: true },
+    },
+    wrap((a) => jarvis.deleteHabit(a)),
+  )
+
   // ---------- schedule (Phase 3) ----------
   const hm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe('24h time, e.g. 16:30 (Perth)')
 
@@ -309,11 +337,11 @@ export function createServer(jarvis: Jarvis): McpServer {
     'delete_block',
     {
       title: 'Delete a schedule block',
-      description: 'Remove one block. block = id (best) or title; "on" = its day when using a title. For a repeating block: scope one (default) = only that day, following = that day and every later one, all = the whole series. Sahaj can undo in the app.',
-      inputSchema: z.object({ block: z.string().min(1).max(120), on: dayOrDate.optional(), scope: z.enum(['one', 'following', 'all']).optional() }),
+      description: 'Remove one block. ' + ASK_FIRST + ' block = id (best) or title; "on" = its day when using a title. For a repeating block: scope one (default) = only that day, following = that day and every later one, all = the whole series; send the same scope both times.',
+      inputSchema: z.object({ block: z.string().min(1).max(120), on: dayOrDate.optional(), scope: z.enum(['one', 'following', 'all']).optional(), ok: okCode }),
       annotations: { ...WRITE, destructiveHint: true },
     },
-    wrap((a) => jarvis.deleteBlock(a), refresh),
+    wrap((a) => jarvis.deleteBlock(a)),
   )
 
   server.registerTool(
@@ -536,13 +564,13 @@ export function createServer(jarvis: Jarvis): McpServer {
     text: z.string().max(8000).optional().describe('note, research: the words, Markdown (headings, lists, tables)'),
     sources: z.array(z.object({ name: z.string().max(200), url: z.string().max(2000), accessed: z.string().describe('YYYY-MM-DD') })).max(20).optional().describe('research: required'),
     symbols: z.union([z.array(z.string().max(12)).max(12), z.string().max(150)]).optional().describe('line: 1 to 5 tickers. columns, table: up to 12 tickers, or "holdings" for whatever he holds'),
-    symbol: z.string().max(12).optional().describe('figure: one ticker, or PORTFOLIO for all his holdings (day, gain or value only). risk: one ticker or PORTFOLIO (the default on the Portfolio page); together needs PORTFOLIO. value: one ticker'),
+    symbol: z.string().max(12).optional().describe('figure: one ticker, or PORTFOLIO for all his holdings (day, gain or value only). risk: one ticker or PORTFOLIO (the default on the Portfolio page); together needs PORTFOLIO. value, business, trend: one ticker'),
     range: z.enum(['1D', '5D', '1M', '6M', '1Y', '5Y']).optional().describe('line; 1Y if left out'),
     show: z.enum(['percent', 'price']).optional().describe('line: percent change (default), or price for a single ticker'),
     metric: z.enum(METRIC_IDS as [string, ...string[]]).optional().describe('columns, figure: which live figure'),
     metrics: z.array(z.enum(METRIC_IDS as [string, ...string[]])).max(8).optional().describe('table: its columns'),
-    measure: z.enum([...MEASURES, ...VALUES]).optional().describe('risk: volatility (how much it swings), drawdown (worst fall from a peak, 5 years), var (a bad day: 1 in 20 was worse), stress (replayed through the 2008, 2020 and 2022 crashes), together (which holdings move together). value: cashflow (DCF: low, middle, high and a what-if grid), assumes (the growth today\'s price needs), margin (margin of safety), multiples (P/E, EV/EBITDA, price/book, price/sales against its own past and rivals). A bank or a company burning cash gets multiples, not the others'),
-    rivals: z.array(z.string().max(12)).max(MAX_RIVALS).nullable().optional().describe('value, multiples: 3 or 4 real rivals of similar size in the same industry'),
+    measure: z.enum([...MEASURES, ...VALUES, ...BUSINESS, ...TRENDS]).optional().describe('trend (the past only, never a signal): averages (50 and 200 day moving averages), rsi (14-day RSI), results (how the price moved on its past results days, US companies only). business: statements (every year of accounts the free source has), score (nine yes/no quality checks, each shown with its figures), buying (the company\'s own people and big investors), rivals (the nine checks side by side). risk:volatility (how much it swings), drawdown (worst fall from a peak, 5 years), var (a bad day: 1 in 20 was worse), stress (replayed through the 2008, 2020 and 2022 crashes), together (which holdings move together). value: cashflow (DCF: low, middle, high and a what-if grid), assumes (the growth today\'s price needs), margin (margin of safety), multiples (P/E, EV/EBITDA, price/book, price/sales against its own past and rivals). A bank or a company burning cash gets multiples, not the others'),
+    rivals: z.array(z.string().max(12)).max(MAX_RIVALS).nullable().optional().describe('value multiples, or business rivals: 3 or 4 real rivals of similar size in the same industry'),
     ...(Object.fromEntries(VALUE_INPUT_IDS.map((k) => [k, z.number().nullable().optional().describe(`value: ${VALUE_HELP[k] ?? `his own ${VALUE_INPUTS[k].label.toLowerCase()} instead of the live one`}. null = back to the usual`)])) as Record<ValueInput, z.ZodOptional<z.ZodNullable<z.ZodNumber>>>),
   }
   const widgetRef = z.string().min(1).max(100).describe('its id (best) or title')
@@ -563,7 +591,7 @@ export function createServer(jarvis: Jarvis): McpServer {
     {
       title: 'Pin a widget',
       description:
-        'Pin a widget in the app when Sahaj asks to pin, keep or show something there. Without ticker it goes on the Portfolio page; with ticker, on that stock\'s page. Kinds: note (text), research (text + sources), line (symbols, range, show), columns (symbols, metric), table (symbols, metrics), figure (symbol, metric), risk (measure, symbol: one per measure; the app works it out from real daily prices), value (measure, symbol: one per measure; the app works it out with the same settings as your calculator, so change a figure only for a reason you state). You choose tickers and figures only; the app fills in live numbers, so never type current prices into a note, and never his dollar amounts or share counts. Research text gives both sides and its sources, never buy/sell/hold advice. It stays until he removes it.',
+        'Pin a widget in the app when Sahaj asks to pin, keep or show something there. Without ticker it goes on the Portfolio page; with ticker, on that stock\'s page. Kinds: note (text), research (text + sources), line (symbols, range, show), columns (symbols, metric), table (symbols, metrics), figure (symbol, metric), risk (measure, symbol: one per measure; the app works it out from real daily prices), value (measure, symbol: one per measure; the app works it out with the same settings as your calculator, so change a figure only for a reason you state), business (measure, symbol: one company\'s long-run accounts, quality score, insider and fund buying, or rivals side by side), trend (measure, symbol: moving averages, RSI, or past moves on results days). Any table can be exported from the app as a spreadsheet file with its Export button. You choose tickers and figures only; the app fills in live numbers, so never type current prices into a note, and never his dollar amounts or share counts. Research text gives both sides and its sources, never buy/sell/hold advice. It stays until he removes it.',
       inputSchema: z.object({ kind: z.enum(KINDS), title: z.string().min(1).max(80), ticker: ticker.optional(), ...widgetSettings }),
       annotations: { ...WRITE, openWorldHint: true },
     },

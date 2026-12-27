@@ -13,6 +13,8 @@ import { ViewBox } from './ViewBox'
 import { viewOf } from './view'
 
 export { LimitsEditor } from './LimitsEditor'
+// for the "business" widgets too: the friend's build gets an empty one (vite.config.ts)
+export { useInvestors }
 
 export interface StockEndProps {
   symbol: string

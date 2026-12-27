@@ -114,7 +114,7 @@ describe('answers are short, with the full explanation behind More', () => {
     for (const t of ['script', 'img', 'a']) expect(tags(out)).not.toContain(t)
   })
   it('no button when the short answer says it all', () => {
-    expect(renderToStaticMarkup(<MessageView m={answer('All of it.')} />)).not.toContain('<button')
+    expect(renderToStaticMarkup(<MessageView m={answer('All of it.')} />)).not.toMatch(/>(More|Less)<\/button>/) // "Pin as widget" is there either way
   })
 })
 

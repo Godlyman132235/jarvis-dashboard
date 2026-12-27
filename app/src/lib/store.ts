@@ -28,6 +28,7 @@ import type { AlertSettings } from './alerts'
 import type { Term } from './quiet'
 import { DEFAULT_HABIT_TIME } from './reminders'
 import type { WatchItem } from './watchlist'
+import type { Decision } from '../finance/decisions'
 import { NO_LIMITS, type Limits } from '../finance/limits'
 import { EMPTY as NO_WIDGETS, type WidgetFile } from '../finance/widgets/core'
 import {
@@ -99,6 +100,8 @@ export interface State {
   widgets: WidgetFile
   /** portfolio/limits.json: his own limits (finance/limits.ts) */
   limits: Limits
+  /** portfolio/decisions.json: the decision journal (finance/decisions.ts) */
+  decisions: Decision[]
 }
 
 const KEY = 'jarvis.v1'
@@ -142,6 +145,7 @@ function initial(): State {
     terms: [],
     widgets: NO_WIDGETS,
     limits: NO_LIMITS,
+    decisions: [],
   }
 }
 
@@ -429,6 +433,16 @@ export function deleteTerm(id: string): void {
 /** His own limits, in % of everything he holds; null = not set. */
 export function setLimits(patch: Partial<Pick<Limits, 'company' | 'us'>>): void {
   setState((s) => ({ limits: { ...s.limits, ...patch, updated: now() } }))
+}
+
+/** A new decision (id null), or a change to one: a look back, or removing it (kept, only marked). */
+export function saveDecision(id: string | null, patch: Partial<Omit<Decision, 'id' | 'created' | 'updated'>>): void {
+  const at = now()
+  setState((s) => ({
+    decisions: id
+      ? s.decisions.map((d) => (d.id === id ? { ...d, ...patch, updated: at > d.updated ? at : new Date(Date.parse(d.updated) + 1).toISOString() } : d))
+      : [...s.decisions, { later: '', price: null, ...patch, id: newId('d'), created: at, updated: at } as Decision],
+  }))
 }
 
 // ---------- look ----------

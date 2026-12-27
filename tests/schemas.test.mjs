@@ -43,6 +43,11 @@ const CASES = {
       oneName({ holders: [{ ...INVESTORS.names.MSFT.holders[0], kind: 'famous' }] }),
     ],
   },
+  'portfolio.decisions': {
+    good: [[{ id: 'd1', ticker: 'NVDA', action: 'buy', day: '2026-12-27', reason: 'Made up', price: { value: 100, currency: 'USD', at: T }, later: '', created: T, updated: T }]][0],
+    bad: [{ id: 'd1', ticker: 'NVDA', action: 'short', day: '2026-12-27', reason: 'Made up', price: null, later: '', created: T, updated: T }],
+    more: [[{ id: 'd1', ticker: 'NVDA', action: 'buy', day: '2026-12-27', reason: '', price: null, later: '', created: T, updated: T }]],
+  },
   'portfolio.limits': {
     good: { company: 15, us: null, updated: T },
     bad: { company: 0, us: 30, updated: T },
@@ -195,6 +200,21 @@ const CASES = {
   'alerts.state': {
     good: { lastRun: T, sent: { 'NVDA|up|5|2026-11-26': T }, held: [{ key: 'BHP.AX|down|5|2026-11-27', ticker: 'BHP.AX', name: 'BHP Group', dir: 'down', tier: 5, tradingDate: '2026-11-27', pct: -5.27, price: 43.1, prevClose: 45.5, currency: 'AUD', asOf: T, market: 'ASX', delayed: true, source: 'Yahoo Finance', relation: 'holding', index: null, wake: false, heldAt: T, heldFor: 'quiet' }], updated: T },
     bad:  { sent: { 'nvda up 5': T }, held: [{ key: 'x', ticker: 'NVDA' }] },
+  },
+  'alerts.calendar': {
+    good: { sent: { 'results|NVDA|2027-01-31': ['2027-02-24'], 'exdiv|BRK.B': ['2027-03-03'], 'bank|RBA|2027-02': ['2027-02-09'] }, updated: T },
+    bad:  { sent: { 'results|nvda|': ['2027-02-24'] }, updated: T },
+    more: [{ sent: { 'exdiv|NVDA': ['soon'] } }, { sent: { 'exdiv|NVDA': '2027-02-24' } }],
+  },
+  'alerts.digest': {
+    good: { sent: '2027-01-03', news: { 'VAS.AX': [{ day: '2026-12-29', title: 'Made up', outlet: 'ABC News', urls: ['https://www.abc.net.au/a'] }] }, updated: T },
+    bad:  { sent: 'Sunday', news: {}, updated: T },
+    more: [{ news: { 'VAS.AX': [{ day: '2026-12-29', title: 'Made up', outlet: 'ABC News', urls: [] }] } }, { news: { 'vas ax': [] } }],
+  },
+  'news.reasons': {
+    good: { week: '2027-01-03', written: T, items: { d1: { verdict: 'doubt', why: 'Made up', url: 'https://www.abc.net.au/a' }, d2: { verdict: 'untested', why: 'Made up', url: null } } },
+    bad:  { week: '2027-01-03', written: T, items: { d1: { verdict: 'sell', why: 'Made up' } } },
+    more: [{ week: '2027-01-03', written: T, items: { d1: { verdict: 'stands', why: 'Made up', url: 'http://x.example' } } }, { written: T, items: {} }],
   },
   'alerts.breaking': {
     good: { sent: { s1abc: T }, seen: { s1abc: 4, s2def: 1 }, held: ['s2def'], day: '2026-12-18', today: 1, updated: T },
@@ -516,7 +536,7 @@ test('empty objects and arrays are valid (the Phase 0 skeleton)', () => {
   for (const id of schemaIds()) {
     const validate = ajv.getSchema(id)
     const empty = Array.isArray(CASES[id].good) ? [] : {}
-    if (id.startsWith('chats.') || id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer' || id === 'reminders.queue' || id === 'research.stocks' || id === 'research.investors' || id === 'portfolio.limits' || id === 'news.scores.day' || id === 'news.text' || id.startsWith('market.insiders.') || id.startsWith('morning.')) continue // the chats and morning files (always written whole), one-item files, meta written only by the news job, the queue (always has a header), the research files, his limits (always written whole), the article scores and the insider files (job-written, always have a header)
+    if (id.startsWith('chats.') || id === 'news.summary' || id === 'news.summaries.day' || id === 'requests.request' || id === 'news.meta' || id === 'map.meta' || id === 'map.layer' || id === 'reminders.queue' || id === 'research.stocks' || id === 'research.investors' || id === 'portfolio.limits' || id === 'news.scores.day' || id === 'news.reasons' || id === 'news.text' || id.startsWith('market.insiders.') || id.startsWith('morning.')) continue // the chats and morning files (always written whole), one-item files, meta written only by the news job, the queue (always has a header), the research files, his limits (always written whole), the article scores and the insider files (job-written, always have a header)
     assert.ok(validate(empty), `${id} rejected the empty skeleton:\n${ajv.errorsText(validate.errors)}`)
   }
 })

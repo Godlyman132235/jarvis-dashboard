@@ -24,6 +24,12 @@ export interface AccountYear {
   depreciation?: number
   freeCashFlow?: number
   shares?: number
+  totalAssets?: number
+  currentLiabilities?: number
+  longTermDebt?: number
+  /** negative: money going out */
+  capex?: number
+  operatingCashFlow?: number
   /** profit and EBITDA without one-offs, as Yahoo works them out */
   steadyProfit?: number
   steadyEbitda?: number

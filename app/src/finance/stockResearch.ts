@@ -23,6 +23,8 @@ export interface Overview {
   dividendPerShare: number | null
   dividendYield: number | null
   exDividendDate: string | null
+  /** the day the dividend is paid (files written before J17 have none) */
+  dividendDate?: string | null
   targetPrice: number | null
   ratings: { strongBuy: number; buy: number; hold: number; sell: number; strongSell: number } | null
   profitMargin: number | null
@@ -38,6 +40,8 @@ export interface NextEarnings {
   fiscalDateEnding: string | null
   estimate: number | null
   currency: string | null
+  /** when in the US day, if the calendar says (J17) */
+  time?: 'before-open' | 'after-close' | null
 }
 
 export interface ResearchName {
@@ -101,6 +105,7 @@ export function parseOverview(j: Record<string, unknown>, fetched: string): Over
     dividendPerShare: avNum(j.DividendPerShare, { positive: true }),
     dividendYield: avNum(j.DividendYield, { positive: true }),
     exDividendDate: avDate(j.ExDividendDate),
+    dividendDate: avDate(j.DividendDate) ?? undefined,
     targetPrice: avNum(j.AnalystTargetPrice, { positive: true }),
     ratings: counts.every((c) => c !== null) && counts.some((c) => c! > 0)
       ? { strongBuy: counts[0]!, buy: counts[1]!, hold: counts[2]!, sell: counts[3]!, strongSell: counts[4]! }
@@ -130,7 +135,7 @@ function csvLine(line: string): string[] {
 }
 
 /**
- * EARNINGS_CALENDAR answers CSV: symbol,name,reportDate,fiscalDateEnding,estimate,currency[,…].
+ * EARNINGS_CALENDAR answers CSV: symbol,name,reportDate,fiscalDateEnding,estimate,currency,timeOfTheDay.
  * Keeps only our tickers and only dates from `today` on; the soonest date per ticker wins.
  * Returns null when the answer is not that CSV (an error page, an empty body), so the caller
  * keeps the dates it already had instead of wiping them.
@@ -140,7 +145,7 @@ export function parseEarningsCsv(csv: string, tickers: Iterable<string>, today: 
   if (lines.length < 1) return null
   const head = csvLine(lines[0]).map((h) => h.toLowerCase())
   const col = (n: string) => head.indexOf(n.toLowerCase())
-  const iSym = col('symbol'), iDate = col('reportDate'), iFy = col('fiscalDateEnding'), iEst = col('estimate'), iCur = col('currency')
+  const iSym = col('symbol'), iDate = col('reportDate'), iFy = col('fiscalDateEnding'), iEst = col('estimate'), iCur = col('currency'), iTime = col('timeOfTheDay')
   if (iSym < 0 || iDate < 0) return null
   const want = new Set([...tickers].map((t) => t.toUpperCase()))
   const out: Record<string, NextEarnings> = {}
@@ -157,6 +162,7 @@ export function parseEarningsCsv(csv: string, tickers: Iterable<string>, today: 
       fiscalDateEnding: iFy >= 0 ? avDate(f[iFy]) : null,
       estimate: iEst >= 0 ? avNum(f[iEst]) : null,
       currency: iCur >= 0 ? avStr(f[iCur]) : null,
+      ...(f[iTime] === 'pre-market' ? { time: 'before-open' as const } : f[iTime] === 'post-market' ? { time: 'after-close' as const } : {}),
     }
   }
   return out
