@@ -45,6 +45,8 @@ vi.mock('../ui/motion', async (orig) => ({
   useReduceMotionLive: () => false,
 }))
 vi.mock('../news/data', () => ({ useNews: () => ({ stories: [] }), usePickedTicker: () => null, pickTicker: () => {} }))
+// the home card's "Coming up" line has its own tests (lib/calendar.test.ts)
+vi.mock('./Calendar', () => ({ NextDate: () => null }))
 // the chart needs a canvas: a marker stands where it would be drawn
 vi.mock('./Chart', async () => {
   const { createElement } = await import('react')

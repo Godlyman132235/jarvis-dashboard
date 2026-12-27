@@ -27,12 +27,14 @@ export interface Features {
    *  checked against (finance/view/, portfolio/limits.json). Off = research only, and the view isn't even in the build:
    *  vite.config.ts leaves the whole folder out */
   view: boolean
+  /** "Coming up": results, dividend and central bank dates on the Portfolio page (finance/Calendar.tsx) */
+  calendar: boolean
   /** the fixed weekly routine in lib/schedule.ts ROUTINE */
   routine: boolean
 }
 
 export function featuresOf(e: Edition): Features {
   const mine = e === 'jarvis'
-  return { ask: mine, chat: mine, discord: true, widget: mine, status: mine, routine: mine, pinned: mine, view: mine }
+  return { ask: mine, chat: mine, discord: true, widget: mine, status: mine, routine: mine, pinned: mine, view: mine, calendar: mine }
 }
 
