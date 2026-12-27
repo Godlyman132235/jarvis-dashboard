@@ -2,6 +2,7 @@
 // words stream, Stop stops, a dropped connection picks up, and a suggestion does nothing until OK.
 import http from 'node:http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { messageOk } from '../../../tauri/proxy/chat.mjs'
 import { APP_ORIGIN, HOST, PORT, serve } from '../../../tauri/proxy/server.mjs'
 import { canUseSocketFiles, pretendAssistant, socketPath } from '../../../tests/fixtures/pretend-assistant.mjs'
 
@@ -104,9 +105,29 @@ describe('an answer', () => {
     expect(a.getChats().live).toEqual({})
     // what the assistant was told: the project and the chat, nothing else
     expect(assistant.got.find((m) => m.type === 'start')).toEqual({
-      v: 1, type: 'start', answer: answer.id, chat: a.chat(), project: { name: 'My portfolio', instructions: '', tickers: [] },
+      v: 2, type: 'start', answer: answer.id, chat: a.chat(), project: { name: 'My portfolio', instructions: '', tickers: [] },
       messages: [{ role: 'user', text: 'What moved?', at: question.at }],
     })
+  })
+
+  it('a long question with a lot attached still gets through the door, and so does the next one', async () => {
+    await open((say) => {
+      say({ type: 'model', name: 'test-model' })
+      say({ type: 'words', text: 'Read.' })
+      say({ type: 'done' })
+    })
+    const a = await app()
+    await a.checkDoor()
+    const attached = [1, 2, 3, 4, 5, 6].map((n) => ({ label: `Thing ${n}`, sources: [], parts: [{ tool: 'get_news', text: `thing-${n} `.repeat(1600) }] }))
+    a.sendQuestion(null, 'quick', 'q'.repeat(5000), { attached })
+    await until(() => !a.getChats().answering.length)
+    a.sendQuestion(a.chat(), 'quick', 'and why?')
+    await until(() => !a.getChats().answering.length)
+    const starts = calls.filter((m) => m.type === 'start')
+    expect(starts).toHaveLength(2)
+    for (const m of starts) expect(messageOk(m)).toBe(true)
+    expect(starts[1].messages[0].text).toContain('## Thing 1')
+    expect(said(a).filter((t) => t === 'Read.')).toHaveLength(2)
   })
 
   it('Stop stops the assistant, and keeps what had arrived, marked as cut short', async () => {
@@ -358,6 +379,24 @@ describe('a suggestion', () => {
     await new Promise((ok) => setTimeout(ok, a.SURE_AFTER + 20))
     await a.accept(key)
     expect(a.data().todos).toEqual([])
+  })
+
+  it('deleting a habit asks twice too, and takes only that one', async () => {
+    const { a, keys: [add] } = await suggest(MILK)
+    await a.accept(add)
+    const store = await import('../lib/store')
+    store.addHabit('Stretch', [1, 3])
+    store.addHabit('Read', [2])
+    const change = { kind: 'delete', item: 'habit', id: a.data().habits[0].id }
+    expect(a.addProposal('mhabittest', 'p1', change)).toBe(true)
+    expect(a.planOf({ answer: 'mhabittest', id: 'p1', at, change }).title).toBe('Delete the habit “Stretch”')
+    await a.accept('mhabittest/p1')
+    expect(a.data().habits).toHaveLength(2)
+    await new Promise((ok) => setTimeout(ok, a.SURE_AFTER + 20))
+    await a.accept('mhabittest/p1')
+    expect(a.data().habits.map((h) => h.name)).toEqual(['Read'])
+    expect(a.data().todos).toHaveLength(1)
+    expect(a.planOf({ answer: 'mhabittest', id: 'p1', at, change })).toEqual({ cant: 'That habit isn’t there any more.' })
   })
 
   it('what can’t be done says why, and changes nothing', async () => {

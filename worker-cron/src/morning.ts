@@ -1,7 +1,9 @@
 // Sends Morning reads (step J051): one Discord message each morning. The heavy half is done before it runs: the news job on
 // GitHub makes morning/brief.json, and his own Claude saves morning/latest.json. This only reads small files, checks them
-// and posts once a Perth day, in his free time (quiet hours). Needs the secret DISCORD_WEBHOOK_URL_MORNING; without it nothing happens.
+// and posts once a Perth day, in his free time (quiet hours). The quote at the end comes from a list in the code (no web).
+// Needs the secret DISCORD_WEBHOOK_URL_MORNING; without it nothing happens.
 // Notes go to the Worker logs: never an email's sender or topic, the webhook address or a token.
+import quotes from '../../jobs/quotes.json'
 import { isSnoozed, type AlertSettings } from '../../app/src/lib/alerts'
 import { isWebhookUrl, redact, sendWebhook } from '../../app/src/lib/discord'
 import { BRIEF_PATH, LATEST_PATH, morningMessage, morningTime, readBrief, readLatest, type Brief, type Part } from '../../app/src/lib/morning'
@@ -66,7 +68,7 @@ export async function runMorning(env: MorningEnv, o: RunOptions = {}): Promise<{
 
   // mark first, so a second run at the same moment stops above
   await env.REMINDERS_KV.put(KV_MORNING, day, { expirationTtl: 3 * 24 * 3600 })
-  const res = await sendWebhook(url, morningMessage({ now, brief: dropDone(brief, parse<Todo[]>(todos)), latest }), { fetch: f, sleep: o.sleep })
+  const res = await sendWebhook(url, morningMessage({ now, brief: dropDone(brief, parse<Todo[]>(todos)), latest, quotes }), { fetch: f, sleep: o.sleep })
   if (!res.ok) {
     // Discord said no: try again next run. No answer at all: it may have arrived, and once a day wins over twice.
     if (res.status !== null) await env.REMINDERS_KV.put(KV_MORNING, '', { expirationTtl: 3 * 24 * 3600 })

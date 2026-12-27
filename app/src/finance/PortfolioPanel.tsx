@@ -6,6 +6,8 @@ import { Performance } from './Performance'
 import { TickerTape } from './TickerTape'
 import { Move, StalePill } from './ui'
 import { pickTicker } from '../news/data'
+import { FEATURES } from '../edition'
+import { NextDate } from './Calendar'
 
 export function PortfolioPanel({ onOpen, covered }: { onOpen: () => void; covered: boolean }) {
   const h = useHoldings()
@@ -34,6 +36,7 @@ export function PortfolioPanel({ onOpen, covered }: { onOpen: () => void; covere
       <div className="flex min-h-[170px] flex-1 xl:min-h-[110px] flex-col">
         <Performance range="1D" compact height="100%" onLinePick={pickTicker} />
       </div>
+      {FEATURES.calendar && <NextDate />}
       <div className="flex flex-wrap justify-between gap-x-3 pt-1 text-[10.5px] text-faint">
         <span>{has && h.fresh.oldest && `${h.fresh.source} · ${asOfLabel(h.fresh.oldest)}`}</span>
         <span className="ml-auto">Research only. Not financial advice.</span>

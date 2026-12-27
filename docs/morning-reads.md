@@ -1,13 +1,17 @@
 # Morning reads: setting it up
 
 One Discord message each morning, in this order: your day and to-dos, important emails (Gmail), the school
-classes site, the biggest world stories, then the biggest market stories with your own stocks first.
+classes site, the biggest world stories, then the biggest market stories with your own stocks first, and a quote of the day
+at the very end.
 
 **When it comes:** 7:45am, when your sleep time ends, because Jarvis never pings you in quiet hours. On Saturdays that is
 1pm, after work. It comes with a normal buzz and is on your phone by 8am: if the emails are late it waits until
 7:55am (1:10pm on Saturday), then sends what it has.
 **What it holds:** for emails only who sent it, the topic, whether they need a reply, and a link that opens the email.
 Never what an email says, and never an amount or a code. Plain code checks this twice and refuses the file otherwise.
+**Quote of the day:** from an athlete, a leader, a wealthy business person or a thinker, taking turns, with who said it and
+a link to where. It comes from a saved list of 120 in the app's code, each one found word for word on its source page, so
+none repeats for four months. If the message is ever too long for Discord, the quote is left out, not the news.
 Research only. Not financial advice.
 
 Do these after this step is on `main`. About 20 minutes in all. Until step 1 is done, nothing is sent.
@@ -68,6 +72,7 @@ Keep it separate from the two news routines: they open web pages, and this one m
 | The routine's instructions; its checker; the shared rules | `jobs/morning-prompt.md`; `jobs/check-morning.mjs`; `jobs/morning-rules.mjs` |
 | His day and the news → `morning/brief.json` (news job, runs from 05:00 to 13:00 Perth) | `jobs/morning-write.ts` |
 | Building both halves into the message; when it may go | `app/src/lib/morning.ts` |
+| Quote of the day: the list; checked at the source with `node jobs/check-quotes.mjs` (run after adding one; `--context` shows the words around it, to read who is speaking); picked in `quoteFor` | `jobs/quotes.json`, `jobs/check-quotes.mjs`, `app/src/lib/morning.ts` |
 | Sending once a Perth day (Cloudflare, every 5 minutes, KV key `morning:sent`) | `worker-cron/src/morning.ts` |
 
 The timer sends it, not GitHub: no new schedule in `.github/`, and it is on time. A refused message is tried again

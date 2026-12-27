@@ -278,8 +278,95 @@
    "created": "2026-12-26T01:00:00Z",
    "updated": "2026-12-26T01:00:00Z",
    "placed": "2026-12-26T01:00:00Z"
-  }
- ],
+  },
+  {
+   "id": "wbus001",
+   "ticker": "AAPL",
+   "kind": "business",
+   "title": "Business",
+   "settings": {
+    "measure": "statements",
+    "symbol": "AAPL"
+   },
+   "size": "l",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wbus002",
+   "ticker": null,
+   "kind": "business",
+   "title": "Business",
+   "settings": {
+    "measure": "score",
+    "symbol": "BHP.AX"
+   },
+   "size": "l",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wbus003",
+   "ticker": null,
+   "kind": "business",
+   "title": "Business",
+   "settings": {
+    "measure": "buying",
+    "symbol": "NVDA"
+   },
+   "size": "l",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wbus004",
+   "ticker": null,
+   "kind": "business",
+   "title": "Business",
+   "settings": {
+    "measure": "rivals",
+    "symbol": "BHP.AX",
+    "rivals": [
+     "RIO.AX",
+     "FMG.AX"
+    ]
+   },
+   "size": "l",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wbus005",
+   "ticker": null,
+   "kind": "business",
+   "title": "Business",
+   "settings": {
+    "measure": "rivals",
+    "symbol": "BHP.AX"
+   },
+   "size": "l",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+    {"id": "wtre001", "ticker": null, "kind": "trend", "title": "Trend", "settings": {"measure": "averages", "symbol": "BHP.AX"}, "size": "m", "order": 1, "by": "jarvis", "created": "2026-12-25T01:00:00Z", "updated": "2026-12-25T01:00:00Z", "placed": "2026-12-25T01:00:00Z"},
+    {"id": "wtre002", "ticker": null, "kind": "trend", "title": "Trend", "settings": {"measure": "rsi", "symbol": "AAPL"}, "size": "m", "order": 1, "by": "jarvis", "created": "2026-12-25T01:00:00Z", "updated": "2026-12-25T01:00:00Z", "placed": "2026-12-25T01:00:00Z"},
+    {"id": "wtre003", "ticker": null, "kind": "trend", "title": "Trend", "settings": {"measure": "results", "symbol": "AAPL"}, "size": "m", "order": 1, "by": "jarvis", "created": "2026-12-25T01:00:00Z", "updated": "2026-12-25T01:00:00Z", "placed": "2026-12-25T01:00:00Z"}
+  ],
  "bad": [
   {
    "id": "wbad001",
@@ -934,6 +1021,154 @@
    "created": "2026-12-26T01:00:00Z",
    "updated": "2026-12-26T01:00:00Z",
    "placed": "2026-12-26T01:00:00Z"
-  }
- ]
+  },
+  {
+   "id": "wbus011",
+   "ticker": null,
+   "kind": "business",
+   "title": "Business",
+   "settings": {
+    "measure": "moat",
+    "symbol": "AAPL"
+   },
+   "size": "l",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wbus012",
+   "ticker": null,
+   "kind": "business",
+   "title": "Business",
+   "settings": {
+    "measure": "score"
+   },
+   "size": "l",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wbus013",
+   "ticker": null,
+   "kind": "business",
+   "title": "Business",
+   "settings": {
+    "measure": "score",
+    "symbol": "PORTFOLIO"
+   },
+   "size": "l",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wbus014",
+   "ticker": null,
+   "kind": "business",
+   "title": "Business",
+   "settings": {
+    "measure": "score",
+    "symbol": "AAPL",
+    "rivals": [
+     "MSFT"
+    ]
+   },
+   "size": "l",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wbus015",
+   "ticker": null,
+   "kind": "business",
+   "title": "Business",
+   "settings": {
+    "measure": "rivals",
+    "symbol": "AAPL",
+    "rivals": []
+   },
+   "size": "l",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wbus016",
+   "ticker": null,
+   "kind": "business",
+   "title": "Business",
+   "settings": {
+    "measure": "rivals",
+    "symbol": "AAPL",
+    "rivals": [
+     "MSFT",
+     "MSFT"
+    ]
+   },
+   "size": "l",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wbus017",
+   "ticker": null,
+   "kind": "business",
+   "title": "Business",
+   "settings": {
+    "measure": "rivals",
+    "symbol": "AAPL",
+    "rivals": [
+     "A",
+     "B",
+     "C",
+     "D",
+     "E",
+     "F"
+    ]
+   },
+   "size": "l",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+  {
+   "id": "wbus018",
+   "ticker": null,
+   "kind": "business",
+   "title": "Business",
+   "settings": {
+    "measure": "score",
+    "symbol": "AAPL",
+    "score": 9
+   },
+   "size": "l",
+   "order": 1,
+   "by": "jarvis",
+   "created": "2026-12-26T01:00:00Z",
+   "updated": "2026-12-26T01:00:00Z",
+   "placed": "2026-12-26T01:00:00Z"
+  },
+    {"id": "wbtr001", "ticker": null, "kind": "trend", "title": "Trend", "settings": {"measure": "macd", "symbol": "AAPL"}, "size": "m", "order": 1, "by": "jarvis", "created": "2026-12-25T01:00:00Z", "updated": "2026-12-25T01:00:00Z", "placed": "2026-12-25T01:00:00Z"},
+    {"id": "wbtr002", "ticker": null, "kind": "trend", "title": "Trend", "settings": {"measure": "rsi", "symbol": "PORTFOLIO"}, "size": "m", "order": 1, "by": "jarvis", "created": "2026-12-25T01:00:00Z", "updated": "2026-12-25T01:00:00Z", "placed": "2026-12-25T01:00:00Z"},
+    {"id": "wbtr003", "ticker": null, "kind": "trend", "title": "Trend", "settings": {"measure": "rsi"}, "size": "m", "order": 1, "by": "jarvis", "created": "2026-12-25T01:00:00Z", "updated": "2026-12-25T01:00:00Z", "placed": "2026-12-25T01:00:00Z"},
+    {"id": "wbtr004", "ticker": null, "kind": "trend", "title": "Trend", "settings": {"measure": "rsi", "symbol": "AAPL", "days": 7}, "size": "m", "order": 1, "by": "jarvis", "created": "2026-12-25T01:00:00Z", "updated": "2026-12-25T01:00:00Z", "placed": "2026-12-25T01:00:00Z"}
+  ]
 }

@@ -42,6 +42,7 @@
               "dividendPerShare": { "$ref": "#/definitions/num" },
               "dividendYield": { "$ref": "#/definitions/num" },
               "exDividendDate": { "$ref": "#/definitions/date" },
+              "dividendDate": { "$ref": "#/definitions/date" },
               "targetPrice": { "$ref": "#/definitions/num" },
               "ratings": {
                 "type": ["object", "null"],
@@ -72,7 +73,8 @@
               "reportDate": { "type": "string", "format": "date" },
               "fiscalDateEnding": { "$ref": "#/definitions/date" },
               "estimate": { "$ref": "#/definitions/num" },
-              "currency": { "$ref": "#/definitions/str" }
+              "currency": { "$ref": "#/definitions/str" },
+              "time": { "enum": ["before-open", "after-close", null] }
             }
           }
         }

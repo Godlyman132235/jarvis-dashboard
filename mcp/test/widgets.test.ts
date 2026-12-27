@@ -152,3 +152,17 @@ describe('value widgets', () => {
     await expect(j.widgets.add({ kind: 'value', title: 'x', measure: 'cashflow', ticker: 'BHP.AX', discount: 2 })).rejects.toThrow(/higher than the long-run growth/)
   })
 })
+
+describe('business widgets', () => {
+  it('pins each one on the stock’s page, wide where it is a table', async () => {
+    for (const measure of ['statements', 'score', 'buying']) await j.widgets.add({ kind: 'business', title: measure, measure, ticker: 'bhp.ax' })
+    await j.widgets.add({ kind: 'business', title: 'rivals', measure: 'rivals', ticker: 'BHP.AX', rivals: ['nvda'] })
+    expect(validate(PATH, file())).toBeNull()
+    expect(live('BHP.AX').map((w) => w.size)).toEqual(['l', 'm', 'm', 'l'])
+    expect(live('BHP.AX')[3].settings).toEqual({ measure: 'rivals', symbol: 'BHP.AX', rivals: ['NVDA'] })
+  })
+  it('refuses the whole portfolio and a rival that doesn’t exist', async () => {
+    await expect(j.widgets.add({ kind: 'business', title: 'x', measure: 'score' })).rejects.toThrow(/one ticker/)
+    await expect(j.widgets.add({ kind: 'business', title: 'x', measure: 'rivals', ticker: 'BHP.AX', rivals: ['ZZZZ'] })).rejects.toThrow(/Couldn't find ZZZZ/)
+  })
+})

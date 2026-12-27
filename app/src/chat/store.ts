@@ -8,8 +8,8 @@ import { newId } from '../lib/todo'
 import { addRequest, CACHES, deviceName, getState, setState, subscribe as onAppChange } from '../lib/store'
 import { FEATURES } from '../edition'
 import {
-  chatOk, indexOk, isArchived, MAX_ANSWER, MAX_NAME, MAX_QUESTION, MAX_TITLE, mergeChat, mergeIndex, projectOf, QUICK, stampAfter, STARTERS, titleFrom,
-  type Answer, type ChatFile, type ChatIndex, type ChatMeta, type Message, type Project, type Source,
+  chatOk, fitAttached, indexOk, isArchived, MAX_ANSWER, MAX_NAME, MAX_QUESTION, MAX_TITLE, mergeChat, mergeIndex, projectOf, QUICK, stampAfter, STARTERS, titleFrom,
+  type Answer, type Attached, type ChatFile, type ChatIndex, type ChatMeta, type Message, type Project, type Source,
 } from './core'
 
 export interface LocalChat {
@@ -252,15 +252,17 @@ export const questionFits = (text: string): boolean => !!text.trim() && text.tri
 export interface AskOptions {
   hold?: boolean
   asked?: boolean
+  attached?: Attached[]
 }
 
 /**
  * Add a question. `hold` is for a connected brain: the question stays on this device until finishAnswer()
  * (or releaseQuestion() when no answer came), so a question and its answer are one save.
  */
-export function ask(id: string, text: string, { hold = false, asked = false }: AskOptions = {}): string | null {
+export function ask(id: string, text: string, { hold = false, asked = false, attached = [] }: AskOptions = {}): string | null {
   if (!questionFits(text) || !metaOf(id)) return null
-  const m: Message = { id: newId('m'), role: 'user', text: text.trim(), at: nextAt(id), device: deviceName(), ...(asked ? { asked: true as const } : {}) }
+  const goes = fitAttached(attached, text.trim()).fits // the same cut as the preview made
+  const m: Message = { id: newId('m'), role: 'user', text: text.trim(), at: nextAt(id), device: deviceName(), ...(asked ? { asked: true as const } : {}), ...(goes.length ? { attached: goes } : {}) }
   if (hold) held.add(m.id)
   append(id, m)
   if (!hold) queueSync()
@@ -324,10 +326,10 @@ export const drafts = new Map<string, string>()
  * Send from the bar or the page: into chat `id`, or a new one in `place`. The answer is saved to that chat by the
  * store, whatever is on screen by then. null = nothing was saved (too long, or that chat is still being answered).
  */
-export function sendQuestion(id: string | null, place: string, text: string, { asked = false } = {}): string | null {
+export function sendQuestion(id: string | null, place: string, text: string, { asked = false, attached = [] as Attached[] } = {}): string | null {
   if (id && chats.answering.includes(id)) return null
   const answerer = brain
-  const opts = { hold: !!answerer, asked }
+  const opts = { hold: !!answerer, asked, attached }
   const chat = id ? (ask(id, text, opts) ? id : null) : startChat(place, text, opts)
   if (chat && answerer) void answer(answerer, chat, chats.files[chat].file.messages.at(-1)!.id)
   return chat
@@ -382,11 +384,13 @@ export function payForAnswer(id: string): void {
 export const macRequestId = (questionId: string): string => `r${questionId}`
 const lastQuestion = (id: string) => chats.files[id]?.file.messages.findLast((m) => m.role === 'user')
 export const MAX_MAC = 2000
+/** The requests list takes short words only, so it gets the names of what was attached, not the data. */
+const withAbout = (text: string, attached?: Attached[]) => (attached?.length ? `${text}\n(About: ${attached.map((a) => a.label).join('; ')})`.slice(0, MAX_MAC) : text)
 
 export function sendToMac(id: string): boolean {
   const q = lastQuestion(id)
   if (!q || q.text.length > MAX_MAC) return false
-  addRequest(q.text, macRequestId(q.id))
+  addRequest(withAbout(q.text, q.role === 'user' ? q.attached : undefined), macRequestId(q.id))
   set({ stopped: without(chats.stopped, id) })
   return true
 }
@@ -413,13 +417,13 @@ if (FEATURES.chat) onAppChange(takeMacAnswers)
 export const setQuick = (quick: string | null): void => set({ quick })
 
 /** Send from the bar: to the chat the panel shows, else a new quick chat. */
-export function quickSend(text: string): boolean {
+export function quickSend(text: string, attached: Attached[] = []): boolean {
   const meta = chats.quick ? metaOf(chats.quick) : undefined
   // until a brain is connected, what is typed in the bar is still an ask for Jarvis, as it always was
   const asked = !brain
-  const chat = sendQuestion(meta && !isArchived(chats.index, meta) ? meta.id : null, QUICK, text, { asked })
+  const chat = sendQuestion(meta && !isArchived(chats.index, meta) ? meta.id : null, QUICK, text, { asked, attached })
   if (!chat) return false
-  if (asked) addRequest(text)
+  if (asked) addRequest(withAbout(text, attached))
   set({ quick: chat })
   return true
 }
