@@ -49,6 +49,7 @@ Inside this repo:
 | Jarvis vs friend's "Dashboard" | `app/src/edition.ts`, `editionCore.ts`; `docs/friend-edition.md`, `docs/archive/friend-setup.md` |
 | Server functions, password lock, hosting | `api/` (`_lib/` = lock + proxy), `middleware.js`, `vercel.json` |
 | Scheduled jobs (prices, news, map, research, insider trades) | `jobs/`, run by `.github/workflows/` |
+| Sunday portfolio digest (J18): each holding's week in A$, news pointing the same way, his written reason | Rules `app/src/lib/digest.ts`, job `jobs/digest.ts` (run by the news job; keeps the week's stories in `alerts/digest.json`, posts Sunday 9am-ish to Discord); the check of his reasons is part 3 of `jobs/summaries-prompt.md` → `news/reasons.json`. No holdings = the watchlist |
 | Morning reads (one Discord message a morning) | `jobs/morning-prompt.md` (his Claude's routine: emails, school site), `jobs/morning-rules.mjs` + `check-morning.mjs` (what may be saved), `jobs/morning-write.ts` (his day, news), `app/src/lib/morning.ts` (message, time), `worker-cron/src/morning.ts` (sends it); quote of the day `jobs/quotes.json` (check with `node jobs/check-quotes.mjs` after adding one); set-up `docs/morning-reads.md` |
 | Discord reminders timer | `worker-cron/` (has a stray `.git`: run git from the repo root) |
 | jarvis-mcp tools | `mcp/src/` |

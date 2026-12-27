@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "news.reasons",
+  "title": "news/reasons.json — written on Sunday by Claude's routine (jobs/summaries-prompt.md part 3): what the week says about each reason in his decision journal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["week", "written", "items"],
+  "properties": {
+    "week": { "type": "string", "format": "date", "description": "the Sunday (Perth) it was checked for" },
+    "written": { "type": "string", "format": "date-time" },
+    "items": {
+      "type": "object",
+      "description": "decision id (portfolio/decisions.json) -> verdict",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["verdict", "why"],
+        "properties": {
+          "verdict": { "enum": ["stands", "doubt", "untested"] },
+          "why": { "type": "string", "minLength": 1, "maxLength": 220 },
+          "url": { "type": ["string", "null"], "format": "uri", "pattern": "^https://" }
+        }
+      }
+    }
+  }
+}
