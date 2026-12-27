@@ -39,11 +39,13 @@ import insidersState from '../../schemas/market.insiders.state.schema.json'
 import portfolioWidgets from '../../schemas/portfolio.widgets.schema.json'
 import portfolioLimits from '../../schemas/portfolio.limits.schema.json'
 import researchInvestors from '../../schemas/research.investors.schema.json'
+import alertDigest from '../../schemas/alerts.digest.schema.json'
+import newsReasons from '../../schemas/news.reasons.schema.json'
 import type { Validator } from './github'
 
 const ajv = new Ajv({ allErrors: true, strict: true, allowUnionTypes: true })
 addFormats(ajv)
-for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, scoresDay, newsText, mapLayer, mapMeta, widget, quotes, fx, history, top20, alertSettings, alertState, alertBreaking, morningBrief, morningLatest, terms, remindersQueue, research, insidersCompanies, insidersPoliticians, insidersState, portfolioWidgets, portfolioLimits, researchInvestors, alertCalendar]) ajv.addSchema(s)
+for (const s of [items, settings, habits, log, requests, blocks, schedCats, lots, watchlist, outlets, stories, newsMeta, summary, summaryDay, scoresDay, newsText, mapLayer, mapMeta, widget, quotes, fx, history, top20, alertSettings, alertState, alertBreaking, morningBrief, morningLatest, terms, remindersQueue, research, insidersCompanies, insidersPoliticians, insidersState, portfolioWidgets, portfolioLimits, researchInvestors, alertCalendar, alertDigest, newsReasons]) ajv.addSchema(s)
 
 const BY_PATH: Record<string, string> = {
   'todos/items.json': 'todos.items',
@@ -68,6 +70,8 @@ const BY_PATH: Record<string, string> = {
   'alerts/state.json': 'alerts.state',
   'alerts/breaking.json': 'alerts.breaking',
   'alerts/calendar.json': 'alerts.calendar',
+  'alerts/digest.json': 'alerts.digest',
+  'news/reasons.json': 'news.reasons',
   'friend/alerts-state.json': 'alerts.state',
   'friend/breaking.json': 'alerts.breaking',
   'morning/brief.json': 'morning.brief',

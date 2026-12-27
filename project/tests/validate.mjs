@@ -35,6 +35,8 @@ export const MAP = [
   { file: 'alerts/state.json',        schema: 'alerts.state', optional: true },    // written by the alerts job
   { file: 'alerts/breaking.json',     schema: 'alerts.breaking', optional: true }, // written by the news job (breaking-news pings)
   { file: 'alerts/calendar.json',     schema: 'alerts.calendar', optional: true }, // written by the alerts job (coming-date pings)
+  { file: 'alerts/digest.json',       schema: 'alerts.digest', optional: true },   // written by the news job (Sunday digest)
+  { file: 'news/reasons.json',        schema: 'news.reasons', optional: true },    // his Claude's Sunday check of his reasons
   { file: 'friend/alerts-state.json', schema: 'alerts.state', optional: true },    // the friend's price alerts sent (jobs/friend.ts)
   { file: 'friend/breaking.json',     schema: 'alerts.breaking', optional: true }, // the friend's breaking news sent (jobs/friend.ts)
   { file: 'morning/brief.json',       schema: 'morning.brief', optional: true },   // his day and the news, for the morning message (jobs/morning-write.ts)

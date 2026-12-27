@@ -13,6 +13,7 @@ import { todayPerth } from '../app/src/lib/dates'
 import type { WherePlace } from '../app/src/news/where'
 import { runMap } from './map'
 import { runBreaking } from './breaking'
+import { runDigest } from './digest'
 import { collectText, textDue } from './article-text'
 import { runFriendBreaking } from './friend'
 import { redact } from '../app/src/lib/discord'
@@ -128,6 +129,8 @@ export async function runNews(data: DataClient, o: { avKey?: string | null; now?
     // the map's green dots are these stories: refresh them now, not at the map job's next 6-hourly run (best effort)
     await runMap(data, { now, log, only: ['economic'] }).catch((e) => log(`map dots: not refreshed (${(e as Error).message})`))
   }
+  // Sunday portfolio digest (J18): keeps the week's stories about his names each run, posts on Sunday (best effort)
+  await runDigest(data, { stories: partial ? previous : c.stories, outlets, now, log }).catch((e) => log(redact((e as Error).message)))
   // 5. meta: only when feed health changes, the AV day changes, or every 2 hours (the app calls news stale after 3 h)
   const failing = bad.map((b) => b.outlet).sort().join(',')
   const prevFailing = (prevMeta?.feeds ?? []).filter((f) => !f.ok).map((f) => f.outlet).sort().join(',')
