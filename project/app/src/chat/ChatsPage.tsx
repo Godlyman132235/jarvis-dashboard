@@ -7,6 +7,7 @@ import {
   archivedChats, chatsIn, isArchived, MAX_NAME, MAX_QUESTION, MAX_TITLE, placeName, projectOf, QUICK, QUICK_NAME, searchChats, whenPerth,
   type ChatIndex, type ChatMeta,
 } from './core'
+import { AttachPreview, useAttachments } from './Attachments'
 import { MessageView } from './MessageView'
 import { ChatStatus, LoadNote, Middle, MoveSelect, useDoorNote, useLoadChat, useStickToEnd } from './shared'
 import {
@@ -305,6 +306,7 @@ function Composer({ place, id }: { place: string; id: string | null }) {
   }
   const typing = !!text.trim()
   const busy = useChats((c) => !!id && c.answering.includes(id))
+  const attach = useAttachments(key, text)
   useEffect(() => setCoreTyping(typing), [typing])
   useEffect(() => () => setCoreTyping(false), [])
   // the box grows with the text, up to 40% of the window
@@ -332,9 +334,11 @@ function Composer({ place, id }: { place: string; id: string | null }) {
 
   const over = text.trim().length - MAX_QUESTION
   const send = () => {
-    const sent = sendQuestion(id, place, text)
+    if (attach.busy) return // what goes with it must be shown first
+    const sent = sendQuestion(id, place, text, { attached: attach.list })
     if (!sent) return // nothing was saved, so the text stays in the box
     change('')
+    attach.sent()
     if (!id) viewChat(sent)
   }
   const onKeyDown = (e: KeyboardEvent) => {
@@ -354,6 +358,7 @@ function Composer({ place, id }: { place: string; id: string | null }) {
       className="shrink-0 border-t border-rule px-3 pt-3 pb-[max(10px,env(safe-area-inset-bottom))] lg:px-8"
     >
       <div className="mx-auto max-w-[680px]">
+        <AttachPreview list={attach.list} over={attach.over} busy={attach.busy} onRemove={attach.remove} className="mb-2" />
         <div className="flex items-end gap-2">
           <textarea
             ref={box}
@@ -366,7 +371,7 @@ function Composer({ place, id }: { place: string; id: string | null }) {
             onKeyDown={onKeyDown}
             className="field scroll-quiet max-h-[40dvh] min-h-11 resize-none rounded-[10px]! px-3.5! py-2.5! text-[15px]"
           />
-          <button type="submit" disabled={!typing || over > 0 || busy} aria-label="Send" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-arc text-[#021016] transition-[opacity,background-color] hover:bg-arc-hot disabled:opacity-30">
+          <button type="submit" disabled={!typing || over > 0 || busy || attach.busy} aria-label="Send" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-arc text-[#021016] transition-[opacity,background-color] hover:bg-arc-hot disabled:opacity-30">
             <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" /></svg>
           </button>
         </div>

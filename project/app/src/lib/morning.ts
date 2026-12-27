@@ -136,8 +136,43 @@ export function morningTime(now: number, terms: Term[] | null): { open: boolean;
   return { open, lastCall: now >= from + GRACE_MS }
 }
 
+// ---------- the quote of the day (step J052) ----------
+// The list is jobs/quotes.json: every line was found word for word on its source page (node jobs/check-quotes.mjs). Plain code
+// picks by the date, so a retry gets the same quote and nothing is fetched or remembered.
+export const QUOTE_KINDS = ['athlete', 'leader', 'business', 'thinker'] as const
+export interface Quote {
+  kind: (typeof QUOTE_KINDS)[number]
+  name: string
+  knownFor: string
+  text: string
+  source: string
+  url: string
+  /** the day the words were last found at the source */
+  checked: string
+}
+/** the first day of the first round: lines added to the list wait their turn without disturbing that round */
+export const QUOTES_FROM = '2026-12-27'
+
+/** Today's quote, or null when there is no usable list. The kinds take turns, and no line repeats until all have been used. */
+export function quoteFor(list: unknown, day: string): Quote | null {
+  if (!Array.isArray(list)) return null
+  const fields = ['name', 'knownFor', 'text', 'source', 'url'] as const
+  const good = (list as Quote[]).filter((q) => q && fields.every((k) => typeof q[k] === 'string' && q[k]))
+  const queues = QUOTE_KINDS.map((k) => good.filter((q) => q.kind === k))
+  const order: Quote[] = []
+  for (let i = 0; queues.some((q) => i < q.length); i++) for (const q of queues) if (i < q.length) order.push(q[i])
+  if (!order.length) return null
+  const n = Math.round((Date.parse(day) - Date.parse(QUOTES_FROM)) / (24 * H))
+  return order[((n % order.length) + order.length) % order.length]
+}
+
+function quoteText(q: Quote): string {
+  const url = safeUrl(q.url)
+  return `“${q.text}”\n— **${q.name}**, ${q.knownFor}\n${url ? `[${q.source}](${url})` : q.source}`
+}
+
 // ---------- the message ----------
-/** Room for each part, so the whole message always fits Discord's 6000 characters. */
+/** Room for each part, so his day, emails, school and news always fit Discord's 6000 characters. */
 const ROOM = { today: 1000, mailbox: 900, school: 700, world: 1000, markets: 1100 }
 
 interface Line {
@@ -214,8 +249,11 @@ function whyNone(p: Exclude<Part<unknown>, { state: 'ok' }>): string {
   return "Not read this morning: Claude's morning routine has not saved anything."
 }
 
-/** The one message, always in the same order: his day, emails, school site, world, markets. */
-export function morningMessage(o: { now: number; brief: Part<Brief>; latest: Part<MorningFile> }): WebhookMessage {
+/**
+ * The one message, always in the same order: his day, emails, school site, world, markets, then the quote. The quote is
+ * last on purpose: over Discord's limit, sendWebhook leaves out whole parts from the end, so it goes before any news.
+ */
+export function morningMessage(o: { now: number; brief: Part<Brief>; latest: Part<MorningFile>; quotes?: unknown }): WebhookMessage {
   const { now, brief, latest } = o
   const day = wall(now).date
   const b = brief.state === 'ok' ? brief.data : null
@@ -223,6 +261,7 @@ export function morningMessage(o: { now: number; brief: Part<Brief>; latest: Par
   const at = b?.newsAt ? Date.parse(b.newsAt) : NaN
   const old = Number.isFinite(at) && now - at > 5 * H ? `Headlines from ${perthLabel(at)}: the news check since then did not work.\n` : ''
   const noNews = b && !Number.isFinite(at) ? 'No news collected yet.' : null
+  const quote = quoteFor(o.quotes, day)
   const embeds: Embed[] = [
     { title: 'Today', description: b ? todayText(b, now) : BRIEF_MISSING },
     { title: 'Emails', description: f ? [mailboxText('Gmail', f.gmail), ...(f.outlook.status === 'not-connected' ? [] : [mailboxText('School email', f.outlook)])].join('\n') : whyNone(latest as Exclude<typeof latest, { state: 'ok' }>) },
@@ -233,6 +272,7 @@ export function morningMessage(o: { now: number; brief: Part<Brief>; latest: Par
       description: !b ? 'Not ready this morning.' : (noNews ?? old + storiesText(b.markets, ROOM.markets - 90, 'No big market stories in the last day.')),
       footer: { text: 'Research only. Not financial advice.' },
     },
+    ...(quote ? [{ title: 'Quote of the day', description: quoteText(quote) }] : []),
   ]
   return { content: `☀️ Morning reads · ${dayLong(day)}`, embeds }
 }

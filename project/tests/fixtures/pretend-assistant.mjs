@@ -25,7 +25,7 @@ export async function pretendAssistant(file, script) {
   const answers = new Map() // answer id → { lines, listeners, stopped }
   const got = [] // every message that came in
   const sockets = new Set()
-  const send = (sock, m) => sock.write(`${JSON.stringify({ v: 1, ...m })}\n`)
+  const send = (sock, m) => sock.write(`${JSON.stringify({ v: 2, ...m })}\n`)
 
   function follow(sock, a, after) {
     const push = (line) => {

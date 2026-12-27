@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 
 export const CHAT_PATH = '/chat'
 /** Same number in app/src/chat/protocol.ts (a test checks). */
-export const VERSION = 1
+export const VERSION = 2
 /** Bytes in one message from the window. The window keeps the chat it sends well under this. */
 export const MAX_BODY = 2_000_000
 /** While the assistant is silent, an empty line this often keeps the window's connection open. */

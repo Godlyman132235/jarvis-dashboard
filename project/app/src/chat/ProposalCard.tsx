@@ -54,6 +54,6 @@ function doneText({ change: c }: Proposal): string {
     case 'todo': return `“${c.title.trim()}” is on your to-do list.`
     case 'block': return `“${c.title}” is on your schedule.`
     case 'card': return `The card “${c.card.title}” is saved in your data repo.`
-    case 'delete': return c.item === 'todo' ? 'The to-do is deleted.' : c.item === 'block' ? 'The block is deleted.' : 'It is off your watchlist.'
+    case 'delete': return c.item === 'watchlist' ? 'It is off your watchlist.' : `The ${c.item === 'todo' ? 'to-do' : c.item} is deleted.`
   }
 }

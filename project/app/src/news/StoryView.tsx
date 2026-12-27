@@ -12,6 +12,7 @@ import { placeLabel } from './where'
 import { ago, Badges, LeanBar, outletCount, raterLine, readLine, SentimentBar, TOPIC_LABEL } from './ui'
 import { flyTo } from '../map/data'
 import { IS_JARVIS } from '../edition'
+import { AskButton } from '../chat/AskButton'
 
 let openId: string | null = null
 const ls = new Set<() => void>()
@@ -67,6 +68,7 @@ function Body({ story, outlets }: { story: Story; outlets: Map<string, Outlet> }
         <h2 id="story-title" className="m-0 text-[26px] leading-[1.2] font-semibold tracking-[-0.02em]">{story.title}</h2>
         <div className="flex flex-wrap items-center gap-2">
           <Badges story={story} />
+          <AskButton make={(a) => a.aboutStory(story, outlets, sum)} before={() => openStory(null)} className="rounded-full border border-arc/50 px-2 py-0.5 text-[11px] text-arc-hot hover:bg-arc/10 pointer-coarse:min-h-10 pointer-coarse:px-3" />
           {story.geo && (
             <button className="rounded-full border border-rule-2 px-2 py-0.5 text-[11px] text-mute hover:text-ink" onClick={() => {
               flyTo(story.geo!.lon, story.geo!.lat, story.geo!.precision === 'country' ? 3.5 : 5)

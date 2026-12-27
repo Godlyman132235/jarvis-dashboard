@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "portfolio.decisions",
+  "title": "portfolio/decisions.json (the decision journal; removing only marks a record)",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "ticker", "action", "day", "reason", "price", "later", "created", "updated"],
+    "properties": {
+      "id": { "type": "string", "minLength": 2, "maxLength": 40 },
+      "ticker": { "type": "string", "minLength": 1, "maxLength": 12 },
+      "action": { "enum": ["buy", "sell", "keep", "pass"] },
+      "day": { "type": "string", "format": "date" },
+      "reason": { "type": "string", "minLength": 1, "maxLength": 2000 },
+      "price": {
+        "oneOf": [
+          { "type": "null" },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value", "currency", "at"],
+            "properties": {
+              "value": { "type": "number", "exclusiveMinimum": 0 },
+              "currency": { "type": "string", "minLength": 1, "maxLength": 8 },
+              "at": { "type": "string", "format": "date-time" }
+            }
+          }
+        ]
+      },
+      "later": { "type": "string", "maxLength": 2000 },
+      "removed": { "type": "boolean" },
+      "created": { "type": "string", "format": "date-time" },
+      "updated": { "type": "string", "format": "date-time" }
+    }
+  }
+}

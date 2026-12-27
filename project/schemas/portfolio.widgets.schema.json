@@ -51,7 +51,9 @@
               "table",
               "figure",
               "risk",
-              "value"
+              "value",
+              "business",
+              "trend"
             ]
           },
           "title": {
@@ -565,6 +567,76 @@
               ],
               "properties": {
                 "kind": {
+                  "const": "business"
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "settings": {
+                  "type": "object",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "measure",
+                        "symbol"
+                      ],
+                      "properties": {
+                        "measure": {
+                          "enum": [
+                            "statements",
+                            "score",
+                            "buying"
+                          ]
+                        },
+                        "symbol": {
+                          "$ref": "#/definitions/ticker"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "measure",
+                        "symbol"
+                      ],
+                      "properties": {
+                        "measure": {
+                          "enum": [
+                            "rivals"
+                          ]
+                        },
+                        "symbol": {
+                          "$ref": "#/definitions/ticker"
+                        },
+                        "rivals": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 5,
+                          "uniqueItems": true,
+                          "items": {
+                            "$ref": "#/definitions/ticker"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
                   "const": "value"
                 }
               }
@@ -771,6 +843,44 @@
                       }
                     }
                   ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "trend"
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "settings": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "measure",
+                    "symbol"
+                  ],
+                  "properties": {
+                    "measure": {
+                      "enum": [
+                        "averages",
+                        "rsi",
+                        "results"
+                      ]
+                    },
+                    "symbol": {
+                      "$ref": "#/definitions/ticker"
+                    }
+                  }
                 }
               }
             }

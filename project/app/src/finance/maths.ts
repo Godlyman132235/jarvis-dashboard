@@ -52,7 +52,7 @@ export function percentileSorted(s: ArrayLike<number>, p: number): number {
   return lo + 1 < s.length ? s[lo] + (s[lo + 1] - s[lo]) * (at - lo) : s[lo]
 }
 
-const apart = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / DAY_MS
+export const apart = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / DAY_MS
 
 /**
  * Daily closes in date order, one per day. A day without a price stays a gap: nothing is filled in, so the move over

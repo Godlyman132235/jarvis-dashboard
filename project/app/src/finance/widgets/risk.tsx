@@ -3,6 +3,7 @@ import { displayTicker, money, pct } from '../../lib/market'
 import { CRISES, type CrashRow, type Left, type Recent, type Stress, type Together } from '../risk'
 import { StalePill } from '../ui'
 import { PORTFOLIO, type Measure, type SettingsOf } from './core'
+import { ExportButton, type Cell } from './export'
 import { useRisk } from './useRisk'
 
 export const MEASURE_NAME: Record<Measure, string> = {
@@ -127,6 +128,31 @@ function Matrix({ r }: { r: Together }) {
   )
 }
 
+/** The figures on screen as a table, for the spreadsheet. `mine` = his holdings, so A$ amounts go in too. */
+export function riskRows(r: Recent | Stress | Together, mine: boolean): Cell[][] {
+  const pc = (fraction: number) => Number((fraction * 100).toFixed(2))
+  if (r.measure === 'together') return [['Weekly moves together', ...r.symbols.map(displayTicker)], ...r.symbols.map((s, i) => [displayTicker(s), ...r.cells[i]])]
+  if (r.measure === 'stress') {
+    return [
+      ['Crash', 'From', 'To', 'Worst fall (%)', ...(mine ? ['About (A$)'] : []), 'Notes'],
+      ...r.rows.map((row) => {
+        const c = CRISES.find((x) => x.id === row.id)!
+        const notes = [row.why && `NO DATA: ${row.why}`, ...row.standIns.map((s) => `${s.name} stands in for ${displayTicker(s.for)}`), row.left.length ? `Left out: ${named(row.left)}` : null]
+        return [c.label, c.from, c.to, row.value === null ? null : pc(row.value), ...(mine ? [row.value === null ? null : Math.round(Math.min(0, row.value) * row.now)] : []), notes.filter(Boolean).join('; ')]
+      }),
+    ]
+  }
+  return [
+    ['Figure', 'Value'],
+    [`${MEASURE_NAME[r.measure]} (%${r.measure === 'volatility' ? ' a year' : ''})`, pc(r.value)],
+    ...(r.peak && r.value < 0 ? [['High on', r.peak], ['Low on', r.low]] : []),
+    ['Prices from', r.from],
+    ['Prices to', r.to],
+    ['Daily moves', r.moves],
+    ...(mine ? [['Value at the last close (A$)', Math.round(r.now)]] : []),
+  ]
+}
+
 export function RiskWidget({ s }: { s: SettingsOf['risk'] }) {
   const a = useRisk(s)
   const mine = s.symbol === PORTFOLIO
@@ -161,6 +187,7 @@ export function RiskWidget({ s }: { s: SettingsOf['risk'] }) {
         )}
         {notes.map((n) => <p key={n} className="m-0">{n}</p>)}
         <p className="m-0">Research only. Not financial advice.</p>
+        {r && <ExportButton rows={() => riskRows(r, mine)} about={[`Share: ${mine ? 'My portfolio' : displayTicker(s.symbol)} · ${MEASURE_NAME[s.measure]}`, `Yahoo Finance daily closes${mine && r.measure !== 'together' ? ' + Frankfurter (ECB) rates' : ''}, to ${r.asOf}`, a.stale && 'Stale: the prices could not be refreshed', ...notes]} />}
       </div>
     </>
   )

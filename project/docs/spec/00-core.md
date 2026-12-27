@@ -96,6 +96,9 @@ portfolio/limits.json {company|null,us|null,updated}  his own limits in % of eve
                       all US-listed shares together (funds and crypto not counted as US shares). null = not set; no file until he sets one. Settings →
                       Holdings. Sums: app/src/finance/limits.ts. Jarvis only (J10, 26 Dec 2026)
 market/quotes.json, market/history/{ticker}.json, market/fx.json
+alerts/calendar.json  {sent:{eventId:[Perth dates]},updated}  which coming dates were pinged the day before (J17, alerts job, Discord #alerts).
+                      That job never runs on a Perth Sunday, so Monday's dates are sent on Saturday.
+                      Ids carry no date, so a moved date replaces the old one (lib/calendar.ts)
 market/companies/{ticker}.json  {statements,earnings,estimates,ownership,insiders,supplyChain,filings,asOf,sources} (B8)
 news/outlets.json     [{name,url,feed,country,lean:-1.0..1.0|null,rater,raterLabel,checked}]  -1 far left, +1 far right (B8)
 news/stories.json     [{id,title,section,topic,articles[{outlet,url,time,headline,sentiment?,sentimentLabel?,sentimentBy?}],badges[],tickers[],geo?}]
@@ -106,7 +109,7 @@ news/scores/{date}.json  {written,items:{articleUrl:{outlet,basis:"page|opening|
 news/text.json       {built,items:{articleUrl:{text}}}  opening + ending of up to 100 top free articles for that scoring run,
                       written by the news job at about 06:50, 13:20, 17:00 and 21:00 Perth, replaced each time (25 Dec 2026)
 research/stocks.json  {built,avDate,avCalls,note,names:{TICKER:{overview?{fetched,source,sector,industry,eps,peTrailing,peForward,peg,beta,
-                       dividendPerShare,dividendYield,targetPrice,ratings,…},earnings?{reportDate,estimate,…}|null}}}  daily, Alpha Vantage free
+                       dividendPerShare,dividendYield,exDividendDate,dividendDate?,targetPrice,ratings,…},earnings?{reportDate,estimate,time?:"before-open|after-close",…}|null}}}  daily, Alpha Vantage free
                        tier, US names only (Step 6, jobs/research.ts; schema schemas/research.stocks.schema.json)
 research/investors.json {built,set,period,note,read{articleUrl:day},names:{TICKER:{holders[{cik,name,kind:"value|growth|hedge|australian|other",shares,value,
                        weight,companies,change{kind,pct}|null,filed,url}],why|null,quotes[{text,who,role,source,url,published}]}}}  jobs/investors.ts, by hand
