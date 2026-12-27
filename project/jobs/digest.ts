@@ -8,7 +8,7 @@ import { addDays, todayPerth } from '../app/src/lib/dates'
 import { describeWebhook, isWebhookUrl, redact, sendWebhook } from '../app/src/lib/discord'
 import {
   collectNews, digestMessage, digestNames, fittingNews, fxFrom, holdingMove, isSunday, reasonFor, verdictFor, watchMove,
-  type Close, type DigestState, type Name, type ReasonsFile, type Row,
+  type Close, type DigestState, type ReasonsFile, type Row,
 } from '../app/src/lib/digest'
 import { symbolOfLot, type Lot } from '../app/src/lib/market'
 import { quietState, type Term } from '../app/src/lib/quiet'
@@ -112,7 +112,7 @@ export async function runDigest(
   }
 
   const fx = fxFrom(rates)
-  const rows: Row[] = noted.map(({ name, decision, verdict }: { name: Name; decision: Decision | null; verdict: Row['verdict'] }) => {
+  const rows: Row[] = noted.map(({ name, decision, verdict }) => {
     const c = charts.get(name.symbol)
     const move = !c
       ? ({ ok: false, missing: 'price could not be fetched' } as const)

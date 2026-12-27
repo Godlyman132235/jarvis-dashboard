@@ -288,7 +288,9 @@ export function digestMessage(rows: Row[], o: { owned: boolean; sunday: string }
     const aud = good.reduce((n, m) => n + m.aud!, 0)
     const start = good.reduce((n, m) => n + m.startAud!, 0)
     const left = rows.filter((r) => !r.move.ok).map((r) => displayTicker(r.name.symbol))
-    head = `Your holdings: ${money(aud, 'AUD', true)} (${pct((aud / start) * 100)})${left.length ? `, not counting ${left.join(', ')}` : ''}`
+    head = good.length
+      ? `Your holdings: ${money(aud, 'AUD', true)} (${pct((aud / start) * 100)})${left.length ? `, not counting ${left.join(', ')}` : ''}`
+      : 'Your holdings: [NO DATA: no week figure for any of them, see below]'
   }
   const footer = `${o.owned ? 'A$ change from price and exchange rate' : 'Price change'}, dividends not counted. News may not be the cause. Prices: Yahoo Finance${o.owned ? '; rates: Frankfurter (ECB)' : ''}. ${FOOTER}`
   return {
