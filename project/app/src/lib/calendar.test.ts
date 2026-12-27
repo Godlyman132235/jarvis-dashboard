@@ -64,6 +64,16 @@ describe('the list', () => {
       { what: 'AAPL', reason: expect.stringContaining('not fetched yet') },
     ])
   })
+  it('says it was checked on the Perth day, though the 06:37 research run is still yesterday in UTC', () => {
+    const fetched = '2027-02-24T22:37:00Z' // 06:37 on 25 Feb in Perth
+    const r = research('2027-03-10')
+    r.names.NVDA.earnings!.fetched = fetched
+    r.names.NVDA.overview = parseOverview({ Symbol: 'NVDA', ExDividendDate: '2027-03-03', DividendDate: '2027-03-25' }, fetched)!
+    const e = calendarEvents({ tickers: ['NVDA'], research: r, today: '2027-02-25', banks: NO_BANKS })
+    expect(e.map((x) => [x.kind, x.checked])).toEqual([['exdiv', '2027-02-25'], ['results', '2027-02-25'], ['paid', '2027-02-25']])
+    const due = duePings(e, null, '2027-03-02')
+    expect(calendarMessage(due, '2027-03-02').embeds![0].description).toContain('checked Thu 25 Feb')
+  })
   it('reads the time of day from the earnings calendar', () => {
     const csv = 'symbol,name,reportDate,fiscalDateEnding,estimate,currency,timeOfTheDay\nAAA,A,2027-02-24,2027-01-31,1,USD,post-market\nBBB,B,2027-02-24,2027-01-31,1,USD,pre-market\nCCC,C,2027-02-24,2027-01-31,1,USD,\n'
     const got = parseEarningsCsv(csv, ['AAA', 'BBB', 'CCC'], '2027-02-01', T)!
@@ -88,6 +98,19 @@ describe('one ping per event, the day before', () => {
     expect(due).toHaveLength(1)
     expect(calendarMessage(due, '2027-02-27').content).toBe('Mon 1 Mar (Perth): 1 date')
     expect(duePings(monday, markSent(null, [due[0].event], new Date('2027-02-27T05:07:00Z')), '2027-02-28')).toHaveLength(0)
+  })
+  it('does not call a monthly or weekly payer’s next dividend "moved", but does call a few days’ shift that', () => {
+    const at = (kind: 'ExDividendDate' | 'DividendDate', date: string, today: string) => {
+      const r = research('2027-06-30')
+      r.names.NVDA = { overview: parseOverview({ Symbol: 'NVDA', [kind]: date }, T)! }
+      return duePings(calendarEvents({ tickers: ['NVDA'], research: r, today, banks: NO_BANKS }), { sent: { 'exdiv|NVDA': ['2027-03-01'], 'paid|NVDA': ['2027-03-01'] } }, today)
+    }
+    for (const kind of ['ExDividendDate', 'DividendDate'] as const) {
+      expect(at(kind, '2027-04-01', '2027-03-31')).toMatchObject([{ movedFrom: null }]) // monthly
+      expect(at(kind, '2027-03-29', '2027-03-28')).toMatchObject([{ movedFrom: null }]) // four weeks
+      expect(at(kind, '2027-03-08', '2027-03-07')).toMatchObject([{ movedFrom: null }]) // weekly
+      expect(at(kind, '2027-03-04', '2027-03-03')).toMatchObject([{ movedFrom: '2027-03-01' }])
+    }
   })
   it('a date moved after its ping is pinged for the new date, saying it moved; next quarter is not "moved"', () => {
     const state = { sent: { 'results|NVDA|2027-01-31': ['2027-02-25'] } }

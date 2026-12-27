@@ -6,7 +6,7 @@
 // Every event has an id WITHOUT its date: a moved date replaces the old one, it is never listed twice.
 import banksFile from '../../../jobs/central-banks.json'
 import { FOOTER, cleanText, displayTicker, localParts } from './alerts'
-import { addDays, weekday } from './dates'
+import { addDays, todayPerth, weekday } from './dates'
 import type { WebhookMessage } from './discord'
 import { exchangeOf } from './market'
 import { isUSListing, type ResearchFile } from '../finance/stockResearch'
@@ -72,7 +72,8 @@ export function usReport(date: string, time: 'before-open' | 'after-close' | nul
 }
 
 const upper = (t: string) => t.trim().toUpperCase()
-const day = (iso: string) => iso.slice(0, 10)
+/** The Perth day of a fetch time: the research job runs at 06:37 Perth, which is still the day before in UTC. */
+const day = (iso: string) => todayPerth(new Date(iso))
 
 export function companyEvents(tickers: string[], research: ResearchFile | null | undefined): CalEvent[] {
   const out: CalEvent[] = []
@@ -150,8 +151,10 @@ export interface CalState {
 }
 
 const KEEP_DAYS = 120
-/** A second date this close to an already pinged one is the same event, moved; further off is the next quarter's. */
-const MOVED_DAYS = 45
+/** A second date this close to an already pinged one is the same event, moved; further off is the next one.
+ *  Results come quarterly. Dividends can come monthly or even weekly and their ids name no period, so their window is
+ *  a few days: a bigger move is still pinged for its new date, it just is not called "moved". */
+const MOVED_DAYS: Record<CalKind, number> = { results: 45, bank: 45, exdiv: 5, paid: 5 }
 
 /** Events happening tomorrow (Perth) that have not been pinged for that date. On a Saturday, Monday's too: the job
  *  that sends them does not run on a Sunday. */
@@ -159,7 +162,7 @@ export function duePings(events: CalEvent[], state: CalState | null | undefined,
   const days = [addDays(today, 1), ...(weekday(today) === 6 ? [addDays(today, 2)] : [])]
   return events.filter((e) => days.includes(e.perth) && !state?.sent?.[e.id]?.includes(e.perth)).map((event) => {
     const before = state?.sent?.[event.id]?.at(-1) ?? null
-    const near = before !== null && Math.abs(Date.parse(event.perth) - Date.parse(before)) <= MOVED_DAYS * 86400_000
+    const near = before !== null && Math.abs(Date.parse(event.perth) - Date.parse(before)) <= MOVED_DAYS[event.kind] * 86400_000
     return { event, movedFrom: near ? before : null }
   })
 }
