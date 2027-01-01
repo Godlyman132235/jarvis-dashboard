@@ -31,6 +31,9 @@ Sahaj opens `~/Developer/My AI projects.code-workspace` in Cursor. Its five sect
 Always work in `~/Developer/jarvis-dashboard/`. `~/Developer/loop-copies/` belongs to the loop: don't edit there.
 Never move or rename these folders: Roamies and the MCP settings use the exact paths.
 
+- **Find code with the Graphify map first** (1 Jan 2027): `graphify query "<topic in code words>"`, `graphify def NAME`, `graphify callers NAME`, `graphify outline FILE`, run from this folder. Open only the lines it points to.
+  It matches words, so use likely file or function names; if the first answers look wrong, use the table below or search. The map is in `graphify-out/` (never committed; what it skips: `.graphifyignore`) and refreshes itself when a chat starts.
+
 Inside this repo:
 | Looking for | Go to |
 |---|---|

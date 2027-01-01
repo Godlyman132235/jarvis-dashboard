@@ -1,0 +1,11 @@
+# What the Graphify map leaves out (the map itself is in graphify-out/, never saved to GitHub)
+.claude/
+.agents/
+.impeccable/
+docs/archive/
+docs/BUILD_LOG.md
+app/public/
+*.png
+*.jpg
+*.svg
+*.pdf
