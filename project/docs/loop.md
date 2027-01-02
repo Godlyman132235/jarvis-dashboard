@@ -10,16 +10,23 @@ One program (`scripts/loop/loop.mjs`, installed as the command `loop`) that buil
 | `loop answer` (or `a` in a window) | Claude goes through the questions, looks ahead for missing context, and shows what is ready to approve |
 | `loop status` | What each window is doing, usage, how many things wait on him |
 | `loop stop` (`q` stops one window) | Work is kept; `loop start` carries on from the same place, also after a restart |
-| `loop retry A05` | Tries a parked step again |
+| `loop retry A05` | Tries a parked step again (also while the windows run) |
 
 Reports and logs: `~/Developer/00 Start here/Loop/` (Report.md, Log 1, Log 2). They fill themselves in.
 
 ## One round
-Next ready card -> a fresh Claude builds it in the loop's own copy -> the program runs all the tests -> a second fresh Claude looks for faults ->
+Next ready card (`order: 1` in a card's header goes first) -> a fresh Claude reads the window's handoff and builds it in the loop's own copy -> the program runs all the tests -> a second fresh Claude looks for faults ->
 up to 2 rounds of fixes -> saved on `loop/assistant` or `loop/jarvis`, logged, backed up. Still wrong: kept on `loop/parked-<step>` and it moves on.
 A question only Sahaj can answer goes on the list, and it moves on to a step that doesn't need it.
 
-Models: hard steps Opus, medium Sonnet, easy Haiku; the checker is never below Sonnet.
+Models (2 Jan 2027): Sonnet builds hard and medium steps and asks an Opus helper at hard decisions; Opus does the last round of fixes of a hard step, and
+builds the steps marked `very hard`. Easy: Haiku. The checker is never below Sonnet, and is Opus for hard ones. (Claude Code's `/advisor` is switched off from 5 Jan 2027.)
+
+**Handoff:** after every step the program writes `roamies-jarvis/docs/sahaj/handoffs/loop-1-assistant/` or `loop-2-jarvis/handoff.md`: what is done, what went wrong, what to
+know, what is next. The next step's Claude gets its short part. Nobody edits it by hand.
+**Tools:** Graphify first (each copy has its own map, refreshed before a step), ponytail for small code, agent-skills for tests and review, taste-skill as a last look at a
+screen; Jarvis's own look wins. The log names the tools that were really used.
+**New wish that replaces an old answer:** `loop notes` shows the notes with their numbers; `loop replaced 12 Q8` leaves those out of every step from now on (they stay in the file).
 
 ## When it pauses by itself
 45 minutes on, 20 off (both windows together) · 5-hour usage at 85%, until the reset · weekly usage at 90% · macOS says the Mac is hot (at least 10 minutes) ·
@@ -37,5 +44,5 @@ It keeps the Mac awake, except in the low-battery pause; the lid must stay open.
 - wacevault.com is closed to it (their robots.txt turns AI crawlers away; no bulk downloads).
 
 ## Files
-Cards: `~/Developer/roamies-jarvis/docs/sahaj/plan/steps/` (header: id, title, window, level, needs, waits, tools, checks). State: `~/.claude/state/loop/`.
+Cards: `~/Developer/roamies-jarvis/docs/sahaj/plan/steps/` (header: id, title, window, level, needs, waits, order, tools, checks). State: `~/.claude/state/loop/`.
 Copies: `~/Developer/loop-copies/`. Check-in guide: `scripts/loop/checkin.md`. Tests: `tests/loop.test.mjs`. After a change: `npm run loop:install`.
