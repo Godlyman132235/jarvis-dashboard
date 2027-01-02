@@ -38,7 +38,7 @@ export function defaultConfig(env = process.env, home = homedir()) {
   return {
     home: h,
     nowPath: env.CONTEXT_NOW
-      || join(h, 'Obsidian Vault', 'Obsidian notes', '2026-27 summer holidays', 'My personal AI assistant projects', 'NOW.md'),
+      || join(h, 'Obsidian Vault', '2026-27 summer holidays', 'My personal AI assistant projects', 'NOW.md'),
     repos: env.CONTEXT_REPOS
       ? env.CONTEXT_REPOS.split(':').filter(Boolean)
       : [join(h, 'Developer', 'jarvis-dashboard'), join(h, 'Developer', 'roamies-jarvis')],
