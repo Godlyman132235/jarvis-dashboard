@@ -8,7 +8,7 @@ Everything in the numbered folders here is a **shortcut** to the real file. The 
 |---|---|---|
 | Jarvis dashboard | The app: finance, news, schedule, to-do, map | `~/Developer/jarvis-dashboard` |
 | Roamies | The voice assistant | `~/Developer/roamies-jarvis` |
-| AI assistant notes | Plans and ideas | Obsidian Vault > Obsidian notes > 2026-27 summer holidays > My personal AI assistant projects |
+| AI assistant notes | Plans and ideas | Obsidian Vault > 2026-27 summer holidays > My personal AI assistant projects |
 
 Supporting folders, also in `~/Developer`:
 - `jarvis-data`: the information the app saves (to-dos, habits, holdings).
