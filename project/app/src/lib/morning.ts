@@ -1,13 +1,14 @@
 // Morning reads (step J051, Sahaj 25 Dec 2026): one Discord message each morning. Plain code, no model, no browser APIs.
 // Two small files feed it: morning/brief.json (his day and the news, made by the news job: buildBrief) and
 // morning/latest.json (his emails and school site, saved by his own Claude: jobs/morning-prompt.md). The Cloudflare timer
-// (worker-cron/src/morning.ts) checks both and sends morningMessage() once. Emails are sender and topic only; the rules are
+// (worker-cron/src/morning.ts) checks both, reads his habits and to-dos as they are then, and sends morningMessage() once. Emails are sender and topic only; the rules are
 // in jobs/morning-rules.mjs and one broken rule refuses the whole file. Everything from outside is data: it is cleaned, never obeyed.
 import { MAX, morningProblems, type Mailbox, type MorningFile, type SchoolItem } from '../../../jobs/morning-rules.mjs'
 import type { Outlet, Story } from '../news/core'
 import { cleanText, safeUrl } from './alerts'
 import { DAY_LONG, todayPerth, weekday } from './dates'
-import type { Embed, WebhookMessage } from './discord'
+import { LIMITS, type WebhookMessage } from './discord'
+import { isDone, scheduledOn, streak, type Habit, type HabitLog } from './habits'
 import { nextFree, perthLabel, quietState, type Term } from './quiet'
 import { blocksOn, iso, ms, wall, type Block } from './schedule'
 import { compareTodos, type Todo } from './todo'
@@ -172,74 +173,118 @@ function quoteText(q: Quote): string {
 }
 
 // ---------- the message ----------
-/** Room for each part, so his day, emails, school and news always fit Discord's 6000 characters. */
-const ROOM = { today: 1000, mailbox: 900, school: 700, world: 1000, markets: 1100 }
+/** Most room for each list of his own, so one long part cannot push the others out. The news takes what is left. */
+const ROOM = { plan: 420, todos: 520, mailbox: 900, school: 700 }
 
 interface Line {
   text: string
   /** the same line with its link; used when there is room */
   linked?: string
 }
-/** Every line first, links second, never a line cut in half. */
-export function fitLines(lines: Line[], room: number, more = 'more'): string {
-  const size = (x: string[]) => x.reduce((n, l) => n + l.length + 1, 0)
-  const tail = (n: number) => `…and ${n} ${more}`
-  let keep = lines.length
-  while (keep > 0 && size(lines.slice(0, keep).map((l) => l.text)) + (keep < lines.length ? tail(lines.length - keep).length : 0) > room) keep--
-  const out = lines.slice(0, keep).map((l) => l.text)
-  if (keep < lines.length) out.push(tail(lines.length - keep))
-  for (let i = 0; i < keep; i++) {
-    const { linked, text } = lines[i]
-    if (linked && size(out) + linked.length - text.length <= room) out[i] = linked
+/** A piece of the box. Only `lines` are ever shortened: the habits and the quote are `pre`, so they always stay whole. */
+export interface Chunk {
+  /** starts a new part; without one it carries on under the part before */
+  head?: string
+  pre?: string[]
+  lines?: Line[]
+  post?: string[]
+  room?: number
+  more?: (n: number) => string
+  /** shortened before anything else */
+  news?: boolean
+}
+
+/** One box within Discord's limit: every line first, links second, never a line cut in half. */
+export function fitBox(chunks: Chunk[], room: number = LIMITS.description): string {
+  const linked = new Set<Line>()
+  const keep = chunks.map((c) => c.lines?.length ?? 0)
+  const shown = (c: Chunk, i: number) => {
+    const lines = c.lines ?? []
+    return [...lines.slice(0, keep[i]).map((l) => (linked.has(l) ? l.linked! : l.text)), ...(keep[i] < lines.length ? [c.more!(lines.length - keep[i])] : [])]
   }
-  return out.join('\n')
+  const render = () => chunks.map((c, i) => `${c.head ? `${i ? '\n\n' : ''}**${c.head}**\n` : '\n'}${[...(c.pre ?? []), ...shown(c, i), ...(c.post ?? [])].join('\n')}`).join('')
+
+  chunks.forEach((c, i) => {
+    while (keep[i] && shown(c, i).join('\n').length > (c.room ?? room)) keep[i]--
+  })
+  // too long: the news loses a story at a time (the longer list first), and only then his own lists, from the bottom up
+  while (render().length > room) {
+    const left = keep.flatMap((n, i) => (n ? [i] : []))
+    const news = left.filter((i) => chunks[i].news)
+    const i = news.length ? news.reduce((a, b) => (keep[b] >= keep[a] ? b : a)) : left.pop()
+    if (i === undefined) break
+    keep[i]--
+  }
+  // links with what room is left: emails first, then world and markets taking turns
+  const links = chunks.flatMap((c, i) => (c.lines ?? []).slice(0, keep[i]).map((line, n) => ({ line, turn: c.news ? n + 1 : 0 }))).filter((x) => x.line.linked)
+  for (const { line } of links.sort((a, b) => a.turn - b.turn)) {
+    const before = render().length
+    linked.add(line)
+    if (render().length > Math.max(room, before)) linked.delete(line)
+  }
+  return render()
 }
 
 const dayLong = (day: string) => `${DAY_LONG[weekday(day)]} ${Number(day.slice(8))} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(day.slice(5, 7)) - 1]}`
 
 const BRIEF_MISSING = "Not ready this morning: Jarvis's news job has not run today. Open Jarvis for your day and the news."
+const NOT_READY = 'Not ready this morning.'
+const more = (n: number) => `…and ${n} more`
 
-function todayText(b: Brief, now: number): string {
-  const left = b.blocks.filter((x) => Date.parse(x.end) > now)
-  const plan: Line[] = left.map((x) => ({ text: `${x.allDay ? 'All day' : `${wall(x.start).hm}–${wall(x.end).hm}`} ${cleanText(x.title, 60)}` }))
+function dayChunks(b: Brief | null, now: number): Chunk[] {
+  if (!b) return [{ head: 'Today', pre: [BRIEF_MISSING] }, { head: 'To-dos', pre: [NOT_READY] }]
+  const plan: Line[] = b.blocks.filter((x) => Date.parse(x.end) > now).map((x) => ({ text: `${x.allDay ? 'All day' : `${wall(x.start).hm}–${wall(x.end).hm}`} ${cleanText(x.title, 60)}` }))
   const todos: Line[] = b.todos.map((t) => ({ text: `• ${cleanText(t.title, 80)}${t.when === 'overdue' ? ' (overdue)' : t.when === 'important' ? ' (important)' : t.time ? ` (due ${t.time})` : ' (due today)'}` }))
   return [
-    plan.length ? fitLines(plan, 420) : b.blocks.length ? 'Nothing else planned today.' : 'Nothing planned today.',
-    '**To-dos**',
-    todos.length ? fitLines(todos, ROOM.today - 480) + (b.moreTodos ? `\nPlus ${b.moreTodos} more in Jarvis` : '') : 'Nothing due today.',
-  ].join('\n')
+    { head: 'Today', pre: plan.length ? [] : [b.blocks.length ? 'Nothing else planned today.' : 'Nothing planned today.'], lines: plan, room: ROOM.plan, more },
+    { head: 'To-dos', pre: todos.length ? [] : ['Nothing due today.'], lines: todos, post: todos.length && b.moreTodos ? [`Plus ${b.moreTodos} more in Jarvis`] : [], room: ROOM.todos, more },
+  ]
 }
 
-function mailboxText(name: string, m: Mailbox): string {
-  if (m.status === 'not-connected') return `${name}: not connected`
-  if (m.status === 'failed') return `${name}: could not be read this morning`
+/** His habits and ticks as they are when it is sent; null = they could not be read. */
+export type HabitsNow = { habits: Habit[]; log: HabitLog } | null
+
+/** Today's habits, with the streak the Habits page shows (the same code counts it). */
+function habitLines(h: HabitsNow, day: string): string[] {
+  if (!h) return ['Could not be read this morning.']
+  // one faulty entry must not stop the message
+  const due = h.habits.filter((x) => typeof x?.name === 'string' && Array.isArray(x.days) && typeof x.created === 'string' && scheduledOn(x, day))
+  if (!due.length) return ['No habits today.']
+  return due.map((x) => `${isDone(h.log, day, x.id) ? '✓' : '•'} ${cleanText(x.name, 60)} · ${streak(x, h.log, day)} day streak`)
+}
+
+function mailboxChunk(name: string, m: Mailbox, named: boolean): Chunk {
+  if (m.status === 'not-connected') return { pre: [`${name}: not connected`] }
+  if (m.status === 'failed') return { pre: [`${name}: could not be read this morning`] }
   const lines: Line[] = m.important.map((e) => {
     const text = `• ${e.reply ? '**Reply needed** · ' : ''}${cleanText(e.sender, MAX.sender)}: ${cleanText(e.topic, MAX.topic)}`
     return { text, ...(e.link ? { linked: `${text} · [open](${e.link})` } : {}) }
   })
-  return [`**${name}**`, lines.length ? fitLines(lines, ROOM.mailbox - 80, 'more important') : 'Nothing important.', ...(m.skipped ? [`Newsletters and ads: ${m.skipped}`] : [])].join('\n')
+  return {
+    pre: [...(named ? [`${name}:`] : []), ...(lines.length ? [] : ['Nothing important.'])],
+    lines,
+    post: m.skipped ? [`Newsletters and ads: ${m.skipped}`] : [],
+    room: ROOM.mailbox,
+    more: (n) => `…and ${n} more important`,
+  }
 }
 
 const KIND: Record<SchoolItem['kind'], string> = { post: 'New post', mark: 'New mark', timetable: 'Timetable' }
-function schoolText(r: MorningFile['reconnect']): string {
-  if (r.status === 'not-connected') return 'Reconnect: not connected'
-  if (r.status === 'failed') return 'Reconnect: could not be read this morning'
-  return r.items.length ? fitLines(r.items.map((i) => ({ text: `• ${KIND[i.kind]} · ${cleanText(i.className, MAX.className)}: ${cleanText(i.title, MAX.topic)}` })), ROOM.school) : 'Nothing new.'
+function schoolChunk(r: MorningFile['reconnect']): Chunk {
+  if (r.status === 'not-connected') return { pre: ['Reconnect: not connected'] }
+  if (r.status === 'failed') return { pre: ['Reconnect: could not be read this morning'] }
+  if (!r.items.length) return { pre: ['Nothing new.'] }
+  return { lines: r.items.map((i) => ({ text: `• ${KIND[i.kind]} · ${cleanText(i.className, MAX.className)}: ${cleanText(i.title, MAX.topic)}` })), room: ROOM.school, more }
 }
 
-function storiesText(list: BriefStory[], room: number, none: string): string {
-  if (!list.length) return none
-  return fitLines(
-    list.map((s) => {
-      const title = cleanText(s.title, 140)
-      const url = safeUrl(s.url)
-      const mine = s.mine ? `${s.mine.how === 'hold' ? 'you hold' : 'on your watchlist'}: ${s.mine.tickers.map((t) => cleanText(t, 12)).join(', ')}` : ''
-      const tail = ` (${[`${cleanText(s.outlet, 40)}${s.outlets > 1 ? ` + ${s.outlets - 1} more` : ''}`, s.note ? cleanText(s.note, 60) : '', mine].filter(Boolean).join('; ')})`
-      return { text: `• ${title}${tail}`, ...(url ? { linked: `• [${title}](${url})${tail}` } : {}) }
-    }),
-    room,
-    'more in Jarvis',
-  )
+function storyLines(list: BriefStory[]): Line[] {
+  return list.map((s) => {
+    const title = cleanText(s.title, 140)
+    const url = safeUrl(s.url)
+    const mine = s.mine ? `${s.mine.how === 'hold' ? 'you hold' : 'on your watchlist'}: ${s.mine.tickers.map((t) => cleanText(t, 12)).join(', ')}` : ''
+    const tail = ` (${[`${cleanText(s.outlet, 40)}${s.outlets > 1 ? ` + ${s.outlets - 1} more` : ''}`, s.note ? cleanText(s.note, 60) : '', mine].filter(Boolean).join('; ')})`
+    return { text: `• ${title}${tail}`, ...(url ? { linked: `• [${title}](${url})${tail}` } : {}) }
+  })
 }
 
 /** Why there is no email or school part today, in one line. */
@@ -249,30 +294,39 @@ function whyNone(p: Exclude<Part<unknown>, { state: 'ok' }>): string {
   return "Not read this morning: Claude's morning routine has not saved anything."
 }
 
-/**
- * The one message, always in the same order: his day, emails, school site, world, markets, then the quote. The quote is
- * last on purpose: over Discord's limit, sendWebhook leaves out whole parts from the end, so it goes before any news.
- */
-export function morningMessage(o: { now: number; brief: Part<Brief>; latest: Part<MorningFile>; quotes?: unknown }): WebhookMessage {
+/** The one message: one box, each heading with its part under it, always in the same order (Sahaj, 1 Jan 2027). */
+export function morningMessage(o: { now: number; brief: Part<Brief>; latest: Part<MorningFile>; habits: HabitsNow; quotes?: unknown }): WebhookMessage {
   const { now, brief, latest } = o
   const day = wall(now).date
   const b = brief.state === 'ok' ? brief.data : null
-  const f = latest.state === 'ok' ? latest.data : null
   const at = b?.newsAt ? Date.parse(b.newsAt) : NaN
-  const old = Number.isFinite(at) && now - at > 5 * H ? `Headlines from ${perthLabel(at)}: the news check since then did not work.\n` : ''
-  const noNews = b && !Number.isFinite(at) ? 'No news collected yet.' : null
+  const old = Number.isFinite(at) && now - at > 5 * H ? [`Headlines from ${perthLabel(at)}: the news check since then did not work.`] : []
+  const news = (head: string, list: BriefStory[] | undefined, none: string): Chunk => {
+    if (!list) return { head, pre: [NOT_READY] }
+    if (!Number.isFinite(at)) return { head, pre: ['No news collected yet.'] }
+    return { head, pre: [...old, ...(list.length ? [] : [none])], lines: storyLines(list), more: (n) => `+${n} more`, news: true }
+  }
+  let emails: Chunk[]
+  let school: Chunk
+  if (latest.state === 'ok') {
+    const f = latest.data
+    const two = f.outlook.status !== 'not-connected'
+    emails = [mailboxChunk('Gmail', f.gmail, two), ...(two ? [mailboxChunk('School email', f.outlook, two)] : [])]
+    school = schoolChunk(f.reconnect)
+  } else {
+    emails = [{ pre: [whyNone(latest)] }]
+    school = { pre: ['See Emails above: the same routine reads both.'] }
+  }
   const quote = quoteFor(o.quotes, day)
-  const embeds: Embed[] = [
-    { title: 'Today', description: b ? todayText(b, now) : BRIEF_MISSING },
-    { title: 'Emails', description: f ? [mailboxText('Gmail', f.gmail), ...(f.outlook.status === 'not-connected' ? [] : [mailboxText('School email', f.outlook)])].join('\n') : whyNone(latest as Exclude<typeof latest, { state: 'ok' }>) },
-    { title: 'School classes site', description: f ? schoolText(f.reconnect) : 'See Emails above: the same routine reads both.' },
-    { title: 'World news', description: !b ? 'Not ready this morning.' : (noNews ?? old + storiesText(b.world, ROOM.world - 90, 'No big world stories in the last day.')) },
-    {
-      title: 'Markets',
-      description: !b ? 'Not ready this morning.' : (noNews ?? old + storiesText(b.markets, ROOM.markets - 90, 'No big market stories in the last day.')),
-      footer: { text: 'Research only. Not financial advice.' },
-    },
-    ...(quote ? [{ title: 'Quote of the day', description: quoteText(quote) }] : []),
-  ]
-  return { content: `☀️ Morning reads · ${dayLong(day)}`, embeds }
+  const box = fitBox([
+    ...dayChunks(b, now),
+    { head: 'Habits', pre: habitLines(o.habits, day) },
+    { ...emails[0], head: 'Emails' },
+    ...emails.slice(1),
+    { ...school, head: 'School' },
+    news('World news', b?.world, 'No big world stories in the last day.'),
+    news('Markets', b?.markets, 'No big market stories in the last day.'),
+    { head: 'Quote of the day', pre: [quote ? quoteText(quote) : 'No quote today.'] },
+  ])
+  return { content: `☀️ Morning reads · ${dayLong(day)}`, embeds: [{ description: box, footer: { text: 'Research only. Not financial advice.' } }] }
 }
