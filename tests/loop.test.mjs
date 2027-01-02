@@ -6,7 +6,8 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  LIMITS, WINDOWS, answersFor, claudeSettings, editAllowed, houseProblems, latestUsage, loadCards, nextCard, parseCard, pauseReason, readBattery, reportText, waitingFor,
+  LIMITS, WINDOWS, answersFor, builder, claudeSettings, editAllowed, handoffText, houseProblems, latestUsage, loadCards, nextCard, parseCard, pauseReason, readBattery, reportText, toolUsed,
+  waitingFor,
 } from '../scripts/loop/loop.mjs';
 
 const LOOP = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'loop', 'loop.mjs');
@@ -58,6 +59,36 @@ test('cards: reads the header, refuses a broken one', () => {
   assert.throws(() => parseCard('---\nid: A1\ntitle: x\nwindow: 3\nlevel: huge\n---\n'), /window, level/);
 });
 
+test('cards: "order" goes first, the rest keep the order of their names; a bad order is refused', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'loop-cards-'));
+  for (const [id, more] of [['A1', ''], ['A2', 'order: 2\n'], ['A3', ''], ['A9', 'order: 1\n']]) writeFileSync(join(dir, `${id}-x.md`), `---\nid: ${id}\ntitle: t\nwindow: 1\nlevel: easy\n${more}---\nx\n`);
+  assert.deepEqual(loadCards(dir).map((c) => c.id), ['A9', 'A2', 'A1', 'A3']);
+  assert.throws(() => parseCard('---\nid: A1\ntitle: x\nwindow: 1\nlevel: easy\norder: first\n---\n'), /order/);
+});
+
+test('Sonnet builds hard steps and hands the last fix to Opus; very hard steps stay on Opus', () => {
+  assert.deepEqual([0, 1, 2].map((r) => builder('hard', r)), ['sonnet', 'sonnet', 'opus']);
+  assert.deepEqual([builder('very hard'), builder('medium', 2), builder('easy')], ['opus', 'sonnet', 'haiku']);
+});
+
+test('counts the tools that were really used', () => {
+  const used = [['Bash', { command: 'cd app && graphify query "x"' }], ['Bash', { command: 'ls graphify-out' }], ['Skill', { skill: 'ponytail:ponytail' }], ['Agent', { model: 'opus' }], ['mcp__context7__query-docs', {}], ['Read', {}]];
+  assert.deepEqual(used.map(([name, input]) => toolUsed({ name, input })), ['Graphify', null, 'ponytail:ponytail', 'opus helper', 'context7', null]);
+});
+
+test('the handoff says what is done, what went wrong, what to know and what is next, and stays short', () => {
+  const cards = [card('A1'), card('A2'), card('A3'), card('J1', { window: 2 })];
+  const long = 'x'.repeat(2000);
+  const states = { A1: { status: 'done', at: 2, commit: 'abc', summary: `Made it ${long}`, lessons: ['The socket test needs /private/tmp', long], trouble: [`wrong sum ${long}`], used: 'Graphify x3' }, A2: { status: 'parked', at: 1, why: `too hard ${long}` } };
+  const text = handoffText(1, cards, states, [{ id: 'Q1', card: 'A3', status: 'open', text: 'Red?' }, { id: 'Q2', card: 'J1', status: 'open', text: 'Other window' }], now);
+  const top = text.split('<!-- details')[0];
+  for (const t of ['1 of 3 built', 'A1 had to be fixed: wrong sum', 'A2 parked: too hard', 'The socket test needs', '**Next step:** A3 A3', 'Q1 (A3) Red?']) assert.ok(top.includes(t), t);
+  assert.ok(!text.includes('Other window'));
+  assert.ok(top.length < 3500, String(top.length));
+  assert.match(text, /Tools: Graphify x3/);
+  assert.match(handoffText(1, cards, {}, [], now), /\*\*What went wrong:\*\* nothing/);
+});
+
 test('picks the first step that is ready, skipping ones that wait for a step, a key or an answer', () => {
   const cards = [card('A1'), card('A2', { needs: ['J1'] }), card('A3', { waits: ['KEY'] }), card('A4')];
   assert.equal(nextCard(cards, 1, {}, []).card.id, 'A1');
@@ -74,6 +105,7 @@ test('his answers reach the step they belong to', () => {
   const qs = [{ id: 'Q1', card: 'A1', status: 'answered', text: 'Blue?', answer: 'Yes' }, { id: 'Q2', card: 'A2', status: 'answered', text: 'Other', answer: 'No' }];
   const text = answersFor(card('A1'), qs, [{ card: 'general', text: 'Keep it calm' }]);
   assert.ok(text.includes('Blue? -> Yes') && text.includes('Keep it calm') && !text.includes('Other'));
+  assert.equal(answersFor(card('A1'), [{ ...qs[0], replaced: 1 }], [{ card: 'A1', text: 'old', replaced: 1 }]), '', 'a replaced answer is not passed on');
 });
 
 test('refuses keys, new packages and files a step must not touch', () => {
@@ -255,6 +287,46 @@ test('asks for another connection and gets it; a window cannot be started twice'
   assert.throws(() => w.cmd('start', '1'), /already running/);
   assert.match(await run.end, /asked for the cloudflare-docs connection: added/);
   assert.equal(w.json('window-1').cards.A1.status, 'done');
+});
+
+test('retry and approved typed while the window runs are kept; the step being built is refused', async () => {
+  const w = world({ cards: { A1: '', A2: '', A3: '' }, claude: `if (isReview) review(); if (prompt.includes('# Step A1')) built({ status: 'blocked', summary: 'no' });
+    if (prompt.includes('# Step A3')) { fs.writeFileSync('h' + turn, 'x'); setTimeout(built, 1500); } else { fs.writeFileSync('g' + turn, 'x'); built(); }` });
+  const run = w.begin('--one');
+  await run.end;
+  await w.begin('--one').end;
+  const last = w.begin('--one');
+  await until(() => w.json('window-1').current?.id === 'A3' && w.calls().at(-1).prompt.includes('# Step A3'), 'A3 is being built');
+  w.cmd('retry', 'A1');
+  w.cmd('approved', 'A2');
+  assert.throws(() => w.cmd('retry', 'A3'), /being built right now/);
+  await last.end;
+  const { cards } = w.json('window-1');
+  assert.equal(cards.A1, undefined, 'retry kept');
+  assert.ok(cards.A2.approved, 'approved kept');
+  assert.equal(cards.A3.status, 'done');
+});
+
+test('each step reads the handoff; lessons and tools reach the next one and the log', async () => {
+  const w = world({ cards: { A1: '', A2: '' }, claude: `if (isReview) review(); fs.writeFileSync('f' + turn, 'x');
+    stream({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'graphify def x' } }] } });
+    built({ lessons: ['Mind the gap'] });` });
+  await w.begin().end;
+  const builds = w.calls().filter((c) => c.prompt.includes('## How to work'));
+  assert.match(builds[0].prompt, /Where this window is[\s\S]*0 of 2 built/);
+  assert.match(builds[1].prompt, /Mind the gap \(A1\)/);
+  assert.match(builds[0].prompt, /Ask Opus at hard decisions/);
+  assert.match(readFileSync(w.p('desk/Log 1 (AI Assistant).md'), 'utf8'), /\*\*Tools used:\*\* Graphify/);
+  assert.match(readFileSync(w.p('state/handoffs/loop-1-assistant/handoff.md'), 'utf8'), /2 of 2 built/);
+});
+
+test('a replaced note or answer is kept in the file but left out', () => {
+  const w = world({ cards: { A1: '' }, claude: '' });
+  w.cmd('note', 'A1', 'old wish');
+  assert.match(w.cmd('notes'), /^0 {2}A1 {2}old wish/);
+  w.cmd('replaced', '0');
+  assert.match(w.cmd('notes'), /replaced.*old wish/);
+  assert.throws(() => w.cmd('replaced', 'Q9'), /No note or question/);
 });
 
 test('takeout keeps files and refuses anything outside the copy', () => {

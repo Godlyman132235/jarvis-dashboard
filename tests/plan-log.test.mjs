@@ -26,8 +26,8 @@ test('no markers: the file is left as it is', () => {
   assert.equal(addHistory('# Log', [c({})]).log, '# Log');
 });
 
-test('commits that only touch the plan folder are skipped', () => {
-  const raw = '\x1eaaa\x1f1\x1f2\x1fLog only\n\ndocs/sahaj/plan/LOG.md\n\x1ebbb\x1f1\x1f2\x1fCode\n\ndocs/sahaj/plan/LOG.md\napp.js\n';
+test('commits that only touch the plan or handoff folder are skipped', () => {
+  const raw = '\x1eaaa\x1f1\x1f2\x1fLog only\n\ndocs/sahaj/plan/LOG.md\n\x1ebbb\x1f1\x1f2\x1fCode\n\ndocs/sahaj/plan/LOG.md\napp.js\n\x1eccc\x1f1\x1f2\x1fHandoff\n\ndocs/sahaj/handoffs/INDEX.md\n';
   assert.deepEqual(parseCommits(raw, 'Roamies').map((x) => x.hash), ['bbb']);
 });
 
