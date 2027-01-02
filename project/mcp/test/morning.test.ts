@@ -409,4 +409,11 @@ describe('quote of the day', () => {
       expect(under(m.embeds![0].description!, 'Quote of the day')).toBe('No quote today.')
     }
   })
+
+  it('the checker finds words only when they are on the page, whatever the spacing and quote marks', () => {
+    const page = pageText('<p>He said:&nbsp;\u201cDon\u2019t give   up,<br>ever.\u201d<sup>1</sup></p><script>Win now</script>')
+    expect(findQuote(page, "Don't give up, ever.")?.words).toBe('Don\u2019t give up, ever.')
+    expect(findQuote(page, "Don't ever give up.")).toBeNull()
+    expect(findQuote(page, 'Win now')).toBeNull()
+  })
 })
