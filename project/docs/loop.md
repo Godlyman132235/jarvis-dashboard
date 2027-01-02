@@ -31,7 +31,7 @@ builds the steps marked `very hard`. Easy: Haiku. The checker is never below Son
 | Progress note | `.loop/progress.md` in the copy (never in git): done, tried, decisions, still to do, next action | The building Claude, during the step and at every stop; the program adds what it saw |
 | Handoff | Steps done, what went wrong, lessons, the step in progress, what is next | The program, after every step and at every stop |
 
-Stop and start: a break under 50 minutes carries on in the same chat; after a longer one, or when a chat passes 150,000 tokens, a fresh Claude starts from these four and the changed
+Stop and start: a break under 50 minutes carries on in the same chat; after a longer one, or when a chat passes 220,000 tokens, a fresh Claude starts from these four and the changed
 files. Whatever he changed in between is told to it, and a step he changes after it was built goes back to building. Changing a card is enough: no restart needed.
 
 **Handoff:** after every step the program writes `roamies-jarvis/docs/sahaj/handoffs/loop-1-assistant/` or `loop-2-jarvis/handoff.md`: what is done, what went wrong, what to
