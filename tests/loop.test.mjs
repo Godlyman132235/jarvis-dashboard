@@ -169,6 +169,7 @@ const count = '${p('count')}'; const turn = fs.existsSync(count) ? Number(fs.rea
 fs.appendFileSync('${p('calls')}', JSON.stringify({ turn, resume, prompt, model: val('--model') }) + '\\n');
 const stream = (m) => process.stdout.write(JSON.stringify(m) + '\\n');
 stream({ type: 'system', subtype: 'init', session_id: resume || 's' + turn });
+if (!${Boolean(more.DEAF)} || turn !== 2) stream({ type: 'assistant', message: { content: [] } });
 const answer = (o) => { stream({ type: 'result', subtype: 'success', is_error: false, session_id: resume || 's' + turn, structured_output: o }); process.exit(0); };
 const built = (o = {}) => answer({ status: 'done', summary: 'Made it', checked: 'ran it', not_checked: 'nothing', sahaj_check: 'look', questions: [], ...o });
 const review = (problems = []) => answer({ verdict: problems.length ? 'fix' : 'pass', problems, questions: [] });
@@ -297,6 +298,19 @@ test('after a long break a fresh Claude starts from the card as it is now, the n
   assert.ok(!next.prompt.includes('Do it.'));
 });
 
+test('a pause lets the action Claude is in finish first', async () => {
+  const use = (o) => `stream({ type: '${o.type}', message: { content: [${JSON.stringify(o.c)}] } });`;
+  const w = world({ cards: { A1: '' }, claude: `if (isReview) review(); if (turn === 1) { ${use({ type: 'assistant', c: { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'long' } } })}
+    setTimeout(() => { fs.writeFileSync('finished', 'x'); ${use({ type: 'user', c: { type: 'tool_result', tool_use_id: 't1' } })} }, 900); setInterval(() => {}, 1000); } else built();` });
+  const run = w.begin();
+  await until(() => /Bash/.test(run.out()), 'the action');
+  w.cmd('stop');
+  await run.end;
+  assert.ok(existsSync(w.p('copy/finished')));
+  assert.equal(w.notes().length, 1);
+  assert.match(w.notes()[0].prompt, /not refused by Sahaj/);
+});
+
 test('"stop now" skips the note', async () => {
   const w = world({ cards: { A1: '' }, claude: waits });
   const run = w.begin();
@@ -327,8 +341,46 @@ test('changed while it is being checked: it goes back to building with the chang
   assert.equal(w.json('window-1').cards.A1.status, 'done');
 });
 
+test('stopped before it could read the change: it is told again', async () => {
+  const w = world({ cards: { A1: '' }, env: { DEAF: '1' }, claude: "if (isReview) review(); fs.writeFileSync('f' + turn, 'x'); if (turn === 1 || turn === 3) setInterval(() => {}, 1000); else built();" });
+  const stopAt = async (n) => { const run = w.begin(); await until(() => w.calls().length === n, `call ${n}`); w.cmd('stop', 'now'); await run.end; };
+  await stopAt(1);
+  changeCard(w, 'Make it teal.');
+  writeFileSync(w.p('count'), '1'); // the next one is turn 2, which says nothing before it is stopped
+  const quiet = readFileSync(w.p('claude'), 'utf8');
+  writeFileSync(w.p('claude'), quiet.replace('turn === 1 || turn === 3', 'turn < 3'));
+  await stopAt(2);
+  await w.begin().end;
+  assert.match(w.calls()[1].prompt, /Make it teal/);
+  assert.match(w.calls()[2].prompt, /Make it teal/, 'told again');
+});
+
+test('a change in the last round gets all its rounds again, and old small faults are forgotten', async () => {
+  const w = world({ cards: { A1: '' }, claude: `if (isReview) { const old = !prompt.includes('teal'); const n = fs.existsSync('${'$'}{p0}') ? 1 : 0;
+      if (old) setTimeout(() => review([{ what: 'cut off', where: 'f', must_fix: true, serious: false }]), prompt.includes('round 3') ? 700 : 0);
+      else review(prompt.includes('only full check') ? [{ what: 'teal missing', where: 'f', must_fix: true, serious: true }] : []); }
+    else { fs.writeFileSync('f' + turn, 'x'); built(); }`.replace("const n = fs.existsSync('${p0}') ? 1 : 0;", '') });
+  const run = w.begin('--one');
+  await until(() => w.calls().some((c) => c.prompt.includes('This is round 3')), 'the last check');
+  changeCard(w, 'Make it teal.');
+  await run.end;
+  const a = w.json('window-1').cards.A1;
+  assert.deepEqual([a.status, a.faults], ['done', undefined]);
+  assert.equal(loadCards(w.p('cards')).length, 1, 'no follow-up for a fault that is gone');
+});
+
+test('a mistake in a card does not park or stop anything; it says so', async () => {
+  const w = world({ cards: { A1: '', A2: '' }, claude: "if (isReview) setTimeout(review, 400); else { fs.writeFileSync('f' + turn, 'x'); built(); }" });
+  const run = w.begin();
+  await until(() => w.calls().length === 2, 'the check');
+  writeFileSync(w.p('cards/A3-x.md'), '---\nid: A3\ntitle: x\nwindow: 1\nlevel: silly\n---\n');
+  const out = await run.end;
+  assert.match(out, /A step card has a mistake.*A3-x\.md/);
+  assert.deepEqual(['A1', 'A2'].map((id) => w.json('window-1').cards[id].status), ['done', 'done']);
+});
+
 test('a banned file is put back without costing a round; the rest is saved', async () => {
-  const w = world({ cards: { A1: '' }, claude: "if (isReview) review(); fs.mkdirSync('.github/workflows', { recursive: true }); fs.writeFileSync('.github/workflows/x.yml', 'x'); fs.writeFileSync('LICENSE', 'mine now'); fs.writeFileSync('good', 'x'); built();" });
+  const w = world({ cards: { A1: '' }, claude: "if (isReview) review(); fs.mkdirSync('.github/workflows', { recursive: true }); fs.writeFileSync('.github/workflows/x.yml', 'x'); fs.writeFileSync('LICENSE', 'mine now'); fs.writeFileSync('good', 'x'); require('child_process').execFileSync('git', ['add', '-A']); built();" });
   writeFileSync(w.p('copy/LICENSE'), 'AGPL');
   w.git('add', '-A'); w.git('commit', '-q', '-m', 'licence');
   const out = await w.begin().end;
@@ -336,6 +388,7 @@ test('a banned file is put back without costing a round; the rest is saved', asy
   assert.equal(w.calls().length, 2, 'one build, one check');
   assert.equal(w.git('show', '--name-only', '--format=', 'HEAD'), 'good');
   assert.equal(readFileSync(w.p('copy/LICENSE'), 'utf8'), 'AGPL');
+  assert.match(execFileSync('grep', ['-r', 'mine now', w.p('state/taken-out')], { encoding: 'utf8' }), /LICENSE/, 'what it wrote is kept');
   assert.match(readFileSync(w.p('desk/Log 1 (AI Assistant).md'), 'utf8'), /The loop put back/);
 });
 
@@ -351,6 +404,9 @@ test('small faults after the last round: saved, listed, and made into a follow-u
   const reviews = w.calls().filter((c) => c.prompt.startsWith('You check'));
   assert.match(reviews[0].prompt, /list EVERY problem/);
   assert.match(reviews[1].prompt, /round 2[\s\S]*- label is cut off/);
+  const y = world({ cards: { A1: '' }, claude: "if (isReview) review([{ what: 'cut off', where: 'f', must_fix: true, serious: false }]); fs.writeFileSync('f' + turn, 'x'); built();" });
+  await y.begin().end;
+  assert.deepEqual(loadCards(y.p('cards')).map((c) => c.id), ['F1', 'A1'], 'a follow-up never makes another');
   for (const other of ['', ', serious: true']) { // not said counts as serious
     const x = world({ cards: { A1: '' }, claude: faulty(other) });
     await x.begin().end;

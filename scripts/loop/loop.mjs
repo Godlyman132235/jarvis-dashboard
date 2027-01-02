@@ -38,6 +38,7 @@ const MIN = 60_000;
 export const LIMITS = {
   chatTokens: Number(env.LOOP_CHAT_TOKENS || 150_000), // a longer chat is handed over: every action reads all of it again
   keepChatMs: Number(env.LOOP_KEEP_MS || 50 * MIN), // Claude keeps a chat ready for an hour; later, a fresh start from the notes is cheaper
+  actionMs: 30_000, // how long a pause waits for the action Claude is in the middle of
   noteMs: 90_000, // the most a "write down where you are" may take
   fiveHour: 85, // % of the 5-hour window: wait for the reset
   weekly: 90, // % of the week: stop until the reset
@@ -162,6 +163,17 @@ export function loadCards(dir = DIRS.cards) {
   const ids = new Set(cards.map((c) => c.id));
   for (const c of cards) for (const need of c.needs) if (!ids.has(need)) throw new Error(`${c.file}: needs unknown step ${need}`);
   return cards;
+}
+
+// While the loop runs, a card that is being edited or has a mistake must not stop it: the last good cards count, and it says so.
+let goodCards = null, cardFault = '';
+function cardsNow() {
+  try { goodCards = loadCards(); cardFault = ''; } catch (e) {
+    if (!goodCards) throw e;
+    if (cardFault !== e.message) say(`A step card has a mistake, so I use the cards from before it: ${e.message}`);
+    cardFault = e.message;
+  }
+  return goodCards;
 }
 
 const allStates = () => ({ ...windowState(1).cards, ...windowState(2).cards });
@@ -422,7 +434,7 @@ function runClaude({ w, prompt, session, model, effort, schema, tools, readOnly,
       '--settings', `${box}-settings.json`, '--strict-mcp-config', '--mcp-config', `${box}-tools.json`,
       '--output-format', 'stream-json', '--verbose', '--json-schema', JSON.stringify(schema), ...(session ? ['--resume', session] : [])];
     const began = Date.now();
-    let heard = began, buf = '', err = '', result = null, sid = session || null, why = null, limited = false, overage = false, size = 0;
+    let heard = began, buf = '', err = '', result = null, sid = session || null, why = null, limited = false, overage = false, size = 0, acting = new Set(), wish = 0, long = false;
     child = spawn(CLAUDE, args, {
       cwd: w.copy, stdio: ['ignore', 'pipe', 'pipe'], detached: true, // detached: Ctrl+C reaches this program first
       env: { ...env, CLAUDE_LOOP: '1', LOOP_COPY: w.copy, ROAMIES_NO_INSTALL: '1' },
@@ -436,8 +448,9 @@ function runClaude({ w, prompt, session, model, effort, schema, tools, readOnly,
     };
     const watch = setInterval(() => {
       if (note) { if (hurry() || Date.now() - began > LIMITS.noteMs) halt('pause'); return; }
-      if (sid && currentPause()) halt('pause');
-      else if (Date.now() - heard > LIMITS.quietMs) halt('quiet');
+      // Let the action it is in finish first: one that is cut off is recorded as if Sahaj had refused it.
+      if (sid && currentPause()) { wish ||= Date.now(); if (!acting.size || hurry() || Date.now() - wish > LIMITS.actionMs) halt('pause'); }
+      else { wish = 0; if (long && !acting.size) halt('long'); else if (Date.now() - heard > LIMITS.quietMs) halt('quiet'); }
     }, TICK);
     me.stdout.on('data', (d) => {
       heard = Date.now();
@@ -453,18 +466,21 @@ function runClaude({ w, prompt, session, model, effort, schema, tools, readOnly,
           if (m.rate_limit_info?.status === 'rejected') limited = true;
           if (m.rate_limit_info?.isUsingOverage) { overage = true; halt('pause'); }
         }
+        if (m.type === 'assistant' && !m.parent_tool_use_id) seen({ heard: true });
         const u = m.type === 'assistant' && !m.parent_tool_use_id && m.message?.usage;
         if (u) {
           size = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
           seen({ size });
-          if (size > LIMITS.chatTokens && !readOnly && !note) halt('long');
+          if (size > LIMITS.chatTokens && !readOnly && !note && !(m.message.content || []).some((x) => x.name === 'StructuredOutput')) long = true;
         }
         if (m.type === 'assistant') for (const c of m.message?.content || []) if (c.type === 'tool_use' && c.name !== 'StructuredOutput') {
+          acting.add(c.id);
           say(toolLine(c));
           seen({ action: toolLine(c).trim() });
           const t = toolUsed(c);
           if (t) used[t] = (used[t] || 0) + 1;
         }
+        if (m.type === 'user' && Array.isArray(m.message?.content)) for (const c of m.message.content) if (c.type === 'tool_result') acting.delete(c.tool_use_id);
         if (m.type === 'result') result = m;
       }
     });
@@ -488,10 +504,11 @@ const noteFile = (w) => join(w.copy, NOTE);
 const keptNote = (id) => at(`progress-${id}.md`); // the note of a step that was put aside, for its next try
 const readText = (file) => { try { return readFileSync(file, 'utf8').trim(); } catch { return ''; } };
 
-const GO_ON = 'You were paused (usage, heat or Sahaj). Nothing in this step changed while you waited. Check `git status`, then carry on from where you stopped and finish.';
+const CUT = 'An action that a pause cut off was stopped by the loop program, not refused by Sahaj: it may simply be run again. A real refusal (permission denied) stays a refusal.';
+const GO_ON = `You were paused (usage, heat or Sahaj). Nothing in this step changed while you waited. ${CUT} Check \`git status\`, then carry on from where you stopped and finish.`;
 const changedText = (brief) => `Sahaj changed this step or answered something since you last worked on it. This is the step as it stands now. It replaces the earlier text: find what is different, and bring the work you already did in line with it.\n\n${brief}`;
 const fixText = (fix) => `Problems to fix, then give the structured answer again:\n\n${fix}`;
-const NOTE_NOW = `Stop here for now. Bring ${NOTE} up to date (the five headings, under 40 lines, only what you saw happen) so that another Claude can carry on without you. Under Next write the one exact action to start with. Do nothing else, then answer noted: true.`;
+const NOTE_NOW = `Stop here for now: the loop is taking a break. ${CUT} Write such an action down as "cut off by the pause". Bring ${NOTE} up to date (the five headings, under 40 lines, only what you saw happen) so that another Claude can carry on without you. Under Next write the one exact action to start with. Do nothing else, then answer noted: true.`;
 
 // What the program itself saw, so a fresh Claude doesn't depend on the note alone.
 export function factsText(s, files) {
@@ -505,7 +522,7 @@ export function factsText(s, files) {
 function carryOn(w, s) {
   const files = git(w.copy, ['status', '--porcelain']).split('\n').filter(Boolean).map((l) => l.trim());
   return `\n\n# You are carrying on
-Another Claude did part of this step and its chat is closed. Its work is in the folder. Don't start again and don't undo it. Read \`git status\` and \`git diff\` first, check that the note is true, then go on from Next.
+Another Claude did part of this step and its chat is closed. Its work is in the folder. Don't start again and don't undo it. Read \`git status\` and \`git diff\` first, check that the note is true, then go on from Next. Sahaj has started the loop again, so this work is wanted. ${CUT}
 ## Its note (${NOTE})
 ${readText(noteFile(w)).slice(0, 8000) || 'It left none: work it out from the changes.'}
 ## What the program saw
@@ -516,12 +533,14 @@ ${factsText(s, files)}`;
 // The same chat is used again after a short break; after a long one, or when it has grown too long, a fresh Claude starts from
 // the rule sheet, the handoff, the card as it is now, the note and the changes. Either way it is told what Sahaj changed.
 let busy = false; // Claude is working or writing its note
-async function converse(st, n, part, { start, brief, again }, opts) {
+async function converse(st, n, part, { start, brief, key = brief, again }, opts) {
   const s = st.current;
   s.chats ??= {};
   const c = s.chats[part] ??= {};
-  let bad = 0;
+  let bad = 0, telling = {};
+  const heard = () => Object.assign(c, telling, { begun: true }); // it has read the prompt; stopped before that, it is told again
   const seen = (x) => {
+    if (x.heard) heard();
     if (x.session) c.id = x.session;
     if (x.size) c.size = x.size;
     if (x.action) s.recent = [...(s.recent || []), x.action.slice(0, 80)].slice(-10);
@@ -531,23 +550,25 @@ async function converse(st, n, part, { start, brief, again }, opts) {
   for (;;) {
     await gate();
     const now = brief();
-    const keep = c.id && Date.now() - (c.at || 0) < LIMITS.keepChatMs && (c.size || 0) < LIMITS.chatTokens
+    const keep = c.id && c.told !== undefined && Date.now() - (c.at || 0) < LIMITS.keepChatMs && (c.size || 0) < LIMITS.chatTokens
       && !(opts.readOnly && c.told !== now); // a checker never works from an old card
     const fix = again && !(keep && c.fixed === again) ? fixText(again) : '';
     let prompt;
     if (keep) prompt = [c.told !== now && changedText(now), fix].filter(Boolean).join('\n\n') || GO_ON;
     else {
-      const before = Boolean(c.id || c.begun) && !opts.readOnly;
+      const before = Boolean(c.begun) && !opts.readOnly;
       if (before) say('   a fresh Claude carries on from the note');
       prompt = [start() + (before ? carryOn(opts.w, s) : ''), fix].filter(Boolean).join('\n\n');
-      delete c.id; delete c.size;
+      delete c.id; delete c.size; delete c.told; delete c.fixed;
     }
-    Object.assign(c, { told: now, fixed: again, begun: true, at: Date.now() });
+    telling = { told: now, key: key(), fixed: again };
+    c.at = Date.now();
     busy = true;
     try {
       const r = await runClaude({ ...opts, prompt, session: c.id, seen, used: (s.used ??= {}) });
       s.workedMs += r.workedMs;
       c.at = Date.now();
+      if (r.ok) heard();
       saveWindow(n, st);
       if (r.ok) return r.out;
       // Before a break or a hand-over: a minute to write down where it is. Not when it would cost extra or the limit is reached.
@@ -592,6 +613,7 @@ This page replaces the project's CLAUDE.md for this run. Rules there about waiti
 
 ## Always
 - Work only in ${w.copy}. Live folders, his data (~/AI-Assistant, jarvis-data), sign-ins and keys are out of reach on purpose. Test with made-up data (the assistant's brain: a pretend home folder with ROAMIES_DATA_DIR=/private/tmp/<name>; leave that unset for npm test).
+- Keys, passwords and anything private never go in code, tests, notes or pictures. Leave no experiments or trial pages behind: everything in the folder is saved.
 - Research, not advice. Never invent a number, a source or a quote. Free only. No new packages, connections or skills. No AI model is ever picked or swapped for him.
 - **Files no step may change:** ${BANNED}. The program puts them back. If the step needs a change there, finish the rest and raise it as a job.
 - rm is refused. To take a file out: node "${fileURLToPath(import.meta.url)}" takeout <file...>. Never work around a refusal: do it another way or raise it as a question.
@@ -691,14 +713,15 @@ export function houseProblems(files, diff, packages) {
   return bad;
 }
 
-// A banned file a step changed goes back to how it was, instead of costing a round of fixes. New ones are kept in taken-out.
+// A banned file a step changed goes back to how it was, instead of costing a round of fixes. What the step wrote is kept in taken-out.
 function putBack(w) {
+  git(w.copy, ['reset', '-q']);
   const all = git(w.copy, ['status', '--porcelain', '--untracked-files=all', '--no-renames']).split('\n').filter(Boolean).map((l) => ({ isNew: l.startsWith('??'), file: l.slice(3).replace(/^"|"$/g, '') })).filter((x) => OFF_LIMITS.test(x.file));
+  const box = join(DIRS.takenOut, new Date().toISOString().replace(/[:.]/g, '-'));
   for (const { isNew, file } of all) {
-    if (!isNew) { git(w.copy, ['checkout', 'HEAD', '--', file]); continue; }
-    const to = join(DIRS.takenOut, new Date().toISOString().replace(/[:.]/g, '-'), file);
-    mkdirSync(dirname(to), { recursive: true });
-    renameSync(join(w.copy, file), to);
+    const from = join(w.copy, file);
+    if (existsSync(from)) { mkdirSync(dirname(join(box, file)), { recursive: true }); cpSync(from, join(box, file)); } // what it wrote is kept
+    if (isNew) rmSync(from, { force: true }); else git(w.copy, ['checkout', 'HEAD', '--', file]);
   }
   return all.map((x) => x.file);
 }
@@ -788,7 +811,7 @@ export function reportText(cards, states, qs, usage, nowMs = Date.now()) {
   L.push('', '## Built, not live yet: check these', '');
   const done = by('done').filter((c) => !states[c.id].approved);
   if (!done.length) L.push('Nothing.');
-  for (const c of done) L.push(`- **${c.id} ${c.title}** (save ${states[c.id].commit}): ${states[c.id].summary}\n  - To check: ${states[c.id].sahaj_check}${states[c.id].faults?.length ? `\n  - Small faults left, follow-up step ${states[c.id].followUp}: ${states[c.id].faults.join('; ')}` : ''}`);
+  for (const c of done) L.push(`- **${c.id} ${c.title}** (save ${states[c.id].commit}): ${states[c.id].summary}\n  - To check: ${states[c.id].sahaj_check}${states[c.id].faults?.length ? `\n  - Small faults left${states[c.id].followUp ? `, follow-up step ${states[c.id].followUp}` : ''}: ${states[c.id].faults.join('; ')}` : ''}`);
   if (by('parked').length) L.push('', '## Parked (kept, not finished)', '', ...by('parked').map((c) => `- **${c.id} ${c.title}**: ${states[c.id].why}${states[c.id].parked ? ` Kept on \`${states[c.id].parked}\`.` : ''} To try again: \`loop retry ${c.id}\``));
   L.push('', '## Still to do', '');
   for (const n of [1, 2]) L.push(`- Window ${n} (${WINDOWS[n].name}): ${cards.filter((c) => c.window === n && !['done', 'parked'].includes(states[c.id]?.status)).map((c) => `${c.id} ${c.title}`).join('; ') || 'nothing'}`);
@@ -820,7 +843,7 @@ export function handoffText(n, cards, states, qs, nowMs = Date.now(), current = 
     bullet('Next step', left.slice(0, 3).map((c) => `${c.id} ${c.title}`), 'all built'),
     bullet('Waiting on Sahaj', open.slice(0, 4).map((q) => `${q.id} (${q.card}) ${line(q.text, 110)}`)),
     '- **Must not:** merge, push, pay, message anyone, delete his files, pick an AI model for him, or send his amounts to another AI.',
-    `- **Open first:** CLAUDE.md in the loop's copy, then the step card.`,
+    '- **Open first:** the files the step card names.',
   ].join('\n');
   const stamp = new Date(nowMs).toLocaleString('sv-SE').slice(0, 16);
   return `---\ntopic: Loop window ${n}, ${w.name}\nstatus: open\nproject: ${w.repo}\nchats: loop-${n}\nstarted: 2027-01-02 16:00\nupdated: ${stamp}\n---\n${top}\n\n${SPLIT}\n\n## Every step, newest first\n${
@@ -830,10 +853,10 @@ export function handoffText(n, cards, states, qs, nowMs = Date.now(), current = 
 export const nextOf = (note) => (/^#*\s*\**Next\b[^\n]*?[:*]*[ \t]*(.*(?:\n(?!#).*)*)/im.exec(note)?.[1] || '').trim();
 const handoffFile = (n) => join(DIRS.handoffs, n === 1 ? 'loop-1-assistant' : 'loop-2-jarvis', 'handoff.md');
 const handoffNow = (n, cards, states, qs) => { const { current } = windowState(n); return handoffText(n, cards, states, qs, Date.now(), current, current ? readText(noteFile(WINDOWS[n])) : ''); };
-const handoffTop = (n) => handoffText(n, loadCards(), allStates(), questions()).split(SPLIT)[0].split('\n---\n')[1].trim();
+const handoffTop = (n) => handoffText(n, cardsNow(), allStates(), questions()).split(SPLIT)[0].split('\n---\n')[1].trim();
 
 function report() {
-  const [cards, states, qs] = [loadCards(), allStates(), questions()];
+  const [cards, states, qs] = [cardsNow(), allStates(), questions()];
   writeFile(join(DIRS.desk, 'Report.md'), reportText(cards, states, qs, readUsage()));
   for (const n of [1, 2]) writeFile(handoffFile(n), handoffNow(n, cards, states, qs));
 }
@@ -863,9 +886,15 @@ ${faults.map((f) => `- Fix: ${f.replace(/\s+/g, ' ')}`).join('\n')}
 - Each fault has a test that fails without its fix, or can't be tested and the report says why
 `;
 }
+// One per step, also after a crash, and never the same number in both windows. A follow-up's own faults don't make another one.
 function addFollowUp(card, faults) {
-  const last = Math.max(0, ...loadCards().map((c) => Number(/^F(\d+)$/.exec(c.id)?.[1] || 0)));
-  const id = `F${last + 1}`;
+  if (/^F\d+$/.test(card.id)) return null;
+  let id;
+  update('follow-ups.json', {}, (all) => {
+    const last = Math.max(0, ...[...cardsNow().map((c) => c.id), ...Object.values(all)].map((x) => Number(/^F(\d+)$/.exec(x)?.[1] || 0)));
+    id = all[card.id] ||= `F${last + 1}`;
+    return all;
+  });
   writeFile(join(DIRS.cards, `${id}-small-faults-${card.id}.md`), followUpCard(id, card, faults));
   return id;
 }
@@ -877,14 +906,17 @@ function addFollowUp(card, faults) {
 async function doStep(n, st, card) {
   const w = WINDOWS[n];
   // The card and his answers as they are right now: he may change them while a step runs or waits.
-  const reload = () => { try { card = loadCards().find((c) => c.id === card.id) || card; } catch { /* a card being edited: the last good one */ } return card; };
+  const reload = () => { card = cardsNow().find((c) => c.id === card.id) || card; return card; };
   const said = () => answersFor(reload(), questions(), readJson(at('notes.json'), []));
   const brief = () => briefText(reload(), said());
+  // What sends a built step back: its own card and answers. A new general rule is told at the next start, but doesn't undo a built step.
+  const key = () => briefText(reload(), answersFor(card, questions().filter((q) => q.card !== 'general'), readJson(at('notes.json'), []).filter((x) => x.card !== 'general')));
   if (st.current?.id !== card.id) {
     st.current = { id: card.id, phase: 'build', round: 0, chats: {}, workedMs: 0, tools: card.tools, began: Date.now(), base: git(w.copy, ['rev-parse', 'HEAD']) };
     st.cards[card.id] = { status: 'doing' };
     const old = readText(keptNote(card.id));
-    writeFile(noteFile(w), old ? `(From an earlier try. Its work is not in this folder; see the branch named in the step.)\n\n${old}\n` : '');
+    writeFile(noteFile(w), '');
+    st.current.earlier = old.slice(0, 6000);
     saveWindow(n, st);
   }
   const s = st.current;
@@ -892,6 +924,7 @@ async function doStep(n, st, card) {
   say(`STEP ${card.id}: ${card.title} (${card.level}, ${MODELS[card.level].build})`);
   report();
   refreshMap(w);
+  const earlier = () => (s.earlier ? `\n\n# Note from an earlier try of this step\nIts work is not in this folder; the step says which branch has it.\n${s.earlier}` : '');
   const keepNote = () => { const t = readText(noteFile(w)); if (t) writeFile(keptNote(card.id), `${t}\n`); };
   const park = (why) => {
     keepNote();
@@ -905,10 +938,10 @@ async function doStep(n, st, card) {
   };
   // True when he changed the step after it was built: then it goes back to building, and Claude is told the change.
   const changed = () => {
-    if (s.brief === undefined || s.brief === brief()) return false;
+    if (typeof s.key !== 'string' || s.key === key()) return false;
     say('   Sahaj changed this step: back to building');
-    delete s.chats?.[`review${s.round}`]; // the next check starts from nothing again
-    save({ phase: 'build', fix: null, brief: undefined });
+    for (const part of Object.keys(s.chats || {})) if (part.startsWith('review')) delete s.chats[part]; // a full check again, and all its rounds
+    save({ phase: 'build', fix: null, key: null, round: 0, listed: null, faults: null, workedMs: 0 });
     return true;
   };
   try {
@@ -916,7 +949,7 @@ async function doStep(n, st, card) {
       if (s.phase !== 'build' && changed()) continue;
       const level = MODELS[card.level];
       if (s.phase === 'build') {
-        const out = await converse(st, n, 'build', { start: () => buildPrompt(w, { ...reload(), tools: s.tools }, said(), handoffTop(n)), brief, again: s.fix },
+        const out = await converse(st, n, 'build', { start: () => buildPrompt(w, { ...reload(), tools: s.tools }, said(), handoffTop(n)) + earlier(), brief, key, again: s.fix },
           { w, model: builder(card.level, s.round), effort: level.effort, schema: BUILD_SCHEMA, tools: s.tools });
         if (out.status === 'needs_tool' && out.tool && !s.tools.includes(out.tool) && toolbox([]).names.includes(out.tool)) {
           say(`   it asked for the ${out.tool} connection: added`);
@@ -939,7 +972,7 @@ async function doStep(n, st, card) {
           report();
           return;
         }
-        save({ phase: 'check', built: out, fix: null, brief: s.chats.build.told });
+        save({ phase: 'check', built: out, fix: null, key: s.chats.build.key });
       }
       if (s.phase === 'check') {
         await gate();
@@ -958,7 +991,7 @@ async function doStep(n, st, card) {
       }
       if (s.phase === 'review') {
         say('   second Claude is checking the work');
-        const out = await converse(st, n, `review${s.round}`, { start: () => reviewPrompt(w, reload(), s.built, said(), s.round, s.listed), brief },
+        const out = await converse(st, n, `review${s.round}`, { start: () => reviewPrompt(w, reload(), s.built, said(), s.round, s.listed), brief, key },
           { w, model: level.check, effort: 'high', schema: REVIEW_SCHEMA, tools: s.tools, readOnly: true });
         addQuestions(card.id, out.questions.map((q) => ({ ...q, blocks: false })));
         const must = out.problems.filter((p) => p.must_fix);
@@ -969,18 +1002,20 @@ async function doStep(n, st, card) {
           const serious = must.filter((p) => p.serious !== false); // not said: treated as serious
           if (serious.length) return park(`the checker still found: ${serious[0].what.slice(0, 200)}`);
           save({ faults: list });
-          say(`   ${list.length} small fault${list.length === 1 ? '' : 's'} left: saved, with a follow-up step`);
+          say(`   ${list.length} small fault${list.length === 1 ? '' : 's'} left: saved and listed`);
         }
         if (changed()) continue; // while it was being checked
         save({ phase: 'save' });
       }
       if (git(w.copy, ['status', '--porcelain'])) commit(w, card, s.built, builder(card.level, s.round));
       const sha = git(w.copy, ['rev-parse', '--short', 'HEAD']);
-      if (s.faults?.length && !s.followUp) save({ followUp: addFollowUp(card, s.faults) });
+      if (s.faults?.length && !s.followUp) {
+        try { save({ followUp: addFollowUp(card, s.faults) }); } catch (e) { say(`   the follow-up step could not be written (${e.message}); the faults are in the report`); }
+      }
       st.cards[card.id] = { status: 'done', commit: sha, at: Date.now(), workedMs: s.workedMs, summary: s.built.summary, sahaj_check: s.built.sahaj_check,
         lessons: s.built.lessons || [], trouble: s.trouble, used: usedText(s.used),
-        ...(s.followUp ? { faults: s.faults, followUp: s.followUp } : {}) };
-      logLine(n, card, { result: s.followUp ? `Built, small faults in ${s.followUp}` : 'Built', ...s.built, save: sha, tools: usedText(s.used) });
+        ...(s.faults?.length ? { faults: s.faults, followUp: s.followUp || null } : {}) };
+      logLine(n, card, { result: s.faults?.length ? `Built, small faults${s.followUp ? ` in ${s.followUp}` : ' left'}` : 'Built', ...s.built, save: sha, tools: usedText(s.used) });
       st.current = null;
       saveWindow(n, st, card.id);
       say(`SAVED ${card.id} (${sha}): ${s.built.summary}`);
@@ -1070,15 +1105,17 @@ function keys() {
     }
     if (k === 'a') {
       const wasPaused = control().paused;
-      setControl({ paused: true, why: null });
+      const mine = setControl({ paused: true, why: null }).at;
       say('Pausing, then opening the check-in (up to a minute)...');
       while (busy) await sleep(200);
       process.stdin.setRawMode(false);
       process.stdin.pause();
       checkIn();
       on();
-      if (!wasPaused && !control().stop) setControl({ paused: false, why: null });
-      say(wasPaused ? 'Check-in closed. You had paused it before: press c to continue, q to stop.' : 'Check-in closed. Carrying on by itself.');
+      // Only its own pause ends here. One set before or meanwhile (by him, or because Claude began to cost extra) stays.
+      const free = !wasPaused && control().at === mine;
+      if (free) setControl({ paused: false, why: null });
+      say(free ? 'Check-in closed. Carrying on by itself.' : `Check-in closed. Still paused${control().why ? `: ${control().why}` : ''}. Press c to continue, q to stop.`);
     }
   });
   on();
@@ -1086,10 +1123,11 @@ function keys() {
 async function start(n, one) {
   const w = WINDOWS[n];
   if (!w) throw new Error('Say which window: loop start 1 (AI Assistant) or loop start 2 (Jarvis).');
+  if (!sheet(w)) throw new Error('The rule sheet for this window is missing. Run `npm run loop:install` in jarvis-dashboard first.');
   lockWindow(n);
   screen.n = n;
   prepare(n);
-  const cards = loadCards();
+  const cards = cardsNow();
   if (!cards.length) throw new Error(`No step cards found in ${DIRS.cards}`);
   const other = running(n === 1 ? 2 : 1);
   setControl({ stop: false, now: false, ...(other ? {} : { paused: false, why: null }) });
@@ -1101,7 +1139,7 @@ async function start(n, one) {
       if (stopMe) break;
       await gate();
       const st = windowState(n);
-      const list = loadCards();
+      const list = cardsNow();
       const cur = st.current && list.find((c) => c.id === st.current.id);
       if (st.current && !cur) { st.current = null; saveWindow(n, st); }
       const next = cur ? { card: cur } : nextCard(list, n, allStates(), questions());
