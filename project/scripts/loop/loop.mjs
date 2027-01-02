@@ -539,7 +539,7 @@ ${handoff}
 ${card.body}${extra}
 
 ## How to work
-1. Check that what the card says about the code is still true. If not, follow the code and say so in the summary.
+1. Map first: run \`graphify outline\` on the files the card names and \`graphify callers\` on what you will change, before you read or search. Check that what the card says about the code is still true. If not, follow the code and say so in the summary.
 2. Hard step: write yourself a short plan first. Build the smallest thing that fully meets "Done when".
 3. Add tests that fail without your change. Update the notes the change makes wrong (code map, build notes), but not NOW.md, LOG.md, BUILD_LOG.md or the step cards.
 4. Screens: look at them with Playwright at 390 px and 1440 px (or the panel's size) once, and fix what is off.
@@ -713,7 +713,7 @@ function report() {
   writeFile(join(DIRS.desk, 'Report.md'), reportText(cards, states, qs, readUsage()));
   for (const n of [1, 2]) writeFile(handoffFile(n), handoffText(n, cards, states, qs));
 }
-const usedText = (used) => Object.entries(used || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => (v > 1 ? `${k} x${v}` : k)).join(', ');
+const usedText = (used) => Object.entries(used || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => (v > 1 ? `${k} x${v}` : k)).join(', ') || 'only the basic ones';
 
 // ---------------------------------------------------------------------------
 // One step from start to saved
