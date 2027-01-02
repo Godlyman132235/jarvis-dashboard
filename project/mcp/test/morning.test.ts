@@ -92,7 +92,7 @@ describe('the message', () => {
     expect(part(m, 'Quote of the day')).toBe(`“${q.text}”\n— **${q.name}**, ${q.knownFor}\n[${q.source}](${q.url})`)
     expect(m.allowed_mentions).toEqual({ parse: [] })
     expect(part(m, 'Today')).toBe('10:00–11:00 Study\n**To-dos**\n• Return library book (overdue)\n• Maths revision (due 16:00)\n• Scholarship essay (important)')
-    expect(part(m, 'Emails')).toBe(`**Gmail**\n• **Reply needed** · Ms Nguyen: Permission form for the excursion · [open](${GMAIL})\nNewsletters and ads: 14\nSchool email: not connected`)
+    expect(part(m, 'Emails')).toBe(`**Gmail**\n• **Reply needed** · Ms Nguyen: Permission form for the excursion · [open](${GMAIL})\nNewsletters and ads: 14`) // no school email: never mentioned
     expect(part(m, 'School classes site')).toBe('• New post · Chemistry: Titration notes')
     expect(part(m, 'World news')).toBe('• [Story w1](https://news.example/w1) (ABC News + 1 more)\n• [Story w2](https://news.example/w2) (ABC News + 1 more; one outlet so far)')
     expect(m.embeds[4].footer?.text).toBe('Research only. Not financial advice.')

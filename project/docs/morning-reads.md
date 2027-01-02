@@ -1,6 +1,6 @@
 # Morning reads: setting it up
 
-One Discord message each morning, in this order: your day and to-dos, important emails (Gmail and school), the school
+One Discord message each morning, in this order: your day and to-dos, important emails (Gmail), the school
 classes site, the biggest world stories, then the biggest market stories with your own stocks first, and a quote of the day
 at the very end.
 
@@ -40,23 +40,18 @@ The next morning you already get your day and the news. The emails part says "No
    that is allowed. It applies to all your Claude chats, so Claude can't send Gmail for you anywhere until you change it back.
 4. **Reconnect:** if it is in the list and says connected, there is nothing to do. If not, connect it with your
    school sign-in.
-5. **School Outlook:** find **Microsoft 365** → **Connect** → sign in with your school account. If it says an
-   **administrator must approve**, your school blocks it. Stop there: the message will say "School email: not connected"
-   and everything else still works. If it does connect, block its write tools as in 3.
 
-## 3. The routine (about 5 minutes)
+School email is left out for good (26 Dec 2026): the school would have to approve it.
 
-1. Open **claude.ai/code/routines** and click **New task** (it may say **New**).
-2. Name: `Jarvis morning reads`.
-3. Paste this as the instructions:
-   `Read jarvis-dashboard/jobs/morning-prompt.md and follow it exactly. Nobody is there to answer questions.`
-4. **Trigger**: **Schedule**, every day, **7:10am**, Perth time.
-5. **Repository**: add **jarvis-data** and **jarvis-dashboard**. (Not there? Open **Advanced settings**.)
-6. **Cloud environment**: click it → **New environment** → name `No web` → **Network access** → **None** → add it, and
-   pick it. This keeps it off the web; your connected accounts and GitHub still work.
-7. **Advanced settings** → **Connectors**: keep only **Gmail**, **Microsoft 365** and **Reconnect**. Remove the rest.
-8. Click **Create**, then **Run now** to try it.
-   You should see it end with one line, such as `Gmail ok 3, school email not connected, Reconnect ok 2`.
+## 3. The routine: done (26 Dec 2026)
+
+Claude made it: **Jarvis morning reads (7:10am Perth)**, every day, at
+https://claude.ai/code/routines/trig_0174HmRvQ7CWCvutLd7YXnwA. It may use only Gmail's reading tools (search, open, list
+labels) and Reconnect; it has no web tools. Its cloud environment is **Default**, not a "No web" one: Sahaj's choice.
+To try it, open it and click **Run now**. It ends with one line of counts, such as `Gmail ok 3, Reconnect ok 2`.
+
+**Before school starts (2 Feb 2027):** Reconnect says no Compass calendar is linked, so there is no timetable. Add it at
+https://reconnect.timothymarriott.com/settings.
 
 Keep it separate from the two news routines: they open web pages, and this one must not.
 

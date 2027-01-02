@@ -115,6 +115,9 @@ export function Chart({
       localization: { locale: 'en-AU', timeFormatter: (t: Time) => fFull.format(toDate(t)) },
     })
     chart.current = c
+    // a new stock's line replaces the old one: without this the emptied price pane is removed, the volume
+    // pane moves up into it, and the new line is drawn among the bars, squashed flat
+    c.panes()[0].setPreserveEmptyPane(true)
     const move = (p: MouseEventParams<Time>) => {
       const t = p.time === undefined || !p.point ? null : (p.time as number)
       hover.current?.(t)

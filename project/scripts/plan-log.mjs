@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const PLAN_REL = 'docs/sahaj/plan/';
 const LOG_REL = `${PLAN_REL}LOG.md`;
+const NOTES_ONLY = [PLAN_REL, 'docs/sahaj/handoffs/']; // commits that only touch these are notes, not work
 const START = /<!-- history:start since=(\S+) -->/;
 const END = '<!-- history:end -->';
 const TABLE_HEAD = '| When | App | Save | What changed |\n|---|---|---|---|';
@@ -31,13 +32,13 @@ export function defaultConfig(home = homedir()) {
   };
 }
 
-// `git log` text (see gitLog) -> commits. Commits that only touch the plan folder are left out, or the log would log itself.
+// `git log` text (see gitLog) -> commits. Commits that only touch the plan or handoff folder are left out, or the log would log itself.
 export function parseCommits(text, app) {
   return String(text).split('\x1e').map((c) => c.trim()).filter(Boolean).map((c) => {
     const [head, ...files] = c.split('\n');
     const [hash, authored, committed, ...subject] = head.split('\x1f');
     return { app, hash, authored: Number(authored), committed: Number(committed), subject: subject.join(' '), files: files.filter(Boolean) };
-  }).filter((c) => !(c.files.length && c.files.every((f) => f.startsWith(PLAN_REL))));
+  }).filter((c) => !(c.files.length && c.files.every((f) => NOTES_ONLY.some((d) => f.startsWith(d)))));
 }
 
 export function perthTime(sec) {

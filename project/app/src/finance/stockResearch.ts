@@ -6,7 +6,6 @@
 
 export const AV_SOURCE_OVERVIEW = 'Alpha Vantage company overview'
 export const AV_SOURCE_EARNINGS = 'Alpha Vantage earnings calendar'
-export const AV_SOURCE_HISTORY = 'Alpha Vantage earnings history'
 
 export interface Overview {
   fetched: string
@@ -45,27 +44,9 @@ export interface NextEarnings {
   time?: 'before-open' | 'after-close' | null
 }
 
-/** One quarter already reported: profit per share against what analysts had expected. */
-export interface PastQuarter {
-  end: string
-  reported: string | null
-  eps: number
-  estimate: number | null
-}
-export interface PastEarnings {
-  fetched: string
-  source: string
-  /** the coming report date it was fetched ahead of: fetched once for each report */
-  for: string
-  /** newest first */
-  quarters: PastQuarter[]
-}
-
 export interface ResearchName {
   overview?: Overview
   earnings?: NextEarnings | null
-  /** only for names about to report (J19) */
-  past?: PastEarnings
 }
 
 export interface ResearchFile {
@@ -185,36 +166,6 @@ export function parseEarningsCsv(csv: string, tickers: Iterable<string>, today: 
     }
   }
   return out
-}
-
-export const PAST_QUARTERS = 8
-/** How close a report has to be before its history is fetched, and how many names a day. */
-export const PREVIEW_DAYS = 21
-export const MAX_HISTORIES = 3
-
-/** EARNINGS answers { quarterlyEarnings: [...] }, newest first. null when the answer is not that. */
-export function parseEarningsHistory(j: Record<string, unknown>, fetched: string, forDate: string): PastEarnings | null {
-  if (avRefusal(j) || !Array.isArray(j.quarterlyEarnings)) return null
-  const quarters = (j.quarterlyEarnings as Record<string, unknown>[])
-    .flatMap((q) => {
-      const end = avDate(q?.fiscalDateEnding)
-      const eps = avNum(q?.reportedEPS)
-      return end && eps !== null ? [{ end, reported: avDate(q.reportedDate), eps, estimate: avNum(q.estimatedEPS) }] : []
-    })
-    .sort((a, b) => (a.end < b.end ? 1 : -1))
-    .slice(0, PAST_QUARTERS)
-  return { fetched, source: AV_SOURCE_HISTORY, for: forDate, quarters }
-}
-
-/** Names reporting within PREVIEW_DAYS whose history is not yet fetched for that report: held first, then soonest. */
-export function pickHistoryTargets(tickers: string[], held: Set<string>, names: Record<string, ResearchName>, today: string, cap: number): string[] {
-  const due = tickers.flatMap((t) => {
-    const date = names[t]?.earnings?.reportDate
-    if (!date || names[t]?.past?.for === date) return []
-    const days = daysUntil(date, today)
-    return days >= 0 && days <= PREVIEW_DAYS ? [{ t, date }] : []
-  })
-  return due.sort((a, b) => Number(held.has(b.t)) - Number(held.has(a.t)) || a.date.localeCompare(b.date) || a.t.localeCompare(b.t)).slice(0, Math.max(0, cap)).map((x) => x.t)
 }
 
 /** Alpha Vantage's free fundamentals cover US listings only (no .AX, .L, indexes or FX).

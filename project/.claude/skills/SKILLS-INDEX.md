@@ -29,6 +29,20 @@ number, and free only.
 | **Session start** | start-phase | n/a | n/a |
 | **Any read/write of jarvis-data** (app, Jarvis, jobs) | jarvis-data | n/a | n/a |
 
+## Plugins added 1 Jan 2027 (on for every chat on this Mac)
+
+Order when they disagree: Sahaj's words, CLAUDE.md and DESIGN.md, the project skills above, then these.
+
+| Plugin | Made by | Use it for | Don't |
+|---|---|---|---|
+| Graphify (`graphify query / def / callers / outline`) | Graphify-Labs, Apache-2.0, 0.9.139 | Finding code before opening files | Trust it blindly: it matches words, so check the file |
+| ponytail | DietrichGebert, MIT, 5.4.0 | Writing the smallest code that fully meets "Done when"; `/ponytail-review` | Cut anything he asked for, tests, or safety checks. `ponytail-task-to-pr` only when he asks |
+| agent-skills (26) | addyosmani, MIT, 0.6.22 | Debugging, tests, security and code review, where no project skill covers it | Use its ship, git or CI skills over this project's own steps |
+| taste-skill | Leonxlnx, MIT, 2.6.0 | Checking layout, spacing and wording of a screen | Change Jarvis's colours, fonts or look |
+| Brand design files: `~/Developer/design-library/` | VoltAgent, MIT | Layout ideas for a new screen, one or two files | Copy a brand, or load the whole folder |
+
+`claude-backup` (`~/Developer/claude-backup/README.md`): Claude Code on other companies' models after the limit. Never for private work, never in the loops.
+
 ## Every skill in this folder
 
 | Skill | Made by | Purpose |

@@ -264,7 +264,7 @@ export function morningMessage(o: { now: number; brief: Part<Brief>; latest: Par
   const quote = quoteFor(o.quotes, day)
   const embeds: Embed[] = [
     { title: 'Today', description: b ? todayText(b, now) : BRIEF_MISSING },
-    { title: 'Emails', description: f ? [mailboxText('Gmail', f.gmail), mailboxText('School email', f.outlook)].join('\n') : whyNone(latest as Exclude<typeof latest, { state: 'ok' }>) },
+    { title: 'Emails', description: f ? [mailboxText('Gmail', f.gmail), ...(f.outlook.status === 'not-connected' ? [] : [mailboxText('School email', f.outlook)])].join('\n') : whyNone(latest as Exclude<typeof latest, { state: 'ok' }>) },
     { title: 'School classes site', description: f ? schoolText(f.reconnect) : 'See Emails above: the same routine reads both.' },
     { title: 'World news', description: !b ? 'Not ready this morning.' : (noNews ?? old + storiesText(b.world, ROOM.world - 90, 'No big world stories in the last day.')) },
     {

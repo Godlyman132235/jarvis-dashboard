@@ -151,7 +151,7 @@ describe('money', () => {
     const d = await app()
     const { id, messages } = await d.ask('How is my portfolio?')
     expect(messages).toHaveLength(1)
-    expect(d.getChats().stopped[id]).toMatchObject({ message: expect.stringMatching(/^Free models are used up/), offer: { most: 0.0044 } })
+    expect(d.getChats().stopped[id]).toMatchObject({ message: expect.stringMatching(/^No free private model could answer/), offer: { most: 0.0044 } })
     await d.ask('How is my portfolio?', id) // asking again is free again
     expect(paid()).toBe(0)
     d.payForAnswer(id)
@@ -233,12 +233,12 @@ describe('Send to my Mac', () => {
     const mine = d.requests()
     expect(mine).toMatchObject([{ id: `r${messages[0].id}`, text: 'How is my portfolio?', status: 'pending' }])
     expect(mine[0].id).toMatch(/^r[0-9a-z]{6,40}$/) // the requests schema
-    const done = () => d.setState((s) => ({ requests: s.requests.map((r) => ({ ...r, status: 'done' as const, doneAt: '2027-01-01T00:00:00.000Z', result: 'A deep answer.' })) }))
+    const done = () => d.setState((s) => ({ requests: s.requests.map((r) => ({ ...r, status: 'done' as const, doneAt: '2099-01-01T00:00:00.000Z', result: 'A deep answer.' })) }))
     done()
     done()
     const after = d.getChats().files[id].file.messages
     expect(after).toHaveLength(3)
-    expect(after[2]).toMatchObject({ id: `mr${messages[0].id}`, text: 'A deep answer.', at: '2027-01-01T00:00:00.000Z', model: 'AI Assistant on your Mac' })
+    expect(after[2]).toMatchObject({ id: `mr${messages[0].id}`, text: 'A deep answer.', at: '2099-01-01T00:00:00.000Z', model: 'AI Assistant on your Mac' })
   })
   it('a request to change something goes straight to the Mac, as before, and no online AI sees it', async () => {
     const d = await app()
