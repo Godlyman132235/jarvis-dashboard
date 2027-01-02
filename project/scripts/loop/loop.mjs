@@ -320,8 +320,9 @@ export function claudeSettings(w, { readOnly = false } = {}) {
   const priv = ['~/.gg', '~/.ssh', '~/AI-Assistant', '~/Developer/jarvis-data', '~/.config/gh', '~/Library/Keychains', '~/Library/Messages', '~/Library/Mail'];
   const git = ['push', 'commit', 'merge', 'rebase', 'reset', 'checkout', 'switch', 'branch', 'stash', 'worktree', 'tag', 'clean'];
   return {
-    // A small start: the rule sheet in the prompt replaces the CLAUDE.md files, and skills are listed with a short line each.
-    claudeMdExcludes: ['**/CLAUDE.md', '**/.claude/rules/*.md'], autoMemoryEnabled: false, skillListingMaxDescChars: 60,
+    // A small start: the rule sheet in the prompt replaces the CLAUDE.md files, and skills are listed by name only (the cards and SKILLS-INDEX.md say which fits).
+    claudeMdExcludes: ['**/CLAUDE.md', '**/.claude/rules/*.md'], autoMemoryEnabled: false,
+    skillListingMaxDescChars: 1, disableBundledSkills: true, outputStyle: 'default',
     permissions: {
       deny: [
         ...priv.map((p) => `Read(${p}/**)`), ...others.map((p) => `Edit(${homeRel(p)}/**)`),
