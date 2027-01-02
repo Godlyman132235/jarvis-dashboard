@@ -34,6 +34,7 @@ Supporting folders, also in `~/Developer`:
 | See which skills to use | [SKILLS-INDEX.md](<1 Jarvis dashboard/SKILLS-INDEX.md>) | `@.claude/skills/SKILLS-INDEX.md` |
 | Set up the Mac app, widget or reminders | [mac-app](<1 Jarvis dashboard/mac-app.md>), [widget](<1 Jarvis dashboard/widget-setup.md>), [reminders](<1 Jarvis dashboard/reminders-setup.md>) | `@docs/mac-app.md` and so on |
 | **Work on my personal AI assistant plan** (my note, the build plan, the finance plan, the log) | [Plan folder](<2 Roamies/Plan (start here)>), [LOG.md](<2 Roamies/Plan (start here)/LOG.md>) | Start Claude in `roamies-jarvis`, then `@docs/sahaj/plan/LOG.md` |
+| Clear a long chat and carry on | | `/handoff`, then `/clear`. In a new chat: `/handoff load <topic>` |
 | Run or check the two-window loop | [Report](<Loop/Report.md>) | In a terminal: `loop status`, `loop answer` |
 | See my goals for the assistant | [01-goals.md](<2 Roamies/01-goals.md>) | Start Claude in `roamies-jarvis`, then `@docs/sahaj/01-goals.md` |
 | See the rules Claude follows for Roamies | [CLAUDE.md](<2 Roamies/CLAUDE.md>) | Start Claude in `roamies-jarvis`, then `@CLAUDE.md` |
