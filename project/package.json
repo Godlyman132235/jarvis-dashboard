@@ -22,7 +22,7 @@
     "investors": "mcp/node_modules/.bin/esbuild jobs/investors.ts --bundle --platform=node --format=esm --outfile=.jobs/investors.mjs --log-level=warning && node .jobs/investors.mjs",
     "insiders": "mcp/node_modules/.bin/esbuild jobs/insiders.ts --bundle --platform=node --format=esm --outfile=.jobs/insiders.mjs --log-level=warning && node .jobs/insiders.mjs",
     "alerts": "mcp/node_modules/.bin/esbuild jobs/alerts.ts --bundle --platform=node --format=esm --outfile=.jobs/alerts.mjs --log-level=warning && node .jobs/alerts.mjs",
-    "loop:install": "mkdir -p ~/.claude/loop ~/.local/bin && cp scripts/loop/loop.mjs scripts/loop/checkin.md ~/.claude/loop/ && printf '#!/bin/sh\\nexec node \"$HOME/.claude/loop/loop.mjs\" \"$@\"\\n' > ~/.local/bin/loop && chmod +x ~/.local/bin/loop && echo 'Loop installed. Type: loop'",
+    "loop:install": "node --check scripts/loop/loop.mjs && mkdir -p ~/.claude/loop ~/.local/bin && cp scripts/loop/loop.mjs scripts/loop/checkin.md scripts/loop/rules-assistant.md scripts/loop/rules-jarvis.md ~/.claude/loop/ && printf '#!/bin/sh\\nexec node \"$HOME/.claude/loop/loop.mjs\" \"$@\"\\n' > ~/.local/bin/loop && chmod +x ~/.local/bin/loop && echo 'Loop installed. Type: loop'",
     "hooks:install": "mkdir -p ~/.claude/hooks && cp scripts/guard-delete.mjs scripts/context-check.mjs scripts/github-backup.mjs scripts/plan-log.mjs ~/.claude/hooks/ && echo 'Hooks installed (delete guard + context check + GitHub backup + Roamies plan log).'"
   },
   "devDependencies": {

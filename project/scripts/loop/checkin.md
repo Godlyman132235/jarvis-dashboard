@@ -9,6 +9,7 @@ The tool is `node ~/.claude/loop/loop.mjs` (called `loop` below). Do these in or
    Save each answer straight away: `loop record <id> "<his answer in full>"`. Never ask for or save a password or key.
 3. **Look ahead:** from the next cards, work out what Claude would otherwise have to guess (taste, examples, private context, choices). Ask only what would change the
    result, up to 4. Save each with `loop note <step id|general> "<what he said>"`.
+   A change to a step goes in its card (the running step is told at its next start, and goes back to building if it was already built). Keep a "Done when" list fixed and short: never "and more wordings of your own".
 4. **Ask once:** "Is there anything else bothering you, or anything you want changed or added?" A new wish becomes a note on the matching step, or a new step card if it is
    its own job (copy the layout of an existing card, next free number, show it to him first).
 5. **Parked steps:** say in one line why each stopped and what you suggest: try again (`loop retry <id>`), split it, or leave it.
@@ -16,4 +17,4 @@ The tool is `node ~/.claude/loop/loop.mjs` (called `loop` below). Do these in or
    - AI Assistant: merge `loop/assistant` into the branch the live folder is on (check `git status` there first). That commit reinstalls the app.
    - Jarvis: push `loop/jarvis`, open or update one pull request to `main`, and give him the clicks to merge it. Every merge also reaches his friend's app: say so.
    Then `loop approved <ids>`, commit `docs/sahaj/handoffs` in roamies-jarvis (`ROAMIES_NO_INSTALL=1`), and update NOW.md and `docs/sahaj/plan/LOG.md` (`docs/BUILD_LOG.md` for Jarvis).
-7. **End:** say what you saved, then how to carry on: `c` in the window if it is still open, otherwise `loop start 1` and `loop start 2`.
+7. **End:** say what you saved, then how to carry on: type /exit, and a window that is still open carries on by itself; otherwise `loop start 1` and `loop start 2`.
