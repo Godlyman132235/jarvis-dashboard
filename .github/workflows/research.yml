@@ -1,5 +1,6 @@
 # Research job once a day, 06:37 Perth (Step 6, stock pages). Plain code: Alpha Vantage free tier
-# (1 earnings-calendar call + at most 15 company overviews; the news job uses up to 6 of the ~25 a day)
+# (1 earnings-calendar call + at most 15 others: company overviews and up to 3 earnings histories for names about
+# to report; the news job uses up to 6 of the ~25 a day)
 # → research/stocks.json in jarvis-data. No model runs here.
 # Secrets (repo Settings → Secrets and variables → Actions):
 #   JARVIS_GITHUB_TOKEN    fine-grained token, Contents read/write on jarvis-data only (required)

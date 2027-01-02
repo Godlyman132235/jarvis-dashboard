@@ -62,6 +62,32 @@
               "latestQuarter": { "$ref": "#/definitions/date" }
             }
           },
+          "past": {
+            "type": "object",
+            "description": "past quarters against expectations, for a name about to report",
+            "additionalProperties": false,
+            "required": ["fetched", "source", "for", "quarters"],
+            "properties": {
+              "fetched": { "type": "string", "format": "date-time" },
+              "source": { "type": "string" },
+              "for": { "type": "string", "format": "date" },
+              "quarters": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["end", "reported", "eps", "estimate"],
+                  "properties": {
+                    "end": { "type": "string", "format": "date" },
+                    "reported": { "$ref": "#/definitions/date" },
+                    "eps": { "type": "number" },
+                    "estimate": { "$ref": "#/definitions/num" }
+                  }
+                }
+              }
+            }
+          },
           "earnings": {
             "type": ["object", "null"],
             "description": "null = Alpha Vantage lists no report in the next 3 months",
