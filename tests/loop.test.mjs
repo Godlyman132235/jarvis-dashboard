@@ -506,6 +506,9 @@ test('a replaced note or answer is kept in the file but left out', () => {
   w.cmd('replaced', '0');
   assert.match(w.cmd('notes'), /replaced.*old wish/);
   assert.throws(() => w.cmd('replaced', 'Q9'), /No note or question/);
+  w.cmd('ask', 'A1', JSON.stringify({ kind: 'question', text: 'Twice?', why: 'x', blocks: false }));
+  w.cmd('replaced', 'Q1');
+  assert.match(w.cmd('status'), /Waiting on you: 0/);
 });
 
 test('takeout keeps files and refuses anything outside the copy', () => {

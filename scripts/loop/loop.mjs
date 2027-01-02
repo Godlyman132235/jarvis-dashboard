@@ -1251,7 +1251,7 @@ function replaced(id) {
   let hit = false;
   const mark = (x, me) => (me ? ((hit = true), { ...x, replaced: Date.now() }) : x);
   if (/^\d+$/.test(id)) update('notes.json', [], (all) => all.map((x, i) => mark(x, i === Number(id))));
-  else update('questions.json', [], (all) => all.map((q) => mark(q, q.id === id)));
+  else update('questions.json', [], (all) => all.map((q) => mark(q.status === 'open' && q.id === id ? { ...q, status: 'replaced' } : q, q.id === id)));
   if (!hit) throw new Error(`No note or question ${id}.`);
 }
 
