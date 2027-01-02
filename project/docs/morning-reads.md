@@ -1,8 +1,44 @@
 # Morning reads: setting it up
 
-One Discord message each morning, in this order: your day and to-dos, important emails (Gmail), the school
-classes site, the biggest world stories, then the biggest market stories with your own stocks first, and a quote of the day
-at the very end.
+One Discord message each morning: one box, each bold heading with its part under it. World and markets hold the
+biggest stories, your own stocks first in markets. It looks like this (made-up content):
+
+```
+☀️ Morning reads · Tuesday 5 January
+
+  Today
+  09:00–10:00 Gym
+
+  To-dos
+  • Maths worksheet (due 16:00)
+
+  Habits
+  ✓ Read 20 pages · 3 day streak      (✓ = already ticked)
+  • Gym · 2 day streak
+
+  Emails
+  • Reply needed · Ms Nguyen: Permission form · open
+  Newsletters and ads: 14
+
+  School
+  • New post · Chemistry: Titration notes
+
+  World news
+  • Talks resume between two neighbours (ABC News + 1 more)
+
+  Markets
+  • Chip maker reports (ABC News; on your watchlist: NVDA)
+  +2 more
+
+  Quote of the day
+  “…” — who said it, and a link to where
+
+  Research only. Not financial advice.
+```
+
+**Habits:** the ones due today, each with the same streak the Habits page shows, read at the moment of sending.
+**Too long:** one box holds 4,096 characters. The news is shortened first, a story at a time ("+2 more"), and only then
+the ends of your other lists; links go in where there is room. The habits and the quote are always there whole.
 
 **When it comes:** 7:45am, when your sleep time ends, because Jarvis never pings you in quiet hours. On Saturdays that is
 1pm, after work. It comes with a normal buzz and is on your phone by 8am: if the emails are late it waits until
@@ -11,8 +47,11 @@ at the very end.
 Never what an email says, and never an amount or a code. Plain code checks this twice and refuses the file otherwise.
 **Quote of the day:** from an athlete, a leader, a wealthy business person or a thinker, taking turns, with who said it and
 a link to where. It comes from a saved list of 120 in the app's code, each one found word for word on its source page, so
-none repeats for four months. If the message is ever too long for Discord, the quote is left out, not the news.
+none repeats for four months.
 Research only. Not financial advice.
+
+**Already set up, and a change to the message has landed on `main`?** Nothing changes until the timer is updated: run
+`cd ~/Developer/jarvis-dashboard/worker-cron && npm run deploy`.
 
 Do these after this step is on `main`. About 20 minutes in all. Until step 1 is done, nothing is sent.
 
@@ -71,7 +110,8 @@ Keep it separate from the two news routines: they open web pages, and this one m
 |---|---|
 | The routine's instructions; its checker; the shared rules | `jobs/morning-prompt.md`; `jobs/check-morning.mjs`; `jobs/morning-rules.mjs` |
 | His day and the news → `morning/brief.json` (news job, runs from 05:00 to 13:00 Perth) | `jobs/morning-write.ts` |
-| Building both halves into the message; when it may go | `app/src/lib/morning.ts` |
+| Building both halves into the one box (`fitBox` shortens it); when it may go | `app/src/lib/morning.ts` |
+| Habits and ticked to-dos, read when it is sent | `worker-cron/src/morning.ts`; streaks from `app/src/lib/habits.ts` |
 | Quote of the day: the list; checked at the source with `node jobs/check-quotes.mjs` (run after adding one; `--context` shows the words around it, to read who is speaking); picked in `quoteFor` | `jobs/quotes.json`, `jobs/check-quotes.mjs`, `app/src/lib/morning.ts` |
 | Sending once a Perth day (Cloudflare, every 5 minutes, KV key `morning:sent`) | `worker-cron/src/morning.ts` |
 
