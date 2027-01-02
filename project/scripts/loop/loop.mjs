@@ -26,6 +26,8 @@ export const DIRS = {
   state: env.LOOP_STATE || join(HOME, '.claude', 'state', 'loop'),
   cards: env.LOOP_CARDS || join(DEV, 'roamies-jarvis', 'docs', 'sahaj', 'plan', 'steps'),
   desk: env.LOOP_DESK || join(DEV, '00 Start here', 'Loop'),
+  // not under ~/.claude: Claude Code's sandbox refuses writes there, whatever the settings allow (seen 2 Jan 2027)
+  takenOut: env.LOOP_STATE ? join(env.LOOP_STATE, 'taken-out') : join(DEV, 'loop-copies', 'taken-out'),
   handoffs: env.LOOP_HANDOFFS || (env.LOOP_STATE ? join(env.LOOP_STATE, 'handoffs') : join(DEV, 'roamies-jarvis', 'docs', 'sahaj', 'handoffs')),
 };
 const CLAUDE = env.LOOP_CLAUDE || 'claude';
@@ -315,7 +317,7 @@ export function claudeSettings(w, { readOnly = false } = {}) {
     sandbox: {
       enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
       filesystem: {
-        allowWrite: [...(readOnly ? ['app/node_modules/.vite', 'app/node_modules/.vite-temp', 'mcp/node_modules/.vite', 'mcp/node_modules/.vite-temp', 'app/dist', '.jobs'].map((d) => join(w.copy, d)) : [w.copy]), '/private/tmp', '~/.npm', '~/.cargo/registry', '~/.cache', '~/Library/Caches/ms-playwright', join(DIRS.state, 'taken-out')],
+        allowWrite: [...(readOnly ? ['app/node_modules/.vite', 'app/node_modules/.vite-temp', 'mcp/node_modules/.vite', 'mcp/node_modules/.vite-temp', 'app/dist', '.jobs'].map((d) => join(w.copy, d)) : [w.copy]), '/private/tmp', '~/.npm', '~/.cargo/registry', '~/.cache', '~/Library/Caches/ms-playwright', DIRS.takenOut],
         denyRead: priv,
       },
       network: { allowLocalBinding: true, allowedDomains: ['registry.npmjs.org', 'static.crates.io', 'index.crates.io'] },
@@ -400,7 +402,7 @@ let child = null;
 function runClaude({ w, prompt, session, model, effort, schema, tools, readOnly, used = {} }) {
   return new Promise((done) => {
     const box = at(`run-${screen.n}`);
-    mkdirSync(join(DIRS.state, 'taken-out'), { recursive: true });
+    mkdirSync(DIRS.takenOut, { recursive: true });
     writeJson(`${box}-settings.json`, claudeSettings(w, { readOnly }));
     writeJson(`${box}-tools.json`, { mcpServers: toolbox(tools).servers });
     const args = ['-p', prompt, '--model', model, '--effort', effort, '--permission-mode', 'auto', '--permission-prompts', 'none',
@@ -968,7 +970,7 @@ function takeout(files) {
     if (!rel || rel.startsWith('..') || rel.split(sep)[0] === '.git') throw new Error(`${f} is not inside the loop's copy.`);
     return { real, rel };
   });
-  const box = join(DIRS.state, 'taken-out', new Date().toISOString().replace(/[:.]/g, '-'));
+  const box = join(DIRS.takenOut, new Date().toISOString().replace(/[:.]/g, '-'));
   for (const { real, rel } of paths) {
     mkdirSync(dirname(join(box, rel)), { recursive: true });
     try { renameSync(real, join(box, rel)); } catch { execFileSync('mv', [real, join(box, rel)]); }

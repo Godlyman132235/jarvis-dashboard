@@ -38,7 +38,7 @@ It keeps the Mac awake, except in the low-battery pause; the lid must stay open.
   or `jarvis-data`. File edits outside the copy are refused by a hook (`loop guard`).
 - Anything that would ask for permission is refused. Git push, commit, merge and `gh` are closed to Claude; the program commits, the backup hook uploads.
 - The program itself refuses keys in the change, new packages, and changes to `.github/`, the logs, the cards and the loop.
-- `rm` is refused; `loop takeout` moves files to `~/.claude/state/loop/taken-out/`.
+- `rm` is refused; `loop takeout` moves files to `~/Developer/loop-copies/taken-out/`.
 - Connections: Context7 and Playwright, plus on request Cloudflare docs, SEC, Yahoo, ausdata, asx, markets. Gmail, Notion, Todoist, Shopify and the real
   jarvis-mcp are left out, because they can send things or change his data. All installed skills are available.
 - wacevault.com is closed to it (their robots.txt turns AI crawlers away; no bulk downloads).
