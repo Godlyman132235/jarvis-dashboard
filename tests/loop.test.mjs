@@ -321,7 +321,7 @@ test('"stop now" skips the note', async () => {
 });
 
 test('a chat that gets too long writes a note and hands over to a fresh Claude', async () => {
-  const w = world({ cards: { A1: '' }, claude: `if (isReview) review(); fs.writeFileSync('f' + turn, 'x');
+  const w = world({ cards: { A1: '' }, env: { LOOP_CHAT_TOKENS: '150000' }, claude: `if (isReview) review(); fs.writeFileSync('f' + turn, 'x');
     if (turn === 1) { stream({ type: 'assistant', message: { content: [], usage: { input_tokens: 5, cache_read_input_tokens: 160000 } } }); setInterval(() => {}, 1000); } else built();` });
   const out = await w.begin().end;
   assert.match(out, /the chat got long: handing over/);
@@ -377,6 +377,15 @@ test('a mistake in a card does not park or stop anything; it says so', async () 
   const out = await run.end;
   assert.match(out, /A step card has a mistake.*A3-x\.md/);
   assert.deepEqual(['A1', 'A2'].map((id) => w.json('window-1').cards[id].status), ['done', 'done']);
+});
+
+test('a question already on his list is not asked again, and does not count as a change by him', async () => {
+  const w = world({ cards: { A1: '' }, claude: `if (isReview) review(prompt.includes('only full check') ? [{ what: 'odd', where: 'f', must_fix: true, serious: true }] : []);
+    fs.writeFileSync('f' + turn, 'x'); built(turn === 1 ? { questions: [{ kind: 'question', text: 'Blue or green?', why: 'taste', options: [], blocks: false }] } : {});` });
+  const out = await w.begin().end;
+  assert.ok(!out.includes('Sahaj changed this step'));
+  assert.match(w.calls()[2].prompt, /odd \(f\)[\s\S]*Don't ask again in other words:\n- Blue or green\?/);
+  assert.equal(w.calls().length, 4);
 });
 
 test('a banned file is put back without costing a round; the rest is saved', async () => {

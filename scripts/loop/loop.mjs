@@ -36,7 +36,7 @@ const TEST = Boolean(env.LOOP_TEST);
 const MIN = 60_000;
 
 export const LIMITS = {
-  chatTokens: Number(env.LOOP_CHAT_TOKENS || 150_000), // a longer chat is handed over: every action reads all of it again
+  chatTokens: Number(env.LOOP_CHAT_TOKENS || 220_000), // a longer chat is handed over: every action reads all of it again (150,000 was too low: A02 handed over 6 times)
   keepChatMs: Number(env.LOOP_KEEP_MS || 50 * MIN), // Claude keeps a chat ready for an hour; later, a fresh start from the notes is cheaper
   actionMs: 30_000, // how long a pause waits for the action Claude is in the middle of
   noteMs: 90_000, // the most a "write down where you are" may take
@@ -438,7 +438,7 @@ function runClaude({ w, prompt, session, model, effort, schema, tools, readOnly,
     let heard = began, buf = '', err = '', result = null, sid = session || null, why = null, limited = false, overage = false, size = 0, acting = new Set(), wish = 0, long = false;
     child = spawn(CLAUDE, args, {
       cwd: w.copy, stdio: ['ignore', 'pipe', 'pipe'], detached: true, // detached: Ctrl+C reaches this program first
-      env: { ...env, CLAUDE_LOOP: '1', LOOP_COPY: w.copy, ROAMIES_NO_INSTALL: '1' },
+      env: { ...env, BASH_MAX_OUTPUT_LENGTH: '16000', CLAUDE_LOOP: '1', LOOP_COPY: w.copy, ROAMIES_NO_INSTALL: '1' },
     });
     const me = child;
     const halt = (reason) => {
@@ -623,7 +623,7 @@ This page replaces the project's CLAUDE.md for this run. Rules there about waiti
 ${sheet(w)}
 
 ## Spend little
-- Every action reads this whole chat again. Put several reads or checks in one command, cut long output (head, tail, grep), and never print a whole big file.
+- Every action reads this whole chat again. Put several reads or checks in one command, cut long output (head, tail, grep). Output over 16,000 letters is cut off: read a big file in parts of up to 250 lines, and only the parts you need.
 - Find code with Graphify first: \`graphify query "<words from the code>"\`, \`graphify def NAME\`, \`graphify callers NAME\`, \`graphify outline FILE\`. It matches words, so check what it says; if it finds nothing, search.
 - **Keep ${NOTE} up to date** (git doesn't see it): after each finished part, and before anything that takes long. Five headings, under 40 lines: Done, Tried and dropped, Decisions, Still to do, Next (one exact action). You can be stopped at any moment, and the next Claude has only this note and your changes.
 
@@ -639,6 +639,13 @@ This project's own first; agent-skills for tests, debugging and review; taste-sk
 // For steps built by a model below Opus.
 const ASK_OPUS = `
 - Ask Opus at hard decisions, 1 to 3 times in a step: before building a design that is costly to undo, when the same error came back after two real attempts, and when it touches security, money or private data. Use the Agent tool with model "opus" and the read-only Plan agent. It sees nothing of this chat: give it one question, the limits, the exact files and lines or the real error, and what you tried. Ask for under 15 lines: what it would do, why, the biggest risk, how to check it. It advises, you decide.`;
+
+// So that a second round, or a fresh Claude, doesn't ask the same thing in other words.
+// Kept out of the brief: a question Claude raised itself is not a change by Sahaj.
+export const asked = (card, qs) => {
+  const open = qs.filter((q) => q.card === card.id && q.status === 'open' && !q.replaced);
+  return open.length ? `\n\nAlready on Sahaj's list for this step. Don't ask again in other words:\n${open.map((q) => `- ${q.text.replace(/\s+/g, ' ').slice(0, 140)}`).join('\n')}` : '';
+};
 
 export function answersFor(card, qs, notes) {
   const lines = [
@@ -950,7 +957,7 @@ async function doStep(n, st, card) {
       if (s.phase !== 'build' && changed()) continue;
       const level = MODELS[card.level];
       if (s.phase === 'build') {
-        const out = await converse(st, n, 'build', { start: () => buildPrompt(w, { ...reload(), tools: s.tools }, said(), handoffTop(n)) + earlier(), brief, key, again: s.fix },
+        const out = await converse(st, n, 'build', { start: () => buildPrompt(w, { ...reload(), tools: s.tools }, said(), handoffTop(n)) + earlier() + asked(card, questions()), brief, key, again: s.fix && s.fix + asked(card, questions()) },
           { w, model: builder(card.level, s.round), effort: level.effort, schema: BUILD_SCHEMA, tools: s.tools });
         if (out.status === 'needs_tool' && out.tool && !s.tools.includes(out.tool) && toolbox([]).names.includes(out.tool)) {
           say(`   it asked for the ${out.tool} connection: added`);
