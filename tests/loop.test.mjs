@@ -6,16 +6,16 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  LIMITS, WINDOWS, answersFor, builder, claudeSettings, editAllowed, handoffText, houseProblems, latestUsage, loadCards, nextCard, parseCard, pauseReason, readBattery, reportText, toolUsed,
+  RULES, WINDOWS, answersFor, builder, claudeSettings, editAllowed, followUpCard, handoffText, houseProblems, latestUsage, loadCards, nextCard, nextOf, parseCard, pauseReason, readBattery, reportText, toolUsed,
   waitingFor,
 } from '../scripts/loop/loop.mjs';
 
 const LOOP = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'loop', 'loop.mjs');
 const now = 1_800_000_000_000;
-const ok = { ctl: {}, mac: { plugged: true, heat: 0, diskGb: 50 }, usage: null, shared: { cycleStart: now }, nowMs: now };
+const ok = { ctl: {}, mac: { plugged: true, heat: 0, diskGb: 50 }, usage: null, nowMs: now };
 const use = (five, week, resets = now / 1000 + 600) => ({ five_hour: { used_percentage: five, resets_at: resets }, seven_day: { used_percentage: week, resets_at: resets } });
 
-test('pauses for his button, battery, heat, disk, usage and rest, and says when it is back', () => {
+test('pauses for his button, battery, heat, disk and usage, and says when it is back; no fixed rest', () => {
   assert.equal(pauseReason(ok), null);
   assert.equal(pauseReason({ ...ok, ctl: { paused: true } }).kind, 'you');
   assert.equal(pauseReason({ ...ok, ctl: { paused: true, stop: true } }).kind, 'stop');
@@ -33,11 +33,7 @@ test('pauses for his button, battery, heat, disk, usage and rest, and says when 
   assert.equal(pauseReason({ ...ok, usage: use(85, 10) }).until, now + 600_000 + 120_000);
   assert.equal(pauseReason({ ...ok, usage: use(10, 90) }).kind, 'week');
   assert.equal(pauseReason({ ...ok, usage: use(99, 99, now / 1000 - 1) }), null, 'a window that has reset no longer counts');
-  assert.equal(pauseReason({ ...ok, nowMs: now + 44 * 60_000 }), null);
-  const rest = pauseReason({ ...ok, nowMs: now + 46 * 60_000 });
-  assert.deepEqual([rest.kind, rest.until], ['rest', now + 65 * 60_000]);
-  assert.equal(pauseReason({ ...ok, nowMs: now + 66 * 60_000 }), null);
-  assert.equal(LIMITS.workMs, 45 * 60_000);
+  assert.equal(pauseReason({ ...ok, nowMs: now + 46 * 60_000 }), null, 'rest only when hot');
 });
 
 test('reads the battery from macOS', () => {
@@ -46,8 +42,14 @@ test('reads the battery from macOS', () => {
   assert.deepEqual(readBattery("Now drawing from 'Battery Power'"), { plugged: false, battery: null });
 });
 
-test('uses the newest usage reading', () => {
-  assert.equal(latestUsage({ saved_at: 1 }, { saved_at: 2 }).saved_at, 2);
+test('usage: an older, lower reading saved later does not end a pause; a new window does', () => {
+  const at = (saved, five, resets) => ({ saved_at: saved, five_hour: { used_percentage: five, resets_at: resets }, seven_day: { used_percentage: 20, resets_at: 9e9 } });
+  const resets = now / 1000 + 3600;
+  const mixed = latestUsage(at(100, 88, resets), at(900, 61, resets + 1));
+  assert.equal(mixed.five_hour.used_percentage, 88);
+  assert.equal(pauseReason({ ...ok, usage: mixed }).kind, 'usage');
+  assert.equal(latestUsage(at(100, 88, resets), at(900, 3, resets + 18_000)).five_hour.used_percentage, 3);
+  assert.equal(latestUsage(at(100, 88, resets), null).five_hour.used_percentage, 88);
   assert.equal(latestUsage(null, null), null);
 });
 
@@ -145,7 +147,7 @@ test('the report lists what is built, parked and waiting', () => {
 
 // ---- The whole program with a pretend Claude ----
 
-function world({ cards, claude }) {
+function world({ cards, claude, env: more = {} }) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'loop-run-')));
   const p = (x) => join(dir, x);
   mkdirSync(p('cards'));
@@ -171,12 +173,13 @@ const answer = (o) => { stream({ type: 'result', subtype: 'success', is_error: f
 const built = (o = {}) => answer({ status: 'done', summary: 'Made it', checked: 'ran it', not_checked: 'nothing', sahaj_check: 'look', questions: [], ...o });
 const review = (problems = []) => answer({ verdict: problems.length ? 'fix' : 'pass', problems, questions: [] });
 const isReview = prompt.startsWith('You check');
+if (prompt.startsWith('Stop here for now')) { fs.mkdirSync('.loop', { recursive: true }); fs.writeFileSync('.loop/progress.md', '## Done\\nhalf of it\\n## Next\\nrun part two'); answer({ noted: true }); }
 process.on('SIGINT', () => { stream({ type: 'result', subtype: 'error_during_execution', is_error: true }); process.exit(0); });
 ${claude}`);
   chmodSync(p('claude'), 0o755);
   const env = {
     ...process.env, LOOP_TEST: '1', LOOP_TICK_MS: '40', LOOP_STATE: p('state'), LOOP_CARDS: p('cards'), LOOP_DESK: p('desk'),
-    LOOP_COPY_1: p('copy'), LOOP_COPY_2: p('copy'), LOOP_CLAUDE: p('claude'),
+    LOOP_COPY_1: p('copy'), LOOP_COPY_2: p('copy'), LOOP_CLAUDE: p('claude'), ...more,
   };
   const cmd = (...args) => execFileSync('node', [LOOP, ...args], { env, encoding: 'utf8' });
   const begin = (...args) => {
@@ -187,8 +190,10 @@ ${claude}`);
     return { c, out: () => out, end: new Promise((r) => c.on('close', () => r(out))) };
   };
   const json = (f) => JSON.parse(readFileSync(p(`state/${f}.json`), 'utf8'));
-  const calls = () => readFileSync(p('calls'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-  return { p, git, cmd, begin, json, calls };
+  const every = () => readFileSync(p('calls'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const isNote = (c) => c.prompt.startsWith('Stop here for now');
+  const calls = () => every().filter((c) => !isNote(c)), notes = () => every().filter(isNote);
+  return { p, git, cmd, begin, json, calls, notes };
 }
 const until = async (f, what) => { for (let i = 0; i < 400; i++) { try { if (f()) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 25)); } assert.fail(`never happened: ${what}`); };
 
@@ -252,6 +257,115 @@ test('pause in the middle, then continue: the same conversation is picked up', a
   assert.equal(w.calls()[1].resume, 's1');
   assert.match(w.calls()[1].prompt, /You were paused/);
   assert.equal(w.json('window-1').cards.A1.status, 'done');
+});
+
+const waits = "if (isReview) review(); fs.writeFileSync('f' + turn, 'x'); if (turn === 1) setInterval(() => {}, 1000); else built();";
+const changeCard = (w, text) => writeFileSync(w.p('cards/A1-x.md'), `---\nid: A1\ntitle: Step A1\nwindow: 1\nlevel: easy\n---\n${text}\n`);
+
+test('stopped halfway: it writes a note first; a changed card and a new answer reach the same chat', async () => {
+  const w = world({ cards: { A1: '' }, claude: waits });
+  const run = w.begin();
+  await until(() => w.calls().length === 1, 'first call');
+  w.cmd('stop');
+  await run.end;
+  assert.equal(w.notes().length, 1);
+  assert.equal(w.notes()[0].resume, 's1');
+  const handoff = readFileSync(w.p('state/handoffs/loop-1-assistant/handoff.md'), 'utf8');
+  assert.match(handoff, /\*\*In progress:\*\* A1 Step A1, building.*Next: run part two/);
+  changeCard(w, 'Make it teal.');
+  w.cmd('note', 'A1', 'and round');
+  await w.begin().end;
+  const next = w.calls()[1];
+  assert.equal(next.resume, 's1');
+  assert.match(next.prompt, /Sahaj changed this step[\s\S]*Make it teal\.[\s\S]*and round/);
+  assert.ok(!next.prompt.includes('Nothing in this step changed'));
+  assert.equal(w.json('window-1').cards.A1.status, 'done');
+  assert.ok(!w.git('log', '--all', '--name-only', '--format=').includes('.loop'), 'the note never gets into git');
+});
+
+test('after a long break a fresh Claude starts from the card as it is now, the note and the changes', async () => {
+  const w = world({ cards: { A1: '' }, claude: waits, env: { LOOP_KEEP_MS: '0' } });
+  const run = w.begin();
+  await until(() => w.calls().length === 1, 'first call');
+  w.cmd('stop');
+  await run.end;
+  changeCard(w, 'Make it teal.');
+  await w.begin().end;
+  const next = w.calls()[1];
+  assert.equal(next.resume, null);
+  for (const t of ['# Rule sheet', 'Make it teal.', '# You are carrying on', 'run part two', 'Changed files: ?? f1']) assert.ok(next.prompt.includes(t), t);
+  assert.ok(!next.prompt.includes('Do it.'));
+});
+
+test('"stop now" skips the note', async () => {
+  const w = world({ cards: { A1: '' }, claude: waits });
+  const run = w.begin();
+  await until(() => w.calls().length === 1, 'first call');
+  w.cmd('stop', 'now');
+  await run.end;
+  assert.equal(w.notes().length, 0);
+});
+
+test('a chat that gets too long writes a note and hands over to a fresh Claude', async () => {
+  const w = world({ cards: { A1: '' }, claude: `if (isReview) review(); fs.writeFileSync('f' + turn, 'x');
+    if (turn === 1) { stream({ type: 'assistant', message: { content: [], usage: { input_tokens: 5, cache_read_input_tokens: 160000 } } }); setInterval(() => {}, 1000); } else built();` });
+  const out = await w.begin().end;
+  assert.match(out, /the chat got long: handing over/);
+  assert.equal(w.notes().length, 1);
+  assert.deepEqual([w.calls()[1].resume, w.calls()[1].prompt.includes('run part two')], [null, true]);
+  assert.equal(w.json('window-1').cards.A1.status, 'done');
+});
+
+test('changed while it is being checked: it goes back to building with the change', async () => {
+  const w = world({ cards: { A1: '' }, claude: "if (isReview) setTimeout(review, turn === 2 ? 700 : 0); else { fs.writeFileSync('f' + turn, 'x'); built(); }" });
+  const run = w.begin();
+  await until(() => w.calls().length === 2, 'the check');
+  changeCard(w, 'Make it teal.');
+  await run.end;
+  assert.match(w.calls()[2].prompt, /Sahaj changed this step[\s\S]*Make it teal/);
+  assert.equal(w.calls().length, 4, 'built again and checked again');
+  assert.equal(w.json('window-1').cards.A1.status, 'done');
+});
+
+test('a banned file is put back without costing a round; the rest is saved', async () => {
+  const w = world({ cards: { A1: '' }, claude: "if (isReview) review(); fs.mkdirSync('.github/workflows', { recursive: true }); fs.writeFileSync('.github/workflows/x.yml', 'x'); fs.writeFileSync('LICENSE', 'mine now'); fs.writeFileSync('good', 'x'); built();" });
+  writeFileSync(w.p('copy/LICENSE'), 'AGPL');
+  w.git('add', '-A'); w.git('commit', '-q', '-m', 'licence');
+  const out = await w.begin().end;
+  assert.match(out, /put back.*x\.yml/);
+  assert.equal(w.calls().length, 2, 'one build, one check');
+  assert.equal(w.git('show', '--name-only', '--format=', 'HEAD'), 'good');
+  assert.equal(readFileSync(w.p('copy/LICENSE'), 'utf8'), 'AGPL');
+  assert.match(readFileSync(w.p('desk/Log 1 (AI Assistant).md'), 'utf8'), /The loop put back/);
+});
+
+test('small faults after the last round: saved, listed, and made into a follow-up step; a serious one parks it', async () => {
+  const faulty = (serious) => `if (isReview && prompt.includes('# Step A1')) review([{ what: 'label is cut off', where: 'f', must_fix: true${serious} }]); if (isReview) review(); fs.writeFileSync('f' + turn, 'x'); built();`;
+  const w = world({ cards: { A1: '' }, claude: faulty(', serious: false') });
+  await w.begin('--one').end;
+  const a = w.json('window-1').cards.A1;
+  assert.deepEqual([a.status, a.followUp, a.faults.length], ['done', 'F1', 1]);
+  const f = loadCards(w.p('cards')).find((c) => c.id === 'F1');
+  assert.ok(f.needs.includes('A1') && f.body.includes('label is cut off') && f.body.includes('## Done when'));
+  assert.match(readFileSync(w.p('desk/Report.md'), 'utf8'), /Small faults left, follow-up step F1/);
+  const reviews = w.calls().filter((c) => c.prompt.startsWith('You check'));
+  assert.match(reviews[0].prompt, /list EVERY problem/);
+  assert.match(reviews[1].prompt, /round 2[\s\S]*- label is cut off/);
+  for (const other of ['', ', serious: true']) { // not said counts as serious
+    const x = world({ cards: { A1: '' }, claude: faulty(other) });
+    await x.begin().end;
+    assert.equal(x.json('window-1').cards.A1.status, 'parked');
+  }
+});
+
+test('the rule sheet names the banned files and holds each project\'s own rules', () => {
+  for (const t of ['.github/', 'Control+Option', 'safety.mjs', 'progress.md']) assert.ok(RULES(WINDOWS[1]).includes(t), t);
+  for (const t of ['.github/', 'DESIGN.md', 'NO DATA', 'editionCore.ts', 'public']) assert.ok(RULES(WINDOWS[2]).includes(t), t);
+  for (const n of [1, 2]) assert.ok(RULES(WINDOWS[n]).length < 9000, 'about one page');
+  assert.equal(nextOf('## Done\nx\n## Next\nRun it\n'), 'Run it');
+  assert.equal(nextOf('**Next:** open f.mjs'), 'open f.mjs');
+  assert.equal(nextOf(''), '');
+  assert.equal(parseCard(followUpCard('F3', card('A1'), ['a\nb'])).id, 'F3');
 });
 
 test('closed in the middle (crash or restart): start carries on from the same place', async () => {
