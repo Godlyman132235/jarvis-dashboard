@@ -60,7 +60,7 @@ Inside this repo:
 | Mac app / iPhone widget | `tauri/` / `widgets/jarvis.js` |
 | Hooks: delete guard, NOW.md check, GitHub backup | `scripts/` |
 | The two-window loop (builds step cards by itself) | `docs/loop.md`, `scripts/loop/`; cards in `~/Developer/roamies-jarvis/docs/sahaj/plan/steps/` |
-| Handoffs: what a cleared or new chat needs (`/handoff`; private, never in this repo) | `~/Developer/roamies-jarvis/docs/sahaj/handoffs/` (`INDEX.md`; `loop-1-assistant/`, `loop-2-jarvis/` are written by the loop) |
+| Handoffs: what a cleared or new chat needs (`/handoff`; private, never in this repo) | `~/Developer/roamies-jarvis/docs/sahaj/handoffs/` (its index lists them; the two starting with loop- are written by the loop) |
 | Personal AI assistant plan (Roamies + Jarvis steps) | `~/Developer/roamies-jarvis/docs/sahaj/plan/LOG.md` first |
 | Data file formats / cross-folder tests | `schemas/` / `tests/` |
 | Spec / what's done | `docs/spec/` / `docs/BUILD_LOG.md` (last 15 lines) |

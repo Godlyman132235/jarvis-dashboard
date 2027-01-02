@@ -25,7 +25,7 @@ builds the steps marked `very hard`. Easy: Haiku. The checker is never below Son
 **Handoff:** after every step the program writes `roamies-jarvis/docs/sahaj/handoffs/loop-1-assistant/` or `loop-2-jarvis/handoff.md`: what is done, what went wrong, what to
 know, what is next. The next step's Claude gets its short part. Nobody edits it by hand.
 **Tools:** Graphify first (each copy has its own map, refreshed before a step), ponytail for small code, agent-skills for tests and review, taste-skill as a last look at a
-screen; Jarvis's own look wins. The log names the tools that were really used.
+screen; Jarvis's own look wins. Ponytail is on in every run by itself; the log names the other tools that were really used.
 **New wish that replaces an old answer:** `loop notes` shows the notes with their numbers; `loop replaced 12 Q8` leaves those out of every step from now on (they stay in the file).
 
 ## When it pauses by itself
