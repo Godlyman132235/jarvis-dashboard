@@ -253,7 +253,7 @@ export default function StockPage({ symbol, onBack, onOpen }: { symbol: string; 
             <Ranges value={range} onChange={setRange} />
           </Head>
           <div className="relative px-1">
-            <Chart lines={lines} mode="price" volume={vol} height={360} intraday={range === '1D' || range === '5D'} />
+            <Chart key={symbol} lines={lines} mode="price" volume={vol} height={360} intraday={range === '1D' || range === '5D'} />
             {!lines.length && <div className="absolute inset-0 grid place-items-center">{chart.error ? <NoData reason={chart.error} /> : <span className="ghost h-3 w-40" />}</div>}
           </div>
         </Box>
