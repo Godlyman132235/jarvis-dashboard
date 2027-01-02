@@ -97,7 +97,7 @@ Skip (built or tool files): `node_modules/`, `dist/`, `target/`, `.jobs/`, `.age
 - After editing `scripts/loop/` run `npm run loop:install`.
 
 ## Vault notes (planning only; read one only when Sahaj asks or the spec points to it)
-`<vault>` = `~/Obsidian Vault/Obsidian notes/2026-27 summer holidays/My personal AI assistant projects/`.
+`<vault>` = `~/Obsidian Vault/2026-27 summer holidays/My personal AI assistant projects/`.
 In it: `NOW.md`, `Before school.md` (Sahaj's own list), `Roamies/`, `Jarvis app/` (`Context/`,
 `Skills needed/`, `Archive/`). Notes 01-08 are in `Context/`, 11-12 in `Skills needed/`.
 `Archive/` (overview, Phase plans, old notes) is history: skip unless Sahaj asks; its README

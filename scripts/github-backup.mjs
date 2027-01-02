@@ -45,7 +45,7 @@ export function defaultConfig(env = process.env, home = homedir()) {
       ],
     },
     // Hooks only act for sessions started in one of these folders.
-    watched: [dev, join(home, 'Obsidian Vault', 'Obsidian notes', '2026-27 summer holidays', 'My personal AI assistant projects')],
+    watched: [dev, join(home, 'Obsidian Vault', '2026-27 summer holidays', 'My personal AI assistant projects')],
     skipWorktrees: [join(home, 'Library', 'Caches')], // the Roamies auto-install build copy
     stateDir: env.BACKUP_STATE || join(home, '.claude', 'github-backup'),
   };
