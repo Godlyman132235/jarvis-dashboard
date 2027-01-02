@@ -25,7 +25,7 @@ export function defaultConfig(home = homedir()) {
   const roamies = join(dev, 'roamies-jarvis');
   return {
     logPath: join(roamies, LOG_REL),
-    notePath: join(home, 'Obsidian Vault', 'Obsidian notes', '2026-27 summer holidays',
+    notePath: join(home, 'Obsidian Vault', '2026-27 summer holidays',
       'My personal AI assistant projects', 'Roamies', 'Improvements for personalised AI assistant.md'),
     noteCopy: join(roamies, PLAN_REL, '1-improvements.md'),
     repos: [{ name: 'Roamies', path: roamies }, { name: 'Jarvis', path: join(dev, 'jarvis-dashboard') }],
